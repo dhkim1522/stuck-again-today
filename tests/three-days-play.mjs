@@ -452,8 +452,8 @@ async function choose(route, step, title, label, id, check) {
     scroll: ['.scene-event-content'],
   });
   await check?.();
-  // 07:30에 여는 고지서 카드라 아침 고지서 그림(N3, src/ui/phoneArt.ts)이다
-  if (title === '빈 계좌의 아침') await expectCardArt(chrome, title, 'lifeBillsMorning');
+  // 07:30에 여는 고지서 카드라 아침 고지서 그림(N3, src/ui/phoneArt.ts)이다. 봄·여름·가을은 N3-4, 겨울은 N3-5
+  if (title === '빈 계좌의 아침') await expectCardArt(chrome, title, 'lifeBillsMorning(?:Warm|Winter)');
   await chrome.shot(resolve(shots, `${route}-${step}.png`));
   await tap(label, options);
   await poll(async () => (await progress()).ids.includes(id), id);

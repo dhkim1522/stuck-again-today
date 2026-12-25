@@ -1,10 +1,13 @@
 // 게임의 장면 이름을 1인칭 배경에 연결한다.
 // 골목은 195×422 게임 캔버스에 찍히는 픽셀을 WebP로 저장했다. PNG는 편집 원본이다.
+// nightRainCar.png는 차 실내가 다른 차라 쓰지 않는다(비 오는 밤 차 안은 같은 차의 nightClearCar.png 원화, 아래 carNightRain)
+import { SKY_ART, resolveSkyAsset, skyArtFor } from './skyArt.ts';
+
 const sources = import.meta.glob([
   '../assets/redesign/scenes/*.{png,webp}',
   '!../assets/redesign/scenes/dayAlley.png',
   '!../assets/redesign/scenes/deskSneak.png',
-  '!../assets/redesign/scenes/nightClearCar.png',
+  '!../assets/redesign/scenes/nightRainCar.png',
 ], {
   query: '?url',
   import: 'default',
@@ -13,7 +16,10 @@ const sources = import.meta.glob([
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.'));
 const sceneImages = new Map(Object.entries(sources).map(([path, url]) => [nameOf(path), url]));
 
-// 퇴근길과 대리운전은 맑은 날 차 안 그림을 함께 쓴다.
+// nightClearCar.png는 이름과 달리 비가 그려진 원화다. 비 오는 밤 차 안(carNightRain, src/ui/skyArt.ts)으로 쓰고,
+// nightClearCar 이름은 대리운전과 함께 쓰는 맑은 날 차 안 그림(상한가·월급날 퇴근길, 하늘 판 원화가 없을 때)으로 둔다.
+const rainyNightCar = sceneImages.get('nightClearCar');
+if (rainyNightCar) sceneImages.set('carNightRain', rainyNightCar);
 export const clearNightCarImage = import.meta.env.BASE_URL + 'assets/designated-driver-night-clear.webp';
 sceneImages.set('nightClearCar', clearNightCarImage);
 
@@ -57,13 +63,25 @@ const SCENE_FAMILIES: [RegExp, string][] = [
   [/^night/, 'nightClear'],
 ];
 
-/** 실제로 프로젝트에 추가한 에셋 키. 보유 중인 차나 투룸을 일반 장면으로 바꾸지 않는다. */
+/**
+ * 실제로 프로젝트에 추가한 에셋 키. 보유 중인 차나 투룸을 일반 장면으로 바꾸지 않는다.
+ * 하늘 판 표(src/ui/skyArt.ts)를 먼저 본다. 그래서 맑은 밤 차 안(nightClearCar)도 이름의 그림이 아니라 V1 원화다
+ */
 export function pixelDesignAsset(scene: string): string | undefined {
+  const sky = skyArtFor(scene);
+  if (sky) {
+    const found = resolveSkyAsset(sky.asset, name => sceneImages.has(name));
+    if (found) return found;
+  }
   if (sceneImages.has(scene)) return scene;
-  if (/^nightRain.*Car$/.test(scene) && sceneImages.has('nightRainCar')) return 'nightRainCar';
   const family = SCENE_FAMILIES.find(([rule]) => rule.test(scene))?.[1];
   if (family && sceneImages.has(family)) return family;
   return undefined;
+}
+
+/** 원화가 겨울 창밖으로 그려진 에셋. 겨울 이름이어도 푸른 빛을 덧입히지 않는다 */
+function winterArt(asset: string): boolean {
+  return asset.startsWith('homeDayWinter') || SKY_ART.some(item => item.asset === asset && item.winter);
 }
 
 type Picture = { image?: HTMLImageElement; failed: boolean; ready: Promise<void> };
@@ -116,9 +134,9 @@ function drawPicture(g: CanvasRenderingContext2D, image: HTMLImageElement): void
   g.drawImage(image, (image.naturalWidth - w) / 2, (image.naturalHeight - h) / 2, w, h, 0, 0, width, height);
 }
 
-function shadeScene(g: CanvasRenderingContext2D, scene: string): void {
-  // 겨울 낮 방(2.1 그림 D9·D10)은 원화 창밖이 이미 겨울이라 겨울 빛을 덧입히지 않는다
-  const tint = /^homeDayWinter/.test(scene) ? undefined
+function shadeScene(g: CanvasRenderingContext2D, scene: string, asset: string): void {
+  // 겨울 원화(2.1 그림 D9·D10, D13·D14, 겨울 골목 L3·L4·L7·L9~L11, 겨울밤 차 안 V5)는 창밖이 이미 겨울이라 겨울 빛을 덧입히지 않는다
+  const tint = winterArt(asset) ? undefined
     : /^morningOffice/.test(scene) ? '#edb06e26'
     : /^duskOffice/.test(scene) ? '#9a4f682e'
       // 가을이어도 비 오는 아침은 비 오는 아침 방 위에 여름비와 같은 흐린 빛을 덮는다
@@ -147,6 +165,9 @@ const TWO_ROOM_GLASS: readonly Glass[] = [
   pane(193, 198, 289, 377),
 ];
 
+const CAR_GLASS: readonly Glass[] = [[[55, 165], [75, 150], [340, 138], [340, 162], [300, 168], [294, 180],
+  [294, 215], [305, 226], [389, 226], [389, 515], [66, 523], [58, 500], [52, 280]]];
+
 const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   dayOffice: [pane(0, 170, 32, 380), pane(54, 195, 118, 362), pane(132, 238, 208, 340)],
   wakeMorning: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
@@ -173,7 +194,17 @@ const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
     [287, 224], [389, 228], [389, 494], [118, 509], [42, 521], [24, 476], [12, 397], [13, 220]]],
   nightClearCar: [[[62, 168], [95, 152], [339, 135], [339, 160], [309, 171], [296, 182],
     [294, 213], [307, 225], [389, 224], [389, 506], [73, 524], [60, 497], [47, 277]]],
-  nightRainCar: [[[53, 151], [267, 140], [267, 224], [389, 224], [389, 503], [63, 519], [51, 480]]],
+  // 비가 그려진 nightClearCar.png 원화와 하늘 판 차 안(V1~V6)은 같은 차, 같은 앞유리다(룸미러는 뺀다)
+  carNightRain: CAR_GLASS,
+  carDay: CAR_GLASS,
+  carDayCloudy: CAR_GLASS,
+  carDayRain: CAR_GLASS,
+  carDusk: CAR_GLASS,
+  carNight: CAR_GLASS,
+  carNightWinter: CAR_GLASS,
+  // 겨울의 흐린 방(2.1 그림 D13·D14)도 같은 방, 같은 창이다
+  homeDayCloudyWinter: ONE_ROOM_GLASS,
+  homeDayCloudyWinterTwo: TWO_ROOM_GLASS,
 };
 
 function drawWeather(g: CanvasRenderingContext2D, scene: string, asset: string, t: number): void {
@@ -242,6 +273,16 @@ export function hasOwnVariantArt(scene: string, tail: string): boolean {
   return own !== undefined && own !== pixelDesignAsset(scene);
 }
 
+/**
+ * 갈림길 판 이름을 원화만으로 고를 수 있나 (도트 판이 없을 때). 집은 투룸 원화가 따로 있으면,
+ * 출퇴근은 하늘 판 차 안(src/ui/skyArt.ts, 낮·노을 골목의 …Car 등)이 있으면 고른다. 그 밖의 출퇴근 장면은 지금처럼 도트 판이 있을 때만이다
+ */
+export function hasVariantArt(scene: string, tail: string, place: string): boolean {
+  if (!tail) return false;
+  if (place !== 'home' && !skyArtFor(scene + tail)) return false;
+  return hasOwnVariantArt(scene, tail);
+}
+
 /** 그림을 받는 동안에는 이전 프레임을 두고, 실패는 그리는 쪽에서 처리한다. */
 export function drawPixelDesign(g: CanvasRenderingContext2D, scene: string, t: number): 'drawn' | 'loading' | 'unavailable' {
   const asset = pixelDesignAsset(scene);
@@ -252,7 +293,7 @@ export function drawPixelDesign(g: CanvasRenderingContext2D, scene: string, t: n
 
   g.imageSmoothingEnabled = false;
   drawPicture(g, picture.image);
-  shadeScene(g, scene);
+  shadeScene(g, scene, asset);
   drawWeather(g, scene, asset, t);
   return 'drawn';
 }

@@ -1,4 +1,4 @@
-// 2.1 급한 원화 24장 들이기: npm run art:v21 [-- 원화 이름 ...]   (예: npm run art:v21 -- D9-1 N2b-2)
+// 2.1 원화 들이기: npm run art:v21 [-- 원화 이름 ...]   (예: npm run art:v21 -- D9-1 N2b-2)
 // art-inbox/<원화 이름>.png(ImageGen 원화, 커밋하지 않음. 표에 dir이 있으면 art-inbox/<dir>/)를 크기와 형식만 바꿔 정해진 파일로 넣는다. 덧그리지 않는다.
 // 같은 이름의 원화가 바뀌어 다시 넣으면 그림 출처 목록(tests/fixtures/art/provenance.json)의 해시와,
 // 그 묶음 기록(docs/art/v2-1/*.md)에 적힌 예전 원화 SHA-256을 새 값으로 바꾼다. 원화를 다른 이름으로 바꿀 때는 아래 표의 이름을 고친다.
@@ -21,12 +21,15 @@ const GROUPS = {
   race: { source: 'docs/art/v2-1/b4-b6-race-winter.md', capture: 'docs/screens/game-2.0/weekend-race/winter-390.jpg' },
   story: { source: 'docs/art/v2-1/story-cards-second.md', capture: 'docs/screens/game-2.0/story-art/second-390.jpg' },
   phone: { source: 'docs/art/v2-1/n1-n3-phone.md', capture: 'docs/screens/game-2.0/story-art/phone-390.jpg' },
+  sky: { source: 'docs/art/v2-1/sky-alley-car.md', capture: 'docs/screens/game-2.0/street/sky-390.jpg' },
 };
 // 장면은 390×844 PNG, 카드는 900×400 WebP(품질 90). 경마 겨울 배경은 390×845, 승패 컷은 원본 크기 그대로 WebP(품질 86)
 const scene = (src, name) => ({ src, group: 'home', asset: `src/assets/redesign/scenes/${name}.png`, size: [390, 844], format: 'png' });
 const card = (src, name, group = 'story') => ({ src, group, asset: `src/assets/events/${name}.webp`, size: [900, 400], format: 'webp', quality: 90 });
 // 다시 받은 원화(N1-2, N2b-2, N3-2, I2-3, E11-2, 붉은 기를 줄인 노을 방 D11-2·D12-2)는 art-inbox/cards2에 있다
 const redo = job => ({ ...job, dir: 'cards2' });
+// 골목·차 안의 낮·노을·밤(L3~L11, V1~V6)과 겨울의 흐린 방(D13·D14). 원화 이름이 아니라 하늘 판 이름으로 둔다(src/ui/skyArt.ts)
+const sky = (src, name, group = 'sky') => redo({ ...scene(src, name), group });
 export const JOBS = [
   scene('D9-1', 'homeDayWinter'), scene('D10-1', 'homeDayWinterTwo'), redo(scene('D11-2', 'homeDusk')), redo(scene('D12-2', 'homeDuskTwo')),
   { ...scene('L1-1', 'morningAlley'), group: 'street' }, { ...scene('L2-1', 'morningAlleyRain'), group: 'street' },
@@ -35,6 +38,14 @@ export const JOBS = [
   card('G2-2', 'retireOfferNight'), card('H2-2', 'passbookDrawer'), redo(card('I2-3', 'proofRoomSilent')), card('J3-1', 'limitedQueueSummer'),
   card('K2-2', 'lunchBetCoffee'),
   redo(card('N1-2', 'lifeMessagesMorning', 'phone')), redo(card('N2b-2', 'lifeMessagesOffice', 'phone')), redo(card('N3-2', 'lifeBillsMorning', 'phone')),
+  sky('L3-1', 'dayAlleyWinter'), sky('L4-1', 'dayAlleyCloudyWinter'), sky('L5-1', 'duskAlley'), sky('L6-1', 'dayAlleyRain'),
+  sky('L7-1', 'nightWinter'), sky('L8-1', 'dayAlleyCloudy'), sky('L9-1', 'nightRainWinter'), sky('L10-1', 'dayAlleyRainWinter'),
+  sky('L11-1', 'duskAlleyWinter'),
+  sky('V1-1', 'carNight'), sky('V2-1', 'carDusk'), sky('V3-1', 'carDay'), sky('V4-1', 'carDayRain'), sky('V5-1', 'carNightWinter'),
+  sky('V6-1', 'carDayCloudy'),
+  sky('D13-1', 'homeDayCloudyWinter', 'home'), sky('D14-1', 'homeDayCloudyWinterTwo', 'home'),
+  // 겨울 아침 휴대폰(N1-3), 고지서 아침 책상(N3-4 봄·여름·가을, N3-5 겨울). 백지였던 N3-2(lifeBillsMorning)는 쓰지 않지만 지우지 않는다
+  redo(card('N1-3', 'lifeMessagesMorningWinter', 'phone')), redo(card('N3-4', 'lifeBillsMorningWarm', 'phone')), redo(card('N3-5', 'lifeBillsMorningWinter', 'phone')),
   { src: 'B4-1', group: 'race', asset: 'src/assets/weekend/racecourse-winter.webp', size: [390, 845], format: 'webp', quality: 86 },
   { src: 'B5-1', group: 'race', asset: 'src/assets/weekend/race-win-winter.webp', format: 'webp', quality: 86 },
   { src: 'B6-1', group: 'race', asset: 'src/assets/weekend/race-lose-winter.webp', format: 'webp', quality: 86 },

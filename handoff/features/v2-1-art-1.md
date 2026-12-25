@@ -226,9 +226,7 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
     - 흐림·비·눈: 노을 없이 노을 끝까지 흐린 낮 방이다.
     - 겨울(12~2월): 맑은 낮은 D9·D10이다.
     - 여름 19:00~19:40에 퇴근해 집에 오면 노을 방이다.
-  - 거리 카드 아침([pickStreetScene](../../src/engine/scenes.ts), `MORNING_STREET_SCENES`)
-    - 봄·여름·가을 05~11시, 겨울 07:30~11시에 맑음·흐림이면 L1, 비면 L2다.
-    - 눈 아침과 겨울 07:00는 지금처럼 밤 골목이다.
+  - 거리 카드와 퇴근길: 아래 [하늘 판](#하늘-판-집골목차-2026-12-26)의 표를 따른다. 아침 골목 L1·L2는 봄·여름·가을 해 뜬 뒤(05:00)~09:00의 맑음·흐림(L1)과 비(L2)다.
   - 휴대폰·고지서([phoneArt.ts](../../src/ui/phoneArt.ts)): 열린 시각과 장소로 고르며, 카드가 열려 있는 동안에는 그림을 바꾸지 않는다.
   - 겨울 경마: 12~2월에 경마장 배경과 승패 컷을 겨울 판으로 쓴다([WeekendRace](../../src/ui/WeekendRace.tsx)).
   - 카드별로 고른 판은 각 기록의 표에 있다.
@@ -251,11 +249,44 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
     - webp, 기록 `docs/art/v2-1/life-cards.md`, 출처 항목을 함께 만든다.
     - 캡처 `docs/screens/game-2.0/life-cards/cards-390.jpg`가 있어야 `test:assets`가 통과한다. 찍는 순서는 스크립트가 알려 준다.
 - 남은 문제
-  - 흐린 겨울 낮은 D7이다. 겨울 밤 집 창밖에는 초록 나무가 보인다(기존 문제).
-  - 11~17시 거리 카드는 밤 골목이다(기존).
+  - 겨울 밤 집 창밖에는 초록 나무가 보인다(기존 문제).
   - 주말 장소 고르기 카드의 작은 경마장 그림(`racecourse-card`)은 겨울 판이 없다.
   - N1-2·N3-2의 창밖에 초록 나무가 조금 보인다. 1월 아침 카드에서는 계절이 어긋나 보일 수 있다.
   - C4는 18:00에 열려 퇴근길에서 먼저 보일 수 있다. 그림은 집 식탁이다.
+
+### 하늘 판: 집·골목·차 (2026-12-26)
+
+- 문제: 봄 18:07 퇴근길은 한밤인데 집에 오면 18:40까지 노을이었다. 11~17시 거리 카드는 밤 골목이었다. 차를 사면 맑은 밤에도 비가 왔다(`nightClearCar.png`에 비가 그려져 있다).
+- 원화와 파일: L3~L11, V1~V6, D13·D14, N1-3·N3-4·N3-5. 새 파일로만 넣었고 기존 원화는 덮어쓰지 않았다. 기록은 [하늘 판](../../docs/art/v2-1/sky-alley-car.md), [D13·D14](../../docs/art/v2-1/d9-d12-home-winter-dusk.md), [N1-3·N3-4·N3-5](../../docs/art/v2-1/n1-n3-phone.md)에 있다. 변환은 `npm run art:v21 -- L3-1 L4-1 L5-1 L6-1 L7-1 L8-1 L9-1 L10-1 L11-1 V1-1 V2-1 V3-1 V4-1 V5-1 V6-1 D13-1 D14-1 N1-3 N3-4 N3-5`로 한다.
+- 하늘 구분: [skyAt](../../src/engine/scenes.ts)
+  - 해 뜨기 전(봄·여름·가을 05:00, 겨울 07:30)과 노을 끝 뒤는 밤이다.
+  - 맑은 날 노을 시간은 노을이다(집과 같은 `DUSK` 표).
+  - 그 밖은 낮이다. 흐림·비·눈은 노을 끝까지 낮이다.
+  - 걷는 퇴근길, 차 안 퇴근길, 거리 카드, 집이 같은 값을 쓴다.
+- 골목: [DAY_STREETS·dayStreetRules](../../src/data/scenes.ts)
+  - 낮·노을 줄은 표의 이름을 쓴다(`morningAlley`, `dayAlley`, `dayAlleyCloudy`, `dayAlleyRain`, `dayAlleySnow`, `duskAlley`, 뒤에 계절, 물린 날은 Bad).
+  - 밤 골목 줄은 `sky: ['night']`로 밤에만 뽑힌다. `sky`는 점수에 들지 않고 문으로만 쓴다.
+  - 특별일 덧그림: 은행잎은 Autumn, 연말은 Xmas·WinterXmas다. 이름이 하던 일을 낮·노을 줄에서도 그대로 한다.
+  - 편의점 18:35~18:50, 순간 장면(상한가·월급날 등), 특별 장면 우선순위는 바꾸지 않았다.
+- 차: [skyArt.ts](../../src/ui/skyArt.ts) `SKY_ART`가 장면 이름을 원화로 바꾼다. [App.tsx](../../src/ui/App.tsx)의 `variantScene`은 원화가 있을 때만 Car를 붙인다([hasVariantArt](../../src/ui/sceneRedesign.ts)).
+  - 맑은 낮 V3, 노을 V2, 흐림·눈 낮 V6, 비 오는 낮 V4, 밤 V1, 겨울·눈 밤 V5다.
+  - 비 오는 밤은 `nightClearCar.png`(비가 그려진 그림)를 `carNightRain`이라는 이름으로 쓴다.
+  - `nightRainCar.png`는 차 안이 다른 차라 더는 불러오지 않는다. 파일은 지우지 않고 남겨 두었다.
+- 겨울 판(12~2월):
+  - 골목은 L3(낮), L4(흐림·눈 낮), L10(비 낮), L11(노을), L7(밤·눈 밤), L9(비 밤)이다.
+  - 흐림·비·눈 낮의 집은 D13(원룸)·D14(투룸)다. 눈은 봄·가을에 와도 겨울 판을 쓴다.
+  - 겨울 아침 휴대폰은 N1-3, 아침 고지서는 봄·여름·가을 N3-4, 겨울 N3-5다. N3-2는 고지서가 백지라 쓰지 않는다. N3-3도 쓰지 않는다.
+- 원화가 없으면 `SKY_ART`의 `fallback`을 따라 지금 있는 원화로 물러난다. 지금은 모두 있다. 빠진 원화는 [skyScenes.test.ts](../../src/ui/skyScenes.test.ts)와 `test:assets`가 이름을 띄우며 실패한다.
+- 검사
+  - [skyScenes.test.ts](../../src/ui/skyScenes.test.ts): 4계절×4날씨×05:00~26:00(10분 간격)에서 거리 카드(평소·물린 날), 걷는 퇴근길, 차 안 퇴근길, 원룸·투룸 집의 원화 하늘이 `skyAt`과 같은지 본다. 은행잎·연말, 빠진 원화, 물러나기, `nightRainCar`도 본다.
+  - [streetScene.test.ts](../../src/engine/streetScene.test.ts): 시각별 골목 이름을 본다.
+  - 모아 보기: [sky-390.jpg](../../docs/screens/game-2.0/street/sky-390.jpg). 위부터 집, 걷는 퇴근길, 차 안이다. 게임과 같은 `pickScene`과 `paintPixelScene`으로 그린다. 다시 찍으려면 `node docs/screens/game-2.0/street/sky-capture.mjs`를 실행한다.
+- 남은 문제
+  - V2·V3·V4·V6과 비 오는 밤 차 안(`nightClearCar.png`)은 창밖 나무가 초록이다. 겨울 낮·노을·흐림·눈·비 오는 밤에는 계절이 어긋난다. 겨울 판은 V5(밤)만 있다.
+  - 상한가·월급날 같은 퇴근길 순간 장면은 밤 그림이다. 그런데 순간 점수가 커서 낮·노을에도 먼저 나온다. 예를 들어 `specialLimitUpCar`는 18:12에도 맑은 밤이다.
+  - 꽃잎·낙엽·비·눈 덧그림은 낮 골목에도 화면 전체에 깔린다. 연말 꼬마전구는 좌표가 고정돼 있어 L 연작의 구도에서만 맞는다.
+  - 기존 `dayAlley.webp`(09:00~노을 전, 봄·여름·가을 맑은 낮)는 L 연작과 구도가 조금 다르다.
+  - 휴대폰 아침 판은 겨울에도 05:00부터 고른다. 해 뜨는 시각 표를 쓰지 않는다.
 
 ## 검수 상태
 
@@ -270,3 +301,4 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - 검수 지적 후속(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 123파일 1,512개, `npm run test:assets` 11개, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. 브라우저는 `weekend-race-play`(390·320, 결승선 머리글·탭 숨김·장소 창 끝까지 내리기와 Tab 순환), `chapter-romance-art-check` 30장, `chapter-home-scenes-check` 30장, `chapter-recovery-scenes-check` 12장, `chapter-market-news-watercolors-check`(320·390), `returned-story-play`·`limited-draw-play` 390·320 통과. 같은 포트를 준 크롬 두 개를 동시에 띄워 서로 다른 탭에 붙는 것도 확인했다. 독립 검수 재확인은 전이다.
 - 급한 원화 24장(2026-12-25): `npm run art:v21` 전체 다시 변환, `npm run test:assets` 11개, `npx tsc --noEmit`, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. `npx vitest run`은 125파일 1,539개 중 5개 실패(부하 평균 20~25에서 시간 초과 4개, 같은 파일의 옷 구매 저장 실패 시험 1개). 시간 제한은 그대로 두고 그 3파일 `lifeCardsV3`·`chapterLifePlay`·`chapterPlay`만 다시 돌려 52개 통과. 브라우저는 `chapter-home-scenes-check`(1차는 경계 앞 경우가 이어하기 동안 흐른 6분 때문에 노을로 넘어가 실패. 경계 앞 경우를 15분 앞에서 시작하게 고쳐 다시 돌려 통과), `weekend-race-play` 390·320(1차는 검사 안 `RACE_ART` 선언 순서 오류로 실패, 고쳐 통과), `chapter-romance-art-check` april·april-occasional·closing-visit·reunion-old-offer·question-april(1차는 앞 판 기록이 두 판에 겹쳐 저장 형식 오류, 고쳐 통과), 390에서 돌아온 사람 네 경로·인증방 전 경로·통장 drawer·점심 내기·한정판·희망퇴직, 320에서 돌아온 사람 break·cafe·인증방 scam-dip·plain-stay·통장 drawer·점심 내기 join·한정판 win·희망퇴직 exit·morning, 사흘 dawn 390·320(「빈 계좌의 아침」 N3 확인을 더함) 통과. 모아 보기 [겨울 노을 집](../../docs/screens/game-2.0/home-day/winter-dusk-390.jpg)·[아침 골목](../../docs/screens/game-2.0/street/morning-alley-390.jpg)·[겨울 경마](../../docs/screens/game-2.0/weekend-race/winter-390.jpg)·[두 번째 묶음](../../docs/screens/game-2.0/story-art/second-390.jpg)·[휴대폰](../../docs/screens/game-2.0/story-art/phone-390.jpg)과 각 320판을 열어 확인했다. 독립 검수는 전이다.
 - A1 생활 카드·노을 방(2026-12-26): `npm run build:chapters`, `LIFE_WIDTH=390·320 node tests/life-cards-v3-check.mjs` 통과, `node tests/chapter-home-scenes-check.mjs` 48장 통과, `npx tsc --noEmit`, `npm run test:assets`.
+- 하늘 판(2026-12-26): `npx tsc --noEmit`, `npx vitest run` 126파일 1,549개, `npm run test:assets` 12개, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. 브라우저 검사는 `chapter-home-scenes-check` 48장과 겨울 흐림·비·눈 낮 방 6장(D13·D14), `chapter-upper-limit-day-check` 21장, `three-days-play dawn`이 통과했다. `asset-quality-play`는 첫 단계인 방산 수출 기사 찾기(21일)에서 멈춘다. 이 단계는 장면과 상관없다. [sky-390.jpg](../../docs/screens/game-2.0/street/sky-390.jpg)는 열어서 확인했다. 독립 검수는 아직 하지 않았다.

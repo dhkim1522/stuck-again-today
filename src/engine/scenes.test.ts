@@ -37,8 +37,11 @@ describe('장면 고르기', () => {
     expect(pickScene(cond(13 * 60))?.scene).toBe('dayOffice');
     expect(pickScene(cond(17 * 60))?.scene).toBe('duskOffice');
     expect(pickScene(cond(14 * 60 + 15))?.scene).toBe('officeStall');
-    expect(pickScene(cond(18 * 60 + 30))?.scene).toBe('nightClear');
-    expect(pickScene(cond(18 * 60 + 30, { weather: 'rain' }))?.scene).toBe('nightRain');
+    // 가을 퇴근길: 노을(17:50~18:40)에는 노을 골목, 18:50 편의점 뒤는 밤 골목. 비는 노을이 끝날 때까지 낮 골목이다
+    expect(pickScene(cond(18 * 60 + 30))?.scene).toBe('duskAlley');
+    expect(pickScene(cond(18 * 60 + 55))?.scene).toBe('nightClear');
+    expect(pickScene(cond(18 * 60 + 30, { weather: 'rain' }))?.scene).toBe('dayAlleyRain');
+    expect(pickScene(cond(18 * 60 + 55, { weather: 'rain' }))?.scene).toBe('nightRain');
     // 은행잎 철이 지난 가을에도 비 오는 아침에는 창에 비가 내린다
     expect(pickScene(cond(7 * 60 + 10, { weather: 'rain' }))?.scene).toBe('wakeMorningRainAutumn');
     expect(pickScene(cond(7 * 60 + 10, { weather: 'rain', special: ['ginkgo'] }))?.scene).toBe('wakeMorningRainAutumn');
@@ -46,9 +49,10 @@ describe('장면 고르기', () => {
     expect(pickScene(cond(25 * 60))?.scene).toBe('homeNight');
   });
   it('조건이 더 구체적으로 맞는 장면이 먼저다', () => {
-    expect(pickScene(cond(18 * 60 + 30, { account: 'stuck' }))?.scene).toBe('nightClearBad');
-    expect(pickScene(cond(18 * 60 + 30, { account: 'jackpot' }))?.scene).toBe('nightClear');
-    expect(pickScene(cond(18 * 60 + 30, { weather: 'rain', account: 'stuck' }))?.scene).toBe('nightRainBad');
+    expect(pickScene(cond(18 * 60 + 55, { account: 'stuck' }))?.scene).toBe('nightClearBad');
+    expect(pickScene(cond(18 * 60 + 55, { account: 'jackpot' }))?.scene).toBe('nightClear');
+    expect(pickScene(cond(18 * 60 + 55, { weather: 'rain', account: 'stuck' }))?.scene).toBe('nightRainBad');
+    expect(pickScene(cond(18 * 60 + 30, { account: 'stuck' }))?.scene).toBe('duskAlleyBad');
   });
   it('특별 장면 줄은 조건 수와 상관없이 늘 먼저다', () => {
     // 비 오고 물린 겨울 밤(조건 셋)이어도 월급날 특별 장면(moment + 계절)이 나온다

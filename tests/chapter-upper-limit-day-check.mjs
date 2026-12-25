@@ -1,7 +1,7 @@
 // 상한가 날 퇴근길·집의 실제 원화 검사 (2.1 화면 2).
 //   npm run build:chapters && node tests/chapter-upper-limit-day-check.mjs [판 이름,...]
 // 실제 2.0 빌드에서 상한가 날의 저장을 이어하기로 열고, 장면 캔버스가 어느 원화에서 나왔는지 픽셀로 견준다.
-// 판: 맑은 봄~가을, 겨울, 비, 자차 × 390·320 × 퇴근길·집. 마지막 판은 첫 원화를 늦게 내려 줄 때의 화면이다.
+// 판: 맑은 봄~가을, 겨울, 비(봄~가을·겨울), 자차 × 390·320 × 퇴근길·집. 마지막 판은 첫 원화를 늦게 내려 줄 때의 화면이다.
 // 판을 준비하는 방법은 docs/screens/game-2.0/upper-limit-day/capture.mjs와 같다. 캡처는 UPPER_DAY_SHOTS(기본 out/upper-limit-day)에 둔다.
 import assert from 'node:assert/strict';
 import { access, mkdir, readdir } from 'node:fs/promises';
@@ -21,11 +21,13 @@ const only = process.argv[2]?.split(',');
 const COMMUTE = 18 * 60 + 12;
 const HOME = 21 * 60;
 const SIZES = [[390, 844], [320, 568]];
-// 판마다 찾을 날과 그때 깔려야 하는 원화. 비 오는 날은 맑은 달 대신 그날 날씨의 평소 골목이 나온다
+// 판마다 찾을 날과 그때 깔려야 하는 원화. 비 오는 날은 맑은 달 대신 그날 날씨의 평소 골목이 나온다.
+// 18:12는 봄·여름·가을에는 노을이 끝나기 전이라 비 오는 낮 골목(L6), 겨울에는 노을 뒤라 겨울 비 밤 골목(L9)이다 (src/data/scenes.ts DUSK)
 const CASES = [
   { id: 'clear', seasons: ['spring', 'summer', 'autumn'], weathers: ['clear'], commute: 'specialLimitUp' },
   { id: 'winter', seasons: ['winter'], weathers: ['clear', 'cloudy'], commute: 'specialLimitUp' },
-  { id: 'rain', seasons: ['spring', 'summer', 'autumn', 'winter'], weathers: ['rain'], commute: 'nightRain' },
+  { id: 'rain', seasons: ['spring', 'summer', 'autumn'], weathers: ['rain'], commute: 'dayAlleyRain' },
+  { id: 'rainWinter', seasons: ['winter'], weathers: ['rain'], commute: 'nightRainWinter' },
   { id: 'car', seasons: ['spring', 'summer', 'autumn'], weathers: ['clear'], car: true, commute: 'nightClearCar' },
 ].filter((item) => !only || only.includes(item.id));
 const HOME_ASSET = 'specialJackpot';
@@ -161,7 +163,7 @@ const built = (name) => {
 };
 const candidates = {
   specialLimitUp: built('specialLimitUp'), nightClear: built('nightClear'), nightRain: built('nightRain'),
-  nightRainCar: built('nightRainCar'), specialJackpot: built('specialJackpot'), homeNight: built('homeNight'),
+  dayAlleyRain: built('dayAlleyRain'), nightRainWinter: built('nightRainWinter'), carNight: built('carNight'), specialJackpot: built('specialJackpot'), homeNight: built('homeNight'),
   nightClearCar: '/assets/designated-driver-night-clear.webp',
 };
 

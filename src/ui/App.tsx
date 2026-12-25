@@ -82,7 +82,7 @@ import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './new
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
 import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
-import { canWrite, hasOwnVariantArt, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
+import { canWrite, hasVariantArt, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, playOnce, unlock } from './sound.ts';
 import { reducedMotion, useLeave } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
@@ -1520,7 +1520,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
    */
   const variantScene = (n: string, at: string) => {
     const tail = at === 'home' ? (variants.home === 'tworoom' ? 'Two' : '') : at === 'commute' || at === 'commuteHome' ? (variants.commute === 'car' ? 'Car' : '') : '';
-    return tail && (PXScenes[`${n}${tail}`] || (at === 'home' && hasOwnVariantArt(n, tail))) ? `${n}${tail}` : n;
+    return tail && (PXScenes[`${n}${tail}`] || hasVariantArt(n, tail, at)) ? `${n}${tail}` : n;
   };
   const homeScene = (n: string) => variantScene(n, 'home');
   /** 잠들기 연출과 경마 뒤의 아침 방: 깨는 날 비가 오면 비 오는 아침 방 (계절·눈은 지금처럼 기본 아침 방) */
@@ -1532,8 +1532,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     }
     return wakeCut.current.scene;
   };
-  // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 해 뜬 뒤 아침이면 아침 골목(MORNING_STREET_SCENES),
-  // 그 밖에는 그날 날씨의 퇴근길 거리 (차 안 판과 18:35~18:50의 편의점처럼 시각을 정한 장면은 쓰지 않는다)
+  // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 퇴근길과 같은 하늘 규칙의 골목(아침·낮·노을·밤, pickStreetScene)이고,
+  // 차 안 판과 특별 장면, 18:35~18:50의 편의점은 쓰지 않는다
   const storyPlace = storyOpen ? openedStory?.place : undefined;
   const sceneAfter = (c: TodayConditions) =>
     (storyPlace?.street ? pickStreetScene(c)?.scene : undefined) ?? variantScene(pickScene(c, undefined, variants, moment)?.scene ?? 'homeNight', c.place);

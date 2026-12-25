@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import messagesArt from '../assets/events/lifeMessages.jpg';
 import messagesHomeArt from '../assets/events/lifeMessagesHome.webp';
 import messagesMorningArt from '../assets/events/lifeMessagesMorning.webp';
+import messagesMorningWinterArt from '../assets/events/lifeMessagesMorningWinter.webp';
 import messagesOfficeArt from '../assets/events/lifeMessagesOffice.webp';
 import billsArt from '../assets/events/lifeBills.jpg';
-import billsMorningArt from '../assets/events/lifeBillsMorning.webp';
+import billsMorningArt from '../assets/events/lifeBillsMorningWarm.webp';
+import billsMorningWinterArt from '../assets/events/lifeBillsMorningWinter.webp';
+import blankBillsArt from '../assets/events/lifeBillsMorning.webp';
 import parkArt from '../assets/weekend/park.png';
 import type { SeasonId } from '../data/conditions.ts';
 import { phoneArtAt, phoneArtFamily } from './phoneArt.ts';
@@ -25,16 +28,19 @@ describe('휴대폰·고지서 그림 고르기', () => {
     const dusk: Record<SeasonId, number> = { spring: h(17, 50), summer: h(18, 40), autumn: h(17, 50), winter: h(16, 50) };
     for (const season of Object.keys(dusk) as SeasonId[]) {
       for (const minute of [h(5), h(7), h(8, 5), h(14), dusk[season] - 1]) {
-        expect(phoneArtAt(messagesArt, 'home', minute, season), `${season} ${minute}`).toBe(messagesMorningArt);
+        expect(phoneArtAt(messagesArt, 'home', minute, season), `${season} ${minute}`).toBe(season === 'winter' ? messagesMorningWinterArt : messagesMorningArt);
       }
       expect(phoneArtAt(messagesArt, 'home', dusk[season], season), `${season} 노을`).toBe(messagesArt);
     }
-    expect(phoneArtAt(messagesArt, 'commute', h(7, 40), 'winter')).toBe(messagesMorningArt);
+    expect(phoneArtAt(messagesArt, 'commute', h(7, 40), 'winter')).toBe(messagesMorningWinterArt);
+    expect(phoneArtAt(messagesArt, 'commute', h(7, 40), 'autumn')).toBe(messagesMorningArt);
   });
 
-  it('고지서는 05:00~11:00에 아침 책상(N3), 그 밖은 지금 그림이다', () => {
+  it('고지서는 05:00~11:00에 아침 책상(N3, 겨울은 N3-5), 그 밖은 지금 그림이다. 백지 고지서(N3-2)는 쓰지 않는다', () => {
     expect(phoneArtAt(billsArt, 'home', h(5), 'spring')).toBe(billsMorningArt);
-    expect(phoneArtAt(billsArt, 'home', h(7, 30), 'winter')).toBe(billsMorningArt);
+    expect(phoneArtAt(billsArt, 'home', h(7, 30), 'winter')).toBe(billsMorningWinterArt);
+    expect(phoneArtAt(billsArt, 'home', h(10, 59), 'winter')).toBe(billsMorningWinterArt);
+    expect(billsMorningArt).not.toBe(blankBillsArt);
     expect(phoneArtAt(billsArt, 'office', h(10, 59), 'summer')).toBe(billsMorningArt);
     expect(phoneArtAt(billsArt, 'office', h(11), 'summer')).toBe(billsArt);
     expect(phoneArtAt(billsArt, 'home', h(21), 'autumn')).toBe(billsArt);
@@ -46,6 +52,9 @@ describe('휴대폰·고지서 그림 고르기', () => {
     expect(phoneArtAt(billsMorningArt, 'home', h(22), 'spring')).toBe(billsArt);
     expect(phoneArtFamily(messagesMorningArt)).toBe('messages');
     expect(phoneArtFamily(billsMorningArt)).toBe('bills');
+    expect(phoneArtFamily(billsMorningWinterArt)).toBe('bills');
+    expect(phoneArtFamily(messagesMorningWinterArt)).toBe('messages');
+    expect(phoneArtAt(messagesMorningWinterArt, 'home', h(22), 'winter')).toBe(messagesArt);
     for (const url of [messagesHomeArt, parkArt]) {
       expect(phoneArtFamily(url)).toBeUndefined();
       expect(phoneArtAt(url, 'office', h(10), 'spring')).toBe(url);

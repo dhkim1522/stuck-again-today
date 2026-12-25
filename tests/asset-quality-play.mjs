@@ -290,10 +290,12 @@ try {
   const homeDiff = await canvasWeatherDiff(wakeWindow, 'wakeMorningRainSpring', 'wakeMorning-');
   await browser.shot(resolve(shots, 'rain-window-home-390.png'));
 
-  const carRainWindow = [[[26.5, 75.5], [133.5, 70], [133.5, 112], [194.5, 112], [194.5, 251.5], [31.5, 259.5], [25.5, 240]]];
+  // 차 안 창(src/ui/sceneRedesign.ts CAR_GLASS를 195×422 캔버스로 반으로 줄인 것). 비 오는 밤 차 안은 비가 그려진 nightClearCar.png 원화다
+  const carRainWindow = [[[27.5, 82.5], [37.5, 75], [170, 69], [170, 81], [150, 84], [147, 90], [147, 107.5], [152.5, 113],
+    [194.5, 113], [194.5, 257.5], [33, 261.5], [29, 250], [26, 140]]];
   await installAndContinue(weatherFixtures.rainCar.progress, '비 오는 자가용 퇴근길');
   await waitFor('document.querySelector(".clock")?.innerText.includes("18:30")', 'day27 18:30 자가용 장면');
-  const carDiff = await canvasWeatherDiff(carRainWindow, 'nightRainWinterCar', 'nightRainCar-');
+  const carDiff = await canvasWeatherDiff(carRainWindow, 'nightRainWinterCar', 'nightClearCar-');
   await sleep(400);
   await browser.shot(resolve(shots, 'rain-car-commute-390.png'));
 
@@ -305,11 +307,12 @@ try {
     const data = ctx.getImageData(0, 0, 195, 422).data;
     return { title: document.querySelector('.clock')?.innerText,
       image: performance.getEntriesByType('resource').map(entry => entry.name)
-        .find(name => name.includes('designated-driver-night-clear.webp')),
+        .find(name => name.includes('/carNightWinter-')),
       visiblePixels: Array.from({ length: data.length / 4 }, (_, pixel) => data[pixel * 4] + data[pixel * 4 + 1] + data[pixel * 4 + 2])
         .filter(value => value > 45).length };
   })()`);
-  assert.match(clearCarProof.image, /designated-driver-night-clear\.webp/);
+  // 맑은 겨울밤 차 안은 겨울밤 차(V5-1) 원화다
+  assert.match(clearCarProof.image, /carNightWinter-[\w-]+\.png/);
   assert.ok(clearCarProof.visiblePixels > 1_000, JSON.stringify(clearCarProof));
   console.log(`맑은 차 장면 에셋 ${clearCarProof.image}`);
 

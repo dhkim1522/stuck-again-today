@@ -48,30 +48,34 @@ describe('집에 있는 낮', () => {
     expect(homeAsset(h(17, 40), 'winter', 'clear')).toEqual({ scene: 'homeNightWinter', asset: 'homeNight' });
   });
 
-  it('흐림·비·눈에는 노을이 없고 흐린 낮 방이 노을이 끝날 때까지 이어진 뒤 밤 방이다', () => {
+  it('흐림·비·눈에는 노을이 없고 흐린 낮 방(겨울과 눈은 D13 겨울 흐린 방)이 노을이 끝날 때까지 이어진 뒤 밤 방이다', () => {
     const duskTo = { spring: h(18, 40), summer: h(19, 40), autumn: h(18, 40), winter: h(17, 40) } as const;
     for (const season of [...WARM, 'winter'] as SeasonId[]) {
       for (const weather of ['cloudy', 'rain', 'snow'] as WeatherId[]) {
         for (const minute of [h(17, 50), h(18, 40) - 1, duskTo[season] - 1]) {
           if (minute >= duskTo[season]) continue;
-          expect(homeAsset(minute, season, weather).asset, `${season} ${weather} ${minute}`).toBe('homeDayCloudy');
+          const cloudy = season === 'winter' || weather === 'snow' ? 'homeDayCloudyWinter' : 'homeDayCloudy';
+          expect(homeAsset(minute, season, weather).asset, `${season} ${weather} ${minute}`).toBe(cloudy);
         }
         expect(homeAsset(duskTo[season], season, weather).asset, `${season} ${weather} 밤`).toBe('homeNight');
       }
     }
   });
 
-  it('맑으면 해 드는 방(겨울은 잎 없는 겨울 창), 흐림·비·눈은 흐린 방이고 비·눈은 이름으로 창 안에 날씨를 그린다. 투룸은 투룸 낮 방이다', () => {
+  it('맑으면 해 드는 방(겨울은 잎 없는 겨울 창), 흐림·비·눈은 흐린 방(겨울과 눈은 D13·D14)이고 비·눈은 이름으로 창 안에 날씨를 그린다. 투룸은 투룸 낮 방이다', () => {
     for (const season of [...WARM, 'winter'] as SeasonId[]) {
-      const day = season === 'winter' ? 'homeDayWinter' : 'homeDay';
+      const winter = season === 'winter';
+      const day = winter ? 'homeDayWinter' : 'homeDay';
+      const cloudy = winter ? 'homeDayCloudyWinter' : 'homeDayCloudy';
+      const rain = winter ? 'homeDayRainWinter' : 'homeDayRain';
       expect(homeAsset(h(14), season, 'clear')).toEqual({ scene: day, asset: day });
-      expect(homeAsset(h(14), season, 'cloudy')).toEqual({ scene: 'homeDayCloudy', asset: 'homeDayCloudy' });
-      expect(homeAsset(h(14), season, 'rain')).toEqual({ scene: 'homeDayRain', asset: 'homeDayCloudy' });
-      expect(homeAsset(h(14), season, 'snow')).toEqual({ scene: 'homeDaySnow', asset: 'homeDayCloudy' });
+      expect(homeAsset(h(14), season, 'cloudy')).toEqual({ scene: cloudy, asset: cloudy });
+      expect(homeAsset(h(14), season, 'rain')).toEqual({ scene: rain, asset: cloudy });
+      expect(homeAsset(h(14), season, 'snow')).toEqual({ scene: 'homeDaySnow', asset: 'homeDayCloudyWinter' });
       expect(homeAsset(h(14), season, 'clear', true)).toEqual({ scene: `${day}Two`, asset: `${day}Two` });
-      expect(homeAsset(h(14), season, 'cloudy', true)).toEqual({ scene: 'homeDayCloudyTwo', asset: 'homeDayCloudyTwo' });
-      expect(homeAsset(h(14), season, 'rain', true)).toEqual({ scene: 'homeDayRainTwo', asset: 'homeDayCloudyTwo' });
-      expect(homeAsset(h(14), season, 'snow', true)).toEqual({ scene: 'homeDaySnowTwo', asset: 'homeDayCloudyTwo' });
+      expect(homeAsset(h(14), season, 'cloudy', true)).toEqual({ scene: `${cloudy}Two`, asset: `${cloudy}Two` });
+      expect(homeAsset(h(14), season, 'rain', true)).toEqual({ scene: `${rain}Two`, asset: `${cloudy}Two` });
+      expect(homeAsset(h(14), season, 'snow', true)).toEqual({ scene: 'homeDaySnowTwo', asset: 'homeDayCloudyWinterTwo' });
     }
     expect(homeAsset(h(18), 'spring', 'clear', true)).toEqual({ scene: 'homeDuskTwo', asset: 'homeDuskTwo' });
     expect(homeAsset(h(17), 'winter', 'clear', true)).toEqual({ scene: 'homeDuskTwo', asset: 'homeDuskTwo' });

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { SeasonId, WeatherId } from '../data/conditions.ts';
 import { placeAt, type TodayConditions } from '../engine/conditions.ts';
 import { pickScene } from '../engine/scenes.ts';
-import { pixelDesignAsset } from './sceneRedesign.ts';
+import { hasVariantArt, pixelDesignAsset } from './sceneRedesign.ts';
 
 // 게임(App.tsx variantScene)처럼 차를 산 사람은 그 이름의 Car 판이 그려져 있을 때만 이름 뒤에 Car를 붙인다
 const dir = path.join(__dirname, '..', '..', 'docs', 'pixel');
@@ -25,7 +25,7 @@ function cond(minute: number, season: SeasonId, weather: WeatherId): TodayCondit
 /** 상한가 날 그 시각에 화면에 깔리는 원화 */
 function upperDayAsset(minute: number, season: SeasonId, weather: WeatherId, car: boolean) {
   const rule = pickScene(cond(minute, season, weather), undefined, car ? { commute: 'car' } : {}, 'upperDay');
-  const name = car && rule!.place !== 'home' && drawn[`${rule!.scene}Car`] ? `${rule!.scene}Car` : rule!.scene;
+  const name = car && rule!.place !== 'home' && (drawn[`${rule!.scene}Car`] || hasVariantArt(rule!.scene, 'Car', rule!.place)) ? `${rule!.scene}Car` : rule!.scene;
   return { scene: name, moment: !!rule?.moment, asset: pixelDesignAsset(name) };
 }
 
@@ -46,13 +46,14 @@ describe('상한가 날의 원화', () => {
   });
 
   it('비·눈 오는 날에는 맑은 달을 띄우지 않고 그날 날씨의 평소 골목이 나온다', () => {
+    // 18:24는 겨울만 노을이 끝난 밤이고, 봄·여름·가을은 비 오는 낮이다 (src/data/scenes.ts DUSK)
     for (const season of SEASONS) {
       const rain = upperDayAsset(COMMUTE, season, 'rain', false);
       expect(rain.moment, season).toBe(false);
-      expect(rain.scene, season).toMatch(/^nightRain/);
-      expect(rain.asset, season).toBe('nightRain');
+      expect(rain.scene, season).toMatch(season === 'winter' ? /^nightRain/ : /^dayAlleyRain/);
+      expect(rain.asset, season).toBe(season === 'winter' ? 'nightRainWinter' : 'dayAlleyRain');
       const rainCar = upperDayAsset(COMMUTE, season, 'rain', true);
-      expect(rainCar.asset, `${season} car`).toBe('nightRainCar');
+      expect(rainCar.asset, `${season} car`).toBe(season === 'winter' ? 'carNightRain' : 'carDayRain');
     }
     const snow = upperDayAsset(COMMUTE, 'winter', 'snow', false);
     expect(snow.moment).toBe(false);
@@ -86,6 +87,7 @@ describe('상한가 날의 원화', () => {
     expect(at(HOME, 'bigLoss')).toBe('specialBigLoss');
     expect(at(HOME, 'marginCall')).toBe('specialMarginCall');
     expect(at(COMMUTE, 'payday')).toBe('specialPayday');
-    expect(at(COMMUTE, 'bigWin')).toBe('nightSummer');
+    expect(at(COMMUTE, 'bigWin')).toBe('dayAlleySummer');
+    expect(at(19 * 60 - 5, 'bigWin')).toBe('duskAlleySummer');
   });
 });

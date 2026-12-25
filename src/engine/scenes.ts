@@ -1,7 +1,18 @@
 // 장면 고르기: 오늘의 조건 → 장면 목록(src/data/scenes.ts)에서 하나. 그림은 다루지 않고 이름만 고른다.
 
-import { MORNING_STREET_SCENES, SCENES, type SceneRule } from '../data/scenes.ts';
+import { DUSK, SCENES, SUNRISE, type SceneRule, type SkyId } from '../data/scenes.ts';
+import type { SeasonId, WeatherId } from '../data/conditions.ts';
 import type { TodayConditions } from './conditions.ts';
+
+/**
+ * 그 순간의 하늘. 해 뜨기 전(SUNRISE)과 그 계절 노을이 끝난 뒤(자정 뒤 24시 넘은 분 포함)는 밤, 맑은 날의 노을 시각(DUSK)은 노을, 그 밖은 낮이다.
+ * 흐림·비·눈은 노을 없이 노을이 끝날 때까지 낮이다. 집·골목·차 안이 이 하나로 낮·노을·밤을 가른다
+ */
+export function skyAt(season: SeasonId, weather: WeatherId, minute: number): SkyId {
+  const [duskFrom, duskTo] = DUSK[season];
+  if (minute < SUNRISE[season] || minute >= duskTo) return 'night';
+  return weather === 'clear' && minute >= duskFrom ? 'dusk' : 'day';
+}
 
 /** 고른 갈림길이 바꾼 판 (집, 출퇴근) */
 export interface SceneVariants {
@@ -24,6 +35,7 @@ function matches(r: SceneRule, c: TodayConditions, v: SceneVariants, moment?: st
   if (r.weather && !r.weather.includes(c.weather)) return false;
   if (r.account && !r.account.includes(c.account)) return false;
   if (r.special && !r.special.some((s) => c.special.includes(s))) return false;
+  if (r.sky && !r.sky.includes(skyAt(c.season, c.weather, c.minute))) return false;
   return true;
 }
 
@@ -41,14 +53,13 @@ export function pickScene(c: TodayConditions, rules: SceneRule[] = SCENES, varia
   return best;
 }
 
-/** 이야기 카드의 밤 거리 배경 후보. 시각을 정한 장면(퇴근길 편의점)은 거리가 아니라서 뺀다 */
-const STREET_SCENES = SCENES.filter(rule => rule.place === 'commuteHome' && !rule.minutes);
+/** 거리 카드의 골목 후보: 퇴근길 줄 가운데 특별 장면과 편의점(시각을 정한 가게 안)을 뺀 것. 낮·노을·밤 골목이 모두 들어 있다 */
+const STREET_SCENES = SCENES.filter(rule => rule.place === 'commuteHome' && !rule.moment && rule.label !== '편의점');
 
 /**
- * 거리 카드(src/data/lifeStoryBundle.ts의 place.street)가 열린 동안의 골목. 해 뜬 뒤 아침이면 아침 골목(MORNING_STREET_SCENES),
- * 그 밖에는 그날 날씨의 퇴근길 거리다. 차 안 판과 특별 장면은 쓰지 않는다
+ * 거리 카드(src/data/lifeStoryBundle.ts의 place.street)가 열린 동안의 골목. 퇴근길과 같은 하늘 규칙(skyAt)으로
+ * 아침·낮·노을·밤 골목 가운데 그 순간의 것이다. 차 안 판과 특별 장면은 쓰지 않는다
  */
 export function pickStreetScene(c: TodayConditions): SceneRule | undefined {
-  const street = { ...c, place: 'commuteHome' as const };
-  return pickScene(street, MORNING_STREET_SCENES) ?? pickScene(street, STREET_SCENES);
+  return pickScene({ ...c, place: 'commuteHome' }, STREET_SCENES);
 }

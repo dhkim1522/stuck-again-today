@@ -30,7 +30,7 @@ for (const name of order) {
 const G = globalThis as unknown as PxGlobal;
 export const PXScenes = G.PXScenes;
 
-export { hasOwnVariantArt, pixelDesignAsset, preparePixelDesign } from './sceneRedesign.ts';
+export { hasOwnVariantArt, hasVariantArt, pixelDesignAsset, preparePixelDesign } from './sceneRedesign.ts';
 
 type Foreground = { context: CanvasRenderingContext2D; surface: PxSurface; frame: ImageData };
 const foregrounds = new WeakMap<CanvasRenderingContext2D, Foreground>();

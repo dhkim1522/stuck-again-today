@@ -159,3 +159,12 @@ test('requires an animated loop and a pixel-identical still', async () => {
   baseline.legacy[motion] = sha256(animated);
   await expect(auditImageAssets(repo, baseline, [])).rejects.toThrow(/first frame must match its still companion/);
 });
+
+// 하늘 판(골목·차 안·겨울 흐린 방, src/ui/skyArt.ts) 원화가 빠지면 게임은 fallback 그림으로 물러난다. 빠진 원화를 목록으로 보여 준다
+test('every sky variant in src/ui/skyArt.ts has its scene image', async () => {
+  const { existsSync } = await import('node:fs');
+  const { missingSkyArt } = await import('../src/ui/skyArt.ts');
+  const missing = missingSkyArt(file => existsSync(join(root, 'src/assets/redesign/scenes', `${file}.png`)));
+  if (missing.length) console.warn(`빠진 하늘 판 원화 ${missing.length}장: ${missing.map(row => `${row.original} → ${row.file ?? row.asset}.png (지금은 ${row.fallback})`).join(', ')}`);
+  expect(missing.map(row => row.original)).toEqual([]);
+});

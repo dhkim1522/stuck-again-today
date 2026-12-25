@@ -154,7 +154,10 @@ const CASES = [
   { id: 'day-1720', chapter: 5, minute: 17 * 60 + 20, weather: 'clear', season: 'spring', expect: 'homeDay' },
   { id: 'day-19', chapter: 5, minute: 19 * 60, weather: 'clear', season: 'spring', expect: 'homeNight' },
   { id: 'day-14-rain', chapter: 5, minute: 14 * 60, weather: 'rain', expect: 'homeDayCloudy' },
-  { id: 'day-14-snow', chapter: 5, minute: 14 * 60, weather: 'snow', expect: 'homeDayCloudy' },
+  // 겨울(12~2월)의 흐림·비·눈 낮은 D13·D14다. 눈은 계절과 상관없이 겨울 판이다
+  { id: 'day-14-snow', chapter: 5, minute: 14 * 60, weather: 'snow', expect: 'homeDayCloudyWinter' },
+  { id: 'day-14-rain-winter', chapter: 5, minute: 14 * 60, weather: 'rain', season: 'winter', expect: 'homeDayCloudyWinter' },
+  { id: 'day-14-cloudy-winter-two', chapter: 5, minute: 14 * 60, weather: 'cloudy', season: 'winter', two: true, expect: 'homeDayCloudyWinterTwo' },
   { id: 'day-14-two', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'spring', two: true, expect: 'homeDayTwo' },
   // 겨울 맑은 낮은 D9·D10, 맑은 날 노을(봄·가을 17:50~18:40, 여름 18:40~19:40, 겨울 16:50~17:40)은 D11·D12다
   // 이어하기부터 캡처까지 게임 시계가 6분쯤 흐른다. 경계 바로 앞을 볼 때는 15분 앞에서 시작한다(찍힌 시각은 clock에 남는다).
@@ -175,7 +178,7 @@ const SIZES = process.env.HOME_SCENES_SIZES === '390' ? [[390, 844]] : [[390, 84
 const assets = await readdir(resolve(build, 'assets'));
 const built = (name) => assets.find((f) => new RegExp(`^${name}-[\\w-]+\\.png$`).test(f));
 const candidates = Object.fromEntries(['wakeMorning', 'wakeMorningTwo', 'wakeMorningRain', 'wakeMorningTwoRain', 'homeNight', 'homeNightTwo',
-  'homeDay', 'homeDayTwo', 'homeDayCloudy', 'homeDayCloudyTwo', 'homeDayWinter', 'homeDayWinterTwo', 'homeDusk', 'homeDuskTwo']
+  'homeDay', 'homeDayTwo', 'homeDayCloudy', 'homeDayCloudyTwo', 'homeDayCloudyWinter', 'homeDayCloudyWinterTwo', 'homeDayWinter', 'homeDayWinterTwo', 'homeDusk', 'homeDuskTwo']
   .map((name) => [name, built(name)]).filter(([, file]) => file).map(([name, file]) => [name, '/assets/' + file]));
 
 await access(resolve(build, 'index.html'));

@@ -25,6 +25,11 @@ export interface SceneRule {
    * 판을 고른 사람에게는 이 줄이 붙은 장면이 먼저 나온다. 그 판의 그림이 아직 없으면 기본 장면이 나온다
    */
   variant?: string;
+  /**
+   * 하늘이 이 때일 때만 (src/engine/scenes.ts의 skyAt: 해 뜬 뒤 낮, 맑은 날의 노을, 그 밖의 밤). 조건 수에는 넣지 않는다.
+   * 집·골목·차가 같은 순간에 같은 하늘을 보이게 하는 문이다. 밤 골목 줄에는 모두 'night'를 붙여 낮·노을 골목과 겹치지 않게 한다
+   */
+  sky?: SkyId[];
   /** 갈림길로 바뀐 판이 아닐 때만 (그림이 기본 판의 방이라 투룸으로 이사했으면 평소 장면이 나온다) */
   baseOnly?: true;
   /**
@@ -59,6 +64,12 @@ export const CARD_DEFAULT: [number, number] = [14, 198];
 export const CARD_CAR: [number, number] = [14, 92];
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
+/** 하늘의 때: 해 뜬 뒤 낮, 맑은 날의 노을, 그 밖(해 뜨기 전·노을 끝 뒤)은 밤 */
+export type SkyId = 'day' | 'dusk' | 'night';
+/** 해 뜨는 시각. 봄·여름·가을은 05:00, 겨울(12~2월)은 07:30이다. 그 전은 밤이다 */
+export const SUNRISE: Record<SeasonId, number> = { spring: h(5), summer: h(5), autumn: h(5), winter: h(7, 30) };
+/** 봄·여름·가을 아침 골목(L1·L2)의 끝. 그 뒤 낮은 낮 골목이다 */
+export const MORNING_ALLEY_TO = h(9);
 /**
  * 노을 시각 [from, to) (2.1 그림 D11·D12, 설명서 docs/game-2.0/revamp/6-art-briefs.md). 맑은 날에만 노을 방이 나오고,
  * 흐림·비·눈인 날은 노을 없이 흐린 낮 방이 이 시각 끝까지 이어진 뒤 밤 방이 된다. 휴대폰 그림 고르기(src/ui/phoneArt.ts)도 이 표로 저녁을 가른다
@@ -75,6 +86,46 @@ const HOME_DAY_SEASONS: SeasonId[][] = [['spring', 'autumn'], ['summer'], ['wint
 const homeDayRules = (scene: (season: SeasonId[]) => string, weather: WeatherId): SceneRule[] => HOME_DAY_SEASONS.map(season => ({
   scene: scene(season), place: 'home', season, weather: [weather], focus: -456,
   minutes: [[DAY_FROM, DUSK[season[0]!][weather === 'clear' ? 0 : 1]]],
+}));
+
+const NIGHT: SkyId[] = ['night'];
+const WARM: SeasonId[] = ['spring', 'summer', 'autumn'];
+const ALL_SEASONS: SeasonId[] = [...WARM, 'winter'];
+/** 골목 계절 판의 이름 (밤 골목과 같다). 가을은 은행잎 특별일에만 Autumn이 붙는다 */
+const STREET_SEASON: Record<SeasonId, string> = { spring: 'Spring', summer: 'Summer', autumn: '', winter: 'Winter' };
+/**
+ * 해 뜬 뒤 낮과 노을의 골목 (2.1 그림 L1~L11, 설명서 docs/game-2.0/revamp/6-art-briefs.md). 퇴근길과 거리 카드가 함께 쓴다.
+ * [이름 앞부분, 하늘, 날씨, 계절, 해 뜬 뒤~09:00만]. 노을은 맑은 날에만 있고, 흐림·비·눈은 노을이 끝날 때까지 낮 골목이다.
+ * 원화가 아직 없는 이름은 src/ui/skyArt.ts가 지금 있는 원화로 물러나게 한다
+ */
+const DAY_STREETS: [string, SkyId, WeatherId, SeasonId[], boolean][] = [
+  ['morningAlley', 'day', 'clear', WARM, true],
+  ['morningAlleyRain', 'day', 'rain', WARM, true],
+  ['dayAlley', 'day', 'clear', ALL_SEASONS, false],
+  ['dayAlleyCloudy', 'day', 'cloudy', ALL_SEASONS, false],
+  ['dayAlleyRain', 'day', 'rain', ALL_SEASONS, false],
+  ['dayAlleySnow', 'day', 'snow', ALL_SEASONS, false],
+  ['duskAlley', 'dusk', 'clear', ALL_SEASONS, false],
+];
+/**
+ * 밤 골목처럼 물린 날(Bad), 은행잎(Autumn), 연말(Xmas) 판의 이름을 붙인다. 특별일 줄은 계절 조건 없이 그날로만 가린다
+ * (은행잎은 늘 가을, 연말은 늘 겨울). 그래야 18:35~18:50 편의점(시각·계절, 물린 날은 셋)과 점수가 같아 위에 있는 편의점이 이긴다.
+ * 같은 점수면 먼저 나온 줄이 이기므로 특별일 줄을 평소 줄보다 앞에 둔다
+ */
+const dayStreetRules = (): SceneRule[] => DAY_STREETS.flatMap(([name, sky, weather, seasons, morning]) => seasons.flatMap(season => {
+  const days: [string | undefined, string][] = [
+    ...(season === 'autumn' ? [['ginkgo', 'Autumn'] as [string, string]] : []),
+    ...(season === 'winter' ? [['yearEnd', weather === 'snow' ? 'Xmas' : 'WinterXmas'] as [string, string]] : []),
+    [undefined, weather === 'snow' ? '' : STREET_SEASON[season]],
+  ];
+  return days.flatMap(([special, tag]) => [false, true].map((stuck): SceneRule => ({
+    scene: stuck ? `${name}${tag.replace(/Xmas$/, '')}Bad${tag.endsWith('Xmas') ? 'Xmas' : ''}` : `${name}${tag}`,
+    place: 'commuteHome', label: '퇴근길', sky: [sky], weather: [weather],
+    ...(special ? { special: [special] } : { season: [season] }),
+    ...(morning ? { minutes: [[SUNRISE[season], MORNING_ALLEY_TO]] as [number, number][] } : {}),
+    ...(stuck ? { account: ['stuck'] as AccountMoodId[] } : {}),
+    focus: -452,
+  })));
 }));
 
 export const SCENES: SceneRule[] = [
@@ -106,8 +157,9 @@ export const SCENES: SceneRule[] = [
   // 시각·계절·날씨 세 조건이라 밤의 계절·날씨 판(조건 하나~둘)을 이긴다. 투룸은 게임이 이름 뒤에 Two를 붙인다(homeDayWinterTwo·homeDuskTwo)
   ...homeDayRules(season => season.includes('winter') ? 'homeDayWinter' : 'homeDay', 'clear'),
   ...HOME_DAY_SEASONS.map((season): SceneRule => ({ scene: 'homeDusk', place: 'home', season, weather: ['clear'], minutes: [DUSK[season[0]!]], focus: -456 })),
-  ...homeDayRules(() => 'homeDayCloudy', 'cloudy'),
-  ...homeDayRules(() => 'homeDayRain', 'rain'),
+  // 겨울의 흐림·비는 잎 없는 창밖의 흐린 방(2.1 그림 D13·D14, 이름의 Winter). 눈은 이름이 homeDaySnow라도 같은 겨울 방이다(src/ui/skyArt.ts)
+  ...homeDayRules(season => season.includes('winter') ? 'homeDayCloudyWinter' : 'homeDayCloudy', 'cloudy'),
+  ...homeDayRules(season => season.includes('winter') ? 'homeDayRainWinter' : 'homeDayRain', 'rain'),
   ...homeDayRules(() => 'homeDaySnow', 'snow'),
   // 집의 겨울 (2026-11-15): 창밖 지붕에 눈과 유리의 성에, 바닥의 전기난로(밤), 초록 겨울 이불(아침), 책상 위 귤. 눈 오는 날은 흐린 하늘에 눈이 내린다.
   // 눈 줄을 겨울 줄보다 위에 둬서 같은 점수면 눈이 이긴다. 투룸은 게임이 이름 뒤에 Two를 붙인다(homeNightSnowTwo 등, 모두 그려 두었다)
@@ -185,52 +237,42 @@ export const SCENES: SceneRule[] = [
   { scene: 'storeCounterWinter', place: 'commuteHome', label: '편의점', minutes: [[h(18, 35), h(18, 50)]], season: ['winter'], card: [27, 240], cardCap: '퇴근길 편의점' },
   { scene: 'storeCounterWinterBad', place: 'commuteHome', label: '편의점', minutes: [[h(18, 35), h(18, 50)]], season: ['winter'], account: ['stuck'], card: [27, 240], cardCap: '퇴근길 편의점' },
   { scene: 'nightClear', place: 'commuteHome', label: '퇴근길', focus: -452 },
-  { scene: 'nightClearBad', place: 'commuteHome', label: '퇴근길', account: ['stuck'], focus: -452 },
-  { scene: 'nightRain', place: 'commuteHome', label: '퇴근길', weather: ['rain'], focus: -452 },
-  { scene: 'nightRainBad', place: 'commuteHome', label: '퇴근길', weather: ['rain'], account: ['stuck'], focus: -452 },
+  { scene: 'nightClearBad', place: 'commuteHome', label: '퇴근길', sky: NIGHT, account: ['stuck'], focus: -452 },
+  { scene: 'nightRain', place: 'commuteHome', label: '퇴근길', sky: NIGHT, weather: ['rain'], focus: -452 },
+  { scene: 'nightRainBad', place: 'commuteHome', label: '퇴근길', sky: NIGHT, weather: ['rain'], account: ['stuck'], focus: -452 },
   // 봄 (2026-11-15): 왼쪽 위를 덮는 벚나무 가지(밤벚꽃), 길의 꽃잎, 날리는 꽃잎. 비 오는 봄밤도 같은 가지. 차를 산 사람은 보도의 벚나무와 보닛의 꽃잎이 보이는 차 안 봄 판(이름 뒤 Car, 그려 둠)
-  { scene: 'nightSpring', place: 'commuteHome', label: '퇴근길', season: ['spring'], focus: -452 },
-  { scene: 'nightSpringBad', place: 'commuteHome', label: '퇴근길', season: ['spring'], account: ['stuck'], focus: -452 },
-  { scene: 'nightRainSpring', place: 'commuteHome', label: '퇴근길', season: ['spring'], weather: ['rain'], focus: -452 },
-  { scene: 'nightRainSpringBad', place: 'commuteHome', label: '퇴근길', season: ['spring'], weather: ['rain'], account: ['stuck'], focus: -452 },
+  { scene: 'nightSpring', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['spring'], focus: -452 },
+  { scene: 'nightSpringBad', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['spring'], account: ['stuck'], focus: -452 },
+  { scene: 'nightRainSpring', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['spring'], weather: ['rain'], focus: -452 },
+  { scene: 'nightRainSpringBad', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['spring'], weather: ['rain'], account: ['stuck'], focus: -452 },
   // 장마 (2026-11-16, 여름의 비 오는 밤): 우산 행렬, 보도에 고인 물, 김 서린 가게 유리, 빗물받이에서 쏟아지는 물, 굵은 비. 차를 산 사람은 비 오는 차 안 컷(…Car로 이어 둠)
-  { scene: 'nightRainSummer', place: 'commuteHome', label: '퇴근길', season: ['summer'], weather: ['rain'], focus: -452 },
-  { scene: 'nightRainSummerBad', place: 'commuteHome', label: '퇴근길', season: ['summer'], weather: ['rain'], account: ['stuck'], focus: -452 },
+  { scene: 'nightRainSummer', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['summer'], weather: ['rain'], focus: -452 },
+  { scene: 'nightRainSummerBad', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['summer'], weather: ['rain'], account: ['stuck'], focus: -452 },
   // 맑은 여름 (2026-11-16, 비 아닌 여름 저녁): 해가 길어 아직 밝은 노을 하늘, 펼친 파라솔, 아이스크림 냉동고와 수박, 치킨집의 선풍기, 해충 퇴치등, 반팔 행인, 반팔 티의 주인공. 차를 산 사람은 맑은 저녁의 차 안(…Car)
-  { scene: 'nightSummer', place: 'commuteHome', label: '퇴근길', season: ['summer'], focus: -452 },
-  { scene: 'nightSummerBad', place: 'commuteHome', label: '퇴근길', season: ['summer'], account: ['stuck'], focus: -452 },
+  { scene: 'nightSummer', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['summer'], focus: -452 },
+  { scene: 'nightSummerBad', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['summer'], account: ['stuck'], focus: -452 },
   // 가을 은행나무 (10-20~11-10, 특별일 ginkgo): 봄 벚나무 자리의 은행나무 가지, 쌓인 잎. 차를 산 사람은 보도의 은행나무와 쓸려 모인 잎이 보이는 차 안 가을 판(이름 뒤 Car, 비 오는 밤 포함, 2026-11-16)
-  { scene: 'nightAutumn', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], focus: -452 },
-  { scene: 'nightAutumnBad', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], account: ['stuck'], focus: -452 },
-  { scene: 'nightRainAutumn', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], weather: ['rain'], focus: -452 },
-  { scene: 'nightRainAutumnBad', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], weather: ['rain'], account: ['stuck'], focus: -452 },
+  { scene: 'nightAutumn', place: 'commuteHome', label: '퇴근길', sky: NIGHT, special: ['ginkgo'], focus: -452 },
+  { scene: 'nightAutumnBad', place: 'commuteHome', label: '퇴근길', sky: NIGHT, special: ['ginkgo'], account: ['stuck'], focus: -452 },
+  { scene: 'nightRainAutumn', place: 'commuteHome', label: '퇴근길', sky: NIGHT, special: ['ginkgo'], weather: ['rain'], focus: -452 },
+  { scene: 'nightRainAutumnBad', place: 'commuteHome', label: '퇴근길', sky: NIGHT, special: ['ginkgo'], weather: ['rain'], account: ['stuck'], focus: -452 },
   // 겨울: 눈 오는 밤(눈이 쌓이고 눈사람이 서 있다. 물린 날은 머리에 눈이 쌓인다), 눈이 없는 날은 겨울 옷만
-  { scene: 'nightSnow', place: 'commuteHome', label: '퇴근길', weather: ['snow'], focus: -452 },
-  { scene: 'nightSnowBad', place: 'commuteHome', label: '퇴근길', weather: ['snow'], account: ['stuck'], focus: -452 },
-  { scene: 'nightWinter', place: 'commuteHome', label: '퇴근길', season: ['winter'], focus: -452 },
-  { scene: 'nightWinterBad', place: 'commuteHome', label: '퇴근길', season: ['winter'], account: ['stuck'], focus: -452 },
-  { scene: 'nightRainWinter', place: 'commuteHome', label: '퇴근길', season: ['winter'], weather: ['rain'], focus: -452 },
-  { scene: 'nightRainWinterBad', place: 'commuteHome', label: '퇴근길', season: ['winter'], weather: ['rain'], account: ['stuck'], focus: -452 },
+  { scene: 'nightSnow', place: 'commuteHome', label: '퇴근길', sky: NIGHT, weather: ['snow'], focus: -452 },
+  { scene: 'nightSnowBad', place: 'commuteHome', label: '퇴근길', sky: NIGHT, weather: ['snow'], account: ['stuck'], focus: -452 },
+  { scene: 'nightWinter', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['winter'], focus: -452 },
+  { scene: 'nightWinterBad', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['winter'], account: ['stuck'], focus: -452 },
+  { scene: 'nightRainWinter', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['winter'], weather: ['rain'], focus: -452 },
+  { scene: 'nightRainWinterBad', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['winter'], weather: ['rain'], account: ['stuck'], focus: -452 },
   // 연말 (2026-11-15, special yearEnd = 12월 20일~31일): 편의점에 꼬마전구·리스·작은 트리, 눈사람에 산타 모자. 눈 줄을 위에 둬서 같은 점수면 눈이 이긴다.
   // 차를 산 사람은 게임이 이름 뒤에 Car를 붙이는데, 그 이름도 그려 두었다(차 안 컷 그대로)
-  { scene: 'nightSnowXmas', place: 'commuteHome', label: '퇴근길', weather: ['snow'], special: ['yearEnd'], focus: -452 },
-  { scene: 'nightSnowBadXmas', place: 'commuteHome', label: '퇴근길', weather: ['snow'], account: ['stuck'], special: ['yearEnd'], focus: -452 },
-  { scene: 'nightWinterXmas', place: 'commuteHome', label: '퇴근길', season: ['winter'], special: ['yearEnd'], focus: -452 },
-  { scene: 'nightWinterBadXmas', place: 'commuteHome', label: '퇴근길', season: ['winter'], account: ['stuck'], special: ['yearEnd'], focus: -452 },
-  { scene: 'nightRainWinterXmas', place: 'commuteHome', label: '퇴근길', season: ['winter'], weather: ['rain'], special: ['yearEnd'], focus: -452 },
-  { scene: 'nightRainWinterBadXmas', place: 'commuteHome', label: '퇴근길', season: ['winter'], weather: ['rain'], account: ['stuck'], special: ['yearEnd'], focus: -452 },
+  { scene: 'nightSnowXmas', place: 'commuteHome', label: '퇴근길', sky: NIGHT, weather: ['snow'], special: ['yearEnd'], focus: -452 },
+  { scene: 'nightSnowBadXmas', place: 'commuteHome', label: '퇴근길', sky: NIGHT, weather: ['snow'], account: ['stuck'], special: ['yearEnd'], focus: -452 },
+  { scene: 'nightWinterXmas', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['winter'], special: ['yearEnd'], focus: -452 },
+  { scene: 'nightWinterBadXmas', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['winter'], account: ['stuck'], special: ['yearEnd'], focus: -452 },
+  { scene: 'nightRainWinterXmas', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['winter'], weather: ['rain'], special: ['yearEnd'], focus: -452 },
+  { scene: 'nightRainWinterBadXmas', place: 'commuteHome', label: '퇴근길', sky: NIGHT, season: ['winter'], weather: ['rain'], account: ['stuck'], special: ['yearEnd'], focus: -452 },
+  // 해 뜬 뒤 낮과 노을의 골목 (위 DAY_STREETS). 밤 골목 줄은 sky: NIGHT라 겹치지 않고, 기본 장면 nightClear만 늘 맞는다.
+  // 편의점보다 아래에 둬서 18:35~18:50에 점수가 같으면 편의점이 이긴다
+  ...dayStreetRules(),
 ];
 
-/**
- * 해 뜬 뒤 아침에 거리 카드가 열릴 때의 골목 (2.1 그림 L1·L2). 게임(src/ui/App.tsx)이 거리 카드의 배경을 고를 때 밤 골목(퇴근길 줄)보다 먼저 본다.
- * 봄·여름·가을은 05:00, 겨울(12~2월)은 해가 늦게 떠 07:30부터 11:00 전까지다. 겨울 07:00 카드는 해 뜨기 전이라 지금처럼 밤 골목이다.
- * 맑음·흐림은 L1, 비는 L2(이름의 Rain으로 화면에 비를 덧그린다). 눈 오는 아침 그림은 따로 없어 밤의 눈 골목을 그대로 쓴다
- */
-const MORNING_STREET: [SeasonId[], [number, number]][] = [
-  [['spring', 'summer', 'autumn'], [h(5), h(11)]],
-  [['winter'], [h(7, 30), h(11)]],
-];
-export const MORNING_STREET_SCENES: SceneRule[] = MORNING_STREET.flatMap(([season, minutes]): SceneRule[] => [
-  { scene: 'morningAlley', place: 'commuteHome', label: '골목', season, minutes: [minutes], weather: ['clear', 'cloudy'], focus: -452 },
-  { scene: 'morningAlleyRain', place: 'commuteHome', label: '골목', season, minutes: [minutes], weather: ['rain'], focus: -452 },
-]);

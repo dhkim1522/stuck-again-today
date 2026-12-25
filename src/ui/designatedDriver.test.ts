@@ -71,7 +71,9 @@ it('대리운전한 저녁에는 야근을, 야근한 저녁에는 부업을 화
   game.account.employment = { version: 1, history: [], applications: [], completedTradingDays: 0, overtimeDay: from.day + 1 };
   expect(eveningWorkTonight(game, from.day + 1)).toEqual({ sideJob: false, overtime: true });
   game.account.ledger.push({ day: from.day + 1, minute: from.minute, kind: 'budgetWeek', amount: 0 });
-  expect(eveningWorkTonight(game, from.day + 1)).toEqual({ sideJob: false, overtime: true });
+  expect(eveningWorkTonight(game, from.day + 1)).toEqual({ sideJob: false, overtime: true });  // 가게 알바는 67세 은퇴 뒤에만 열려 야근과 한 저녁에 만나지 않지만, 장부에 있으면 같은 부업으로 본다.
+  game.account.ledger.push({ day: from.day + 2, minute: from.minute, kind: 'shopShift', amount: 0 });
+  expect(eveningWorkTonight(game, from.day + 2)).toEqual({ sideJob: true, overtime: false });
 });
 
 it('야근 제안도 대리운전과 같은 23:00에 닫혀 22:59에는 열리고 23:00에는 닫힌다', () => {

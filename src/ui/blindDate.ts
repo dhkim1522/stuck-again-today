@@ -116,7 +116,7 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
     // 카드는 주말 다음 날부터 판 끝까지 남는다. 눈 내린 산책길은 보는 날이 겨울일 때만 쓴다
     const recall = BLIND_DATE_RELATIONSHIP_RECALL;
     const winter = seasonOf(game.world.calendar.dateOf(now(game).day)) === recall.season;
-    return { ...copy, ...(isNewStoryMarket(game.world.calendar) ? { text: recall.text } : {}), ...(winter ? { art: recall.art } : {}) };
+    return { ...copy, ...(winter ? { art: recall.art } : {}) };
   }
   // 교제 중이던 판이 4월에 관계를 마치면 3편 「돌아온 사람」의 열쇠를 남긴다(life-v3 판만).
   if (step === 'april' && window.options.includes(true) && isNewStoryMarket(game.world.calendar)) {

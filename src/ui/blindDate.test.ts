@@ -299,8 +299,8 @@ function newStoryRelationshipMarket() {
 
 it.each([
   ['예전 판', lifeMarkets[1]!, BLIND_DATE_CARDS.relationship.text],
-  ['새 판', newStoryRelationshipMarket(), BLIND_DATE_RELATIONSHIP_RECALL.text],
-] as const)('35세 「앞으로도 만날까요」는 %s의 글을 지키고 겨울에만 눈 내린 산책길을 보인다', (_, market, text) => {
+  ['새 판', newStoryRelationshipMarket(), BLIND_DATE_CARDS.relationship.text],
+] as const)('35세 「앞으로도 만날까요」는 %s에서 월요일 아침에 온 메시지로 읽히고 겨울에만 눈 내린 산책길을 보인다', (_, market, text) => {
   const winter = relationshipCard(market)!;
   expect(winter.date).toMatch(/^2032-0[12]-/);
   expect(blindDateCardDetails(winter.game, now(winter.game))).toMatchObject({ id: 'relationship', text, art: BLIND_DATE_RELATIONSHIP_RECALL.art });
@@ -308,4 +308,21 @@ it.each([
   expect(blindDateCardDetails(spring.game, now(spring.game))).toMatchObject({ id: 'relationship', text, art: BLIND_DATE_CARDS.relationship.art });
   expect(blindDateCardDetails(spring.game, now(spring.game))?.actions.map(action => action.fact))
     .toEqual(BLIND_DATE_CARDS.relationship.actions.map(action => action.fact));
+});
+
+// 함께 걸은 주말 다음 월요일 아침 사무실에서 여는 두 카드는 그 자리 장면이 아니라 그 뒤에 온 메시지로 쓴다
+it.each([
+  [29, 'connection', ['blind-date-offer-yes', 'blind-date-weekend-yes', 'blind-date-contact-yes', 'blind-date-tea-yes',
+    'blind-date-continue-weekend', 'blind-date-weekend-walk-walk']],
+  [35, 'relationship', ['blind-date-weekend-yes', 'blind-date-reconnect-walk', 'blind-date-reunion-walk',
+    'blind-date-reunion-follow-up-weekend', 'blind-date-reunion-weekend-walk']],
+] as const)('%i세 %s 카드는 걸은 주말 다음 월요일 08:05에 메시지로 열린다', (age, step, ids) => {
+  const market = lifeMarkets[age === 29 ? 0 : 1]!;
+  const { world } = openChapterMarket(market, HOLIDAYS);
+  const game = newGame('월요일', market.entryDate, world);
+  const deadline = { day: game.account.startDay + 400, minute: TIME.afterClose };
+  const card = blindDateWindows(age, game.account.startDay, deadline, ids, world.calendar).find(window => window.step === step);
+  expect(card?.from.minute).toBe(TIME.preOpen);
+  expect(new Date(`${world.calendar.dateOf(card!.from.day)}T00:00:00Z`).getUTCDay()).toBe(1);
+  expect(BLIND_DATE_CARDS[step].text).toMatch(/^주말에 같이 걸은 사람(에게 메시지가 왔다|의 메시지다)\. “[^”]+요[.?]”$/);
 });

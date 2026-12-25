@@ -153,6 +153,27 @@ it('판 판은 금요일 문자에 답하면 31,000원이 들어오고 서버 �
   expect(passbook(bundleFactIds(reopened.life!.facts))).toEqual(passbook(run.ids()));
 });
 
+it('통장 카드를 그날 밤 못 보고 다음 날 아침에 열면 상자 앞이 아닌 떠올리는 글과 휴대폰 그림이고, 기록은 같다', async () => {
+  const run = scenario(45, []);
+  await goHome(run);
+  const open = run.window('passbook-open')!;
+  const card = (game: typeof run.game, t: GameTime) => bundleCardDetails(game, t).find(item => item.id === 'passbook-open')!;
+  run.at(open.from);
+  expect(card(run.game, open.from).text).toMatch(/^본가에서 가져온 상자 맨 위에/);
+  expect(card(run.game, open.from).art).toContain('passbookBox');
+  const morning = { day: open.from.day + 1, minute: 7 * 60 + 36 };
+  run.at(morning);
+  await run.game.persist!();
+  for (const game of [run.game, run.reopen()]) {
+    expect(card(game, morning).title).toBe('아버지 이름의 통장');
+    expect(card(game, morning).text).toMatch(/^상자 맨 위에 둔 그 통장이 자꾸 떠오른다\./);
+    expect(card(game, morning).art).toContain('lifeMessages');
+  }
+  await chooseBundleCard(run.game, 'passbook-open', 'ask');
+  expect(run.game.life!.facts.find(item => item.id === 'passbook-open:ask')?.text).toBe('아버지에게 전화를 걸어 서랍에서 나온 통장을 물었다.');
+  expect(passbook(run.replay().stories)).toEqual(passbook(run.ids()));
+});
+
 it('금요일 문자를 놓친 판은 돈이 들어오지 않고 서버도 같은 놓침을 남긴다', async () => {
   const run = scenario(45, []);
   await goHome(run);

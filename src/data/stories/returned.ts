@@ -44,10 +44,11 @@ const at = (age: number, date: string, minute: number, days: number, untilMinute
 const evening = 18 * 60 + 40;
 const late = 23 * 60;
 const hour = { kind: 'activity', minutes: 60 } as const;
-// 집 밖에서 벌어지는 저녁 카드의 장소 글. 공원은 그날 비 오는 퇴근길 거리를 배경으로 쓰고, 식당·카페는 맞는 장면이 없어 글만 바꾼다
+// 집 밖에서 벌어지는 저녁 카드의 장소 글. 모두 그날 날씨의 밤 퇴근길 거리를 배경으로 쓴다(식당·카페 안 장면은 없다)
 const PARK_PLACE = { label: '공원', street: true } as const;
-const DINNER_PLACE = { label: '식당' } as const;
-const CAFE_PLACE = { label: '카페' } as const;
+const DINNER_PLACE = { label: '식당', street: true } as const;
+const CAFE_PLACE = { label: '카페', street: true } as const;
+const ALLEY_PLACE = { label: '골목', street: true } as const;
 
 /** 기존 연애 이야기의 `weekend()`와 같은 틀. 평일 청첩장에서 가겠다고 한 판의 주말 화면에만 장소가 나온다. */
 function wedding(age: number, date: string, place: WeekendPlace, declined: string, missed: string) {
@@ -66,7 +67,7 @@ function wedding(age: number, date: string, place: WeekendPlace, declined: strin
 export const RETURNED_CARDS = {
   // R0
   'returned-board': {
-    ...at(35, '11-01', evening, 0, late), art: 'park',
+    ...at(35, '11-01', evening, 0, late), art: 'park', place: ALLEY_PLACE,
     when: { all: [RUNNING_ENDED, { any: RUNNING_DATING_FACTS }], none: ['returned-*'] },
     title: '다시 붙은 모임 글',
     text: '저녁 골목 게시판에 달리기 모임 글이 다시 붙었다. 올해 마지막 달리기라고 한다. 연락처는 여전히 지안이다. 그 앞에 잠시 섰다.',
@@ -81,11 +82,13 @@ export const RETURNED_CARDS = {
       { fact: BLIND, when: '@blind-date:dating' },
       { fact: NONE },
     ],
-    title: '밤 열 시의 메시지',
-    text: '지안이다. “지난주에 게시판 앞에 서 있는 거 봤어. 부르려다 말았어. 네 우산이 아직 우리 집에 있더라.”',
+    // 다음 날 저녁까지 열려 있어 제목과 글에 메시지가 온 때를 적고, 다음 날에는 밤 그림 대신 휴대폰 그림을 쓴다.
+    title: '지안의 메시지',
+    text: '밤 열 시에 온 지안의 메시지다. “지난주에 게시판 앞에 서 있는 거 봤어. 부르려다 말았어. 네 우산이 아직 우리 집에 있더라.”',
+    nextDay: { art: 'messages' },
     variants: [{
       when: 'returned-board:missed',
-      text: '지안이다. “게시판에 글 붙이다 네 생각이 났어. 잘 지내? 네 우산이 아직 우리 집에 있더라.”',
+      text: '밤 열 시에 온 지안의 메시지다. “게시판에 글 붙이다 네 생각이 났어. 잘 지내? 네 우산이 아직 우리 집에 있더라.”',
     }],
     choices: {
       reply: { label: '답장한다', fact: '지안에게 잘 지낸다고, 우산은 잊고 있었다고 답했다.' },
@@ -172,11 +175,11 @@ export const RETURNED_CARDS = {
     ...at(35, '11-12', 19 * 60 + 30, 0, late), art: 'returned-rain-park', place: PARK_PLACE,
     when: { any: ['returned-second:go', 'returned-seen:truth'] },
     title: '비 오는 공원 입구',
-    text: '비가 온다. 공원 입구에 지안이 내 우산을 쓰고 서 있다. “이거 돌려주면 진짜 끝이네. 끝낸 건 넌데 이상하다.”',
+    text: '비가 온다. 지안이 내 우산을 쓰고 몇 걸음 앞서 걷는다. “이거 돌려주면 진짜 끝이네. 끝낸 건 넌데 이상하다.”',
     missed: '금요일에 공원 입구로 나가지 못했다.',
     variants: [
-      { when: HAEWON, text: '비가 온다. 지안이 내 우산을 쓰고 서 있다. “이거 돌려주면 진짜 끝이네.” 주머니에서 전화가 울린다. 해원이다.' },
-      { when: BLIND, text: '비가 온다. 지안이 내 우산을 쓰고 서 있다. “이거 돌려주면 진짜 끝이네.” 주머니에서 전화가 울린다. 이 사람이다.' },
+      { when: HAEWON, text: '비가 온다. 지안이 내 우산을 쓰고 몇 걸음 앞서 걷는다. “이거 돌려주면 진짜 끝이네.” 주머니에서 전화가 울린다. 해원이다.' },
+      { when: BLIND, text: '비가 온다. 지안이 내 우산을 쓰고 몇 걸음 앞서 걷는다. “이거 돌려주면 진짜 끝이네.” 주머니에서 전화가 울린다. 이 사람이다.' },
       { when: PARTNER, choices: { hold: { fact: '지안을 붙잡았다. 지안은 먼저 말하고 오라며 우산을 도로 쓰고 갔다.' } } },
     ],
     choices: {
@@ -210,9 +213,12 @@ export const RETURNED_CARDS = {
     when: { any: ['returned-second:desk', 'returned-second:missed', 'returned-rain-ex:missed'] },
     title: '경비실의 우산',
     text: '경비실에 우산이 맡겨져 있다. 손잡이에 쪽지가 묶여 있다. “그동안 고마웠어. 이제 돌려줄게. 지안.”',
+    // 다음 날은 집 밖에서 열 수 있어 경비실 앞이 아니라 지안의 메시지로 쓴다.
+    nextDay: { art: 'messages', text: '지안의 메시지다. “우산은 경비실에 맡겼어. 손잡이에 쪽지도 묶어 뒀어. 그동안 고마웠어.”' },
     variants: [{
       when: 'returned-rain-ex:missed',
       text: '경비실에 우산이 맡겨져 있다. 손잡이에 쪽지가 묶여 있다. “한 시간 기다리다 가. 비 맞지 말고. 지안.”',
+      nextDay: { text: '지안의 메시지다. “한 시간 기다리다 갔어. 우산은 경비실에 맡겼고 쪽지도 묶어 뒀어. 비 맞지 말고.”' },
     }],
     choices: { take: { label: '우산을 찾아온다', fact: '경비실에서 지안이 맡긴 우산과 쪽지를 찾아왔다.' } },
   },
@@ -353,20 +359,28 @@ export const RETURNED_CARDS = {
     when: { any: ['returned-confess:stay', 'returned-confess:missed'] },
     title: '한 주 뒤의 경비실',
     text: '해원이 한 주 만에 연락했다. “일요일에 밥 먹자. 물어볼 게 많아.” 경비실에는 우산과 쪽지가 있다. “붙잡지 말지 그랬어. 지안.”',
+    // 다음 날은 집 밖에서 열 수 있어 경비실의 쪽지를 지안의 메시지로 쓴다.
+    nextDay: {
+      art: 'messages',
+      text: '해원이 한 주 만에 연락했다. “일요일에 밥 먹자. 물어볼 게 많아.” 지안의 메시지도 와 있다. “우산은 경비실에 맡겼어. 붙잡지 말지 그랬어.”',
+    },
     variants: [
       {
         when: BLIND,
         text: '이 사람이 한 주 만에 연락했다. “토요일에 그 카페에서 봬요.” 경비실에는 우산과 쪽지가 있다. “붙잡지 말지 그랬어. 지안.”',
+        nextDay: { text: '이 사람이 한 주 만에 연락했다. “토요일에 그 카페에서 봬요.” 지안의 메시지도 와 있다. “우산은 경비실에 맡겼어. 붙잡지 말지 그랬어.”' },
         choices: { take: { fact: '이 사람이 한 주 만에 연락했다. 경비실에서 지안이 맡긴 우산을 찾아왔다.' } },
       },
       {
         when: { all: [HAEWON, 'returned-confess:missed'] },
         text: '해원의 메시지다. “전화도 약속도 놓쳤더라. 이번만이야.” 경비실에는 우산과 쪽지가 있다. “말 못 했구나. 비 맞지 말고. 지안.”',
+        nextDay: { text: '해원의 메시지다. “전화도 약속도 놓쳤더라. 이번만이야.” 지안의 메시지도 와 있다. “우산은 경비실에 맡겼어. 말 못 했구나. 비 맞지 말고.”' },
         choices: { take: { fact: '해원은 이번만이라고 했다. 경비실에서 지안이 맡긴 우산과 쪽지를 찾아왔다.' } },
       },
       {
         when: { all: [BLIND, 'returned-confess:missed'] },
         text: '이 사람의 메시지다. “전화도 약속도 놓치셨어요. 이번만이에요.” 경비실에는 우산과 쪽지가 있다. “말 못 했구나. 비 맞지 말고. 지안.”',
+        nextDay: { text: '이 사람의 메시지다. “전화도 약속도 놓치셨어요. 이번만이에요.” 지안의 메시지도 와 있다. “우산은 경비실에 맡겼어. 말 못 했구나. 비 맞지 말고.”' },
         choices: { take: { fact: '이 사람은 이번만이라고 했다. 경비실에서 지안이 맡긴 우산과 쪽지를 찾아왔다.' } },
       },
     ],
@@ -380,7 +394,7 @@ export const RETURNED_CARDS = {
     text: '달리기 모임 단체 문자로 청첩장이 왔다. 모임에서 만난 두 사람이 토요일에 결혼한다. 보낸 사람은 지안이다.',
     variants: [{
       when: RETURNED_AGAIN, art: 'wedding',
-      text: '지안이 청첩장 두 장을 흔든다. “달리기 모임 두 사람이 결혼한대. 이번 토요일이야. 같이 가자.”',
+      text: '지안의 메시지다. “달리기 모임 두 사람이 이번 토요일에 결혼한대. 청첩장 두 장 받아 놨어. 같이 가자.”',
     }],
     choices: {
       go: { label: '가겠다고 답한다', fact: '달리기 모임 사람의 결혼식에 가기로 했다.' },
@@ -414,7 +428,7 @@ export const RETURNED_CARDS = {
 
   // 7절 S0. 소개팅 상대 판. 카드 키 끝이 `-45`이고 기록 ID는 지안 판과 같다.
   'returned-cafe': {
-    ...at(45, '11-03', evening, 0, late), art: 'blind-date-meet',
+    ...at(45, '11-03', evening, 0, late), art: 'blind-date-meet', place: CAFE_PLACE,
     when: { all: ['blind-date-relationship-dating', 'blind-date-april-end', '@blind-date:april-dating'], none: ['returned-*'] },
     title: '그 카페의 창가',
     text: '처음 만났던 카페 앞을 지난다. 창가에 낯익은 사람이 메뉴판을 들고 앉아 있다. 들어가지는 않았다.',
@@ -424,11 +438,12 @@ export const RETURNED_CARDS = {
   'returned-contact-45': {
     ...at(45, '11-10', 22 * 60 + 10, 1, late), art: 'returned-night-message', factStep: 'returned-contact',
     when: CAFE,
-    title: '밤 열 시의 메시지',
-    text: '그 사람이다. “지난주에 카페 창밖에 서 계신 거 봤어요. 저 이 동네로 이사 왔어요. 그 집 열쇠가 아직 저한테 있네요.”',
+    title: '그 사람의 메시지',
+    text: '밤 열 시에 온 그 사람의 메시지다. “지난주에 카페 창밖에 서 계신 거 봤어요. 저 이 동네로 이사 왔어요. 그 집 열쇠가 아직 저한테 있네요.”',
+    nextDay: { art: 'messages' },
     variants: [{
       when: 'returned-cafe:missed',
-      text: '그 사람이다. “저 그 카페 동네로 이사 왔어요. 짐을 풀다 보니 그 집 열쇠가 아직 저한테 있네요. 잘 지내세요?”',
+      text: '밤 열 시에 온 그 사람의 메시지다. “저 그 카페 동네로 이사 왔어요. 짐을 풀다 보니 그 집 열쇠가 아직 저한테 있네요. 잘 지내세요?”',
     }],
     choices: {
       reply: { label: '답장한다', fact: '그 사람에게 잘 지낸다고, 열쇠는 잊고 있었다고 답했다.' },
@@ -468,9 +483,12 @@ export const RETURNED_CARDS = {
     when: { all: [CAFE, { any: ['returned-second:desk', 'returned-second:missed', 'returned-rain-ex:missed'] }] },
     title: '우편함의 봉투',
     text: '우편함에 봉투가 있다. 열쇠와 쪽지가 들었다. “십 년 동안 고마웠어요. 메뉴판은 이제 한 번만 읽으세요.”',
+    // 다음 날은 집 밖에서 열 수 있어 우편함 앞이 아니라 그 사람의 메시지로 쓴다.
+    nextDay: { text: '그 사람의 메시지다. “열쇠는 우편함에 넣어 뒀어요. 십 년 동안 고마웠어요. 메뉴판은 이제 한 번만 읽으세요.”' },
     variants: [{
       when: 'returned-rain-ex:missed',
       text: '우편함에 봉투가 있다. 열쇠와 쪽지가 들었다. “한 시간 기다렸어요. 차는 두 잔 시켰고요. 열쇠 넣어 둡니다.”',
+      nextDay: { text: '그 사람의 메시지다. “한 시간 기다렸어요. 차는 두 잔 시켰고요. 열쇠는 우편함에 넣어 뒀어요.”' },
     }],
     choices: { take: { label: '열쇠를 꺼낸다', fact: '우편함에서 그 사람이 넣어 둔 열쇠와 쪽지를 꺼냈다.' } },
   },
@@ -504,7 +522,7 @@ export const RETURNED_CARDS = {
     text: '동기 부부가 결혼기념일에 식을 한 번 더 올린다고 초대장을 보냈다. 스물여섯 해 전에 소개팅을 주선한 그 동기다.',
     variants: [{
       when: RETURNED_AGAIN,
-      text: '동기 부부가 결혼기념일에 식을 한 번 더 올린다. 초대장 봉투에 우리 둘의 이름이 나란히 적혀 왔다. 소개팅을 주선한 그 동기다.',
+      text: '동기 부부가 결혼기념일에 식을 한 번 더 올린다. 초대장에 우리 둘의 이름이 나란히 적혀 있다. 소개팅을 주선한 그 동기다.',
     }],
     choices: {
       go: { label: '가겠다고 답한다', fact: '소개팅을 주선한 동기 부부의 두 번째 결혼식에 가기로 했다.' },

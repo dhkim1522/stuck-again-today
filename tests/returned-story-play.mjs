@@ -84,8 +84,8 @@ try {
     console.log(route);
     if (route === 'break' || route === 'hold') {
       await open(url, 35, haewon, '2032-11-01');
-      await choose(route, 'returned-board', '다시 붙은 모임 글', '지나간다', 'returned-board:seen');
-      await choose(route, 'returned-contact', '밤 열 시의 메시지', '답장한다', 'returned-contact:reply');
+      await choose(route, 'returned-board', '다시 붙은 모임 글', '지나간다', 'returned-board:seen', () => checkPlace('골목'));
+      await choose(route, 'returned-contact', '지안의 메시지', '답장한다', 'returned-contact:reply');
       assert.ok((await progress()).ids.includes(HAEWON), '첫 메시지를 고를 때 지금 사람이 해원으로 남는다.');
       await reopen();
       assert.ok((await progress()).ids.includes(HAEWON), '이어하기 뒤에도 지금 사람이 남는다.');
@@ -124,14 +124,14 @@ try {
       assert.ok(/nightClear/.test(homeward ?? ''), `귀갓길 컷 그림: ${homeward}`);
     } else if (route === 'left') {
       await open(url, 35, jian, '2032-11-01');
-      await choose(route, 'returned-board', '다시 붙은 모임 글', '지나간다', 'returned-board:seen');
-      await choose(route, 'returned-contact', '밤 열 시의 메시지', '답장한다', 'returned-contact:reply');
+      await choose(route, 'returned-board', '다시 붙은 모임 글', '지나간다', 'returned-board:seen', () => checkPlace('골목'));
+      await choose(route, 'returned-contact', '지안의 메시지', '답장한다', 'returned-contact:reply');
       await choose(route, 'returned-second', '지안의 두 번째 메시지', '경비실에 부탁한다', 'returned-second:desk');
       await choose(route, 'returned-left', '경비실의 우산', '우산을 찾아온다', 'returned-left:take');
     } else {
       await open(url, 45, april, '2042-11-03');
-      await choose(route, 'returned-cafe', '그 카페의 창가', '지나간다', 'returned-cafe:seen');
-      await choose(route, 'returned-contact-45', '밤 열 시의 메시지', '답장한다', 'returned-contact:reply');
+      await choose(route, 'returned-cafe', '그 카페의 창가', '지나간다', 'returned-cafe:seen', () => checkPlace('카페'));
+      await choose(route, 'returned-contact-45', '그 사람의 메시지', '답장한다', 'returned-contact:reply');
       await choose(route, 'returned-second-45', '그 사람의 두 번째 메시지', '금요일에 나간다', 'returned-second:go');
       await choose(route, 'returned-rain-ex-45', '탁자 위의 열쇠', '그 사람을 붙잡는다', 'returned-rain-ex:hold', () => checkPlace('카페'));
       await choose(route, 'returned-after-45', '월요일 아침', '하루를 시작한다', 'returned-after:seen');

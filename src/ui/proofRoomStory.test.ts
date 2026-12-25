@@ -152,6 +152,33 @@ async function stay(run: ReturnType<typeof scenario>, room: Room) {
   await run.choose('proof-room-news', 'seen');
 }
 
+for (const room of ['scam:gabot-ind', 'plain:battery-recycle'] as const) {
+  it(`${room} 이틀째 카드를 그날 밤 못 보고 다음 날 아침에 열면 「그제부터」로 읽히고 종목이 채워지며 기록은 같다`, async () => {
+    const run = scenario(room);
+    await run.choose('proof-room-invite', 'join');
+    await run.choose('proof-room-look', 'seen');
+    await run.choose('proof-room-notice', 'seen');
+    const open = run.window('proof-room-stay')!;
+    expect(run.world.calendar.dateOf(open.from.day)).toBe('2026-05-20');
+    run.at(open.from);
+    expect(run.card('proof-room-stay')?.title).toBe('이틀째 오른 종목');
+    const morning = { day: open.from.day + 1, minute: 7 * 60 + 36 };
+    run.at(morning);
+    await run.game.persist!();
+    for (const game of [run.game, run.reopen()]) {
+      const card = bundleCardDetails(game, morning).find(item => item.id === 'proof-room-stay')!;
+      expect(card.title).toBe('그제부터 오른 종목');
+      expect(card.text).toContain(`방장이 찍은 ${nameOf(room)}`);
+      expect(card.text).toContain('그제부터 계속 오른다');
+      expect(card.text).not.toMatch(/이틀째|\{/);
+      expect(card.text).toContain(room.startsWith('plain') ? '공시 링크' : '강퇴당했다');
+    }
+    expect(await chooseBundleCard(run.game, 'proof-room-stay', 'stay')).toBeDefined();
+    expect(run.game.life!.facts.find(item => item.id === 'proof-room-stay:stay')?.text).toBe('인증방에 남았다.');
+    expect(proof(run.replay().stories)).toEqual(proof(run.ids()));
+  });
+}
+
 for (const room of ROOMS) {
   it(`${room} 남음: 종목 이름이 채워지고 05-26의 보유가 남으며 서버 재생·이어 하기와 기록이 같다`, async () => {
     const run = scenario(room);

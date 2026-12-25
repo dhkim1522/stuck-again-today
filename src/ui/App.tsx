@@ -28,6 +28,7 @@ import type { GameTime } from '../engine/clock.ts';
 import { advance, compareTime, formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
+import { SCENES } from '../data/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { affectsOrder, newsCue, strongest, verdictOf } from './breaking.ts';
 import { canOpenChapterBreaking, inChapterBreakingQueue, nextChapterBreakingAt, recordChapterBreaking } from './chapterBreaking.ts';
@@ -108,6 +109,8 @@ import { AnnouncementMarker } from './AnnouncementMarker.tsx';
 import { nextPublicAnnouncement } from './scheduledCompanyNews.ts';
 import { lifeStoryEventKey, scheduledLifeEvents } from './scheduledLifeEvents.ts';
 
+/** 이야기 카드의 거리 배경 후보. 시각을 정한 장면(퇴근길 편의점)은 거리가 아니라서 뺀다 */
+const STREET_SCENES = SCENES.filter(rule => rule.place === 'commuteHome' && !rule.minutes);
 const CHOICE_CLOCK_MS = 1500;
 const CHOICE_PAYMENT_MS = 1350;
 const entryInvite = chapterEdition || devMode || toolsRequested ? null : captureEntryInvite();
@@ -1531,9 +1534,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     }
     return wakeCut.current.scene;
   };
-  // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 그날 날씨의 퇴근길 거리(차 안 판은 쓰지 않는다)
+  // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 그날 날씨의 퇴근길 거리
+  // (차 안 판과 18:35~18:50의 편의점처럼 시각을 정한 장면은 쓰지 않는다)
   const storyPlace = storyOpen ? openedStory?.place : undefined;
-  const streetRule = storyPlace?.street ? pickScene({ ...cond, place: 'commuteHome' }) : undefined;
+  const streetRule = storyPlace?.street ? pickScene({ ...cond, place: 'commuteHome' }, STREET_SCENES) : undefined;
   const sceneName = streetRule?.scene ?? variantScene(rule?.scene ?? 'homeNight', cond.place);
   const employer = cond.place === 'office' ? currentEmployer(game.account) ?? retireOfferEmployer(game.account) : undefined;
   const place = storyPlace?.label ?? (employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName);

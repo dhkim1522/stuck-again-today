@@ -120,6 +120,7 @@ const cardFlows = (ledger: readonly { kind: string; card?: string; amount: numbe
 
 it('「다」 해원과 헤어지고 지안에게 돌아간 판은 서버 재생과 기록이 같고 이어하기에서 지금 사람이 남는다', async () => {
   const run = scenario(35, haewon);
+  expect(run.placeOf('returned-board')).toEqual({ label: '골목', street: true });
   await run.choose('returned-board', 'seen');
   await run.choose('returned-contact', 'reply');
   // 지금 사람은 첫 메시지를 고를 때 함께 남는다. 고른 뒤에는 그 카드가 닫혀 다시 읽을 수 없다.
@@ -134,9 +135,9 @@ it('「다」 해원과 헤어지고 지안에게 돌아간 판은 서버 재생
   await run.choose('returned-second', 'go');
   expect(run.placeOf('returned-rain-ex')).toEqual({ label: '공원', street: true });
   await run.choose('returned-rain-ex', 'hold');
-  expect(run.placeOf('returned-confess')).toEqual({ label: '식당' });
+  expect(run.placeOf('returned-confess')).toEqual({ label: '식당', street: true });
   await run.choose('returned-confess', 'break');
-  expect(run.placeOf('returned-answer')).toEqual({ label: '식당' });
+  expect(run.placeOf('returned-answer')).toEqual({ label: '식당', street: true });
   await run.choose('returned-answer', 'seen');
   expect(run.placeOf('returned-again')).toBeUndefined();
   await run.choose('returned-again', 'go');
@@ -155,7 +156,7 @@ it('「파」 소개팅 상대 판에서 답하지 않고 넘긴 카드도 서�
   await run.choose('returned-board', 'seen');
   await run.choose('returned-contact', 'reply');
   await run.choose('returned-tell', 'hide');
-  expect(run.placeOf('returned-seen')).toEqual({ label: '카페' });
+  expect(run.placeOf('returned-seen')).toEqual({ label: '카페', street: true });
   await run.miss('returned-seen');
   expect(run.placeOf('returned-rain-partner')).toEqual({ label: '공원', street: true });
   await run.miss('returned-rain-partner');
@@ -168,6 +169,85 @@ it('「파」 소개팅 상대 판에서 답하지 않고 넘긴 카드도 서�
     'returned-seen:missed', 'returned-rain-partner:missed', 'returned-after:seen']);
   expect(run.game.life!.facts.find(item => item.id === 'returned-rain-partner:missed')?.text).toBe('정류장으로 건너가지 못했다.');
   expect(returned(run.replay().stories)).toEqual(ids);
+});
+
+/** 카드를 연 날 밤에 보지 않고 다음 거래일 07:36 출근길에 처음 연다. 이어 하기로 다시 열어도 같은 판이다. */
+async function nextMorning(run: ReturnType<typeof scenario>, step: BundleStep) {
+  const open = run.window(step)!;
+  expect(open, step).toBeDefined();
+  const first = bundleCardDetails(run.game, open.from).find(card => card.id === step)!;
+  const morning = { day: open.from.day + 1, minute: 7 * 60 + 36 };
+  run.at(morning);
+  await run.game.persist!();
+  const shown = [run.game, run.reopen()].map(game => bundleCardDetails(game, morning).find(card => card.id === step)!);
+  expect(shown[1]).toEqual(shown[0]);
+  return { first, next: shown[0]! };
+}
+const fact45 = (ids: readonly string[]) => ids.map(id => fact(id, 'blind-date', 45, '2042-04-30'));
+
+it('밤 메시지와 경비실 우산을 다음 날 아침에 처음 열면 휴대폰 그림과 메시지 글이고, 기록과 서버 재생은 같다', async () => {
+  const run = scenario(35, jian);
+  await run.choose('returned-board', 'seen');
+  const contact = await nextMorning(run, 'returned-contact');
+  expect(contact.first).toMatchObject({ title: '지안의 메시지' });
+  expect(contact.first.art).toContain('returnedNightMessage');
+  expect(contact.next).toMatchObject({ title: '지안의 메시지' });
+  expect(contact.next.text).toMatch(/^밤 열 시에 온 지안의 메시지다\. “지난주에/);
+  expect(contact.next.art).toContain('lifeMessages');
+  await chooseBundleCard(run.game, 'returned-contact', 'reply');
+  await run.choose('returned-second', 'desk');
+  const left = await nextMorning(run, 'returned-left');
+  expect(left.first.text).toMatch(/^경비실에 우산이 맡겨져 있다\./);
+  expect(left.next.text).toBe('지안의 메시지다. “우산은 경비실에 맡겼어. 손잡이에 쪽지도 묶어 뒀어. 그동안 고마웠어.”');
+  expect(left.next.art).toContain('lifeMessages');
+  await chooseBundleCard(run.game, 'returned-left', 'take');
+  expect(run.game.life!.facts.find(item => item.id === 'returned-left:take')?.text).toBe('경비실에서 지안이 맡긴 우산과 쪽지를 찾아왔다.');
+  expect(returned(run.replay().stories)).toEqual(returned(run.ids()));
+});
+
+it('공원에 못 나간 판의 경비실 우산도 다음 날에는 기다리다 간 메시지로 읽힌다', async () => {
+  const run = scenario(35, jian);
+  await run.choose('returned-board', 'seen');
+  await run.choose('returned-contact', 'reply');
+  await run.choose('returned-second', 'go');
+  await run.miss('returned-rain-ex');
+  const left = await nextMorning(run, 'returned-left');
+  expect(left.first.text).toContain('한 시간 기다리다 가.');
+  expect(left.next.text).toBe('지안의 메시지다. “한 시간 기다리다 갔어. 우산은 경비실에 맡겼고 쪽지도 묶어 뒀어. 비 맞지 말고.”');
+});
+
+it('한 주 뒤의 경비실을 다음 날 아침에 처음 열면 쪽지 대신 지안의 메시지가 붙는다', async () => {
+  const run = scenario(35, haewon);
+  await run.choose('returned-board', 'seen');
+  await run.choose('returned-contact', 'reply');
+  await run.choose('returned-tell', 'tell');
+  await run.choose('returned-second', 'go');
+  await run.choose('returned-rain-ex', 'hold');
+  await run.choose('returned-confess', 'stay');
+  await run.choose('returned-answer', 'seen');
+  const settle = await nextMorning(run, 'returned-settle');
+  expect(settle.first.text).toContain('경비실에는 우산과 쪽지가 있다.');
+  expect(settle.next.text).toBe('해원이 한 주 만에 연락했다. “일요일에 밥 먹자. 물어볼 게 많아.” 지안의 메시지도 와 있다. “우산은 경비실에 맡겼어. 붙잡지 말지 그랬어.”');
+  expect(settle.next.art).toContain('lifeMessages');
+  await chooseBundleCard(run.game, 'returned-settle', 'take');
+  expect(run.game.life!.facts.find(item => item.id === 'returned-settle:take')?.text).toBe('해원이 한 주 만에 연락했다. 경비실에서 지안이 맡긴 우산을 찾아왔다.');
+  expect(returned(run.replay().stories)).toEqual(returned(run.ids()));
+});
+
+it('45세 그 사람의 메시지와 우편함 봉투도 다음 날 아침에는 휴대폰으로 읽힌다', async () => {
+  const run = scenario(45, fact45(['blind-date-weekend-yes', 'blind-date-relationship-dating', 'blind-date-april-end']));
+  await run.choose('returned-cafe', 'seen');
+  const contact = await nextMorning(run, 'returned-contact-45');
+  expect(contact.next).toMatchObject({ title: '그 사람의 메시지' });
+  expect(contact.next.text).toMatch(/^밤 열 시에 온 그 사람의 메시지다\./);
+  expect(contact.next.art).toContain('lifeMessages');
+  await chooseBundleCard(run.game, 'returned-contact-45', 'reply');
+  await run.choose('returned-second-45', 'desk');
+  const left = await nextMorning(run, 'returned-left-45');
+  expect(left.first.text).toMatch(/^우편함에 봉투가 있다\./);
+  expect(left.next.text).toBe('그 사람의 메시지다. “열쇠는 우편함에 넣어 뒀어요. 십 년 동안 고마웠어요. 메뉴판은 이제 한 번만 읽으세요.”');
+  await chooseBundleCard(run.game, 'returned-left-45', 'take');
+  expect(returned(run.replay().stories)).toEqual(returned(run.ids()));
 });
 
 it('45세 결혼식에 다녀오면 축의금이 빠지고 서버 재생도 같은 금액을 뺀다', async () => {

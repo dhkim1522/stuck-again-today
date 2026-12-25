@@ -18,7 +18,7 @@ export function fillProofRoomStock(text: string, stock: string | undefined): str
     withBatchim ? josa(name, withBatchim, without!) : name);
 }
 
-/** 화면에 내는 인증방 카드의 제목·본문·결과·놓침 문장을 채운다. 다른 카드는 그대로 돌려준다. */
+/** 화면에 내는 인증방 카드의 제목·본문(다음 날 판 포함)·결과·놓침 문장을 채운다. 다른 카드는 그대로 돌려준다. */
 export function proofRoomWindows<T extends BundleWindow>(windows: T[], calendar: Calendar): T[] {
   if (!windows.some(window => window.card.story === PROOF_ROOM_STORY)) return windows;
   const stock = proofRoomOf(calendar)?.stock;
@@ -28,8 +28,11 @@ export function proofRoomWindows<T extends BundleWindow>(windows: T[], calendar:
     const { card } = window;
     const choices = Object.fromEntries(Object.entries(card.choices)
       .map(([key, action]) => [key, { ...action, fact: fill(action.fact) }])) as typeof card.choices;
+    const nextDay = card.nextDay && { ...card.nextDay,
+      ...(card.nextDay.title !== undefined && { title: fill(card.nextDay.title) }),
+      ...(card.nextDay.text !== undefined && { text: fill(card.nextDay.text) }) };
     return { ...window, card: { ...card, title: fill(card.title), text: fill(card.text),
-      ...(card.missed !== undefined && { missed: fill(card.missed) }), choices } };
+      ...(card.missed !== undefined && { missed: fill(card.missed) }), ...(nextDay && { nextDay }), choices } };
   });
 }
 

@@ -47,6 +47,17 @@ export interface StoryPlace {
   street?: true;
 }
 
+/**
+ * 창이 다음 거래일까지 이어지는 카드를 그다음 날(자정을 넘긴 첫날 밤부터)에 볼 때의 화면 글과 그림. 「밤」「내일」처럼 첫날에만 맞는 말을 바꾼다.
+ * 아침 집·출근길·회사·퇴근 뒤 어디서 열어도 맞게 쓴다. 기록 문장·선택지와 서버 재생은 바꾸지 않는다.
+ */
+export interface StoryNextDay {
+  title?: string;
+  text?: string;
+  art?: BundleCard['art'];
+  place?: StoryPlace;
+}
+
 export interface StoryVariant {
   when: StoryCond;
   title?: string;
@@ -56,6 +67,8 @@ export interface StoryVariant {
   art?: BundleCard['art'];
   /** 바뀐 본문의 장소. 없으면 카드의 장소를 쓴다. */
   place?: StoryPlace;
+  /** 바뀐 본문의 다음 날 판. 카드의 다음 날 판 위에 겹친다. */
+  nextDay?: StoryNextDay;
   hide?: readonly string[];
   choices?: Readonly<Record<string, { label?: string; fact?: string }>>;
   /** 카드가 열리는 날을 옮긴다. 맞는 변형 중 마지막 것을 쓴다. 옮긴 카드는 월급날 조건과 개인판 문장을 쓰지 않는다. */
@@ -112,6 +125,8 @@ export interface BundleCard {
   chained?: true;
   /** 카드가 열려 있는 동안의 장소 글과 배경. 화면에만 쓰고 저장·서버 재생과는 상관없다. */
   place?: StoryPlace;
+  /** 창이 열린 다음 거래일부터 보이는 화면 글과 그림. 화면에만 쓴다. */
+  nextDay?: StoryNextDay;
 }
 
 export const FAMILY_VISIT = 'family-hospital-visit:accompany';

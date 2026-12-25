@@ -3,6 +3,8 @@
 // exit: 가을에 회사가 살아나는 판. 면담에서 신청서를 받고 마감 전날 밤에 신청한다(확인 창) → 일정의 다가오는 위로금 → 4월 30일 상자 하나 →
 //       그날 결산의 위로금 줄과 오늘의 한 줄 → 자산의 이번 달 수입 → 5월 월급 없음 → 10월 막내 문자 → 55→67 전환 컷.
 // stay: 가을에 회사가 기우는 판. 신청서를 서랍에 넣는다 → 2차 공고 → 55→67 전환 컷(남은 판의 숨은 기록).
+// morning: 신청서를 받은 판이 마감 전날 21시 전에 잠든다 → 마감 날 07:36에 처음 연 카드가 「마감 날」·휴대폰 그림이고,
+//          새로고침해 다시 열어도 같다 → 서랍에 넣는다.
 // life-v3 시장의 55세 저장(첫 장날)을 심고 「이어하기」로 연다. 배속은 1, 카드마다 캡처한다.
 // STORY_WIDTH=320이면 320×568, 기본은 390×844다. STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고,
 // 성공하거나 오류가 나면 서버와 Chrome을 모두 닫는다.
@@ -15,9 +17,9 @@ import { launch, sleep } from './lib/chrome.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 import { expectCardArt } from './lib/story-art.mjs';
 
-const ROUTES = ['exit', 'stay'];
+const ROUTES = ['exit', 'stay', 'morning'];
 const requested = process.argv.slice(2).length ? process.argv.slice(2) : ROUTES;
-assert.ok(requested.every(route => ROUTES.includes(route)), '검수 경로는 exit, stay 중에서 골라야 한다.');
+assert.ok(requested.every(route => ROUTES.includes(route)), '검수 경로는 exit, stay, morning 중에서 골라야 한다.');
 const configuredPort = process.env.STORY_CDP_PORT;
 const requestedPort = Number(configuredPort ?? 0);
 assert.ok(configuredPort === undefined || (Number.isInteger(requestedPort) && requestedPort >= 1 && requestedPort <= 65535),
@@ -77,10 +79,44 @@ try {
   for (const route of requested) {
     console.log(route);
     await chrome.goto(url + 'fixture', 100);
-    const runSeed = await chrome.eval(`(${findSeed.toString()})(${route === 'exit'})`);
+    const runSeed = await chrome.eval(`(${findSeed.toString()})(${route !== 'stay'})`);
     await open(url, 55, [], null, runSeed);
     for (const [step, title, label, id] of OPENING) await choose(route, step, title, label, id);
-    if (route === 'exit') {
+    if (route === 'morning') {
+      // 마감 전날 20:30에 잠든다. 카드는 21:00에 열리므로 그날 밤에는 보지 못한다.
+      const decide = (await progress()).windows.find(window => window.step === 'retire-offer-decide');
+      await jump(decide.from.day, 20 * 60 + 30);
+      await reach((await progress()).dates.eve);
+      await tap('잠자기', '.play-surface', () => dismissIntervening(true));
+      await poll(async () => {
+        const { clock } = await progress();
+        return clock.day === decide.from.day + 1;
+      }, '마감 날 아침');
+      await jump(decide.from.day + 1, 7 * 60 + 36);
+      const card = async () => {
+        await poll(async () => {
+          const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
+          if (top === '마감 날') return true;
+          await dismissIntervening(Boolean(top));
+          return false;
+        }, '마감 날 카드');
+        const text = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] .scene-event-content")?.innerText');
+        assert.ok(text.includes('마감은 오늘 여섯 시다.') && !text.includes('내일') && !text.includes('{위로금}'), text);
+        await expectCardArt(chrome, '마감 날', 'lifeMessages');
+      };
+      await card();
+      await checkLayout(chrome, '희망퇴직 · 마감 날', {
+        root: '.scene-event-card[role="dialog"]', targets: ['h1', options],
+        touch: ['.ui-header button', `${options} button`], scroll: ['.scene-event-content'],
+      });
+      await chrome.shot(resolve(shots, `${route}-retire-offer-decide-0320.png`));
+      await reopen();
+      await card();
+      await tap('서랍에 넣는다', options);
+      await poll(async () => (await progress()).ids.includes('retire-offer-decide:drawer'), 'retire-offer-decide:drawer');
+      assert.equal((await progress()).facts.find(fact => fact.id === 'retire-offer-decide:drawer').text,
+        '희망퇴직 신청서를 서랍에 넣고 회사에 남기로 했다.');
+    } else if (route === 'exit') {
       await choose(route, 'retire-offer-decide', '마감 전날 밤', '신청한다', 'retire-offer-decide:apply', undefined, async () => {
         // 확인 창: 더 생각하기 → 카드로 돌아오고, 다시 신청한다 → 신청하기
         const dialog = '.exit-confirm';
@@ -466,7 +502,8 @@ async function readProgress() {
   const deadline = chapterDeadline(calendar, progress.account.startDay);
   const ids = progress.facts.map(f => f.id);
   const exitDay = calendar.indexOf(`${progress.market.entryDate.slice(0, 4)}-04-30`);
-  return { age: progress.age, phase: progress.phase, ids, deadline, exitDay, exitEve: calendar.dateOf(exitDay - 1), clock: progress.play.clock.game,
+  const dates = { eve: `${progress.market.entryDate.slice(0, 4)}-03-19` };
+  return { age: progress.age, dates, phase: progress.phase, ids, deadline, exitDay, exitEve: calendar.dateOf(exitDay - 1), clock: progress.play.clock.game,
     facts: progress.facts.map(({ id, text, date }) => ({ id, text, date })),
     flows: progress.account.ledger.filter(e => e.kind === 'severance' || e.kind === 'bonus').map(e => [e.kind, e.amount]),
     salary: progress.account.ledger.filter(e => e.kind === 'salary').map(e => [calendar.dateOf(e.day), e.amount]),

@@ -49,6 +49,8 @@ export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack
   const [outcomeReady, setOutcomeReady] = useState(false);
   const [raced, setRaced] = useState(false);
   const [outcomeNotice, setOutcomeNotice] = useState('');
+  // 첫 말이 결승선에 들어온 뒤. 결과 그림 전까지 머리글만 바꾸고 결과는 아직 알리지 않는다
+  const [crossed, setCrossed] = useState(false);
   // 뒤로 가기가 소비된 후에도, 저장 중이나 경기 중에는 다시 경마장에 머물게 한다.
   const [backRevision, setBackRevision] = useState(0);
   const busy = useRef(false);
@@ -190,12 +192,14 @@ export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack
     };
     stopRaceAudio.current = stopAudio;
     const hide = () => { if (document.hidden) stopAudio(); };
+    const crossing = window.setTimeout(() => setCrossed(true), firstFinish);
     const timer = window.setTimeout(complete, firstFinish + finishGap * (result.order.length - 1) + finishHold);
     document.addEventListener('visibilitychange', hide);
     motion.addEventListener('change', motionChanged);
     return () => {
       stopAudio();
       stopRaceAudio.current = undefined;
+      window.clearTimeout(crossing);
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', hide);
       motion.removeEventListener('change', motionChanged);
@@ -288,7 +292,7 @@ export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack
       {shownPhase === 'outcome' ? resultHead : shownPhase === 'running' && result ? (
         <>
           {resultHead ?? <header className="weekend-race-head">
-            <h1 id="weekend-race-title">경주가 시작됐어요</h1>
+            <h1 id="weekend-race-title">{crossed ? '결승선을 지났어요' : '경주가 시작됐어요'}</h1>
             <p>{watchedHorse ? `${watchedHorse.number}번 ${watchedHorse.name} 응원 중` : '이번 경주는 관전해요.'}</p>
           </header>}
           <div className="weekend-race-track" aria-hidden="true">

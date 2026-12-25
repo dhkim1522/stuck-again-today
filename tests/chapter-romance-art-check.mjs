@@ -57,10 +57,10 @@ const CASES = [
   { id: 'notice', age: 29, title: '동네에 달리기 모임이 생겼다', art: 'lifeRunningNotice', step: 'running-offer', facts: [] },
   // 67세에 다시 보는 사진이라 35세 식장 그림 대신 탁자 위 앨범을 쓴다. 작은 그림은 가운데만 남아 지킬 칸을 두지 않는다
   // 35세 「앞으로도 만날까요」는 산책한 주말 다음 월요일 아침에 뜨고 판 끝까지 남는다. 겨울에는 눈 내린 산책길(C3), 봄에는 예전 휴대폰 그림.
-  // 새 판(life-v3)은 주말을 떠올리는 글, 예전 판은 예전 글 그대로다
+  // 사무실에서 여는 카드라 모든 판이 그 주말 뒤에 온 메시지로 읽힌다
   ...[['question', 'blindDateQuestion'], ['question-april', 'lifeMessages', '2032-04']].flatMap(([id, art, month]) => [false, true].map((v3) => ({
     id: v3 ? id + '-v3' : id, age: 35, title: '앞으로도 만날까요', art, month, v3, step: 'relationship',
-    text: v3 ? '주말 산책 끝에 그 사람이 물었다.' : '산책을 마치고 잠시 서 있다.',
+    text: '주말에 같이 걸은 사람의 메시지다.',
     earlier: [bd('offer', 'yes'), bd('weekend', 'yes')],
     facts: [bd('reconnect', 'walk'), bd('reunion', 'walk'), bd('reunion-follow-up', 'weekend'), bd('reunion-weekend', 'walk')] }))),
   { id: 'oldphotos', age: 67, weekend: '해원과 오래된 사진 보기', art: 'lifeReunionOldPhotos', keep: [], step: 'reunion-old-photos',
@@ -135,8 +135,11 @@ async function seedStory(database, want, writeSlot) {
   let day = window.from.day;
   // month를 주면 창이 열린 채 그 달의 첫 거래일 같은 시각으로 옮긴다
   while (want.month && !calendar.dateOf(day).startsWith(want.month)) day++;
-  if (day >= window.until.day) throw new Error(`${want.id}: ${want.month}에는 창이 닫혔다`);
   const at = { day, minute: window.from.minute + 3 };
+  // 차 약속처럼 그날 저녁에만 열리는 창이 있어 날짜가 아니라 시각으로 견준다
+  if (at.day > window.until.day || (at.day === window.until.day && at.minute >= window.until.minute)) {
+    throw new Error(`${want.id}: ${want.month ?? '여는 날'}에는 창이 닫혔다 ${JSON.stringify({ at, until: window.until })}`);
+  }
   sync(account, world, at);
   const start = createChapterProgress('romance-art-check-' + want.id, { market, age: want.age, target: 0 }, account);
   game.clock = { game: at, real: Date.now(), speed: 1, msPerMinute: 1000 };

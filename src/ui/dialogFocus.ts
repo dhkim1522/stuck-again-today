@@ -7,5 +7,20 @@ export function keepTabInside(root: HTMLElement, e: KeyboardEvent): void {
   if (current >= 0 && (e.shiftKey ? current > 0 : current < controls.length - 1)) return;
   e.preventDefault();
   e.stopPropagation();
-  (controls[e.shiftKey ? controls.length - 1 : 0] ?? root).focus({ preventScroll: true });
+  const target = controls[e.shiftKey ? controls.length - 1 : 0] ?? root;
+  target.focus({ preventScroll: true });
+  revealInside(root, target);
+}
+
+/** 창 안의 스크롤 목록만 움직여 초점 받은 칸을 보인다. 창 바깥 화면은 그대로 둔다. */
+function revealInside(root: HTMLElement, target: HTMLElement): void {
+  for (let box = target.parentElement; box && root.contains(box); box = box.parentElement) {
+    if (box.scrollHeight <= box.clientHeight || !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) continue;
+    const frame = box.getBoundingClientRect();
+    const item = target.getBoundingClientRect();
+    // 작은 화면에서는 무대 전체를 줄여 그리므로 화면 길이를 목록 안 길이로 되돌린다
+    const scale = frame.height / box.offsetHeight || 1;
+    if (item.top < frame.top) box.scrollTop -= (frame.top - item.top) / scale;
+    else if (item.bottom > frame.bottom) box.scrollTop += Math.min(item.bottom - frame.bottom, item.top - frame.top) / scale;
+  }
 }

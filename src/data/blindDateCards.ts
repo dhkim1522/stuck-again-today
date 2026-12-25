@@ -159,7 +159,8 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   },
   connection: {
     title: '가끔 안부를 묻기로',
-    text: '함께 걷고 헤어지는 길에 서로 어떻게 지내는지 가끔 묻자고 한다.',
+    // 함께 걸은 주말 다음 월요일 08:05에 뜬다(blindDateWindows의 connection 창). 그 자리 이야기가 아니라 그 뒤에 온 메시지로 쓴다
+    text: '주말에 같이 걸은 사람에게 메시지가 왔다. “헤어질 때 하려던 말이 있었어요. 앞으로 가끔 서로 안부 물어요.”',
     art: messageArt,
     actions: [occasional, end],
   },
@@ -196,7 +197,8 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   },
   relationship: {
     title: '앞으로도 만날까요',
-    text: '산책을 마치고 잠시 서 있다. 앞으로 어떻게 만나고 싶은지 서로 마음을 묻는다.',
+    // 산책한 주말 다음 월요일 08:05에 뜨고 답하기 전까지 판 끝까지 남는다. 모든 판이 이 메시지 글을 쓴다
+    text: '주말에 같이 걸은 사람의 메시지다. “산책 때 하려던 말이 있어요. 우리 앞으로도 만날까요?”',
     art: messageArt,
     actions: [{ choice: 'dating', label: '교제하기', fact: '서로 교제하기로 했다.' }, occasional, end],
   },
@@ -279,9 +281,8 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   },
 };
 
-/** 35세 「앞으로도 만날까요」는 산책한 주말 다음 월요일 아침에 뜬다. 새 판(life-v3)은 주말을 떠올리는 글로 보이고, 그림은 보는 날이 겨울일 때만 그 산책길로 바꾼다. */
+/** 35세 「앞으로도 만날까요」는 산책한 주말 다음 월요일 아침에 메시지로 뜬다. 그림은 보는 날이 겨울일 때만 그 주말의 산책길로 바꾼다. */
 export const BLIND_DATE_RELATIONSHIP_RECALL = {
-  text: '주말 산책 끝에 그 사람이 물었다. 앞으로 어떻게 만나고 싶으냐고. 아직 답을 하지 못했다.',
   art: questionArt,
   season: 'winter',
 } as const;

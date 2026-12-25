@@ -5,9 +5,11 @@ import { HOLIDAYS } from '../data/holidays.ts';
 import { recoveryLifeMarkets } from '../data/lifeMarkets.ts';
 import { MONEY } from '../data/money.ts';
 import { RECOVERY } from '../data/recovery.ts';
+import { RETIRE_OFFER_RULES } from '../data/stories/earlyRetirement.ts';
 import { closingEmploymentSalary, paydaySalary } from '../engine/employment.ts';
 import { Calendar, dateToEpochDay, epochDayToDate } from '../engine/calendar.ts';
 import { chapterDeadline } from '../engine/chapterLife.ts';
+import { retireOfferForecast } from '../engine/earlyRetirement.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { specialDaysOf } from '../engine/conditions.ts';
 import { investProfit, livingCosts, portfolio, type Account, type GameWorld, type Portfolio } from '../engine/player.ts';
@@ -199,7 +201,11 @@ export function retirementBudget(account: Account, assets: Pick<Portfolio, 'cash
   return { expenses, available, balance: available - expenses };
 }
 
-/** 앞으로 30일 또는 장의 마지막 날까지, 새 주문과 아직 선택하지 않은 수입·지출을 빼고 본다. */
+/**
+ * 앞으로 30일 또는 장의 마지막 날까지, 새 주문과 아직 선택하지 않은 수입·지출을 빼고 본다.
+ * 희망퇴직을 신청한 판의 4월 30일 위로금은 잔액과 부족액에만 넣는다(예정 월급 `income`·`nextPayday`에는 넣지 않는다).
+ * 10월 특별 상여는 넣지 않는다. 30일 앞을 보면 10-07 공지 전에 상여를 미리 아는 셈이 되기 때문이다.
+ */
 export function essentialBudget(account: Account, calendar: Calendar, at: GameTime, deadline: GameTime) {
   const today = calendar.epochDayOf(at.day);
   const costs = livingCosts(account);
@@ -211,7 +217,13 @@ export function essentialBudget(account: Account, calendar: Calendar, at: GameTi
   let nextPayday: string | undefined;
   let paidThrough = Math.max(account.livingPaidThrough, today);
   const budgetStart = account.recovery?.budgetStart;
-  const addCosts = (epoch: number, rent: number, incoming: number) => {
+  const severance = (day: number) => {
+    const due = retireOfferForecast(account, calendar, day, false);
+    return due?.kind === 'severance' ? due.amount : 0;
+  };
+  // 오늘 17:30 전이면 오늘 들어올 위로금도 앞으로의 잔액에 든다
+  if (at.minute < RETIRE_OFFER_RULES.exitMinute) balance += severance(at.day);
+  const addCosts = (epoch: number, rent: number, incoming: number, extra = 0) => {
     const discountDays = budgetStart === undefined ? 0 : Math.max(0,
       Math.min(epoch, budgetStart + RECOVERY.budgetDays - 1) - Math.max(paidThrough + 1, budgetStart) + 1);
     const living = Math.max(0, epoch - paidThrough) * costs.livingPerDay;
@@ -219,7 +231,7 @@ export function essentialBudget(account: Account, calendar: Calendar, at: GameTi
     if (incoming) nextPayday ??= epochDayToDate(epoch);
     expenses += out;
     income += incoming;
-    balance += incoming - out;
+    balance += incoming + extra - out;
     shortfall = Math.max(shortfall, -balance);
     paidThrough = epoch;
   };
@@ -228,7 +240,7 @@ export function essentialBudget(account: Account, calendar: Calendar, at: GameTi
     if (epoch > end) break;
     const special = specialDaysOf(calendar, day);
     const salary = paydaySalary(account, calendar, day) + closingEmploymentSalary(account, calendar, day);
-    addCosts(epoch, special.includes('rentday') ? costs.rent : 0, salary);
+    addCosts(epoch, special.includes('rentday') ? costs.rent : 0, salary, severance(day));
   }
   if (end > paidThrough) addCosts(end, 0, 0);
   return { expenses, income, shortfall, nextPayday, days: end - today };

@@ -18,6 +18,7 @@ import {
 } from './lifeStoryBundle.ts';
 import { loadAccount, newAccount, pickDailyLine, saveAccount, sync } from './player.ts';
 import type { DailyFlag } from '../data/dailyLines.ts';
+import { essentialBudget } from '../ui/budget.ts';
 
 type Plan = Record<string, BundleChoice | 'miss'>;
 type Shown = { step: string; title: string; text: string; choices: readonly string[]; date: string };
@@ -368,6 +369,34 @@ describe('다가오는 위로금과 상여', () => {
     expect(retireOfferForecast(left.account, left.calendar, exitDay(left), false)).toBeUndefined();
     const paid = play(REBOUND, EXIT, { until: '05-02' });
     expect(retireOfferForecast(paid.account, paid.calendar, exitDay(paid), false)).toBeUndefined();
+  });
+});
+
+describe('앞으로 한 달 살림의 위로금', () => {
+  /** 4월 29일 밤, 현금이 0인 계좌로 본 앞으로 한 달 살림 */
+  const forecastOf = (run: ReturnType<typeof play>, minute: number = TIME.afterClose, date = '04-29') =>
+    essentialBudget({ ...run.account, cash: 0 }, run.calendar, run.time(date, minute), run.deadline);
+
+  it('신청한 판은 위로금을 잔액에만 넣고, 서랍에 넣은 판과 먼저 떠나기로 한 판은 넣지 않는다', () => {
+    const applied = play(REBOUND, EXIT, { until: '04-29' });
+    const drawer = play(REBOUND, DRAWER, { until: '04-29' });
+    const left = play(REBOUND, EXIT, { until: '04-29', actions: [{ at: '04-29', run: resign }] });
+    const a = forecastOf(applied);
+    const d = forecastOf(drawer);
+    const l = forecastOf(left);
+    expect(d.shortfall).toBeGreaterThan(0);
+    expect(a.shortfall).toBe(0);
+    expect(l.shortfall).toBeGreaterThan(0);
+    // 예정 월급 칸에는 섞지 않는다
+    for (const budget of [a, d, l]) expect(budget.income).toBeLessThan(monthlySalary(applied.account) * 8);
+    expect(a.nextPayday).not.toBe(`${applied.year}-04-30`);
+    expect(a.income).toBe(d.income);
+    expect(a.nextPayday).toBe(d.nextPayday);
+    // 4월 30일 17:30 전에는 그날 들어올 위로금도 넣고, 그 뒤에는 장부의 현금으로 본다
+    const today = forecastOf(applied, 10 * 60, '04-30');
+    expect(today.shortfall).toBe(0);
+    expect(today.income).toBe(d.income);
+    expect(forecastOf(applied, 17 * 60 + 30, '04-30').shortfall).toBeGreaterThan(0);
   });
 });
 

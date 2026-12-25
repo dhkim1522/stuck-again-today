@@ -14,6 +14,9 @@ import commuteArt from '../assets/events/lifeCommute.jpg';
 import blindDateMeetArt from '../assets/events/lifeBlindDateMeet.jpg';
 import weddingArt from '../assets/events/lifeWedding.webp';
 import queueShopArt from '../assets/events/queueShop.jpg';
+import warehouseArt from '../assets/events/threeDaysWarehouse.webp';
+import shoeBoxArt from '../assets/events/limitedShoeBox.webp';
+import watchBoxArt from '../assets/events/limitedWatchBox.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
 import { isShownFactText, STORY_HIDDEN_TEXT, STORY_RACE_NOTICES, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
@@ -42,6 +45,7 @@ const art = {
   'shareholder-meeting': shareholderMeetingArt, 'shareholder-cinema': shareholderCinemaArt,
   'romance-running': runningArt, 'romance-reunion': reunionArt,
   commute: commuteArt, 'blind-date-meet': blindDateMeetArt, wedding: weddingArt, 'queue-shop': queueShopArt,
+  'three-days-warehouse': warehouseArt, 'limited-shoe-box': shoeBoxArt, 'limited-watch-box': watchBoxArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();

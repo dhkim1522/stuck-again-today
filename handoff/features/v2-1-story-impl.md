@@ -70,6 +70,7 @@
 - **다른 이야기가 사흘을 볼 때는 `threeDaysActive(account, calendar, day)`를 쓴다.** 점심 내기(`isLunchScheduled`)와 희망퇴직(이야기 7)의 `day` 미루기가 쓴다.
 - 희망퇴직 병합(`codex/v2.1` 3fabb23): `STORY_DEFERRALS`에 `mode: 'day'`와 `then`을 더했다. 소문(`retire-offer-rumor`)과 공고(`retire-offer-notice`)가 사흘 안이거나 앞 카드와 같은 날 이하이면 하루씩 민다(`dayDeferred`, 엔진 [lifeStoryBundle.ts](../../src/engine/lifeStoryBundle.ts)). 면담과 마감은 그대로다. 시험은 [threeDays.test.ts](../../src/engine/threeDays.test.ts) 「55세 희망퇴직의 소문과 공고는…」, [storyDays.test.ts](../../src/engine/storyDays.test.ts) 「사흘이 열린 판」, 55세 희망퇴직 뒤 무직 판의 `@three-days:jobless`는 [earlyRetirement.test.ts(엔진)](../../src/engine/earlyRetirement.test.ts) 「나간 뒤 무직인 판의 사흘」.
 - 새벽 카드 W1~W3은 `place: { label: '물류센터', street: true }`로 HUD 장소가 「물류센터」(시계 장소는 4자까지라 붙여 쓴다), 뒤 배경이 기존 귀갓길 거리다(일터 장면이 없다). 닫으면 집과 「출근하기」로 돌아온다(브라우저 `dawn-place.png`, `dawn-closed.png`).
+- 그림 연결(설명서 F·J): 새벽 카드 W1~W3은 `three-days-warehouse`(`threeDaysWarehouse.webp`), 한정판 X5 「문 앞의 상자」는 `limited-shoe-box`, Y5 「문 앞의 작은 상자」는 `limited-watch-box`다(키는 엔진 데이터 [lifeStoryBundle.ts](../../src/data/lifeStoryBundle.ts)의 `art`, 파일은 화면 [lifeStoryBundle.ts](../../src/ui/lifeStoryBundle.ts)). 원화 기록은 [docs/art/v2-1](../../docs/art/v2-1/), 캡처는 [story-art](../../docs/screens/game-2.0/story-art/). F2(`threeDaysHandover`, 역 앞에서 옷을 건네는 저녁)는 붙일 카드가 없어 넣지 않았다. 옷 길(대본 5절)이 보류라 그 장면이 게임에 없다.
 - 따옴표 바로 뒤 줄임표로 시작하는 대사는 「네…」처럼 줄임표를 뒤로 보낸다(W1). src/data에는 더 없다.
 - 카드·변형·컷·엔딩·35세 신용 알림은 [threeDays.ts(데이터)](../../src/data/stories/threeDays.ts). 시작일이 날짜가 아니라 계좌로 정해지는 카드는 `DynamicStart`(`{ threeDays: n }`은 첫날에서 n 거래일 뒤, `{ rebuy: n, after }`는 첫날+after부터 처음 매수한 날에서 n 거래일 뒤)다(`dynamicTiming`, 엔진 [lifeStoryBundle.ts](../../src/engine/lifeStoryBundle.ts)). 조건에 쓰는 계좌 기록은 `@three-days:open|credit|kept|first-job|jobless`(`threeDaysContext`).
 - 미루기는 표 `STORY_DEFERRALS`([index.ts](../../src/data/stories/index.ts))와 `deferredTiming`이다. `week`는 첫 카드가 사흘에 걸리면 그 이야기 카드를 같은 요일로 한 주씩, 벗어날 때까지 민다(45세 통장은 10월 카드만, 「돌아온 사람」은 35세 12-06·45세 12-01을 넘기면 없음). `after`는 응모 안내를 사흘 다음 거래일에 열고 기한은 그대로 둔다(0-bible 82행 「이미 열린 카드는 원래 기한대로」).
@@ -88,8 +89,9 @@
 - 초대 날(05-18)에 사흘이 진행 중인 판에는 인증방 초대가 열리지 않는다(`THREE_DAYS_ACTIVE`, `inviteDuringThreeDays`, [proofRoomStory.ts](../../src/engine/proofRoomStory.ts)). 그 판은 05-18~05-29에 점심 내기를 쉬지 않는다.
 - 점심 내기는 사흘 뒤 「다시 산 날」 카드가 열리는 날에도 쉰다(`threeDaysRebuyCardOn`, [threeDays.ts](../../src/engine/threeDays.ts)). 매수로 정해지는 날이라 계좌로 본다. 동기 길 D4(`rebuy: 0`, 같은 날 19:00)는 12:10 점심 내기가 열린 뒤에 처음 산 판이면 그날 둘 다 열린다. 이미 열린 점심 내기는 닫지 않는다.
 - 일곱 편을 함께 보는 시험은 [storyDays.test.ts](../../src/engine/storyDays.test.ts)다. 이야기 첫 카드는 하루 한 편이고, 점심 내기는 다른 이야기 카드 날·월급날·반대매매 날과 인증방 초대가 뜬 판의 05-18~05-29에 쉰다.
-  - 알려진 겹침 하나(`KNOWN_CLASHES` `45:12-05:passbook,returned`): 45세 「돌아온 사람」 첫 카드(11-03)가 사흘에 걸려 한 주 밀리면 마지막 카드(11-28)가 12-05가 되어, 옮기지 않는 통장 12월 카드와 같은 날 열린다. 결정 전이다.
-- 밀린 날의 비: 사흘 때문에 한 주 밀린 「돌아온 사람」 빗속 카드는 `STORY_RAIN_DATES`가 원래 날짜 그대로라 비 없는 날에 뜰 수 있다. 확인만 하고 바꾸지 않았다(메인 판단 대기).
+  - 알려진 겹침 하나(`KNOWN_CLASHES` `45:12-05:passbook,returned`): 45세 「돌아온 사람」 첫 카드(11-03)가 사흘에 걸려 한 주 밀리면 마지막 카드(11-28)가 12-05가 되어, 옮기지 않는 통장 12월 카드와 같은 날 열린다. 그 판의 again-45(「다음 주 금요일에 그 카페에서」)는 금요일을 전제로 한 문장이 다섯 군데라(after-45 hold 결과, again-45 missed, clip45 missed, 엔딩 「그 금요일에」, 55세 결혼식 fact) 월요일 12-08로 옮기면 거짓이 된다. 메인 판단 대기: 권장안은 그 판에서만 통장의 12-05 20:10 카드(`passbook-father-call`, 본문에 요일 없음)를 12-08(월)로 하루 미는 것이다. 0-bible 「새 이야기끼리 같은 날」 줄도 「통장의 12-02, 12-05 카드가 밀린다」고 적었다.
+- 밀린 날의 비: 시드 셋 × 35·45세 × 모든 파산일에서 「돌아온 사람」이 밀리는 폭은 늘 7일이었다. 그래서 `RETURNED_RAIN_DATES`([returned.ts](../../src/data/stories/returned.ts))에 한 주 뒤 같은 요일(2032-11-19, 2032-11-22, 2042-11-21)을 더했다. life-v3만 쓰는 값이라 v1·v2·v3 지문은 그대로다. 더한 날에 열릴 수 있는 카드는 「돌아온 사람」과 「사흘」 카드뿐이고, 맑은 날씨를 전제한 문장이 없다(밀리지 않은 판의 11-22 경비실 카드도 우산 이야기다). 모두 평일이라 주말 산책과 겹치지 않는다. 시험: storyDays.test.ts 「사흘을 여러 판에서 본다」가 대본의 비 날짜에 열리던 카드가 밀린 날에도 비 날짜에 열리는지 본다.
+- 맑은 날: R5c 「열하루 만의 답」(35세 11-26 금 저녁, 공원 입구)은 맑은 밤 장면이라 life-v3에서 그날과 한 주 밀린 12-03을 맑음으로 둔다(`RETURNED_CLEAR_DATES` → `STORY_CLEAR_DATES`, `WeatherBook.on`). 비 날짜와 겹치지 않는다. 두 날에 열리는 고정 날짜 카드는 R5c뿐이고, 날씨 조건 카드는 모두 비·눈을 요구해 그날은 뜨지 않는다. 시험: lifeStoryV3.test.ts 「비로 정해 둔 날과 맑음으로 정해 둔 날은 겹치지 않는다」와 날씨 시험, storyDays.test.ts 사흘 판의 R5c 날짜.
 - 생활 카드와 이야기 카드의 간격(life-v3만): 무작위 생활 카드는 이야기 카드(연애·직장·점심 내기 포함)가 열리는 시각의 앞뒤 60분에 뜨지 않는다. 규칙 값은 `CHAPTER_LIFE_CARD_MINUTES`([money.ts](../../src/data/money.ts)), 시각은 그날 정해 둔 시각과 「어떤 이야기 카드가 열린 지 60분 뒤」 가운데 비어 있는 첫 시각이다(`chapterLifeMinutes`, `lifeMinuteClear`, [chapterEvents.ts](../../src/engine/chapterEvents.ts)). 자리가 없으면 그날은 쉰다.
   - 후보 시각마다 sync 단계를 두고 그 시각의 계좌로 비어 있는지 본다(`scheduledCardSteps`, [lifeCards.ts](../../src/engine/account/lifeCards.ts)). 그래서 클라이언트(매 틱)와 서버(입력 시각)가 같은 시각에 띄운다.
   - 달력만으로 그날 자리가 없는 날은 묶음(블록)의 다른 날에 띄운다(`storyFillsDay`).
@@ -153,9 +155,9 @@
 - 알려 둔 일: 「아」의 컷(20)은 6월의 정리 컷과 짝으로 나와 두 컷 모두 메시지 그림이다. 짝 컷은 바꾸지 않기로 했다.
 - 식당·카페 카드의 뒤 배경은 방 그대로다(맞는 기존 장면이 없다). 기본 아침 그림은 맑은 아침 한 장이라 비 오는 아침은 창 유리의 빗줄기와 흐린 빛으로만 보인다. 겨울 비 아침 규칙은 없다.
 - 점심 내기 그림(대본 7절)은 이미지 할 일이다. 지금은 `gukbapTalk.jpg`와 컷 `coworker`.
-- 미구현: 20시 뒤에 뜨는 카드에는 자기 전 경고가 없다. 사흘 때문에 한 주 밀린 「돌아온 사람」의 빗속 카드는 비 날짜(`STORY_RAIN_DATES`)가 그대로라 비가 안 오는 날에 뜰 수 있다. 이야기 2의 옷 길은 보류다.
+- 미구현: 20시 뒤에 뜨는 카드에는 자기 전 경고가 없다. 이야기 2의 옷 길은 보류다.
 - 순서: 엔딩 `afterCareer`는 `careerOutcome` 뒤에 밀리고, 「카」 해원 판의 20 컷은 기존 컷에 밀린다.
-- 일곱 편이 모두 들어왔다. 메인 판단 대기: `KNOWN_CLASHES` 45세 12-05, 밀린 날의 비, `meetup`·`wrong-chat`을 인증방 기간에 둘지. 희망퇴직 대본 297행(05-01 moved 카드와 산책)은 사흘과 맞출 때 할 일로 남았다. 이야기 2의 돌아오는 장면(D4·W4)과 컷·엔딩은 단위 테스트로만 봤다. 이야기 5의 67세 엔딩 문장은 단위 테스트로만 봤다(실제 빌드에서 마지막 화면까지 가는 브라우저 검사가 없다).
+- 일곱 편이 모두 들어왔다. 메인 판단 대기: `KNOWN_CLASHES` 45세 12-05(위 권장안). 밀린 날의 비는 한 주 뒤 날짜를 더해 풀었다. `meetup`·`wrong-chat`과 19:00 동기 카드는 그대로 둔다(메인 결정). 희망퇴직 05-01 카드와 산책은 사흘 중에도 옮기지 않는 것으로 대본을 구현에 맞췄다(7-early-retirement.md 「겹침과 예외」). 인증방 P6의 줄임표는 「“그 방 얘기는 하지 마…”」로 W1 「네…」와 같게 맞췄다(코드·대본 둘). tidy 문장(55세 lease-retirement, 18:30쯤 끝남)의 「아침」은 은퇴 뒤의 아침을 떠올리는 말이라 시각과 어긋나지 않아 그대로 둔다. 이야기 2의 돌아오는 장면(D4·W4)과 컷·엔딩은 단위 테스트로만 봤다. 이야기 5의 67세 엔딩 문장은 단위 테스트로만 봤다(실제 빌드에서 마지막 화면까지 가는 브라우저 검사가 없다).
 
 ## 검수 상태
 

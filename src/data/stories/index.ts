@@ -12,7 +12,7 @@
  *    실내는 맞는 장면이 없어 글만 바꾼다. 변형(`variants`)에도 따로 붙일 수 있다. 화면에만 쓰여 저장과 서버 재생에는 영향이 없다.
  * 2. 아래 `StoryId`에 이름을 더하고 `STORY_CARDS`에 펼친다.
  * 3. 이야기가 기존 카드의 문장을 바꾸면 `STORY_CARD_VARIANTS`, 그 바뀐 기록이 고르는 컷 문장은 `STORY_CLIP_TEXTS`,
- *    날씨를 정해 둔 장면은 `STORY_RAIN_DATES`, 다른 카드의 선택지를 잠시 숨기면 `STORY_HIDDEN_CHOICES`,
+ *    날씨를 정해 둔 장면은 `STORY_RAIN_DATES`·`STORY_CLEAR_DATES`, 다른 카드의 선택지를 잠시 숨기면 `STORY_HIDDEN_CHOICES`,
  *    기존 카드를 결말에 따라 다시 열거나 닫으면 `STORY_CARD_RULES`,
  *    나이 전환 컷은 `STORY_CLIPS`, 엔딩 한 문장은 `STORY_ENDINGS`에 더한다.
  *    카드 묶음이 아니라 날마다 되풀이되는 이야기(점심 내기 `lunchBet.ts`)는 계좌에 한 줄씩 남기고 sync 단계와
@@ -25,7 +25,7 @@ import { LUNCH_BET_CLIPS } from './lunchBet.ts';
 import type { StoryCond } from '../../engine/storyConditions.ts';
 import {
   RETURNED_CARDS, RETURNED_CARD_RULES, RETURNED_CARD_VARIANTS, RETURNED_CLIP_TEXTS, RETURNED_CLIPS, RETURNED_ENDINGS,
-  RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES, RETURNED_WEDDING_PLACES,
+  RETURNED_CLEAR_DATES, RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES, RETURNED_WEDDING_PLACES,
 } from './returned.ts';
 import {
   EARLY_RETIREMENT_CARDS, EARLY_RETIREMENT_CARD_VARIANTS, EARLY_RETIREMENT_CLIP_TEXTS, EARLY_RETIREMENT_CLIPS,
@@ -75,6 +75,9 @@ export function isShownFactText(text: string): boolean {
 
 /** 대본이 비를 전제로 쓴 날. life-v3 판에서는 이 날의 날씨를 비로 둔다. 날씨는 시세에 쓰이지 않는다. */
 export const STORY_RAIN_DATES: readonly string[] = [...RETURNED_RAIN_DATES];
+
+/** 대본이 맑은 하늘을 전제로 쓴 날. life-v3 판에서는 이 날을 맑음으로 둔다. 비 날짜와 겹치지 않는다. */
+export const STORY_CLEAR_DATES: readonly string[] = [...RETURNED_CLEAR_DATES];
 
 /** 결혼식 주말 장소. 주말 경마 화면의 약속 알림이 「만남」 대신 「결혼식」이라고 쓴다. */
 export const STORY_WEDDING_PLACES: ReadonlySet<string> = new Set<string>([...RETURNED_WEDDING_PLACES]);

@@ -1,4 +1,5 @@
 import { STRONG_MOOD_PNL, type CharacterMood } from '../data/characterAppearance.ts';
+import { DAILY_LINES } from '../data/dailyLines.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { TIME } from '../data/time.ts';
@@ -8,6 +9,11 @@ import { cardText, dailyRecord, lifeFollowUp, type Account, type GameWorld } fro
 import { STOCK_BY_ID, todayPnl } from './market.ts';
 
 const INVESTMENT_LINE_THRESHOLD = 5_000;
+
+/** 희망퇴직 위로금·상여가 들어온 날의 한 줄. 결산이 같은 묶음을 골랐으면 그 문장, 결산 전이면 묶음의 첫 문장 */
+function storyMoneyLine(rule: string, record: ReturnType<typeof dailyRecord>): string {
+  return record?.lineRule === rule ? record.line : DAILY_LINES.find(item => item.id === rule)!.lines[0]!;
+}
 
 export function characterAge(date: string): number {
   const start = FIRST_CHAPTER.entryDate;
@@ -44,6 +50,10 @@ export function characterDay(account: Account, world: GameWorld, t: GameTime) {
     line = stockPnl < 15_000 ? '점심값만큼 벌었다. 오늘 커피는 괜히 더 맛있었다.' : '계좌가 빨갛다. 오늘은 숫자를 한 번 더 보고 싶다.';
   } else if (stockPnl <= -INVESTMENT_LINE_THRESHOLD) {
     line = t.minute >= TIME.regularClose ? '계좌를 열었다가 바로 닫았다. 오늘은 그 숫자면 충분하다.' : '잠깐 사이 주식이 내렸다. 차트를 내려놓고 물을 한 잔 마셨다.';
+  } else if (entries.some(e => e.kind === 'severance')) {
+    line = storyMoneyLine('retire-offer-severance', record);
+  } else if (entries.some(e => e.kind === 'bonus')) {
+    line = storyMoneyLine('retire-offer-bonus', record);
   } else if (lifeLine) {
     line = lifeLine;
   } else if (followUp) {

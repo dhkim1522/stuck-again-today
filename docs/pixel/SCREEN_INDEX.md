@@ -20,7 +20,7 @@
 | 주식 열기 | 목록·상세. 종목·내 주식·뉴스 → 종목 상세·기사 → 원래 탭 | `Phone.tsx` · `StockList.tsx` · `NewsTab.tsx` · `ArticleRow.tsx` | `investment-readability.css` · `article-row.css` |
 | 종목과 주문 | 상세·확인·결과. 차트 → 주문 → 체결 또는 거절, 신용과 상환 | `StockDetail.tsx` · `StockChart.tsx` · `CreditView.tsx` | `stock-chart.css` · `broker-trade.css` |
 | 기업 발표와 속보 | 알림·이벤트. 발표 표식·상단 배너 → 기사·종목 | `AnnouncementMarker.tsx` · `CompanyAnnouncement.tsx` · `EventModal.tsx` | `company-announcement.css` · `event-layout.css` |
-| 인생 선택 | 이벤트. 사연·시간·비용 → 선택 → 후속 이야기 | `BlindDateCard.tsx` · `LifeCard.tsx` · `ForkCard.tsx` · `ChoiceDuration.tsx` · `LifeChoiceActions.tsx` · `LifeChoiceDialog.tsx` | `life-choice.css` · `lifeContinuity.css` |
+| 인생 선택 | 이벤트. 사연·시간·비용 → 선택(되돌리기 어려운 선택은 확인 창) → 후속 이야기 | `BlindDateCard.tsx` · `LifeCard.tsx` · `ForkCard.tsx` · `ChoiceDuration.tsx` · `LifeChoiceActions.tsx` · `LifeChoiceDialog.tsx` · `ConfirmationDialog.tsx` | `life-choice.css` · `lifeContinuity.css` |
 | 오늘의 생활 | 목록·상세·결과. 부업 시작 또는 절약 적용 | `EveningLife.tsx` | `evening-life.css` |
 | 대리운전과 가게 마감 | 진행·결과. 경과 시간 → 퇴근 또는 자정 → 정산 | `ShiftScene.tsx` · `SideJobCompletion.tsx` | `shift-scene.css` · `side-job-completion.css` |
 | 주말 | 이벤트·진행·결과. 장소 선택, 경마 관전·베팅, 복귀 | `WeekendPlaceCard.tsx` · `WeekendRace.tsx` | `weekend-place.css` · `weekend-race.css` |

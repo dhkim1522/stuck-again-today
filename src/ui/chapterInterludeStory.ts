@@ -104,8 +104,11 @@ export function chapterInterludeShots(age: number, facts: readonly LifeFact[], r
   const retired = facts.find(fact => fact.age === age && fact.id === 'career.retired');
   const hasChange = !!workplace && workplace.age === age;
   const first = shot(hasChange || notWorking ? EMPLOYMENT_INTERLUDE.ordinary : chapter.ordinary[0]);
+  // 집에서 맞는 아침 컷 다음이 같은 창가 그림(55→67)이면 그림만 정돈한 집의 창가로 바꾼다.
+  const home = chapter.arrival.art === EMPLOYMENT_INTERLUDE.home.art
+    ? { ...EMPLOYMENT_INTERLUDE.home, art: EMPLOYMENT_INTERLUDE.homeBeforeArrival } : EMPLOYMENT_INTERLUDE.home;
   const second = shot(retired ? { ...chapter.ordinary[1], text: retired.text } :
-    hasChange || notWorking ? EMPLOYMENT_INTERLUDE.home : chapter.ordinary[1]);
+    hasChange || notWorking ? home : chapter.ordinary[1]);
   const arrival: InterludeShot = { ...shot(chapter.arrival), arrival: true };
   if (notWorking && age !== 55) arrival.text = EMPLOYMENT_INTERLUDE.arrival;
   if (age === 55 && recovery) arrival.text = recoveryStoryCopy.arrival;
@@ -142,7 +145,8 @@ export function chapterInterludeShots(age: number, facts: readonly LifeFact[], r
     }
   }
   const candidates = [...byStory.values()].sort(byPriority);
-  if (hasChange) {
+  // 직장 변화 컷을 대신하는 이야기 컷(희망퇴직 등)이 있으면 그 변화를 두 번 말하지 않는다.
+  if (hasChange && !candidates.some(candidate => candidate.clip.supersedes?.includes('employment-history'))) {
     const clip: InterludeClip = { id: workplace.id, age: age as InterludeAge, area: 'work', story: 'employment-history',
       priority: 20, outcome: { storyId: 'employment-history', ids: [workplace.id] }, art: 'alley', text: workplace.text };
     candidates.push({ clip, fact: workplace });

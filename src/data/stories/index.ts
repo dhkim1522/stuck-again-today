@@ -27,21 +27,29 @@ import {
   RETURNED_CARDS, RETURNED_CARD_RULES, RETURNED_CARD_VARIANTS, RETURNED_CLIP_TEXTS, RETURNED_CLIPS, RETURNED_ENDINGS,
   RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES, RETURNED_WEDDING_PLACES,
 } from './returned.ts';
+import {
+  EARLY_RETIREMENT_CARDS, EARLY_RETIREMENT_CARD_VARIANTS, EARLY_RETIREMENT_CLIP_TEXTS, EARLY_RETIREMENT_CLIPS,
+  EARLY_RETIREMENT_ENDINGS,
+} from './earlyRetirement.ts';
 import { PASSBOOK_CARDS, PASSBOOK_CLIPS, PASSBOOK_ENDINGS } from './passbook.ts';
 import { PROOF_ROOM_CARDS, PROOF_ROOM_CLIPS } from './proofRoom.ts';
 
-export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'proof-room';
+export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'retire-offer' | 'proof-room';
 
-export const STORY_CARDS = { ...RETURNED_CARDS, ...PASSBOOK_CARDS, ...PROOF_ROOM_CARDS } as const;
+export const STORY_CARDS = {
+  ...RETURNED_CARDS, ...PASSBOOK_CARDS, ...EARLY_RETIREMENT_CARDS, ...PROOF_ROOM_CARDS,
+} as const;
 
 /** 새 이야기가 기존 묶음 카드(연애·생활)의 문장을 바꾸는 변형. life-v3 판에서만 카드의 `variants` 뒤에 더한다. */
-export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = { ...RETURNED_CARD_VARIANTS };
+export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = {
+  ...RETURNED_CARD_VARIANTS, ...EARLY_RETIREMENT_CARD_VARIANTS,
+};
 
 /**
  * 위 변형이 남긴 기록 문장 → 그 기록이 고른 나이 전환 컷의 문장.
  * 변형 문장은 life-v3 판에서만 기록되므로 예전 판의 컷은 그대로다.
  */
-export const STORY_CLIP_TEXTS: Readonly<Record<string, string>> = { ...RETURNED_CLIP_TEXTS };
+export const STORY_CLIP_TEXTS: Readonly<Record<string, string>> = { ...RETURNED_CLIP_TEXTS, ...EARLY_RETIREMENT_CLIP_TEXTS };
 
 /**
  * 화면에 내지 않는 기록(카드가 열릴 때의 숨은 값, 놓침 문장이 없는 카드의 놓침)에 저장하는 문장.
@@ -90,7 +98,9 @@ export interface StoryClip {
    */
   art: string;
 }
-export const STORY_CLIPS: readonly StoryClip[] = [...RETURNED_CLIPS, ...LUNCH_BET_CLIPS, ...PASSBOOK_CLIPS, ...PROOF_ROOM_CLIPS];
+export const STORY_CLIPS: readonly StoryClip[] = [
+  ...RETURNED_CLIPS, ...LUNCH_BET_CLIPS, ...PASSBOOK_CLIPS, ...EARLY_RETIREMENT_CLIPS, ...PROOF_ROOM_CLIPS,
+];
 
 /**
  * 엔딩 한 문장. `afterCafe`는 소개팅 카페 문장 뒤(대본 0편 9절의 3·4번), `afterCareer`는 55세 인계 뒤(6~8번)다.
@@ -102,7 +112,8 @@ export interface StoryEnding {
   when: StoryCond;
   text: string;
 }
-export const STORY_ENDINGS: readonly StoryEnding[] = [...PASSBOOK_ENDINGS, ...RETURNED_ENDINGS];
+/** 대본 0편 9절 「엔딩 한 문장의 순서」대로 서랍 맨 아래 칸(5) → 그 회사의 소식(7) → 돌아온 사람(3) */
+export const STORY_ENDINGS: readonly StoryEnding[] = [...PASSBOOK_ENDINGS, ...EARLY_RETIREMENT_ENDINGS, ...RETURNED_ENDINGS];
 
 /**
  * 이야기끼리 겹칠 때 뒤 편을 미루는 규칙(대본 0편 5절)의 자리. 아직 미루는 편이 없다.

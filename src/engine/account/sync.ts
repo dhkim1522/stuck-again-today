@@ -1,6 +1,8 @@
 import { closingEmploymentSalary, paydaySalary, recordInvestmentExpense, syncEmployment } from '../employment.ts';
+import { retireOfferBonus, retireOfferStep } from '../earlyRetirement.ts';
 import { budgetSaving } from '../recovery.ts';
 import { MONEY } from '../../data/money.ts';
+import { RETIRE_OFFER_RULES } from '../../data/stories/earlyRetirement.ts';
 import { TIME } from '../../data/time.ts';
 import { compareTime, type GameTime } from '../clock.ts';
 import { specialDaysOf } from '../conditions.ts';
@@ -26,6 +28,7 @@ export function sync(a: Account, world: GameWorld, to: GameTime): void {
       scheduledCardStep(a, world, day),
       { minute: TIME.preOpen, run: () => marginCall(a, world, day) },
       { minute: LUNCH_BET_RULES.offerMinute, run: () => lunchOfferStep(a, world, day) },
+      { minute: RETIRE_OFFER_RULES.exitMinute, run: () => retireOfferStep(a, world, day) },
       { minute: TIME.afterClose, run: () => {
         lunchSettleStep(a, world, day);
         const amount = closingEmploymentSalary(a, world.calendar, day);
@@ -62,6 +65,7 @@ function morning(a: Account, world: GameWorld, day: number): void {
   const special = specialDaysOf(world.calendar, day, a.startDay);
   const salary = special.includes('payday') ? paydaySalary(a, world.calendar, day) : 0;
   if (salary) addFlow(a, { day, minute: m, kind: 'salary', amount: salary });
+  retireOfferBonus(a, world, day, salary > 0, m);
   if (special.includes('rentday')) {
     addFlow(a, { day, minute: m, kind: 'rent', amount: -life.rent });
     recordInvestmentExpense(a, life.rent, today);

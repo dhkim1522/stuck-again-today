@@ -7,9 +7,9 @@
   },
   {
     "id": "confirmation", "title": "취소와 실행", "component": "ConfirmationDialog", "source": "ConfirmationDialog.tsx",
-    "routes": {"새로 시작": "App.tsx", "게임 나가기": "ChapterMore.tsx", "퇴사": "EmploymentPanel.tsx", "구판 로그아웃": "Settings.tsx", "구판 친구 끊기": "Friends.tsx", "구판 친구 차단": "Friends.tsx"},
+    "routes": {"새로 시작": "App.tsx", "게임 나가기": "ChapterMore.tsx", "퇴사": "EmploymentPanel.tsx", "희망퇴직 신청": "BlindDateCard.tsx", "구판 로그아웃": "Settings.tsx", "구판 친구 끊기": "Friends.tsx", "구판 친구 차단": "Friends.tsx"},
     "states": ["기본", "초점", "비활성", "처리 중", "오류"],
-    "differences": ["질문과 실행 문구", "나가기와 퇴사의 처리 중 상태와 실패 안내", "취소 후 돌아가는 위치", "퇴사 시 급여와 생활비 확인", "구판의 닫기 연출"]
+    "differences": ["질문과 실행 문구", "나가기와 퇴사의 처리 중 상태와 실패 안내", "취소 후 돌아가는 위치", "퇴사 시 급여와 생활비 확인", "희망퇴직 신청 시 위로금과 퇴사일 확인", "구판의 닫기 연출"]
   },
   {
     "id": "stock-detail", "title": "종목 상세", "component": "StockDetail", "source": "StockDetail.tsx",

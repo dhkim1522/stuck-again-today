@@ -1,5 +1,7 @@
 import offerArt from '../assets/events/lifeBlindDateOffer.jpg';
 import meetArt from '../assets/events/lifeBlindDateMeet.jpg';
+// 상대의 얼굴이 처음 나오는 그림(2.1 C1). 35세 재회는 C2가 올 때까지 이 그림을 임시로 쓴다
+import firstArt from '../assets/events/blindDateFirst.webp';
 import messageArt from '../assets/events/lifeMessages.jpg';
 import houseArt from '../assets/events/lifeForkApartment.webp';
 import parkArt from '../assets/weekend/park.png';
@@ -134,7 +136,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   tea: {
     title: '같이 차 마시기',
     text: '주말에 만난 사람과 차를 마시기로 한 저녁이다.',
-    art: meetArt,
+    art: firstArt,
     actions: [
       { ...tea, fact: '소개로 만난 사람과 다시 차를 마셨다.', after: '지난번에 못 다 한 얘기를 이어 갔다. 차가 식은 것도 모르고 한참 앉아 있었다.' },
       { ...walk, fact: '소개로 만난 사람과 차 대신 동네를 걸었다.', after: '차 대신 둘이서 한 시간쯤 동네를 걸었다.' },
@@ -171,7 +173,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   reunion: {
     title: '오랜만에 차 한 잔',
     text: '다시 차를 마시기로 한 저녁이다. 약속 장소는 예전에 갔던 카페다.',
-    art: meetArt,
+    art: firstArt,
     actions: [
       { ...tea, fact: '예전에 소개로 만났던 사람과 오랜만에 차를 마셨다.', after: '오래 지나 다시 마주 앉았다. 메뉴판은 그대로였다.' },
       { ...walk, fact: '예전에 소개로 만났던 사람과 오랜만에 동네를 걸었다.', after: '오래 지나 다시 만난 사람과 나란히 동네를 걸었다.' },
@@ -307,7 +309,7 @@ export const BLIND_DATE_CLOSING_VISITS: Record<'alone' | 'walk', StoryCard> = {
 export const BLIND_DATE_WEEKENDS = {
   weekend: {
     place: 'blind-date',
-    art: meetArt,
+    art: firstArt,
     done: '소개로 한 사람을 만났다.',
     declined: '예정된 소개팅에는 나가지 않고 주말을 보냈다.',
   },

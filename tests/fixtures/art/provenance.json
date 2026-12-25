@@ -122,5 +122,29 @@
     "assets": {
       "src/assets/redesign/scenes/specialLimitUp.png": "25ff654246df0eb950a32b09e9a6505cce3a59298c9fbcbaf734fcb2cdb7e256"
     }
+  },
+  {
+    "kind": "illustration",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/c1-blind-date-first.md",
+    "originalSha256": "f7c4572a5ce2e1c67cadbf101b8f0411fead2ae8c8c79fcdd14f8341b6a38903",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/romance-art/wired-390.jpg",
+    "assets": {
+      "src/assets/events/blindDateFirst.webp": "01d1d4107f504b76e5afcdfcbbd77b808feefd4c8dab8c12d9c81b1480ae9c8b"
+    }
+  },
+  {
+    "kind": "illustration",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/c6-romance-reunion.md",
+    "originalSha256": "9aee05d89f46188c64eb3a4b38d6abf35cb0b0d5fa4fd4fc507b0e0de36185a7",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/romance-art/wired-390.jpg",
+    "assets": {
+      "src/assets/events/lifeRomanceReunion.webp": "c3c183eded8730fdd4fefe7d5aa598670042fc6f4db4e3e6becf82304b147151"
+    }
   }
 ]

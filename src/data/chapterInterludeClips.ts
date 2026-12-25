@@ -77,7 +77,7 @@ export const INTERLUDE_ART = {
   photoGroup: image(photoGroup, '골목 가게를 사진에 담는 사진 모임 사람들'),
   platform: image(platform, '눈앞의 승강장과 열차', platformMotion),
   rain: image(rain, '비 오는 퇴근길'),
-  reunionWedding: image(reunionWedding, '찻잔과 꽃이 놓인 결혼식장 테이블 위로 서로 손을 내미는 두 사람'),
+  reunionWedding: image(reunionWedding, '꽃과 찻잔이 놓인 결혼식장 원탁 건너편에 앉은 상대'),
   retire: image(retire, '이불 속에서 바라보는 아침 창가', retireMotion),
   running: image(running, '강변 산책로 벤치 앞에 놓인 운동화 한 켤레와 물병 두 개'),
   separate: image(separate, '골목 끝으로 멀어지는 상대', separateMotion),

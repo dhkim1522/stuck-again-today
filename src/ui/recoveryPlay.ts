@@ -70,6 +70,17 @@ export function recoveryMorning(game: Game, at: GameTime): string | undefined {
   if (event && event.amount > 0) return event.kind === 'shopShift' ? RECOVERY_COPY.shopShift.nextMorning : RECOVERY_COPY.designatedDriveMorning;
 }
 
+/**
+ * 한 저녁에 부업(대리운전·가게 알바)과 야근은 하나만 화면에서 제안한다. 가계부 정리는 어느 쪽과도 고를 수 있다.
+ * 엔진 규칙은 그대로 둬서 이미 둘 다 한 저장도 검증된다.
+ */
+export function eveningWorkTonight(game: Game, day: number) {
+  return {
+    sideJob: game.account.ledger.some(e => e.day === day && (e.kind === 'designatedDrive' || e.kind === 'shopShift')),
+    overtime: game.account.employment?.overtimeDay === day,
+  };
+}
+
 export function sameEveningResult(game: Game, at: GameTime) {
   const date = game.world.calendar.dateOf(at.day);
   return game.account.recovery?.events.find(e => e.date === date &&

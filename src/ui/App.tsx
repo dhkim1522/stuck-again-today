@@ -60,7 +60,7 @@ import { WeekendRace } from './WeekendRace.tsx';
 import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
 import { canDriveTonight } from './designatedDriver.ts';
 import { EveningLife, type EveningAction } from './EveningLife.tsx';
-import { canChooseRecoveryEvening, canReviewRecoveryClose, recoveryCloseEvent, recoveryMorning, sameEveningResult, unreadBankruptcyClose } from './recoveryPlay.ts';
+import { canChooseRecoveryEvening, canReviewRecoveryClose, eveningWorkTonight, recoveryCloseEvent, recoveryMorning, sameEveningResult, unreadBankruptcyClose } from './recoveryPlay.ts';
 import { SideJobCompletion } from './SideJobCompletion.tsx';
 import { SceneClock } from './SceneClock.tsx';
 import { ShiftScene } from './ShiftScene.tsx';
@@ -1518,10 +1518,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const canSleep = !anim && !open && !note && !settings && !fw && !chapterPanel && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
   const freeEvening = canSleep && !!game.commands && !sceneBusy && !storyOpen && !nextStory && !nextLife &&
     !activeGuide && !coaching && !pendingSideJobScene(game);
-  const canDrive = freeEvening && canDriveTonight(game, t);
+  const { sideJob: sideJobTonight, overtime: overtimeTonight } = eveningWorkTonight(game, t.day);
+  const canDrive = freeEvening && !overtimeTonight && canDriveTonight(game, t);
   const eveningOptions: readonly RecoveryAction[] = retired ? ['shopShift', 'budgetWeek'] : game.account.cash < 0 ? ['budgetWeek'] : [];
-  const recoveryActions = freeEvening ? eveningOptions.filter(action => canChooseRecoveryEvening(game, t, action)) : [];
-  const canOvertime = freeEvening && jobView?.canOvertime;
+  const recoveryActions = freeEvening ? eveningOptions.filter(action =>
+    !(action === 'shopShift' && overtimeTonight) && canChooseRecoveryEvening(game, t, action)) : [];
+  const canOvertime = freeEvening && !sideJobTonight && jobView?.canOvertime;
   const eveningActions: readonly EveningAction[] = [
     ...(canDrive ? ['designatedDrive' as const] : []),
     ...recoveryActions,

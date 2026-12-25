@@ -10,6 +10,7 @@ const { goToSleep, newGame, now, pendingSideJobScene } = await import('./game.ts
 const { firstMarket } = await import('./chapterMarketFiles.ts');
 const { playingSession } = await import('./chapterPlay.ts');
 const { canDriveTonight } = await import('./designatedDriver.ts');
+const { eveningWorkTonight } = await import('./recoveryPlay.ts');
 
 const real = 1_850_000_000_000;
 beforeEach(() => { vi.spyOn(Date, 'now').mockReturnValue(real); });
@@ -58,6 +59,19 @@ it('결산을 닫은 뒤 한 번만 출발하고 장부·시계·미확인 영�
   expect(write.mock.calls[1]?.[3]).toBeUndefined();
   expect(canDriveTonight(game, to)).toBe(false);
   expect(await game.commands!.drive(from.day)).toBeUndefined();
+});
+
+it('대리운전한 저녁에는 야근을, 야근한 저녁에는 부업을 화면에서 제안하지 않도록 그날 한 일을 알려 준다', async () => {
+  const { game, from } = session();
+  expect(eveningWorkTonight(game, from.day)).toEqual({ sideJob: false, overtime: false });
+  game.seen.push(`settle:${from.day}`);
+  expect(await game.commands!.drive(from.day)).toBeTruthy();
+  expect(eveningWorkTonight(game, from.day)).toEqual({ sideJob: true, overtime: false });
+  expect(eveningWorkTonight(game, from.day + 1)).toEqual({ sideJob: false, overtime: false });
+  game.account.employment = { version: 1, history: [], applications: [], completedTradingDays: 0, overtimeDay: from.day + 1 };
+  expect(eveningWorkTonight(game, from.day + 1)).toEqual({ sideJob: false, overtime: true });
+  game.account.ledger.push({ day: from.day + 1, minute: from.minute, kind: 'budgetWeek', amount: 0 });
+  expect(eveningWorkTonight(game, from.day + 1)).toEqual({ sideJob: false, overtime: true });
 });
 
 it('첫 금지 저녁·은퇴·장 마감 거래일·23:00에는 열리지 않으며 22:59에는 잡을 수 있다', () => {

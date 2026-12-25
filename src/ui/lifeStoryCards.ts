@@ -1,8 +1,13 @@
 import type { StoryPlace } from '../data/lifeStoryBundle.ts';
+import { PLACES } from '../data/conditions.ts';
+import { HOME_STORY_CARDS } from '../data/storyPlaces.ts';
 import { isCareerChoice, isCareerStep, type CareerChoice, type CareerStep } from '../engine/careerStory.ts';
 import { isBlindDateOption, type BlindDateChoice } from '../engine/blindDateWindows.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
+import { placeAt } from '../engine/conditions.ts';
+import { isEmployed } from '../engine/employment.ts';
 import { LUNCH_MID_STOP } from '../engine/lunchBet.ts';
+import { isNewStoryMarket } from '../engine/storyConditions.ts';
 import { isBundleChoice, isBundleStep, type BundleChoice, type BundleStep } from '../engine/lifeStoryBundle.ts';
 import {
   blindDateCardDetails, blindDateUrgent, chooseBlindDateCard, nextBlindDateMinute, type BlindDateCard,
@@ -64,10 +69,22 @@ export function isLifeStoryDismissed(game: Game, card: LifeStoryCardDetails) {
       !game.life?.facts.some(fact => fact.id === `blind-date-${card.id}-reschedule`));
 }
 
+/** 퇴근해 집에 닿는 시각(장소 시간표의 마지막 집) */
+const HOME_FROM = PLACES.at(-1)!.from;
+
+/**
+ * 새 판에서 직장에 다니는 사람이 아직 집 밖(출근길·회사·퇴근길)에 있으면 집 안에서 벌어지는 카드를 미룬다(가6).
+ * 카드의 창은 그대로라 고를 수 있는 시각은 서버와 같다. 화면에 보여 주는 때만 집에 닿은 뒤로 옮긴다.
+ */
+export function storyCardAwayFromHome(game: Game, id: string, at: GameTime): boolean {
+  return HOME_STORY_CARDS.includes(id) && isNewStoryMarket(game.world.calendar) && isEmployed(game.account) &&
+    placeAt(at.minute).id !== 'home' && at.minute < HOME_FROM;
+}
+
 export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCardDetails[] {
   const career = careerCardDetails(game, at);
   const blindDate = blindDateCardDetails(game, at);
-  const cards = bundleCardDetails(game, at);
+  const cards = bundleCardDetails(game, at).filter(card => !storyCardAwayFromHome(game, card.id, at));
   if (career) cards.push({ ...career, priority: careerUrgent(game, at) ? 1 : 0 });
   if (blindDate) cards.push({ ...blindDate, priority: blindDateUrgent(game, at) ? 1 : 0 });
   const others = [...cards, ...employmentCards(game, at)].filter(card => card.actions.length > 0 || card.notice);
@@ -97,8 +114,19 @@ export function chooseLifeStoryCard(game: Game, id: LifeStoryCardId, choice: Lif
   }
 }
 
+/** 다음에 열리는 묶음 카드의 시각. 집 밖에서 미룬 카드만 열리는 때는 건너뛰고 집에 닿는 시각에 멈춘다. */
+function nextShownBundleMinute(game: Game, at: GameTime): number | undefined {
+  const minute = nextBundleMinute(game, at);
+  if (minute === undefined) return;
+  const there = { day: at.day, minute };
+  const opening = bundleCardDetails(game, there).filter(card => card.from.day === at.day && card.from.minute === minute);
+  if (!opening.length || opening.some(card => !storyCardAwayFromHome(game, card.id, there))) return minute;
+  const later = nextShownBundleMinute(game, there);
+  return later !== undefined && later < HOME_FROM ? later : Math.max(HOME_FROM, at.minute + 1);
+}
+
 export function nextLifeStoryMinute(game: Game, at: GameTime) {
-  const minutes = [nextCareerMinute(game, at), nextBlindDateMinute(game, at), nextBundleMinute(game, at), nextLunchMinute(game, at)]
+  const minutes = [nextCareerMinute(game, at), nextBlindDateMinute(game, at), nextShownBundleMinute(game, at), nextLunchMinute(game, at)]
     .filter(minute => minute !== undefined);
   if (minutes.length) return Math.min(...minutes);
 }

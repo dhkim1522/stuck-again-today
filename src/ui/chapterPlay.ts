@@ -9,7 +9,7 @@ import { HOLIDAYS } from '../data/holidays.ts';
 import { canWearWardrobe, DEFAULT_WARDROBE, isStoredCharacterAppearance, isWardrobe, type CharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
 import { purchaseWardrobeItem } from '../engine/wardrobePurchase.ts';
 import { lifeCardById } from '../data/lifeCardCatalog.ts';
-import { carryLifeCardLog, notePartner } from '../engine/account/lifeCardLog.ts';
+import { carryLifeCardLog, noteBridgeTimes, notePartner } from '../engine/account/lifeCardLog.ts';
 import { datingNow } from '../engine/datingNow.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { SIDE_JOBS } from '../data/sideJobs.ts';
@@ -21,7 +21,7 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { validRaceResult } from '../engine/weekendRace.ts';
-import { bundleFactIds } from '../engine/lifeStoryBundle.ts';
+import { bridgeCardTimes, bundleFactIds } from '../engine/lifeStoryBundle.ts';
 import { applyLunchChoice } from '../engine/lunchBet.ts';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { hourlyJobReceipt } from '../engine/hourlyJobReceipt.ts';
@@ -485,6 +485,11 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         // 서버는 입력을 다 적용한 뒤 같은 값을 적는다(verifiedLife.ts applyLifeInput). 입력 없는 저장에서는 바꾸지 않는다
         if (input && input.kind !== 'start' && input.kind !== 'clockUpgrade' && input.kind !== 'settle') {
           notePartner(game.account, game.world.calendar, datingNow(facts.map(fact => fact.id)));
+          // 다 카드가 열리는 때도 같은 자리에서 적는다(서버 verifiedLife.ts applyLifeInput)
+          if (game.life) {
+            noteBridgeTimes(game.account, game.world.calendar, bridgeCardTimes(game.life.age,
+              { ...game.account, ownedWardrobe: ownedWardrobe ?? [] }, game.life.deadline, bundleFactIds(facts), game.world.calendar));
+          }
         }
       }
       snapshot = structuredClone({ play: playState(game), account: game.account, facts, ownedWardrobe });

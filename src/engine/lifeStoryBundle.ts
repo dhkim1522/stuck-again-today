@@ -179,15 +179,27 @@ export function bundleCardDays(age: number, startDay: number, deadline: GameTime
 
 /**
  * 그 판의 큰일 뒤 장면(`src/data/stories/bridge.ts`)이 열리는 날. 사건과 기록으로 정해져 `bundleCardDays`에는 없다.
- * 점심 내기가 이 날도 쉬게 할 때 쓴다(8편 0절 「하루 점심 내기 쉼」).
+ * 점심 내기가 이 날도 쉬게 할 때 쓴다(8편 0절 가3). 날과 시각은 `bridgeCardTimes`.
  */
 export function bridgeCardDays(
   age: number, account: BundleAccount, deadline: GameTime, ids: readonly string[], calendar: Calendar,
 ): number[] {
+  return [...new Set(bridgeCardTimes(age, account, deadline, ids, calendar).map(time => time.day))];
+}
+
+/**
+ * 그 판의 다 카드가 열리는(그날 결산을 봐야 정해지는 다4·다5는 열릴 수 있는) 때. 날 순서다.
+ * 입력마다 계좌의 생활 카드 기록에 적고(`noteBridgeTimes`), 점심 내기와 생활 카드 시각이 그 기록을 읽는다.
+ */
+export function bridgeCardTimes(
+  age: number, account: BundleAccount, deadline: GameTime, ids: readonly string[], calendar: Calendar,
+): GameTime[] {
   if (!isNewStoryMarket(calendar)) return [];
   const context = storyContext(ids, age, account, calendar);
-  return [...bridgePlan(age, account, deadline, context, calendar, bridgeEnv(age, account, deadline, context, calendar)).values()]
-    .flatMap(plan => 'from' in plan ? [plan.from.day] : []);
+  const pending: GameTime[] = [];
+  const plans = bridgePlan(age, account, deadline, context, calendar, bridgeEnv(age, account, deadline, context, calendar), pending);
+  return [...[...plans.values()].flatMap(plan => 'from' in plan ? [plan.from] : []), ...pending]
+    .sort((x, y) => x.day - y.day || x.minute - y.minute);
 }
 
 /**

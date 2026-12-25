@@ -48,9 +48,13 @@ it('35세 반대매매 날 밤: 밤 이야기 잠자기는 21:30에 멈추고, �
   expect(card.from).toEqual({ day, minute: 21 * 60 + 30 });
   f.run = applyLifeInput(f.run, { kind: 'sleep', at: { day, minute: TIME.afterClose + 5 }, nightStory: true }, f.world, 0);
   expect(f.run.clock).toEqual(card.from);
+  // 클라이언트(chapterPlay.ts persist)와 같이 입력 뒤에 다 카드 때를 적는다. 점심 내기와 생활 카드 시각이 읽는다
+  expect(f.run.account.lifeCardLog?.bridge).toContainEqual(card.from);
   f.run = applyLifeInput(f.run, { kind: 'bundle', step: 'bridge-margin-night-35', choice: 'more', at: card.from }, f.world, 0);
   expect(f.run.clock).toEqual({ day, minute: 21 * 60 + 40 });
   expect(f.run.stories).toContain('bridge-margin-night-35:more');
+  // 고른 뒤 계획에서 빠져도 그날 기록은 남는다
+  expect(f.run.account.lifeCardLog?.bridge).toContainEqual(card.from);
 });
 
 it('35세 파산 며칠 뒤: 누구에게 열었는지(숨은 기록)를 고른 기록보다 먼저 남긴다', () => {

@@ -91,9 +91,11 @@ function workingAt(account: BridgeAccount, transitions: readonly EmploymentTrans
 /**
  * 그 나이의 다 카드 계획. 카드 키마다 하나다(그 나이에 사건이 없는 카드는 없다).
  * `context`는 카드 엔진의 조건 기록(`storyContext`)이다.
+ * `pending`을 주면 그날 결산(20:00)을 봐야 정해지는 카드(다4·다5)가 열릴 수 있는 때를 담는다. 점심 내기가 그날을 쉬게 할 때 쓴다.
  */
 export function bridgePlan(
   age: number, account: BridgeAccount, deadline: GameTime, context: readonly string[], calendar: Calendar, env: BridgeEnv,
+  pending?: GameTime[],
 ): Map<BridgeStep, BridgePlan> {
   const plans = new Map<BridgeStep, BridgePlan>();
   const start = account.startDay;
@@ -266,7 +268,8 @@ export function bridgePlan(
       const day = pushed(recovered, lastDay);
       const record = day === undefined ? undefined : account.days?.find(item => item.day === day);
       if (day === undefined) close(step, { day: recovered, minute: card.minute });
-      else if (record && (record.cash < 0 || !open(step, day, 'none'))) close(step, { day, minute: card.minute });
+      else if (!record) pending?.push({ day, minute: card.minute });
+      else if (record.cash < 0 || !open(step, day, 'none')) close(step, { day, minute: card.minute });
     }
   }
 
@@ -284,7 +287,8 @@ export function bridgePlan(
       const day = pushed(first, lastDay, waiting);
       const record = day === undefined ? undefined : account.days?.find(item => item.day === day);
       if (day === undefined) close(step, { day: first, minute: card.minute });
-      else if (record) {
+      else if (!record) pending?.push({ day, minute: card.minute });
+      else {
         const costs = livingCosts(account);
         const month = costs.rent + costs.livingPerDay * 30;
         const ok = !workingAt(account, transitions, age, day) && record.total < month * TWO_MONTHS_MONTHS;

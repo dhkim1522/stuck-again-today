@@ -10,6 +10,7 @@ import { LUNCH_BET_CARD, LUNCH_BET_COPY, LUNCH_BET_RULES as RULES, LUNCH_LATER_L
 import { FIRST_EMPLOYER } from '../data/employment.ts';
 import { PROOF_ROOM_SCAM } from '../data/stories/proofRoom.ts';
 import { TIME } from '../data/time.ts';
+import { bridgeMinutesOn } from './account/lifeCardLog.ts';
 import { addFlow, type Account, type GameWorld } from './account/state.ts';
 import { blindDateWindows } from './blindDateWindows.ts';
 import type { Calendar } from './calendar.ts';
@@ -131,6 +132,8 @@ export function isLunchScheduled(a: Account, world: GameWorld, day: number): boo
   // 사흘 때문에 날을 옮긴 다른 이야기 카드가 열리는 날도 같다
   if (deferredStoryDays(age, a, { day: end, minute: TIME.afterClose }, world.calendar).has(day)) return false;
   if (proofRoomPausesLunch(a, world.calendar, day)) return false;
+  // 다 카드가 열리는 날도 쉰다. 다 카드는 저녁이라 점심이 지난 뒤여도 그날 내기는 열지 않는다(8편 0절 가3)
+  if (bridgeMinutesOn(a, day).length) return false;
   return lunchSchedule(a.seed, employmentStoryWorkplace(a), age, firstDay(a, world.calendar, age), a.startDay, end,
     world.calendar).includes(day);
 }

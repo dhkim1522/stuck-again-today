@@ -27,6 +27,11 @@ export interface LifeCardLog {
   partner?: true;
   /** 이 나이에 사귀던 사이가 끝난 때(계좌의 시각). 큰 사건 뒤의 조용한 날(quietDays.ts)이 읽는다. 다시 만나면 지운다 */
   partnerEnded?: GameTime;
+  /**
+   * 이 나이의 다 카드가 열리는(열릴 수 있는) 때(lifeStoryBundle.ts `bridgeCardTimes`). 점심 내기와 생활 카드 시각이 읽는다.
+   * 입력마다 클라이언트와 서버가 같은 자리에서 갱신한다. 없으면 적지 않는다
+   */
+  bridge?: GameTime[];
   /** 이 나이에 뜬 카드 */
   here: LifeCardSeen[];
 }
@@ -70,6 +75,35 @@ export function notePartner(a: Account, calendar: Calendar, dating: boolean): vo
   }
 }
 
+/** 적어 두는 다 카드 때의 수. 한 나이의 다 카드는 열 장을 넘지 않는다 */
+const MAX_BRIDGE_TIMES = 40;
+
+/**
+ * 다 카드가 열리는 때를 적는다. 새 판이 아니면 아무것도 하지 않는다.
+ * 오늘까지의 기록은 지우지 않고 오늘부터의 때만 새로 더한다. 카드를 고른 뒤에 계획에서 빠져도 그날 쉰 점심 내기와
+ * 생활 카드 시각이 다시 바뀌지 않는다. 때가 없으면 값을 남기지 않는다(다 카드가 없는 판은 연결 전과 같은 모양).
+ */
+export function noteBridgeTimes(a: Account, calendar: Calendar, times: readonly GameTime[]): void {
+  if (!isNewStoryMarket(calendar)) return;
+  const today = a.at.day;
+  const kept = (a.lifeCardLog?.bridge ?? []).filter(time => time.day <= today);
+  const next = [...kept];
+  for (const time of times) {
+    if (time.day >= today && !next.some(item => item.day === time.day && item.minute === time.minute)) next.push(time);
+  }
+  next.sort((x, y) => x.day - y.day || x.minute - y.minute);
+  if (!next.length) {
+    if (a.lifeCardLog?.bridge) delete a.lifeCardLog.bridge;
+    return;
+  }
+  lifeCardLog(a, calendar)!.bridge = next.slice(-MAX_BRIDGE_TIMES).map(time => ({ day: time.day, minute: time.minute }));
+}
+
+/** 그날 다 카드가 열리는(열릴 수 있는) 시각들 */
+export function bridgeMinutesOn(a: Pick<Account, 'lifeCardLog'>, day: number): number[] {
+  return (a.lifeCardLog?.bridge ?? []).filter(time => time.day === day).map(time => time.minute);
+}
+
 export function boughtCar(a: Pick<Account, 'forks'>): boolean {
   return !!a.forks?.some(f => f.id === 'buy-car' && !f.pending && f.choice === 'yes');
 }
@@ -111,6 +145,8 @@ export function validLifeCardLog(v: unknown): v is LifeCardLog {
     (log.carAge === undefined || day(log.carAge)) &&
     (log.partner === undefined || log.partner === true) &&
     (log.partnerEnded === undefined || validTime(log.partnerEnded)) &&
+    (log.bridge === undefined || Array.isArray(log.bridge) && log.bridge.length > 0 && log.bridge.length <= MAX_BRIDGE_TIMES &&
+      log.bridge.every(validTime)) &&
     Array.isArray(log.here) && log.here.length <= 400 && log.here.every(e => {
       if (!e || typeof e !== 'object') return false;
       const x = e as Record<string, unknown>;

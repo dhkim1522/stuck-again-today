@@ -2,7 +2,7 @@ import { applyEmploymentAction, carryEmployment, isEmploymentAction, retireEmplo
 import { initializeRecovery, confirmRecoveryClose, completeRecoveryEvening } from '../../src/engine/recovery.ts';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { lifeCardById } from '../../src/data/lifeCardCatalog.ts';
-import { carryLifeCardLog, notePartner } from '../../src/engine/account/lifeCardLog.ts';
+import { carryLifeCardLog, noteBridgeTimes, notePartner } from '../../src/engine/account/lifeCardLog.ts';
 import { datingNow } from '../../src/engine/datingNow.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
 import { MILESTONES } from '../../src/data/milestones.ts';
@@ -24,7 +24,7 @@ import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import { careerWindow, isCareerChoice, missedCareerHandover, recordCareerDecision, resolveCareerChoice } from '../../src/engine/careerStory.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
-import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, outfitWardrobeAfter, storyAutoFacts, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
+import { applyBundleEffect, attendedCoworkerDinner, bridgeCardTimes, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, outfitWardrobeAfter, storyAutoFacts, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeInput, type LifeStorySet } from '../../src/engine/lifeVerification.ts';
 import { isRomanceFollowUp, isVersionedRomanceChoice } from '../../src/engine/romanceRelationships.ts';
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
@@ -400,6 +400,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   recordMissed(to);
   // 새 판의 「지금 사귀는 중」은 입력마다 이야기 기록을 다 적은 뒤 바꾼다. 클라이언트(chapterPlay.ts persist)와 같은 자리다
   notePartner(a, world.calendar, datingNow(run.stories));
+  noteBridgeTimes(a, world.calendar, bridgeCardTimes(a.lifeEventAge!, storyAccount(), deadline, run.stories, world.calendar));
   if (compareTime(to, at) || nextSpeed !== run.speed || input.kind === 'finishSideJob') {
     run.clock = to;
     const sideJobSceneMs = (input.kind === 'designatedDrive' || input.kind === 'shopShift') && input.animated

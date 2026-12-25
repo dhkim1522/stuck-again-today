@@ -15,7 +15,7 @@ import { isEmployed } from '../employment.ts';
 import { Rng } from '../rng.ts';
 import { isNewStoryMarket } from '../storyConditions.ts';
 import { cardMatches } from './cardMatches.ts';
-import { noteCardChosen, noteCardShown } from './lifeCardLog.ts';
+import { bridgeMinutesOn, noteCardChosen, noteCardShown } from './lifeCardLog.ts';
 import { drawNewStoryCard, followUpDays, newStorySpecialDay } from './lifeCardsV3Draw.ts';
 import { addFlow, type Account, type CardShown, type GameWorld } from './state.ts';
 import { conditionsFor } from './valuation.ts';
@@ -271,7 +271,8 @@ function calendarOpenings(age: number, startDay: number, deadline: GameTime, cal
 }
 
 /**
- * 새 판: 그날 이야기 카드가 열리는(열릴 수 있는) 시각. 달력으로 정해지는 카드에 계좌로 정해지는 카드(사흘, 사흘 때문에 밀린 날)를 더한다.
+ * 새 판: 그날 이야기 카드가 열리는(열릴 수 있는) 시각. 달력으로 정해지는 카드에 계좌로 정해지는 카드(사흘, 사흘 때문에 밀린 날)와
+ * 입력마다 적어 둔 다 카드(`noteBridgeTimes`)를 더한다.
  * lunch: 점심 내기(12:10). 'now'는 지금 계좌로 본 그날 일정, 'any'는 일정과 상관없이 센다(후보 시각을 고를 때).
  */
 function storyOpenings(a: Account, world: GameWorld, day: number, lunch: 'now' | 'any' | 'none'): number[] {
@@ -281,6 +282,7 @@ function storyOpenings(a: Account, world: GameWorld, day: number, lunch: 'now' |
   for (const opening of bundleCardOpenings(a.lifeEventAge!, a.startDay, deadline, world.calendar, a)) {
     if (opening.day === day) minutes.push(opening.minute);
   }
+  minutes.push(...bridgeMinutesOn(a, day));
   if (lunch === 'any' || (lunch === 'now' && (lunchBetOn(a, day) || isLunchScheduled(a, world, day)))) {
     minutes.push(LUNCH_BET_RULES.offerMinute);
   }

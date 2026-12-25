@@ -21,16 +21,36 @@ export interface BundleAction {
   place?: WeekendPlace;
   /** 새 이야기(life-v3) 카드에서만 읽는다. 맞지 않으면 버튼을 숨긴다. */
   when?: StoryCond;
+  /** 되돌리기 어려운 선택. 누르면 확인 창(`ConfirmationDialog`)을 먼저 띄운다. */
+  confirm?: { title: string; text: string; confirm: string; cancel: string };
 }
 
 /** 기록에 따라 바뀌는 문장. 맞는 것을 위에서부터 모두 겹친다. */
+/**
+ * 카드가 열려 있는 동안 화면 위 장소 글과 배경. 집 밖에서 벌어지는 저녁 카드에 쓴다.
+ * street면 그날 날씨에 맞는 퇴근길 거리 장면을 배경으로 쓴다. 없으면 시간표의 장면 그대로 둔다.
+ */
+export interface StoryPlace {
+  label: string;
+  street?: true;
+}
+
 export interface StoryVariant {
   when: StoryCond;
   title?: string;
   text?: string;
   missed?: string;
+  /** 바뀐 본문에 맞는 그림. 없으면 카드의 그림을 쓴다. */
+  art?: BundleCard['art'];
+  /** 바뀐 본문의 장소. 없으면 카드의 장소를 쓴다. */
+  place?: StoryPlace;
   hide?: readonly string[];
   choices?: Readonly<Record<string, { label?: string; fact?: string }>>;
+  /** 카드가 열리는 날을 옮긴다. 맞는 변형 중 마지막 것을 쓴다. 옮긴 카드는 월급날 조건과 개인판 문장을 쓰지 않는다. */
+  start?: Start;
+  minute?: number;
+  days?: number;
+  untilMinute?: number;
 }
 
 export interface BundleCard {
@@ -46,7 +66,7 @@ export interface BundleCard {
   text: string;
   art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' |
     'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion' | 'reunion-invite' |
-    'running-notice' | 'reunion-old-photos';
+    'running-notice' | 'reunion-old-photos' | 'commute' | 'blind-date-meet' | 'wedding';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];
   excludes?: readonly string[];
@@ -66,6 +86,8 @@ export interface BundleCard {
   factStep?: string;
   /** 앞 카드에 답한 바로 뒤에 뜨는 카드. 다른 카드보다 먼저 보인다. */
   chained?: true;
+  /** 카드가 열려 있는 동안의 장소 글과 배경. 화면에만 쓰고 저장·서버 재생과는 상관없다. */
+  place?: StoryPlace;
 }
 
 export const FAMILY_VISIT = 'family-hospital-visit:accompany';

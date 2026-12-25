@@ -90,6 +90,23 @@ export const WEEKEND_PLACES = {
     description: '오래전 결혼식 사진 속 이름 맞혀 보기',
     result: '해원과 오래된 사진을 함께 봤다. 서로 기억하는 이름을 하나씩 맞춰 봤다.',
   },
+  // 이야기 3 「돌아온 사람」의 결혼식. 다녀온 결과는 결말마다 `src/data/stories/returned.ts`의 변형이 고른다.
+  'returned-wedding': {
+    title: '모임 결혼식에 가기',
+    description: '달리기 모임에서 만난 두 사람의 결혼식',
+    result: '식장에서 지안이 우산은 잘 쓰느냐고 물었다. 두 번 잃어버렸다 찾았다고 하자 너답다며 웃었다.',
+  },
+  'returned-wedding-late': {
+    title: '동기 부부의 식에 가기',
+    description: '소개팅을 주선한 동기 부부의 두 번째 결혼식',
+    result: '그 사람과 한 탁자에 앉았다. 동기가 그때 괜한 일을 했느냐고 묻자 둘 다 아니라고 답했다.',
+  },
+  // 이야기 5 「아버지의 통장」. 엄마의 전화에서 간다고 한 판의 45세 10-11(토)에만 나온다.
+  'passbook-home': {
+    title: '본가에 다녀오기',
+    description: '내 방 짐을 정리하러 가기',
+    result: '내 방 서랍 맨 아래 칸에서 아버지 이름의 통장이 나왔다. 아버지는 저녁까지 돌아오지 않았다.',
+  },
 } as const;
 
 export type WeekendPlace = keyof typeof WEEKEND_PLACES;

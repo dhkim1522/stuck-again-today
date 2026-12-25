@@ -83,6 +83,15 @@ export interface EventState {
   cooldown: Record<string, number>;
   /** 세력 소식을 붙인 종목 → 그 이야기 id (던지는 날 같은 이야기로 이어 붙인다) */
   pumps?: Record<string, string>;
+  /** life-v3 기사 글 기억(src/engine/lifeV3News.ts). 다른 판에는 없다 */
+  v3News?: LifeV3NewsMemory;
+}
+
+export interface LifeV3NewsMemory {
+  /** 글 조각의 짧은 열쇠 → 마지막으로 쓴 거래일 */
+  used: Record<string, number>;
+  /** 이야기 → [종목, 첫 기사 때 가격, 마지막 기사 거래일, 글 수와 고른 번호를 번갈아 적은 것] */
+  stories: Record<string, [string, number, number, ...number[]]>;
 }
 
 const BY_ID = new Map(EVENTS.map((e) => [e.id, e]));
@@ -115,7 +124,7 @@ function pickMinute(rng: Rng, after = TIME.wakeMinute): number {
 }
 
 /** {stock}은 대상 종목 이름, {person}은 숨은 이름(PEOPLE) 중 하나. 한 이야기 안에서는 같은 사람이다 */
-function fill(text: string, stock: StockDef | undefined, person: string): string {
+export function fill(text: string, stock: StockDef | undefined, person: string): string {
   return text.replaceAll('{stock}', stock?.name ?? '').replaceAll('{person}', person);
 }
 
@@ -124,10 +133,15 @@ function eraAt<T extends { since: string }>(eras: readonly T[] | undefined, date
   return date ? eras?.filter(e => e.since <= date).sort((a, b) => a.since < b.since ? 1 : -1)[0] : undefined;
 }
 
+/** 이 단계가 이 날짜에 고를 수 있는 글. 나이별 판이 있으면 그 판의 글만 쓴다 */
+export function stageTexts(stage: EventStage, date?: string): { title: string; body: string }[] {
+  const era = eraAt(stage.eras, date);
+  return era && era.versions.length ? era.versions : [{ title: stage.title, body: stage.body }, ...(stage.versions ?? [])];
+}
+
 /** 이 이야기의 이 단계 글. 이야기마다 번호 하나(60으로 나눠지는 수라 글 2~6벌이 고르게 나온다)를 정해 글 수로 나눈 나머지 */
 export function stageText(seed: string, storyId: string, stage: EventStage, date?: string): { title: string; body: string } {
-  const era = eraAt(stage.eras, date);
-  const all = era && era.versions.length ? era.versions : [{ title: stage.title, body: stage.body }, ...(stage.versions ?? [])];
+  const all = stageTexts(stage, date);
   if (all.length === 1) return all[0]!;
   return all[Rng.of(seed, 'text', storyId).int(0, 59) % all.length]!;
 }
@@ -144,8 +158,13 @@ export function clueLine(seed: string, storyId: string, stage: EventStage, nextK
   const right = sets.find(set => nextKey !== null && set.to.includes(nextKey));
   const others = sets.filter(set => set !== right);
   const set = right && (rng.chance(stage.clues!.rate) || !others.length) ? right : others.length ? rng.pick(others) : right!;
+  return rng.pick(clueLines(set, date));
+}
+
+/** 단서 묶음이 이 날짜에 쓰는 글 */
+export function clueLines(set: { lines: string[]; eras?: { since: string; lines: string[] }[] }, date?: string): string[] {
   const era = eraAt(set.eras, date);
-  return rng.pick(era && era.lines.length ? era.lines : set.lines);
+  return era && era.lines.length ? era.lines : set.lines;
 }
 
 /** 다음 단계 후보 중 이날 열려 있는 것. 아직 안 열린 후보(since)의 확률은 나머지가 비율대로 나눠 가진다 */

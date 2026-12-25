@@ -21,17 +21,23 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { validRaceResult } from '../engine/weekendRace.ts';
+import { bundleFactIds } from '../engine/lifeStoryBundle.ts';
+import { applyLunchChoice } from '../engine/lunchBet.ts';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { hourlyJobReceipt } from '../engine/hourlyJobReceipt.ts';
 import { canStartHourlyJob, completeHourlyJob } from '../engine/hourlySideJob.ts';
 import { settleSeen } from './popups.ts';
+import { lunchChapterFacts } from './lunchBet.ts';
 import { applyRaceWeekend } from './weekendRace.ts';
 import { applyDesignatedDrive } from './designatedDriver.ts';
 import { blindDateFinalFacts, declinedWeekendFact } from './blindDate.ts';
 import { employmentHistoryFacts } from './lifeStoryEnding.ts';
+import { RETIRE_OFFER_STAY_END, RETIRE_OFFER_STORY } from '../data/stories/earlyRetirement.ts';
+import { STORY_HIDDEN_TEXT } from '../data/stories/index.ts';
+import { retireOfferStayedToEnd } from '../engine/earlyRetirement.ts';
 import { CAREER_RETIREMENT_TEXT } from '../data/careerStory.ts';
 import { missedCareerFact } from './careerStory.ts';
-import { bundleMissedFacts, bundleSelectionFact, bundleWeekendDeclineFacts, finalHouseholdFact, shareholderTradeFacts } from './lifeStoryBundle.ts';
+import { bundleMissedFacts, bundleSelectionFact, bundleWeekendDeclineFacts, finalHouseholdFact, shareholderTradeFacts, storyAutoLifeFacts } from './lifeStoryBundle.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
 import { flushLifeInputs, loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { getToken } from '../net/client.ts';
@@ -305,6 +311,15 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         });
       return result?.race;
     },
+    async lunch(expectedDay, choice) {
+      const result = await commitCommand(draft => {
+        const at = now(draft);
+        if (at.day !== expectedDay || !draft.life) return;
+        sync(draft.account, draft.world, at);
+        return { ok: applyLunchChoice(draft.account, draft.world, at, choice, bundleFactIds(draft.life.facts)), at };
+      }, receipt => ({ kind: 'lunch', at: receipt.at, choice }));
+      return !!result?.ok;
+    },
     async beginSideJob(kind, expectedDay) {
       const result = await commitCommand(draft => {
         const at = now(draft);
@@ -408,7 +423,8 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         const selected = record?.kind === 'bundle' && bundleSelectionFact(game, record.step, record.choice, record.at);
         const workedWeekend = record?.kind === 'employment' && record.action.kind === 'weekendWork';
         const declined = workedWeekend && declinedWeekendFact(game, record.at);
-        const newFacts = [...(selected ? [selected] : []), input, ...(declined ? [declined] : [])]
+        const marks = record?.kind === 'bundle' ? storyAutoLifeFacts(game, record.at) : [];
+        const newFacts = [...marks, ...(selected ? [selected] : []), input, ...(declined ? [declined] : [])]
           .map(fact => ({ ...fact, chapter: initial.chapter, age: initial.age }));
         return !!await commitCommand(draft => apply?.(draft) === false ? undefined : { ok: true }, () => record, newFacts);
       },
@@ -524,7 +540,13 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       }
       if (next.facts && next.phase === 'choice') {
         next.facts.push(...employmentHistoryFacts(next.account, market.world.calendar, next.chapter, next.age, next.settlement.date));
+        next.facts.push(...lunchChapterFacts(snapshot.account, next.chapter, next.age, next.settlement.date));
         if (next.age === 55) {
+          // 희망퇴직 없이 그 직장에서 55세 장을 마친 판의 숨은 기록. 55세 끝의 컷이 남은 판의 문장을 고른다(이야기 7).
+          if (retireOfferStayedToEnd(next.account, market.world.calendar, next.facts.map(fact => fact.id))) {
+            next.facts.push({ id: RETIRE_OFFER_STAY_END, storyId: RETIRE_OFFER_STORY, chapter: next.chapter, age: next.age,
+              date: next.settlement.date, kind: 'result', text: STORY_HIDDEN_TEXT });
+          }
           const employer = currentEmployer(next.account);
           if (employer) {
             retireEmployment(next.account, market.world.calendar, next.account.at);

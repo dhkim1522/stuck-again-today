@@ -7,12 +7,14 @@
 import type { DailyFlag } from '../data/dailyLines.ts';
 import { eventArtFor } from '../data/eventArt.ts';
 import { lifeCardById } from '../data/lifeCardCatalog.ts';
+import { LUNCH_BET_CARD } from '../data/stories/lunchBet.ts';
 import { MONEY } from '../data/money.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
 import type { RaceResult } from '../data/weekendRace.ts';
 import { BUNDLE_CARD_LIST } from '../data/lifeStoryBundle.ts';
-import { isBundleStep } from '../engine/lifeStoryBundle.ts';
-import { isRomanceBundle } from '../engine/romanceRelationships.ts';
+import { isShownFactText } from '../data/stories/index.ts';
+import { EARLY_RETIREMENT_COPY } from '../data/stories/earlyRetirement.ts';
+import { isBundleStep, isStoryAppointment } from '../engine/lifeStoryBundle.ts';
 import { storyWeekendResult } from './lifeStoryBundle.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday } from '../engine/calendar.ts';
@@ -220,7 +222,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     const toDate = game.world.calendar.dateOf(to.day);
     for (const fact of game.life.facts) {
       const [step, result] = fact.id.split(':');
-      if (fact.text && fact.age === game.life.age && isRomanceBundle(fact.storyId) && fact.date > fromDate && fact.date <= toDate &&
+      if (isShownFactText(fact.text) && fact.age === game.life.age && isStoryAppointment(fact.storyId) && fact.date > fromDate && fact.date <= toDate &&
           (result === 'no' || result === 'missed') && isBundleStep(step) && BUNDLE_CARD_LIST[step].appointment) {
         cardFlows.push({ tag: '생활', kind: 'life', text: fact.text });
       }
@@ -231,10 +233,12 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   if (forced.length) happened.unshift({ tag: '신용', kind: 'life', text: `반대매매 ${[...new Set(forced.map((e) => stockOf(e.stock!).name))].join(', ')}` });
   for (const e of ledger) {
     if (e.kind === 'salary') recordCash.push({ tag: '생활', kind: 'life', text: `월급 +${won(e.amount)}원` });
+    if (e.kind === 'severance') recordCash.push({ tag: '생활', kind: 'life', text: EARLY_RETIREMENT_COPY.severance(`${won(e.amount)}원`) });
+    if (e.kind === 'bonus') recordCash.push({ tag: '생활', kind: 'life', text: EARLY_RETIREMENT_COPY.bonus(`${won(e.amount)}원`) });
     if (e.kind === 'rent') recordCash.push({ tag: '생활', kind: 'life', text: `월세 -${won(-e.amount)}원` });
     if (e.kind === 'card') {
       const card = e.card === undefined ? undefined : lifeCardById(e.card);
-      const label = card?.title.replaceAll('{stock}', '') ?? (e.card === 'blind-date' ? e.note : undefined);
+      const label = card?.title.replaceAll('{stock}', '') ?? (e.card === 'blind-date' || e.card === LUNCH_BET_CARD ? e.note : undefined);
       if (label) (game.life ? cardFlows : happened).push({ tag: '생활', kind: 'life', text: `${label} ${e.amount < 0 ? '-' : '+'}${won(Math.abs(e.amount))}원` });
     }
   }
@@ -267,7 +271,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
         spent += e.amount;
         // 이름: 확인만 하는 카드는 돈 한 줄의 이름표("축의금"), 고르는 카드는 카드 제목 (선택지 이름은 "10만 원"처럼 금액이라)
         const card = e.card === undefined ? undefined : lifeCardById(e.card);
-        const name = e.kind === 'rent' ? '월세' : (card?.label ?? card?.title.replaceAll('{stock}', '').trim() ?? (e.card === 'blind-date' ? e.note : undefined));
+        const name = e.kind === 'rent' ? '월세' : (card?.label ?? card?.title.replaceAll('{stock}', '').trim() ?? (e.card === 'blind-date' || e.card === LUNCH_BET_CARD ? e.note : undefined));
         if (name && !parts.includes(name)) parts.push(name);
       }
     }

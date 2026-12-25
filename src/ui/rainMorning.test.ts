@@ -42,7 +42,8 @@ describe('비 오는 아침 방', () => {
     expect(homeAsset(WAKE, 'autumn', 'rain', false, ['ginkgo'])).toEqual({ scene: 'wakeMorningRainAutumn', asset: 'wakeMorningRain' });
     expect(homeAsset(WAKE, 'autumn', 'rain', true, ['ginkgo']).asset).toBe('wakeMorningTwoRain');
     // 은행 기간이 지난 11월 가을비(지적받은 35세 11-15 카드)와 겨울비에도 맑은 방이 나오지 않는다
-    expect(homeAsset(WAKE, 'autumn', 'rain', false).scene).toBe('wakeMorningRain');
+    // 은행잎 철이 지난 가을비는 가을비 줄(wakeMorningRainAutumn)이 이기고, 같은 비 오는 방 원화로 이어진다
+    expect(homeAsset(WAKE, 'autumn', 'rain', false)).toEqual({ scene: 'wakeMorningRainAutumn', asset: 'wakeMorningRain' });
     expect(homeAsset(WAKE, 'winter', 'rain', false).scene).toBe('wakeMorningRain');
   });
 

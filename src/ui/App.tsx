@@ -53,7 +53,7 @@ import { BackView } from './BackView.tsx';
 import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
-import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, hasBundleWeekend } from './lifeStoryBundle.ts';
+import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, hasBundleWeekend, romanceRaceNotices } from './lifeStoryBundle.ts';
 import { chooseLifeStoryCard, isLifeStoryDismissed, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { WeekendRace } from './WeekendRace.tsx';
@@ -62,6 +62,7 @@ import { canDriveTonight } from './designatedDriver.ts';
 import { EveningLife, type EveningAction } from './EveningLife.tsx';
 import { canChooseRecoveryEvening, canReviewRecoveryClose, eveningWorkTonight, overtimeOfferOpen, recoveryCloseEvent, recoveryMorning, sameEveningResult, unreadBankruptcyClose } from './recoveryPlay.ts';
 import { SideJobCompletion } from './SideJobCompletion.tsx';
+import { lastWorkdayConditions, leavingOnRetireOffer, morningAfterRetireOffer, OFFICE_UNTIL, RETIRE_OFFER_LAST_DAY, retireOfferEmployer } from './earlyRetirement.ts';
 import { SceneClock } from './SceneClock.tsx';
 import { ShiftScene } from './ShiftScene.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
@@ -1114,11 +1115,14 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     return true;
   };
   const latestEmployment = game.account.employment?.history.at(-1);
-  const changedEmployment = latestEmployment?.age === game.life?.age && latestEmployment?.at.day === t.day ? latestEmployment : undefined;
+  const changedEmployment = latestEmployment && latestEmployment.age === game.life?.age &&
+    morningAfterRetireOffer(latestEmployment) === t.day ? latestEmployment : undefined;
   const employmentMorning = changedEmployment?.mode === 'employed' ? `${changedEmployment.employer.name}로 첫 출근을 했다.`
     : changedEmployment?.mode === 'unemployed' ? EMPLOYMENT_COPY.firstMorningOff : undefined;
-  const followUp = (t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? (employmentMorning ?? lifeFollowUp(game.account, t.day)) : undefined) ??
-    recoveryMorning(game, t);
+  // 희망퇴직으로 나간 다음 날은 일어나자마자(07:00) 맞는 아침이다. 다른 퇴사·이직은 프리장이 열릴 때부터.
+  const employmentFrom = changedEmployment?.retireOffer ? TIME.wakeMinute : TIME.preOpen;
+  const followUp = (t.minute < TIME.afterClose ? (t.minute >= employmentFrom ? employmentMorning : undefined) ??
+    (t.minute >= TIME.preOpen ? lifeFollowUp(game.account, t.day) : undefined) : undefined) ?? recoveryMorning(game, t);
   const followUpId = `life-follow-up:${t.day}`;
   const sawFollowUp = game.seen.includes(followUpId) || game.seen.includes(`dinner-follow-up:${t.day}`);
   const [followUpDay, setFollowUpDay] = useState<number | null>(null);
@@ -1489,10 +1493,15 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     };
   }, [anim]);
 
-  const sceneConditions = conditionsFor(game.account, game.world, t);
   const retired = !!game.account.retired;
   const employed = isEmployed(game.account);
-  const cond = !employed ? { ...sceneConditions, place: 'home' as const, placeName: '집' } : sceneConditions;
+  // 희망퇴직으로 나간 날은 평소 퇴근 시간표(회사 → 퇴근길 → 집)를 따르고, 「상자 하나」가 열려 있는 동안은 저물녘 회사에 머문다.
+  const lastDayOpen = storyOpen && openedStory?.id === RETIRE_OFFER_LAST_DAY;
+  const workSchedule = employed || lastDayOpen || leavingOnRetireOffer(game.account, t);
+  const sceneAt = lastDayOpen && t.minute >= OFFICE_UNTIL ? { day: t.day, minute: OFFICE_UNTIL - 1 } : t;
+  const sceneConditions = conditionsFor(game.account, game.world, sceneAt);
+  const cond = !workSchedule ? { ...sceneConditions, place: 'home' as const, placeName: '집' }
+    : employed ? sceneConditions : lastWorkdayConditions(sceneConditions, sceneAt.minute);
   const moment = specialMoment(game, t);
   // 선택 연출 동안은 frame에서 출발 장면을 유지한다.
   const variants = sceneVariants(game.account);
@@ -1522,9 +1531,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     }
     return wakeCut.current.scene;
   };
-  const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
-  const employer = cond.place === 'office' ? currentEmployer(game.account) : undefined;
-  const place = employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName;
+  // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 그날 날씨의 퇴근길 거리(차 안 판은 쓰지 않는다)
+  const storyPlace = storyOpen ? openedStory?.place : undefined;
+  const streetRule = storyPlace?.street ? pickScene({ ...cond, place: 'commuteHome' }) : undefined;
+  const sceneName = streetRule?.scene ?? variantScene(rule?.scene ?? 'homeNight', cond.place);
+  const employer = cond.place === 'office' ? currentEmployer(game.account) ?? retireOfferEmployer(game.account) : undefined;
+  const place = storyPlace?.label ?? (employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName);
   const canSleep = !anim && !open && !note && !settings && !fw && !chapterPanel && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
   const freeEvening = canSleep && !!game.commands && !sceneBusy && !storyOpen && !nextStory && !nextLife &&
     !activeGuide && !coaching && !pendingSideJobScene(game);
@@ -1584,7 +1596,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const weekendMusic = weekendPlace === 'home' || weekendPlace === 'park';
   const special = !anim && !choice && !ffShow && !away && !raceOpen && !shiftBusy && !weekendOpen &&
     moment && moment !== 'marginCall' && moment !== 'bankrupt' && moment !== 'rebuy' && rule?.moment ? moment : undefined;
-  const sceneSong = !employed && audioMinute >= TIME.preOpen ? 'home' : songAt(audioMinute);
+  const sceneSong = !workSchedule && audioMinute >= TIME.preOpen ? 'home' : songAt(audioMinute);
   const gameSong = raceOpen ? 'racecourse'
     : !anim && chapterPanel === 'info' && wardrobeShopOpen ? 'boutique'
     : away && !raceSummaryOpen ? (weekendMusic ? 'weekend' : 'home')
@@ -2408,7 +2420,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (weekendAppointment?.place === 'blind-date-walk') appointmentNotices.push('베팅하거나 관전하면 이번 주말 산책 약속에 가지 않아요.');
     if (weekendActivities.some(plan => plan.place === 'photo-solo' || plan.place === 'photo-group')) appointmentNotices.push('베팅하거나 관전하면 이번 주말 사진 나들이를 놓쳐요.');
     if (weekendActivities.some(plan => plan.place === 'lease-visit')) appointmentNotices.push('베팅하거나 관전하면 이번 주말 집을 둘러볼 기회를 놓쳐요.');
-    if (weekendActivities.some(plan => plan.romanceAppointment)) appointmentNotices.push('베팅하거나 관전하면 이번 주말 만남에 가지 않아요.');
+    appointmentNotices.push(...romanceRaceNotices(weekendActivities));
     return <WeekendRace cash={game.account.cash} budgetRestricted={budgetCoversRace(game.account, game.world, t)} appointmentNotices={appointmentNotices}
       onBack={closeWeekendRace} onCommit={commitWeekendRace} onFinish={finishWeekendRace} />;
   }

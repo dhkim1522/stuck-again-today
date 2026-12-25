@@ -9,9 +9,9 @@ import { MONEY } from '../data/money.ts';
 import { fillNotice, NOTICES } from '../data/notices.ts';
 import { TIME } from '../data/time.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
-import { paydaySalary } from '../engine/employment.ts';
 import { loadAccount, saveAccount, sync } from '../engine/player.ts';
 import type { PushItem } from '../net/types.ts';
+import { upcomingSalary } from './earlyRetirement.ts';
 import { pct, won } from './format.ts';
 import { now, type Game } from './game.ts';
 import { quote, stockOf } from './market.ts';
@@ -47,7 +47,7 @@ export function planPush(g: Game, realNow = Date.now(), skew = 0): PushItem[] {
   for (let d = t0.day; d <= last; d++) {
     const date = world.calendar.dateOf(d);
     // 월급날 아침 (월급이 들어오는 때)
-    if (paydaySalary(a, world.calendar, d) > 0) add({ day: d, minute: MONEY.morningMinute }, `p:${date.slice(0, 7)}`, 'payday', NOTICES.payday);
+    if (upcomingSalary(a, world.calendar, d) > 0) add({ day: d, minute: MONEY.morningMinute }, `p:${date.slice(0, 7)}`, 'payday', NOTICES.payday);
     // 신용 반대매매 (장이 열리는 08:00, 전날 결산에서 담보 부족이었으면. 서버의 종류는 움직임으로)
     const open = { day: d, minute: TIME.preOpen };
     if (after(open) && a.credit?.short !== undefined) {

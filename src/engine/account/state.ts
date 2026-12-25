@@ -31,7 +31,9 @@ export interface ForkShown {
  * gift: 받은 주식(친구가 시작했을 때 1주, 현금은 그대로), lottery: 초대 복권 당첨금 (V3-3)
  * borrow·repay·interest: 신용(빚투)으로 빌린 돈, 갚은 돈, 빌린 돈에 붙은 이자 (debt 칸에 빌린 돈의 증감)
  */
-export type LedgerKind = 'buy' | 'sell' | 'delisting' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset' | 'gift' | 'lottery' | 'borrow' | 'repay' | 'interest' | 'race' | 'designatedDrive' | 'wardrobePurchase' | 'shopShift' | 'budgetWeek' | 'recoveryAdjustment';
+export type LedgerKind = 'buy' | 'sell' | 'delisting' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset' | 'gift' | 'lottery' | 'borrow' | 'repay' | 'interest' | 'race' | 'designatedDrive' | 'wardrobePurchase' | 'shopShift' | 'budgetWeek' | 'recoveryAdjustment'
+  /** 희망퇴직 위로금과 특별 상여(이야기 7) */
+  | 'severance' | 'bonus';
 
 export interface LedgerEntry {
   day: number;
@@ -159,6 +161,8 @@ export interface Account {
   realized?: number;
   /** 신용(빚투). 빌린 적이 없으면 없음 */
   credit?: Credit;
+  /** 이야기 1 「점심 내기」: 이 장에 열린 날마다 한 줄 (src/engine/lunchBet.ts). 연 적이 없으면 없음 */
+  lunchBets?: import('../lunchBet.ts').LunchBet[];
 }
 
 // ───────────────────────── 만들기·저장 ─────────────────────────

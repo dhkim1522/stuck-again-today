@@ -39,6 +39,9 @@ describe('장면 고르기', () => {
     expect(pickScene(cond(14 * 60 + 15))?.scene).toBe('officeStall');
     expect(pickScene(cond(18 * 60 + 30))?.scene).toBe('nightClear');
     expect(pickScene(cond(18 * 60 + 30, { weather: 'rain' }))?.scene).toBe('nightRain');
+    // 은행잎 철이 지난 가을에도 비 오는 아침에는 창에 비가 내린다
+    expect(pickScene(cond(7 * 60 + 10, { weather: 'rain' }))?.scene).toBe('wakeMorningRainAutumn');
+    expect(pickScene(cond(7 * 60 + 10, { weather: 'rain', special: ['ginkgo'] }))?.scene).toBe('wakeMorningRainAutumn');
     expect(pickScene(cond(21 * 60))?.scene).toBe('homeNight');
     expect(pickScene(cond(25 * 60))?.scene).toBe('homeNight');
   });

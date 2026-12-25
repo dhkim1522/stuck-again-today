@@ -2,11 +2,13 @@
 // 투자 손익과 생활 지출, 반대매매, 오늘의 한 줄과 판단, 총자산, 보유 종목 등락, 오늘 있었던 일.
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
 
+import { EARLY_RETIREMENT_COPY } from '../data/stories/earlyRetirement.ts';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DELISTING_LEDGER_LABEL } from '../data/delistingCopy.ts';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT } from '../data/lifeCards.ts';
 import { lifeCardById } from '../data/lifeCardCatalog.ts';
+import { LUNCH_BET_CARD } from '../data/stories/lunchBet.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
 import { chapterEdition } from '../edition.ts';
@@ -19,7 +21,7 @@ import { dateLabel, newsTag, pct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { nearbyRent, teaResultAtClose } from './lifeContinuity.ts';
 import { daySells, stockOf } from './market.ts';
-import { settlementNews } from './settlementNews.ts';
+import { newsAt, newsInTimeOrder, settlementNews } from './settlementNews.ts';
 import { useLeave } from './motion.ts';
 import { drawStatementIcon } from './shareCard.ts';
 import { scheduledAnnouncements } from './scheduledCompanyNews.ts';
@@ -65,26 +67,29 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
   }).filter(({ result }) => !result) : [];
 
   // 오늘 있었던 일: 신용 이자, 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
-  const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string; cost?: number; costMinute?: number }[] = [];
+  const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string; cost?: number; costMinute?: number; at?: number }[] = [];
   if (rec.credit?.interest) events.push({ tag: '신용', kind: 'credit', text: `이자 -${won(rec.credit.interest)}원` });
   // 첫날 아침(게임을 시작한 07:00)에 빠진 월세 등은 시작 전 일이라 줄에 넣지 않는다 (처음 보는 현금이 이미 그 뒤의 돈)
   const isFirstDay = rec.day === game.account.startDay;
   // 기사: 오늘 것과, 지난 결산 뒤 밤사이·쉬는 날 나온 가진 종목 기사 (settlementNews.ts)
   for (const item of rec.day === t.day ? settlementNews(game.world, t, rec.date, held, !isFirstDay) : []) {
-    events.push({ tag: item.tag, kind: item.tag === '소문' ? 'rumor' : 'off', text: item.title });
+    events.push({ tag: item.tag, kind: item.tag === '소문' ? 'rumor' : 'off', text: item.title, at: newsAt(item) });
   }
   const todayLedger = game.account.ledger.filter(e => e.day === rec.day);
   let livingExpenses = 0;
   let includesClosedDays = false;
   for (const e of todayLedger) {
     if (e.minute > TIME.afterClose) continue;
-    // 20시 정각에는 자동 카드부터 결산하고, 플레이어가 누른 선택은 결산 뒤에 처리한다.
+    // 20시 정각에는 자동 카드와 점심 내기 커피값부터 결산하고, 플레이어가 누른 선택은 결산 뒤에 처리한다.
     if (chapterEdition && e.minute === TIME.afterClose &&
-        e.kind !== 'salary' && !(e.kind === 'card' && confirmOnlyCard(e.card))) continue;
+        e.kind !== 'salary' && !(e.kind === 'card' && (e.card === LUNCH_BET_CARD || confirmOnlyCard(e.card)))) continue;
     const wardrobePurchase = chapterEdition && e.kind === 'wardrobePurchase';
     if (isFirstDay && e.minute <= MONEY.morningMinute && !wardrobePurchase) continue;
-    if (e.kind === 'salary') {
-      const entry = { tag: '생활', kind: 'life' as const, text: `월급 +${won(e.amount)}원` };
+    if (e.kind === 'salary' || e.kind === 'severance' || e.kind === 'bonus') {
+      const amount = `${won(e.amount)}원`;
+      const text = e.kind === 'severance' ? EARLY_RETIREMENT_COPY.severance(amount)
+        : e.kind === 'bonus' ? EARLY_RETIREMENT_COPY.bonus(amount) : `월급 +${amount}`;
+      const entry = { tag: '생활', kind: 'life' as const, text };
       if (chapterEdition) events.unshift(entry);
       else events.push(entry);
     }
@@ -372,7 +377,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
             <div className="settle-group">
               <span className="t9 sub lab">오늘 있었던 일</span>
               <div className="rows">
-                {events.slice(0, eventRows).map((e, i) => (
+                {newsInTimeOrder(events.slice(0, eventRows)).map((e, i) => (
                   <div key={i} className="r">
                     {chapterEdition ? <StatusBadge label={e.tag} /> : (
                       <span className={`tag px6 t9${e.kind === 'life' || e.kind === 'credit' ? '' : newsTag(e.tag)}`} style={e.kind === 'life' ? LIFE_TAG : e.kind === 'credit' ? CREDIT_TAG : undefined}>

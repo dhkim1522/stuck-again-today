@@ -116,6 +116,9 @@ export const SCENES: SceneRule[] = [
   { scene: 'homeNightAutumn', place: 'home', special: ['ginkgo'], focus: -456 },
   { scene: 'wakeMorningRainAutumn', place: 'home', minutes: [[h(7), h(7, 30)]], special: ['ginkgo'], weather: ['rain'], focus: -536 },
   { scene: 'wakeMorningAutumn', place: 'home', minutes: [[h(7), h(7, 30)]], special: ['ginkgo'], focus: -536 },
+  // 은행잎 철이 지난 가을의 비 오는 아침 (2026-12-25): 따로 그린 판이 없어 같은 판을 쓴다. 이 줄이 없으면 비가 와도 맑은 창이 나왔다.
+  // 은행잎 줄과 조건 수가 같아 위의 은행잎 줄이 먼저 이긴다. 제품 배경은 비 오는 아침 방(wakeMorningRain)이고 이름의 Rain으로 창에 비가 내린다(src/ui/sceneRedesign.ts)
+  { scene: 'wakeMorningRainAutumn', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['autumn'], weather: ['rain'], focus: -536 },
   // 출근길
   // 1인칭 출근길 (2026-11-15, docs/pixel/scene-subway-grip.js): 막 올라탄 만원 전철 안, 손잡이를 잡고 폰을 본다. 출근길 뒤쪽 15분(07:40의 기본 장면 확인과 겹치지 않게).
   // 비·눈 오는 날은 밖에서 잡은 전철 판이 그대로다(창밖 날씨를 따로 그리지 않아서). 차를 산 사람은 차 안 출근길 컷(…Car)이 나온다

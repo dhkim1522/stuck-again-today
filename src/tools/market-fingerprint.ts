@@ -7,7 +7,7 @@ import { chapterDeadline } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import type { ChapterMarket } from '../engine/chapterProgress.ts';
 import type { EventTemplate } from '../data/events.ts';
-import type { NewsItem } from '../engine/events.ts';
+import type { EventState, NewsItem } from '../engine/events.ts';
 import { seededLifeMarkets, seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 
 export const FINGERPRINT_GENERATORS = { v1: seededLifeMarkets, v2: seededLifeMarketsV2, v3: seededLifeMarketsV3 } as const;
@@ -17,16 +17,18 @@ export const fingerprintRunSeed = (index: number) => (index * 2654435761 >>> 0).
 
 /**
  * 입장 전날부터 장 마감일까지 분봉 가격, 시장 분위기, 기사와 그날의 이야기 상태를 모두 담는다.
- * withoutText는 기사 제목·본문을 빼고 잰다. templates로 사건 목록을 바꿔 넣으면 글만 고친 목록과 비교할 수 있다.
+ * withoutText는 기사 제목·본문과 글 기억을 빼고 잰다. templates로 사건 목록을 바꿔 넣으면 글만 고친 목록과 비교할 수 있다.
  */
 export function chapterFingerprint(market: ChapterMarket, opts: { templates?: readonly EventTemplate[]; withoutText?: boolean } = {}) {
   const { world, entryDay } = openChapterMarket(market, undefined, undefined, opts.templates);
   const news = (items: readonly NewsItem[]) => opts.withoutText ? items.map(({ title: _t, body: _b, ...rest }) => rest) : items;
+  // life-v3가 기사 글을 고르려고 기억해 둔 글(engine/lifeV3News.ts)도 글이라 뺀다
+  const story = (state: EventState) => opts.withoutText ? { ...state, v3News: undefined } : state;
   const end = chapterDeadline(world.calendar, entryDay).day;
   const hash = createHash('sha256').update(market.dataVersion);
   for (let n = Math.max(0, entryDay - 1); n <= end; n++) {
     const day = world.day(n);
-    hash.update(JSON.stringify(news(day.news))).update(JSON.stringify(world.storyAt(n)));
+    hash.update(JSON.stringify(news(day.news))).update(JSON.stringify(story(world.storyAt(n))));
     hash.update(new Uint8Array(day.marketMood.buffer, day.marketMood.byteOffset, day.marketMood.byteLength));
     for (const id of Object.keys(day.stocks).sort()) {
       const { prices, ...rest } = day.stocks[id]!;

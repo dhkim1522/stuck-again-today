@@ -8,6 +8,7 @@
 import { fillNotice, NOTICES } from '../data/notices.ts';
 import { isNotificationQuietTime, NOTIFICATION_POLICY } from '../data/notificationPolicy.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
+import { retireOfferBonusNotice } from './earlyRetirement.ts';
 import { pct, won } from './format.ts';
 import { save, world, type Game } from './game.ts';
 import { quote, stockOf } from './market.ts';
@@ -132,7 +133,8 @@ export function notifyBetween(g: Game, from: GameTime, to: GameTime, hidden: boo
   }
   const month = world.calendar.dateOf(to.day).slice(0, 7);
   if (s.payday !== month && g.account.ledger.some((e) => e.kind === 'salary' && e.day === to.day)) {
-    msgs.push({ kind: 'payday', body: NOTICES.payday });
+    const bonus = retireOfferBonusNotice(g.account, to.day);
+    msgs.push({ kind: 'payday', body: bonus ?? NOTICES.payday });
   }
   for (const m of msgs) {
     if (m.kind === 'news' && s.news >= NOTIFICATION_POLICY.news) continue;

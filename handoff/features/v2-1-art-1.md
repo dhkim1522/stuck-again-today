@@ -167,6 +167,7 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - 투룸 이름: 그동안 `Two`는 도트 판(`PXScenes`)이 있을 때만 붙었다. 집 장면은 `Two` 이름이 다른 원화로 이어질 때도 붙게 했다(`hasOwnVariantArt`). 전환 컷([ChapterInterlude](../../src/ui/ChapterInterlude.tsx))도 같은 판정을 쓴다.
 - 잠들기 연출의 아침 컷과 주말 경마 뒤 미리 불러오기는 그동안 늘 `wakeMorning`이었다. 깨는 날 07:00 날씨가 비면 `wakeMorningRain`을 쓴다(`wakeScene`, [App](../../src/ui/App.tsx)). 계절 색·눈은 지금처럼 기본 방이다.
 - 눈 오는 아침과 흐린 아침은 지금처럼 맑은 방 원화다(맡은 범위 밖).
+- codex/v2.1(9322616)을 합치며 들어온 가을비 줄(`wakeMorningRainAutumn`, 계절 조건이 있어 계절 없는 비 줄보다 먼저)도 같은 비 오는 방 원화로 이어진다. 은행잎 철과 그 뒤의 가을비 모두 여름비와 같은 흐린 빛을 덧입는다.
 - 검사: [rainMorning.test.ts](../../src/ui/rainMorning.test.ts), 실제 빌드 [chapter-home-scenes-check.mjs](../../tests/chapter-home-scenes-check.mjs). 기록 [D3](../../docs/art/v2-1/d3-rain-morning.md) · [D4](../../docs/art/v2-1/d4-rain-morning-two.md). 캡처 [전후 390](../../docs/screens/game-2.0/rain-morning/before-after-390.jpg) · [320](../../docs/screens/game-2.0/rain-morning/wired-320.jpg).
 
 ### D5~D8 집에 있는 낮

@@ -147,6 +147,7 @@
 **시작할 때**: `TEAM.md` → `ROADMAP.md`(지금 V3) → 이 파일 → 메인 세션이 맡긴 글. 셸에서 `export PATH="/c/Program Files/nodejs:$PATH"`, `npx vitest run`(2026-11-17 마지막 313개 통과, 오늘 손익 하나의 기준 확인 뒤. 처음 들어온 사람 흐름은 `node tests/onboard-check.mjs`, 감기는 `node tests/ff-check.mjs`. 친구 화면은 `node tests/friends-check.mjs`, 두 사람 진짜 서버는 `node tests/server-play.mjs`. 화면 동작은 `node tests/v3-decide-check.mjs`·`node tests/v3-fix-check.mjs`·`node tests/hud-check.mjs`. 서버는 `npm run server:test`(처음엔 `npm --prefix server install`), 진짜 서버로 브라우저 흐름은 `node tests/server-play.mjs`(배포한 주소로는 앞에 `PLAY_BASE=<주소>/`). UI 움직임에 steps()를 쓰지 않는다: docs/pixel/UI_RULES.md 움직임 장). 커밋은 내 파일만 이름으로, 올리기는 `git fetch` → `git rebase origin/main` → `git push origin HEAD:main`(브랜치는 main 하나).
 
 1. **메인 세션이 맡긴 일부터.** 끝나면 TEAM.md 보고 양식으로 메인 세션에게 보고한다.
+   - **2.1 새 이야기 (2026-12-25)**: 공통 바탕, 이야기 3 「돌아온 사람」, 이야기 1 「점심 내기」를 붙였다(life-v3 판만). 편을 더하는 방법과 남은 일은 [v2-1-story-impl.md](features/v2-1-story-impl.md).
    - ~~한 줄 고르는 순서·사건 결말·사건 글 여러 벌·대박 연재 (2026-11-16)~~: 끝, 아래 V3 기록 "사건과 한 줄 다듬기". 진짜였다 갈래·대박 연재는 2026-11-17 세상을 새로 열며 첫날부터 열렸다(`since` 지움).
    - ~~V3 평가 고침 12개 (2026-11-16)~~: 끝, 아래 V3 기록 "V3 평가 고침". 남은 것(기획 결정이 필요해 손대지 않음)은 그 보고에 적었다.
    - ~~친구 화면 (2026-11-16)~~: 끝, 아래 V3 기록 "친구 화면". 욕설 거르기·신고는 V4 공개 전에 다시 본다(받은 부탁 글).

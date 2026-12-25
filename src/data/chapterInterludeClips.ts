@@ -40,6 +40,7 @@ import alley from '../assets/redesign/scenes/dayAlley.webp';
 import desk from '../assets/redesign/scenes/deskSneak.png';
 import office from '../assets/redesign/scenes/dayOffice.png';
 import rain from '../assets/redesign/scenes/nightRain.png';
+import homeward from '../assets/redesign/scenes/nightClear.png';
 import running from '../assets/chapter-interlude/running.webp';
 import reunionWedding from '../assets/chapter-interlude/reunionWedding.webp';
 import { blindDateFactId, type BlindDateStep } from '../engine/blindDateWindows.ts';
@@ -65,6 +66,7 @@ export const INTERLUDE_ART = {
   desk: image(desk, '책상 앞에서 보는 사무실'),
   doors: image(doors, '각자의 집 현관 두 곳'),
   emptyCafe: image(emptyCafe, '빈 카페 테이블과 창밖 빗길', emptyCafeMotion),
+  homeward: image(homeward, '가로등이 켜진 저녁 귀갓길 골목'),
   hospital: image(hospital, '앉은 자리에서 보이는 병원 대기실', hospitalMotion),
   housing: image(housing, '집 이야기를 나누는 맞은편 상대', housingMotion),
   invitation: image(invitation, '손에 든 휴대폰의 약속 알림', invitationMotion),
@@ -347,5 +349,7 @@ export const INTERLUDE_CHAPTERS: Record<InterludeAge, InterludeChapter> = {
 export const EMPLOYMENT_INTERLUDE = {
   ordinary: { art: 'alley', text: '골목의 가게들이 하나둘 불을 밝혔다.' },
   home: { art: 'retire', text: '아침 볕이 창가에서 방 안으로 조금씩 옮겨 왔다.' },
+  /** 다음 컷(55→67의 아침)이 같은 창가 그림이면 같은 문장을 정돈한 집의 창가로 보인다. */
+  homeBeforeArrival: 'windowSeat',
   arrival: '출근 알람 없이 아침을 맞았다.',
 } as const;

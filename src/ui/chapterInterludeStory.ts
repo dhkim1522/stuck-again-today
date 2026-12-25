@@ -6,6 +6,7 @@ import { STORY_CLIP_TEXTS, STORY_CLIPS } from '../data/stories/index.ts';
 import { matchesStory } from '../engine/storyConditions.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import type { RecoveryState } from '../engine/recovery.ts';
+import { proofRoomClipText } from './proofRoomText.ts';
 import { RECOVERY_STORY, recoveryInterludeFact } from './recoveryMemories.ts';
 
 export type InterludeShot = { text: string; still?: string; motion?: string; alt?: string; arrival?: true };
@@ -88,7 +89,8 @@ function storyClips(age: number, facts: readonly LifeFact[]): Candidate[] {
     if (!fact) continue;
     const { when: _when, art, ...rest } = story;
     chosen.set(story.story, {
-      clip: { ...rest, art: art as keyof typeof INTERLUDE_ART, outcome: { storyId: story.story, ids: [fact.id] } }, fact,
+      clip: { ...rest, text: proofRoomClipText(rest.text, ids), art: art as keyof typeof INTERLUDE_ART,
+        outcome: { storyId: story.story, ids: [fact.id] } }, fact,
     });
   }
   return [...chosen.values()];
@@ -102,8 +104,11 @@ export function chapterInterludeShots(age: number, facts: readonly LifeFact[], r
   const retired = facts.find(fact => fact.age === age && fact.id === 'career.retired');
   const hasChange = !!workplace && workplace.age === age;
   const first = shot(hasChange || notWorking ? EMPLOYMENT_INTERLUDE.ordinary : chapter.ordinary[0]);
+  // 집에서 맞는 아침 컷 다음이 같은 창가 그림(55→67)이면 그림만 정돈한 집의 창가로 바꾼다.
+  const home = chapter.arrival.art === EMPLOYMENT_INTERLUDE.home.art
+    ? { ...EMPLOYMENT_INTERLUDE.home, art: EMPLOYMENT_INTERLUDE.homeBeforeArrival } : EMPLOYMENT_INTERLUDE.home;
   const second = shot(retired ? { ...chapter.ordinary[1], text: retired.text } :
-    hasChange || notWorking ? EMPLOYMENT_INTERLUDE.home : chapter.ordinary[1]);
+    hasChange || notWorking ? home : chapter.ordinary[1]);
   const arrival: InterludeShot = { ...shot(chapter.arrival), arrival: true };
   if (notWorking && age !== 55) arrival.text = EMPLOYMENT_INTERLUDE.arrival;
   if (age === 55 && recovery) arrival.text = recoveryStoryCopy.arrival;
@@ -140,7 +145,8 @@ export function chapterInterludeShots(age: number, facts: readonly LifeFact[], r
     }
   }
   const candidates = [...byStory.values()].sort(byPriority);
-  if (hasChange) {
+  // 직장 변화 컷을 대신하는 이야기 컷(희망퇴직 등)이 있으면 그 변화를 두 번 말하지 않는다.
+  if (hasChange && !candidates.some(candidate => candidate.clip.supersedes?.includes('employment-history'))) {
     const clip: InterludeClip = { id: workplace.id, age: age as InterludeAge, area: 'work', story: 'employment-history',
       priority: 20, outcome: { storyId: 'employment-history', ids: [workplace.id] }, art: 'alley', text: workplace.text };
     candidates.push({ clip, fact: workplace });
@@ -164,5 +170,19 @@ export function chapterInterludeShots(age: number, facts: readonly LifeFact[], r
   if (pair) return [...pair.ordered, arrival];
 
   const featured = factShot(primary);
-  return primary.clip.slot === 2 ? [first, featured, arrival] : [featured, second, arrival];
+  if (!STORY_CLIP_IDS.has(primary.clip.id)) return primary.clip.slot === 2 ? [first, featured, arrival] : [featured, second, arrival];
+  return primary.clip.slot === 2 ? [besideStory(first, featured), featured, arrival] : [featured, besideStory(second, featured), arrival];
+}
+
+const STORY_CLIP_IDS: ReadonlySet<string> = new Set(STORY_CLIPS.map(clip => clip.id));
+
+/**
+ * 새 이야기 컷 옆의 일상 컷이 같은 그림이면 화면이 멈춘 것처럼 보이므로, 일상 컷의 그림만 바꾼다. 문장은 그대로다.
+ * 비 오는 퇴근길 옆의 「집으로 돌아오는 저녁」은 맑은 밤 귀갓길로, 그 밖은 승강장으로 바꾼다.
+ */
+function besideStory(ordinary: InterludeShot, story: InterludeShot): InterludeShot {
+  if (!ordinary.still || ordinary.still !== story.still) return ordinary;
+  const swap = story.still === INTERLUDE_ART.rain.still ? INTERLUDE_ART.homeward : INTERLUDE_ART.platform;
+  if (story.still === swap.still) return ordinary;
+  return { ...ordinary, ...swap };
 }

@@ -10,6 +10,7 @@ import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSettleme
 import { dateToEpochDay, type Calendar } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
 import { debtOf, realizedFromLedger, sellForChapterTransition, type Account, type DayRecord, type GameWorld } from './player.ts';
+import { validLunchBet } from './lunchBet.ts';
 import { validLifeCardLog } from './account/lifeCardLog.ts';
 
 export interface ChapterMarket {
@@ -124,7 +125,7 @@ function ledgerEntry(e: unknown) {
     return !!item && e.amount === -item.price && e.note === item.label;
   }
   return typeof e.kind === 'string' && e.wardrobeItem === undefined &&
-    ['buy', 'sell', 'living', 'salary', 'rent', 'card', 'fork', 'reset', 'gift', 'lottery', 'borrow', 'repay', 'interest', 'race', 'designatedDrive'].includes(e.kind) &&
+    ['buy', 'sell', 'living', 'salary', 'rent', 'card', 'fork', 'reset', 'gift', 'lottery', 'borrow', 'repay', 'interest', 'race', 'designatedDrive', 'severance', 'bonus'].includes(e.kind) &&
     integer(e.amount) && (e.stock === undefined || named(e.stock)) && (e.qty === undefined || count(e.qty)) &&
     (e.price === undefined || count(e.price)) && (e.pnl === undefined || finite(e.pnl)) &&
     (e.debt === undefined || integer(e.debt)) && (e.forced === undefined || typeof e.forced === 'boolean') &&
@@ -151,6 +152,7 @@ function employmentTime(v: unknown) {
 function employmentTransition(v: unknown) {
   return object(v) && count(v.age) && date(v.date) && employmentTime(v.at) &&
     (v.applicationId === undefined || named(v.applicationId)) &&
+    (v.retireOffer === undefined || v.retireOffer === true && v.mode === 'unemployed') &&
     (v.mode === 'employed' ? object(v.employer) && named(v.employer.id) && named(v.employer.name) &&
       count(v.employer.salary) && v.employer.salary > 0 : v.mode === 'unemployed' || v.mode === 'investor' || v.mode === 'retired');
 }
@@ -175,6 +177,7 @@ function employmentState(v: unknown) {
     (v.busyUntil !== undefined && !employmentTime(v.busyUntil)) ||
     (v.overtimeDay !== undefined && !count(v.overtimeDay)) ||
     (v.workedWeekend !== undefined && !date(v.workedWeekend)) ||
+    (v.retireOffer !== undefined && !(object(v.retireOffer) && employmentTime(v.retireOffer.at))) ||
     (v.careerWorkplace !== undefined && (!object(v.careerWorkplace) || !Object.values(v.careerWorkplace).every(named)))) return false;
   const period = v.investment;
   return period === undefined || (object(period) && date(period.date) && finite(period.priorRealized) &&
@@ -222,6 +225,7 @@ function validAccount(v: unknown, market: ChapterMarket): v is Account {
       finite(c.minute) && typeof c.pending === 'boolean' && (c.choice === undefined || count(c.choice)) &&
       (c.chosenDay === undefined || count(c.chosenDay)) && (c.stock === undefined || named(c.stock)) &&
       (c.missed === undefined || typeof c.missed === 'boolean')) &&
+    (v.lunchBets === undefined || (Array.isArray(v.lunchBets) && v.lunchBets.every(validLunchBet))) &&
     (v.forks === undefined || (Array.isArray(v.forks) && v.forks.every(f => object(f) && named(f.id) && count(f.day) &&
       typeof f.pending === 'boolean' && (f.choice === undefined || f.choice === 'yes' || f.choice === 'no') &&
       (f.askAfter === undefined || integer(f.askAfter)))));

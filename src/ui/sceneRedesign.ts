@@ -114,6 +114,8 @@ function drawPicture(g: CanvasRenderingContext2D, image: HTMLImageElement): void
 function shadeScene(g: CanvasRenderingContext2D, scene: string): void {
   const tint = /^morningOffice/.test(scene) ? '#edb06e26'
     : /^duskOffice/.test(scene) ? '#9a4f682e'
+      // 가을이어도 비 오는 아침은 비 오는 아침 방 위에 여름비와 같은 흐린 빛을 덮는다
+      : /RainAutumn/.test(scene) ? '#4691bb27'
       : /Autumn/.test(scene) ? '#a85f2222'
         : /Winter|Snow|RainSummer/.test(scene) ? '#4691bb27'
           : /Spring/.test(scene) ? '#b9618f18'

@@ -7,34 +7,80 @@
  *    대본 문구는 그 파일에만 둔다. 조건은 `when`(전부 `all`, 하나라도 `any`, 없음 `none`, 끝의 `*`는 앞부분 일치),
  *    기록에 따라 바뀌는 문장은 `variants`, 열릴 때 남기는 숨은 값은 `marks`, 나이가 달라도 같은 기록 ID는 `factStep`,
  *    앞 카드에 답한 바로 뒤에 뜨는 카드는 `chained`로 쓴다.
+ *    저녁에 집 밖(공원, 식당, 카페)에서 벌어지는 카드는 `place: { label }`을 붙인다. 카드가 열려 있는 동안
+ *    화면 위 장소 글이 그 이름으로 바뀐다(시계 옆 칸은 네 글자까지라 짧게 쓴다). 거리에서 벌어지면 `street: true`를 더해 그날 날씨의 퇴근길 거리 장면을 배경으로 쓴다.
+ *    실내는 맞는 장면이 없어 글만 바꾼다. 변형(`variants`)에도 따로 붙일 수 있다. 화면에만 쓰여 저장과 서버 재생에는 영향이 없다.
  * 2. 아래 `StoryId`에 이름을 더하고 `STORY_CARDS`에 펼친다.
  * 3. 이야기가 기존 카드의 문장을 바꾸면 `STORY_CARD_VARIANTS`, 그 바뀐 기록이 고르는 컷 문장은 `STORY_CLIP_TEXTS`,
  *    날씨를 정해 둔 장면은 `STORY_RAIN_DATES`, 다른 카드의 선택지를 잠시 숨기면 `STORY_HIDDEN_CHOICES`,
+ *    기존 카드를 결말에 따라 다시 열거나 닫으면 `STORY_CARD_RULES`,
  *    나이 전환 컷은 `STORY_CLIPS`, 엔딩 한 문장은 `STORY_ENDINGS`에 더한다.
+ *    카드 묶음이 아니라 날마다 되풀이되는 이야기(점심 내기 `lunchBet.ts`)는 계좌에 한 줄씩 남기고 sync 단계와
+ *    서버 입력(`LifeInput`)을 따로 둔다. 장 끝에 일대기 한 줄과 컷 판정 기록만 `LifeFact`로 남긴다.
  * 4. 예전 판(life-v1·v2)의 카드 목록과 시장 지문이 그대로인지 `src/engine/lifeStoryV3.test.ts`와
  *    `npx tsx src/tools/market-fingerprint.ts check`로 확인한다.
  */
 import type { StoryVariant } from '../lifeStoryBundle.ts';
+import { LUNCH_BET_CLIPS } from './lunchBet.ts';
 import type { StoryCond } from '../../engine/storyConditions.ts';
+import {
+  RETURNED_CARDS, RETURNED_CARD_RULES, RETURNED_CARD_VARIANTS, RETURNED_CLIP_TEXTS, RETURNED_CLIPS, RETURNED_ENDINGS,
+  RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES, RETURNED_WEDDING_PLACES,
+} from './returned.ts';
+import {
+  EARLY_RETIREMENT_CARDS, EARLY_RETIREMENT_CARD_VARIANTS, EARLY_RETIREMENT_CLIP_TEXTS, EARLY_RETIREMENT_CLIPS,
+  EARLY_RETIREMENT_ENDINGS,
+} from './earlyRetirement.ts';
+import { PASSBOOK_CARDS, PASSBOOK_CLIPS, PASSBOOK_ENDINGS } from './passbook.ts';
+import { PROOF_ROOM_CARDS, PROOF_ROOM_CLIPS } from './proofRoom.ts';
 
-export type StoryId = 'returned';
+export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'retire-offer' | 'proof-room';
 
-export const STORY_CARDS = {} as const;
+export const STORY_CARDS = {
+  ...RETURNED_CARDS, ...PASSBOOK_CARDS, ...EARLY_RETIREMENT_CARDS, ...PROOF_ROOM_CARDS,
+} as const;
 
 /** 새 이야기가 기존 묶음 카드(연애·생활)의 문장을 바꾸는 변형. life-v3 판에서만 카드의 `variants` 뒤에 더한다. */
-export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = {};
+export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = {
+  ...RETURNED_CARD_VARIANTS, ...EARLY_RETIREMENT_CARD_VARIANTS,
+};
 
 /**
  * 위 변형이 남긴 기록 문장 → 그 기록이 고른 나이 전환 컷의 문장.
  * 변형 문장은 life-v3 판에서만 기록되므로 예전 판의 컷은 그대로다.
  */
-export const STORY_CLIP_TEXTS: Readonly<Record<string, string>> = {};
+export const STORY_CLIP_TEXTS: Readonly<Record<string, string>> = { ...RETURNED_CLIP_TEXTS, ...EARLY_RETIREMENT_CLIP_TEXTS };
+
+/**
+ * 화면에 내지 않는 기록(카드가 열릴 때의 숨은 값, 놓침 문장이 없는 카드의 놓침)에 저장하는 문장.
+ * 저장 형식은 빈 문장을 받지 않으므로 이 문장을 두고, 일대기와 요약에서는 뺀다.
+ */
+export const STORY_HIDDEN_TEXT = '·';
+export function isShownFactText(text: string): boolean {
+  return !!text && text !== STORY_HIDDEN_TEXT;
+}
 
 /** 대본이 비를 전제로 쓴 날. life-v3 판에서는 이 날의 날씨를 비로 둔다. 날씨는 시세에 쓰이지 않는다. */
-export const STORY_RAIN_DATES: readonly string[] = [];
+export const STORY_RAIN_DATES: readonly string[] = [...RETURNED_RAIN_DATES];
+
+/** 결혼식 주말 장소. 주말 경마 화면의 약속 알림이 「만남」 대신 「결혼식」이라고 쓴다. */
+export const STORY_WEDDING_PLACES: ReadonlySet<string> = new Set<string>([...RETURNED_WEDDING_PLACES]);
+
+/** 연애가 아닌 이야기의 주말 약속. 주말 경마 화면이 「만남」 대신 이 문장으로 알린다. */
+export const STORY_RACE_NOTICES: Readonly<Record<string, string>> = {
+  'passbook-home': '베팅하거나 관전하면 이번 주말 본가에 가지 않아요.',
+};
 
 /** 이야기 도중 다른 카드에서 숨기는 선택지. 그 이야기의 카드가 하나라도 남아 있는 동안만 숨긴다. */
-export const STORY_HIDDEN_CHOICES: readonly { story: StoryId; when: StoryCond; choice: string }[] = [];
+export const STORY_HIDDEN_CHOICES: readonly { story: StoryId; when: StoryCond; choice: string }[] = [...RETURNED_HIDDEN_CHOICES];
+
+/**
+ * 새 이야기의 결말이 기존 카드를 다시 열거나(`open`: 그 카드의 `excludes`를 보지 않는다) 닫는(`close`) 규칙.
+ * 위에서부터 처음 맞는 하나를 쓴다.
+ */
+export const STORY_CARD_RULES: readonly { steps: readonly string[]; when: StoryCond; rule: 'open' | 'close' }[] = [
+  ...RETURNED_CARD_RULES,
+];
 
 /** 나이 전환 컷. 이야기마다 위에서부터 처음 맞는 하나를 고른다. 날짜는 그 나이에 남은 그 이야기의 마지막 기록이다. */
 export interface StoryClip {
@@ -52,7 +98,9 @@ export interface StoryClip {
    */
   art: string;
 }
-export const STORY_CLIPS: readonly StoryClip[] = [];
+export const STORY_CLIPS: readonly StoryClip[] = [
+  ...RETURNED_CLIPS, ...LUNCH_BET_CLIPS, ...PASSBOOK_CLIPS, ...EARLY_RETIREMENT_CLIPS, ...PROOF_ROOM_CLIPS,
+];
 
 /**
  * 엔딩 한 문장. `afterCafe`는 소개팅 카페 문장 뒤(대본 0편 9절의 3·4번), `afterCareer`는 55세 인계 뒤(6~8번)다.
@@ -64,7 +112,8 @@ export interface StoryEnding {
   when: StoryCond;
   text: string;
 }
-export const STORY_ENDINGS: readonly StoryEnding[] = [];
+/** 대본 0편 9절 「엔딩 한 문장의 순서」대로 서랍 맨 아래 칸(5) → 그 회사의 소식(7) → 돌아온 사람(3) */
+export const STORY_ENDINGS: readonly StoryEnding[] = [...PASSBOOK_ENDINGS, ...EARLY_RETIREMENT_ENDINGS, ...RETURNED_ENDINGS];
 
 /**
  * 이야기끼리 겹칠 때 뒤 편을 미루는 규칙(대본 0편 5절)의 자리. 아직 미루는 편이 없다.

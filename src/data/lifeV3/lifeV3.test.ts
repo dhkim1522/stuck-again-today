@@ -170,7 +170,7 @@ describe('life-v3 시세', () => {
 
 describe('예정된 일', () => {
   it('회사가 알린 일정에는 v3 결말과 단서 글이 붙지 않고 원래 성공·실패 결말을 쓴다', () => {
-    expect(LIFE_V3_SCHEDULED.size).toBe(9);
+    expect(LIFE_V3_SCHEDULED.size).toBe(11);
     for (const set of LIFE_V3_EVENT_SETS) for (const id of LIFE_V3_SCHEDULED) {
       const tpl = set.find(x => x.id === id)!, base = EVENTS.find(x => x.id === id)!;
       expect(rewritesRumor(base), id).toBe(false);

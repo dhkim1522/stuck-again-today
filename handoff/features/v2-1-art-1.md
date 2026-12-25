@@ -150,9 +150,19 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - B3-1 → `src/assets/events/drugSetback.jpg`(716×320). [사건 그림 표](../../src/data/eventArt.ts)의 `drugWith(...)`로 약병 그림을 쓰는 의약품 소식의 내리는 단계에만 붙였다. 오르는 단계와 사건 도감 칸은 그대로 `drugVial`이다. 기적의 물질(`saga-cure`)의 일부 효과·붕괴는 엘리베이터 그림에서, 새싹바이오 안전성 자료 요청(`clinical-safety-review.safety`)은 시세판에서 바꿨다. 속보 창(`EventModal`), 주말 요약(`BackView`), 결산 카드(`cardPhoto`)가 모두 `eventArtFor(template, stage)`로 고른다. 검사 [drugSetbackArt.test.ts](../../src/data/drugSetbackArt.test.ts)가 소식 단계의 주가 방향과 그림을 맞춰 본다. [기록](../../docs/art/v2-1/b3-drug-setback.md)
 - B1-1·B2-1은 연결하지 않았다. 경마 화면은 결승 뒤 곧바로 월요일 07:00 집의 「주말 요약」으로 넘어가 승패 그림 자리가 없다. 넣으려면 `WeekendRace.tsx`의 결승(`finishHold`)과 `onFinish` 사이에 결과 장면 단계를 새로 둬야 한다(배치 변경). 제안 방식: 결과가 정해진 뒤 `new Image()`로 적중·낙첨 그림만 미리 불러 두고, 결승 정지 동안 `.weekend-race-scene` 자리에 그 그림을 띄운다. 「결과 바로 보기」와 움직임 줄이기에서는 같은 그림을 멈춘 채 보인다. 관전은 지금 흐름을 둔다. 주말 요약은 그대로 둔다. `art-inbox/B1-0.png`는 따로 받은 다른 안이라 보지 않았다.
 
+### D1·D2 파산과 복귀
+
+- D1-1 → `src/assets/redesign/scenes/specialBankrupt.png`, D2-1 → `specialRebuy.png`(모두 390×844). [특별한 때](../../src/ui/moments.ts)에 `bankrupt`·`rebuy`를 더하고 [장면 목록](../../src/data/scenes.ts)에 규칙 네 줄을 넣었다. 조건은 저장되는 재기 기록(`account.recovery.events`, 같은 나이만)과 `moments`에서만 읽는다. 이야기 2 「바닥에서 사흘」의 상태는 보지 않는다.
+- 파산한 밤: 결산 확인으로 `bankrupt` 기록이 남은 시각부터 그날 자정까지, 쉬는 기간이어도 나온다. 비·눈 밤은 `specialBankruptRain`·`Snow`로 창 안에 날씨를 덧그린다(창 다각형은 `homeNight`와 같다).
+- 다시 산 아침: 매수는 08:00~20:00에만 되므로 첫 재매수 뒤 첫 아침 07:00~07:30, 맑음·흐림에만 나온다. 비·눈이면 다음 아침으로 미룬다. `moments.rebuy`로 그날 아침만 이어지고 다음 날부터 평소다.
+- 두 그림은 원룸이라 새 규칙 칸 `baseOnly`로 투룸 판에서는 평소 장면이 나온다([고르기](../../src/engine/scenes.ts)). 투룸에서 파산하면 장면이 없다.
+- 결산 공유 카드는 도트 장면만 쓰므로 두 그림을 쓰지 않는다. 휴대폰 화면 값과 효과음은 비워 둔다.
+- 검사: [recoveryMoments.test.ts](../../src/ui/recoveryMoments.test.ts), 실제 빌드 [chapter-recovery-scenes-check.mjs](../../tests/chapter-recovery-scenes-check.mjs). 기록 [D1](../../docs/art/v2-1/d1-bankrupt.md) · [D2](../../docs/art/v2-1/d2-rebuy.md).
+
 ## 검수 상태
 
 - 그림을 넣기 전 `npm run test:assets` 11개 통과(2026-12-25).
 - A1(2026-12-25): `npx vitest run src/ui/sceneRedesign.test.ts` 등 관련 검사, `npx tsc --noEmit`, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-upper-limit-day-check.mjs` 17장 통과. 독립 검수는 전이다.
 - C1·C6(2026-12-25): `npx tsc --noEmit`, `npx vitest run`, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-romance-art-check.mjs` 12장 통과. 카드의 얼굴·머리끝·찻잔이 잘리지 않음을 캡처로 확인했다. 독립 검수는 전이다.
 - C6 후속(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 101파일 1,069개, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-romance-art-check.mjs` 18장 통과. 이야기 문구 파일의 변경은 그림 키 세 줄뿐이라 life-v1·v2 판의 카드 추첨·글·기록은 그대로다. 390·320 캡처를 열어 청첩장 전체, 공원 작은 그림, 해원의 얼굴과 자막 위치를 확인했다. 독립 검수는 전이다.
+- D1·D2(2026-12-25): `npx tsc --noEmit`, `npx vitest run`(전체 103파일 중 그림 목록 시험 1개가 원화 전용 장면에서 실패해 시험을 「도트 판 또는 원화」로 넓힌 뒤 해당 파일 재실행 통과), `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-recovery-scenes-check.mjs` 12장 통과. 파산한 밤·같은 밤 새로고침·다음 날 밤·투룸 파산 밤·다시 산 다음 아침·그 아침 새로고침·그다음 아침을 390·320 캡처로 열어 확인했다. 독립 검수는 전이다.

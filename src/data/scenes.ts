@@ -25,12 +25,14 @@ export interface SceneRule {
    * 판을 고른 사람에게는 이 줄이 붙은 장면이 먼저 나온다. 그 판의 그림이 아직 없으면 기본 장면이 나온다
    */
   variant?: string;
+  /** 갈림길로 바뀐 판이 아닐 때만 (그림이 기본 판의 방이라 투룸으로 이사했으면 평소 장면이 나온다) */
+  baseOnly?: true;
   /**
    * 가까이 잡은 특별 장면의 때 (src/ui/moments.ts): 'upperDay' 상한가 날, 'bigLoss' 크게 물린 날(-7%), 'bigWin' 대박 날(+7%), 'payday' 월급날,
-   * 'marginCall' 신용으로 산 주식이 아침에 강제로 팔린 날(반대매매).
+   * 'marginCall' 신용으로 산 주식이 아침에 강제로 팔린 날(반대매매), 'bankrupt' 파산이 정해진 밤, 'rebuy' 빚을 갚고 처음 다시 산 뒤의 아침.
    * 겹치면 그 순서가 먼저이고, 같은 특별 장면은 7거래일 안에 다시 나오지 않는다. 장소는 퇴근길·밤의 집을 권한다
    */
-  moment?: ('upperDay' | 'bigLoss' | 'bigWin' | 'payday' | 'marginCall')[];
+  moment?: ('bankrupt' | 'upperDay' | 'bigLoss' | 'bigWin' | 'rebuy' | 'payday' | 'marginCall')[];
   /**
    * (지금은 쓰지 않음: 폰 모드 버튼을 2026-11-14에 없앴다. 다시 쓸 때를 위해 값은 둔다)
    * 폰 모드의 작은 장면 창(맨 위 80px)에 보일 높이. 장면(화면 높이 844px)을 위로 얼마나 올리나(px, 음수).
@@ -70,6 +72,12 @@ export const SCENES: SceneRule[] = [
   // 대박 날(+7%)과 상한가 날의 집은 같은 치킨 그림이다
   { scene: 'specialJackpot', place: 'home', moment: ['bigWin', 'upperDay'], card: [0, 82], cardCap: '치킨 시킨 밤' },
   { scene: 'specialMarginCall', place: 'home', moment: ['marginCall'], card: [14, 196], cardCap: '컵라면 저녁' },
+  // 재기 기록(src/engine/recovery.ts)의 파산한 밤과 처음 다시 산 뒤의 아침. 원룸 책상(homeNight와 같은 방)이라 투룸에서는 평소 장면이다.
+  // 파산한 밤은 놓치지 않게 비·눈 오는 밤에도 나오고 창에 날씨만 덧그린다. 다시 산 아침은 햇빛 그림이라 맑거나 흐린 아침까지 미룬다
+  { scene: 'specialBankrupt', place: 'home', moment: ['bankrupt'], baseOnly: true },
+  { scene: 'specialBankruptRain', place: 'home', moment: ['bankrupt'], weather: ['rain'], baseOnly: true },
+  { scene: 'specialBankruptSnow', place: 'home', moment: ['bankrupt'], weather: ['snow'], baseOnly: true },
+  { scene: 'specialRebuy', place: 'home', moment: ['rebuy'], minutes: [[h(7), h(7, 30)]], weather: ['clear', 'cloudy'], baseOnly: true },
   // 집: 아침은 이불 속 1인칭, 저녁부터는 방 안 책상
   { scene: 'homeNight', place: 'home', focus: -456 },
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },

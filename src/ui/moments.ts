@@ -2,10 +2,13 @@
 // - 상한가 날: 그날 보유 종목 하나가 상한가이고 그 종목이 내 평가 금액의 10% 이상
 // - 반대매매 날: 그날 아침 신용으로 산 주식이 강제로 팔림
 // - 크게 물린 날: 그날 계좌 -7% 이하 / 대박 날: +7% 이상 / 월급날: 월급이 들어온 날
-// 겹치면 상한가 > 반대매매 > 크게 물린 날 > 대박 > 월급날. 같은 특별 장면은 7거래일 안에 다시 나오지 않는다(나온 그날은 계속).
-// 반대매매 날은 쉬는 중이어도 나온다(드물고, 그날을 놓치면 안 되니까).
+// - 파산한 밤: 재기 기록(src/engine/recovery.ts)에 그날 밤 파산이 정해졌다. 그날 결산을 확인한 뒤로 그날 밤 내내
+// - 다시 산 다음 아침: 빚을 다 갚고 처음 다시 산(재기 기록의 rebuy) 뒤 첫 아침. 한 번만 나오고, 그림이 맞지 않는 아침(비·눈, 투룸)은 다음 아침으로 미룬다
+// 겹치면 파산한 밤 > 상한가 > 반대매매 > 크게 물린 날 > 대박 > 다시 산 다음 아침 > 월급날. 같은 특별 장면은 7거래일 안에 다시 나오지 않는다(나온 그날은 계속).
+// 반대매매 날과 파산한 밤은 쉬는 중이어도 나온다(드물고, 그날을 놓치면 안 되니까).
 // 장면 목록(src/data/scenes.ts)의 moment 칸과 견준다. 그 그림이 아직 없으면 평소 장면이 나오고 쉬는 날도 세지 않는다.
 
+import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { forcedSales, livingCosts, marginRatio, portfolio, type DayRecord } from '../engine/player.ts';
 import { ratioText } from './credit.ts';
@@ -13,8 +16,8 @@ import { pct, won } from './format.ts';
 import { save, type Game } from './game.ts';
 import { quote, stockDayPnl, todayPnl } from './market.ts';
 
-export type Moment = 'upperDay' | 'marginCall' | 'bigLoss' | 'bigWin' | 'payday';
-const ORDER: Moment[] = ['upperDay', 'marginCall', 'bigLoss', 'bigWin', 'payday'];
+export type Moment = 'bankrupt' | 'upperDay' | 'marginCall' | 'bigLoss' | 'bigWin' | 'rebuy' | 'payday';
+const ORDER: Moment[] = ['bankrupt', 'upperDay', 'marginCall', 'bigLoss', 'bigWin', 'rebuy', 'payday'];
 const REST_DAYS = 7;
 const BIG = 0.07;
 
@@ -22,14 +25,37 @@ const BIG = 0.07;
 export function todayMoments(g: Game, t: GameTime): Moment[] {
   const a = g.account;
   const out: Moment[] = [];
+  if (bankruptTonight(g, t)) out.push('bankrupt');
   const p = portfolio(a, g.world, t);
   if (p.stocks > 0 && p.holdings.some((h) => h.value >= p.stocks * 0.1 && quote(h.stock, t, g.world).limit === 'upper')) out.push('upperDay');
   const { rate } = todayPnl(a, t, g.world);
   if (marginCalled(g, t)) out.push('marginCall');
   if (rate <= -BIG) out.push('bigLoss');
   if (rate >= BIG) out.push('bigWin');
+  if (rebuyMorning(g, t)) out.push('rebuy');
   if (a.ledger.some((e) => e.kind === 'salary' && e.day === t.day)) out.push('payday');
   return out;
+}
+
+/** 이 장(나이)의 재기 기록 중 그 종류 */
+function recoveryEvents(g: Game, kind: 'bankrupt' | 'rebuy') {
+  const a = g.account;
+  return (a.recovery?.events ?? []).filter((e) => e.kind === kind && e.age === a.lifeEventAge);
+}
+
+/** 오늘 밤 파산이 정해졌고 그 결산을 확인한 뒤다 (저장된 재기 기록으로만 본다) */
+function bankruptTonight(g: Game, t: GameTime): boolean {
+  const today = g.world.calendar.dateOf(t.day);
+  return recoveryEvents(g, 'bankrupt').some((e) => e.date === today && e.minute <= t.minute);
+}
+
+/** 처음 다시 산 날 뒤의 아침이고, 그 아침 장면을 아직 보지 않았다 (본 그날은 계속) */
+function rebuyMorning(g: Game, t: GameTime): boolean {
+  if (t.minute >= TIME.preOpen) return false;
+  const seen = g.moments?.rebuy;
+  if (seen !== undefined && seen !== t.day) return false;
+  const today = g.world.calendar.dateOf(t.day);
+  return recoveryEvents(g, 'rebuy').some((e) => e.date < today);
 }
 
 /** 오늘 아침 신용 반대매매로 강제로 팔렸다 */
@@ -37,12 +63,12 @@ function marginCalled(g: Game, t: GameTime): boolean {
   return forcedSales(g.account, t.day).length > 0;
 }
 
-/** 지금 보여 줄 수 있는 특별한 때 하나 (쉬는 중인 것은 빼고, 우선순위가 높은 것). 반대매매 날은 쉬는 중이어도 */
+/** 지금 보여 줄 수 있는 특별한 때 하나 (쉬는 중인 것은 빼고, 우선순위가 높은 것). 반대매매 날과 파산한 밤은 쉬는 중이어도 */
 export function specialMoment(g: Game, t: GameTime): Moment | undefined {
   const last = g.moments ?? {};
   return todayMoments(g, t)
     .sort((x, y) => ORDER.indexOf(x) - ORDER.indexOf(y))
-    .find((m) => last[m] === undefined || last[m] === t.day || t.day - last[m]! >= REST_DAYS || m === 'marginCall');
+    .find((m) => last[m] === undefined || last[m] === t.day || t.day - last[m]! >= REST_DAYS || m === 'marginCall' || m === 'bankrupt');
 }
 
 /**
@@ -78,6 +104,8 @@ const wholePct = (r: number) => {
 const man = (n: number) => Math.round(n / 10_000);
 
 export function momentPhone(g: Game, t: GameTime, m: Moment): MomentPhone {
+  // 파산한 밤과 다시 산 다음 아침은 폰이 보이지 않는 방 그림이다
+  if (m === 'bankrupt' || m === 'rebuy') return {};
   const a = g.account;
   const p = portfolio(a, g.world, t);
   if (m === 'upperDay') {

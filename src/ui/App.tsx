@@ -1573,7 +1573,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const weekendPlace = away?.weekendPlace;
   const weekendMusic = weekendPlace === 'home' || weekendPlace === 'park';
   const special = !anim && !choice && !ffShow && !away && !raceOpen && !shiftBusy && !weekendOpen &&
-    moment && moment !== 'marginCall' && rule?.moment ? moment : undefined;
+    moment && moment !== 'marginCall' && moment !== 'bankrupt' && moment !== 'rebuy' && rule?.moment ? moment : undefined;
   const sceneSong = !employed && audioMinute >= TIME.preOpen ? 'home' : songAt(audioMinute);
   const gameSong = raceOpen ? 'racecourse'
     : !anim && chapterPanel === 'info' && wardrobeShopOpen ? 'boutique'

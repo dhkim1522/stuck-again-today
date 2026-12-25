@@ -25,6 +25,8 @@ const SCENE_FAMILIES: [RegExp, string][] = [
   [/^specialBigLoss/, 'specialBigLoss'],
   [/^specialJackpot/, 'specialJackpot'],
   [/^specialMarginCall/, 'specialMarginCall'],
+  [/^specialBankrupt/, 'specialBankrupt'],
+  [/^specialRebuy/, 'specialRebuy'],
   [/^(morningSubway|subwayGrip).*Car$/, 'morningSubwayCar'],
   [/^night.*Car$/, 'nightClearCar'],
   [/^officeStall/, 'officeStall'],
@@ -125,6 +127,9 @@ const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   wakeMorning: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
   wakeMorningTwo: [pane(19, 200, 68, 314), pane(327, 267, 350, 335), pane(358, 267, 371, 335)],
   homeNight: [[[82, 158], [323, 158], [323, 337], [310, 337], [301, 341], [279, 340],
+    [261, 347], [249, 368], [249, 389], [103, 389], [94, 379], [82, 374]]],
+  // 파산한 밤은 homeNight와 같은 방, 같은 창이다
+  specialBankrupt: [[[82, 158], [323, 158], [323, 337], [310, 337], [301, 341], [279, 340],
     [261, 347], [249, 368], [249, 389], [103, 389], [94, 379], [82, 374]]],
   homeNightTwo: [
     [[87, 198], [181, 198], [181, 376], [116, 376], [106, 360], [97, 352], [87, 349]],

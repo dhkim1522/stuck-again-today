@@ -230,5 +230,29 @@
     "assets": {
       "src/assets/events/drugSetback.jpg": "c7ef11b94f7c773bbc63925c4aff0a5ad7adebbfba8f9e82b9305ec8f81d5972"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d1-bankrupt.md",
+    "originalSha256": "dee07bbe20b7ba9d04b8570bcf58c24e925aed33881974d04ea5e65a37eb7986",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/recovery-scenes/wired-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/specialBankrupt.png": "4f49df455ad4ae74dea909726af68a93f8d8b7353fbb33b448104ccd7739e5d2"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d2-rebuy.md",
+    "originalSha256": "2d2f0541573347eac8a0b881908e812ff9fece8a9e54f561663efa2df68733c1",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/recovery-scenes/wired-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/specialRebuy.png": "e5e7050244ae5f23e92b3bad501f142b4e187ba87e45691a3cde4f28d3638c3b"
+    }
   }
 ]

@@ -18,6 +18,7 @@ import { specialDaysOf } from './conditions.ts';
 import { isDelisted } from './delisting.ts';
 import { employmentStoryWorkplace, isEmployed } from './employment.ts';
 import { bundleCardDays } from './lifeStoryBundle.ts';
+import { proofRoomPausesLunch } from './proofRoomStory.ts';
 import { Rng } from './rng.ts';
 import { isNewStoryMarket } from './storyConditions.ts';
 
@@ -111,6 +112,7 @@ export function isLunchScheduled(a: Account, world: GameWorld, day: number): boo
   const age = a.lifeEventAge;
   const end = lastDay(a);
   if (!isNewStoryMarket(world.calendar) || !isAge(age) || end === undefined || !isEmployed(a)) return false;
+  if (proofRoomPausesLunch(a, world.calendar, day)) return false;
   return lunchSchedule(a.seed, employmentStoryWorkplace(a), age, firstDay(a, world.calendar, age), a.startDay, end,
     world.calendar).includes(day);
 }

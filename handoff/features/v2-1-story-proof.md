@@ -1,0 +1,60 @@
+# 2.1 이야기 4 「수익 인증방」
+
+## 목표와 범위
+
+대본 [4-proof-room.md](../../docs/game-2.0/revamp/stories/4-proof-room.md)(공통 기준 [0-bible.md](../../docs/game-2.0/revamp/stories/0-bible.md))를 life-v3 시장으로 새로 시작한 29세 장에 붙인다. 예전 판(life-v1·v2)의 시세·기사·카드 추첨은 그대로다.
+
+- 브랜치 `codex/v2.1-story-proof`, 작업 폴더 `stuck-again-v21-story-proof`. 정책 기준 `origin/main 5c7b791`. 시장 v3(인증방 시세와 기사, [lifeV3/proofRoom.ts](../../src/data/lifeV3/proofRoom.ts))와 이야기 1·3·5 바탕은 `8479fc7`로 받았다.
+- 이번 범위: 카드 9장(P1~P8, P4b), 갈래별 동료·한 달 뒤 문장, 05-26 보유 기록, 35세 전환 컷, 점심 내기 쉬는 날(05-18~05-29). 그림은 새로 그리지 않았다.
+
+## 확정된 결정
+
+- 문구는 [proofRoom.ts(데이터)](../../src/data/stories/proofRoom.ts) 한 곳에 대본 그대로 둔다. 조건 판정용 문맥 기록(`@proof-room:<정체>`, `@proof-room-stock:<종목>`, `@first-job`, `@proof-room-held:<yes|sold|never>`)은 [proofRoomStory.ts(엔진)](../../src/engine/proofRoomStory.ts)의 `proofRoomContext`가 만들고, 공통 `storyContext(ids, age, account, calendar)`(엔진 [lifeStoryBundle.ts](../../src/engine/lifeStoryBundle.ts))가 더한다. 서버 재생도 같은 함수를 지나므로 서버 코드는 고치지 않았다.
+- 정체·종목은 시장 사건(`chapterProofRoom`)을 그대로 읽는다. 초대 카드가 열릴 때 `proof-room-kind:<scam|plain>`, `proof-room-stock:<ID>`를 숨은 값(`marks`)으로 남긴다. 초대를 놓친 판에는 남지 않는다.
+- 본문의 `{종목}`, `{이/가}`, `{을/를}`은 화면이 채운다([proofRoomText.ts](../../src/ui/proofRoomText.ts)). 카드는 `openWindows`(화면 [lifeStoryBundle.ts](../../src/ui/lifeStoryBundle.ts)), 컷은 `storyClips`([chapterInterludeStory.ts](../../src/ui/chapterInterludeStory.ts))에서 한 줄씩 거친다. 저장되는 결과 문장도 채워진 문장이다(서버는 문장을 읽지 않는다).
+- **P5 「방장이 움직인 날」은 대본의 10:40이 아니라 10:45에 연다.** 사기 판 시세 점은 10:40 +8%, 10:44 +3%(`lifeV3/proofRoom.ts`)인데, 화면 값은 10:44까지 +7~8%이고 10:45에 +3%로 떨어진다(분 값이 한 분 늦게 닿는다. 네 종목 모두 같다). 10:40이나 10:44에 열면 카드가 「8% 오르다 꺾였다」고 말하는 순간 화면은 아직 +8%다. 평범한 판은 같은 시각에 10:30 공시 뒤의 방장 글이 뜬다(10:45 +8% 안팎). 대본 시각표는 고치지 않았다(대본 쪽 확인 필요).
+- 보유(`@proof-room-held`)는 P5가 열리는 순간의 장부로 되짚는다. 05-18 이후 산 적이 없으면 `never`, 그 순간 들고 있으면 `yes`, 사고 판 뒤면 `sold`. 같은 분에 산 것은 그 뒤로 본다. 기록은 남은 판에만 생긴다.
+- `@first-job`은 P1(초대)과 P6(다음 날의 동료)에만 조건으로 둔다. 초대 뒤 그만둔 판은 방 카드는 휴대폰으로 이어지고, 동료 카드만 뜨지 않는다. 다니던 직장은 그 시각까지 발효를 기다리는 이직·퇴사까지 센다(`employerAt`).
+- 점심 내기: 초대 카드가 뜨는(조건이 맞는) 판은 05-18~05-29를 쉰다(`proofRoomPausesLunch`, 엔진 [lunchBet.ts](../../src/engine/lunchBet.ts) `isLunchScheduled`). 거절하거나 놓친 판도 쉬고, 초대 전에 그만둔 판은 쉬지 않는다. 그 밖의 인증방 카드 날짜(06-15 포함)는 공통 `bundleCardDays`로 쉰다.
+- 사흘(이야기 2) 자리: 초대 카드 조건 `none: ['@three-days:active']`(`THREE_DAYS_ACTIVE`). 사흘이 들어오면 그 엔진이 05-18 12:20 기준으로 이 문맥 기록을 `storyContext`에 더하고, 같은 판정을 `proofRoomPausesLunch`에도 넣는다(함수 주석에 적어 둠). 지금은 테스트가 기록을 직접 넣어 확인한다.
+- 그림(기존 것만): 카드 9장은 대본대로 `messages`. 전환 컷은 대본의 `message`·`coworker` 대신 `desk`다. `message`에는 손과 소매가, `coworker`에는 4월 벚꽃이 보여 1인칭·5월 장면과 어긋난다. `messages`는 저녁 사무실 책상이라 점심·아침 카드와 시간대가 다르다(새 그림은 이미지 할 일).
+
+## 완료한 작업
+
+- 카드·컷 데이터 [proofRoom.ts](../../src/data/stories/proofRoom.ts), 문맥·보유·점심 판정 [proofRoomStory.ts](../../src/engine/proofRoomStory.ts), 화면 채우기 [proofRoomText.ts](../../src/ui/proofRoomText.ts)
+- 공통 파일에 더한 줄: [index.ts](../../src/data/stories/index.ts)(`StoryId`, `STORY_CARDS`, `STORY_CLIPS`), 엔진 `lifeStoryBundle.ts`(`storyContext` 서명과 `proofRoomContext` 한 줄, 호출 세 곳), 엔진 `lunchBet.ts`(한 줄), 화면 `lifeStoryBundle.ts`(`openWindows`), `chapterInterludeStory.ts`(컷 문장)
+- 단위 테스트 [proofRoomStory.test.ts(엔진)](../../src/engine/proofRoomStory.test.ts): 정체 2 × 종목 4 × 남음·신고·불참·초대 놓침, 카드 시각(08:10 기사 뒤 08:30 P8, 05-25 휴장, P5가 뜨는 분의 시세가 여덟 판 모두 글과 맞음), 놓침 갈래, 보유, 조건이 안 맞는 판(life-v2, 35세, 초대 전 퇴사·이직, 초대 뒤 퇴사), 점심 내기·다른 이야기와의 간격, 사흘 자리
+- 단위 테스트 [proofRoomStory.test.ts(화면·서버 재생)](../../src/ui/proofRoomStory.test.ts): 종목 이름 채우기, 서버 재생과 이어 하기 기록 일치(남음·신고·불참·놓침)
+- 브라우저 검사 [tests/proof-room-story-play.mjs](../../tests/proof-room-story-play.mjs)
+
+## 확인 방법
+
+- `npx tsc --noEmit`, `npx vitest run`, `npm run server:test`, `npx tsx src/tools/market-fingerprint.ts check`
+- `npm run build:chapters` 뒤 `node tests/proof-room-story-play.mjs [scam-stay|scam-report|plain-stay|decline]`(인자가 없으면 넷 다), `STORY_WIDTH=320`으로 좁은 폭.
+  - `scam-stay`: 사기 방(갑옷산업)에 남고 05-19 9시에 1주 산다 → 05-26 보유 `yes` → 쪽지에 캡처를 보낸다 → 06-15 08:10 검거 기사 → 08:30 소식 → 35세 컷 「들고 있었다」.
+  - `scam-report`: 사기 방(폐배터리재활용)을 05-20에 신고 → 식판을 든 동료 → 검거 기사 → 금융살핌원의 문자 → 컷 「신고하고 나왔다」.
+  - `plain-stay`: 평범한 방(여행가방나라)에 남는다 → 05-22 15:00 「사흘 오르고 연휴 앞에 내려」 → 05-26 10:30 공시 → 방장의 글 → 커피를 든 동료 → 방장의 사과 → 컷.
+  - `decline`: 사기 방(건강즙나라) 초대를 거절 → 말이 없는 동료 → 검거 기사만, 소식 카드는 없다 → 컷 「들어가지 않았다」.
+  - 카드·기사·생활 카드·시세 읽기를 뜬 순서대로 `out/proof-room-story-ui/<폭>/<경로>-timeline.json`에 남기고 캡처한다. 시세는 주식창 종목 탭의 그 종목 줄을 읽어, 같은 순간 HUD 시각의 엔진 값(`src/ui/market.ts` `quote`와 같은 계산)과 대조한다. 05-19 종가와 05-20 저녁 줄은 오름, 사기 판 05-26 10:30은 +8% 안팎, P5가 뜬 분의 엔진 값과 P5 뒤 줄은 3%p 넘게 낮음, 평범한 판은 둘 다 +5% 이상이어야 한다. 공개 기사(거래량·조회공시·급락·잠적·검거, 평범한 판은 소문·연휴 앞·공시)는 그 시각 이후에 떴는지 본다.
+
+## 다음에 할 일
+
+- 점심 내기 「인증방 뒤 한 번」 줄([1-lunch-bet.md](../../docs/game-2.0/revamp/stories/1-lunch-bet.md) 93·95줄, `proof-room-kind:scam`이고 `proof-room-coworker:seen`인 판의 6월 첫 내기)은 넣지 않았다. 점심 내기 쪽(`src/data/stories/lunchBet.ts`, 엔진 `lunchBet.ts`)에서 그날 동료가 내린 종목을 고르게 하는 규칙이 필요하다.
+- 사흘(이야기 2)이 들어오면 위 「사흘 자리」대로 `@three-days:active`를 만들고 `proofRoomPausesLunch`에 같은 판정을 더한다. 엔진 테스트 「사흘(이야기 2)이 진행 중인 판에는 초대가 뜨지 않는다」를 실제 기록으로 바꾼다.
+- 대본 시각표의 P5 10:40을 10:45로 맞출지 대본 쪽 결정이 필요하다.
+- 시장 쪽 확인(이 브랜치 범위 밖): `lifeV3/proofRoom.ts`의 점이 화면 분 값에는 한 분 늦게 닿는다. 평범한 판 05-26의 「납품 계약 공시」 기사는 10:30에 뜨는데 그 분의 시세는 +1% 안팎이고 10:31에 +7%가 된다(여덟 판 확인). 사기 판의 10:44 점도 10:45에 보인다. 기사와 시세를 같은 분에 맞출지 시장 담당이 본다. 맞추면 P5는 10:44로 되돌려도 된다.
+- 이미지 할 일(Codex): 점심·아침 휴대폰 카드 그림, 1인칭 5월의 메시지·동료 컷(지금은 `messages`, 컷 `desk`).
+- 독립 검수(tester).
+
+## 검수 상태
+
+자동 검사와 390·320폭 브라우저 네 경로가 통과했다. 독립 검수(tester)는 아직이다.
+
+### 검수 기록
+
+- 2026-12-25, 기준 `origin/main 5c7b791`, 작업 HEAD `8479fc7` 위의 변경
+  - `npx tsc --noEmit` 통과, `npx vitest run` 111개 파일 1,276개 통과, `npm run server:test` 통과, `npx tsx src/tools/market-fingerprint.ts check` 「life-v1·life-v2·life-v3 지문이 모두 같다」, `npm run build:chapters` 통과
+  - `node tests/proof-room-story-play.mjs`(390×844)와 `STORY_WIDTH=320`(320×568): scam-stay·scam-report·plain-stay·decline 모두 PASS
+  - 뜬 순서(390, scam-stay): 05-18 12:20 초대 → 20:30 방 구경 → 05-19 08:18 공지 → 10:30 기사 「거래량이 열 배」 → 05-20 19:00 이틀째(종목 줄 +13.7%, 엔진과 같음) → 05-21 13:20 기사 「급등 사유 묻자 "없음"」 → 05-22 14:10 금요일 → 05-26 10:30 +7.9% → 10:45 방장이 나갔다(그 분 엔진 +2.93%) → 10:50 기사 「장중 급락」 → 05-27 08:20 기사 「운영자 잠적」 → 12:20 점심을 거른 동료 → 05-28 19:00 쪽지 → 06-15 08:10 기사 「일당 검거」 → 08:30 소식 → 35세 컷 「들고 있었다」
+  - 신고 판은 05-27 잠적 기사 뒤 「식판을 든 동료」(「방장이 튀었어」), 06-15 검거 기사 뒤 「금융살핌원의 문자」. 거절 판은 잠적 기사 뒤 「말이 없는 동료」, 검거 기사만 있고 소식 카드는 없다. 평범한 판은 05-22 15:00 「사흘 오르고 연휴 앞에 내려」와 05-26 10:30 공시 뒤 10:45 「방장의 글」(+8.14%), 06-15에는 기사 없이 「방장의 사과」.
+  - 캡처와 순서 기록: `out/proof-room-story-ui/<390|320>/<경로>-*.png`, `<경로>-timeline.json`(커밋하지 않음)

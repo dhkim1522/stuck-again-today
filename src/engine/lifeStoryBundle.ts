@@ -14,6 +14,7 @@ import { blindDateRelationship, weekendAfter } from './blindDateWindows.ts';
 import { isEmployed } from './employment.ts';
 import { specialDaysOf } from './conditions.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeStorySet } from './lifeVerification.ts';
+import { proofRoomContext } from './proofRoomStory.ts';
 import { canStartRelationship, isRomanceBundle, isRomanceFollowUp } from './romanceRelationships.ts';
 import { shareholderEligible } from './shareholderStory.ts';
 import { isNewStoryMarket, matchesStory } from './storyConditions.ts';
@@ -168,8 +169,9 @@ type BundleAccount = Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' |
   Partial<Pick<Account, 'at'>>;
 
 /** 조건 판정에 쓰는 기록. 저장된 기록에 소개팅 관계처럼 여러 기록으로 정해지는 값을 더한다. */
-function storyContext(ids: readonly string[]): string[] {
+function storyContext(ids: readonly string[], age: number, account: BundleAccount, calendar: Calendar): string[] {
   const context = [...ids, `@blind-date:${blindDateRelationship(ids)}`];
+  context.push(...proofRoomContext(age, account, calendar));
   // 45세 4월 카드에서 교제 중이던 판이 관계를 마쳤는지. 그 판에만 「내 집 열쇠」 문장이 나온다(3편 13절).
   if (ids.includes(APRIL_END) && blindDateRelationship(ids.filter(id => id !== APRIL_END)) === 'dating') context.push('@blind-date:april-dating');
   return context;
@@ -208,7 +210,7 @@ function windowsFor(
   age: number, account: BundleAccount, deadline: GameTime, ids: readonly string[], calendar: Calendar,
   storySet: LifeStorySet, newStories: boolean, at: GameTime | undefined,
 ): BundleWindow[] {
-  const context = newStories ? storyContext(ids) : ids;
+  const context = newStories ? storyContext(ids, age, account, calendar) : ids;
   const windows: BundleWindow[] = [];
   for (const step of steps) {
     const original = BUNDLE_CARD_LIST[step];
@@ -270,7 +272,7 @@ export function storyAutoFacts(
   const known = [...ids];
   const added: StoryAutoFact[] = [];
   for (let round = 0; round < 32; round++) {
-    const context = storyContext(known);
+    const context = storyContext(known, age, account, calendar);
     const next: StoryAutoFact[] = [];
     for (const window of windowsFor(age, account, deadline, known, calendar, CURRENT_LIFE_STORY_SET, true, at)) {
       if (!isStoryStep(window.step)) continue;
@@ -313,7 +315,7 @@ export function storyHidesChoice(
   const known = [...ids, ...storyAutoFacts(age, account, deadline, ids, calendar, at).map(fact => fact.id)];
   const story = windowsFor(age, account, deadline, known, calendar, CURRENT_LIFE_STORY_SET, true, at)
     .filter(window => isStoryStep(window.step));
-  return hiddenStoryChoices(story, storyContext(known), at).includes(choice);
+  return hiddenStoryChoices(story, storyContext(known, age, account, calendar), at).includes(choice);
 }
 
 export function bundleActive(window: BundleWindow, at: GameTime): boolean {

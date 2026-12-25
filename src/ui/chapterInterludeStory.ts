@@ -6,6 +6,7 @@ import { STORY_CLIP_TEXTS, STORY_CLIPS } from '../data/stories/index.ts';
 import { matchesStory } from '../engine/storyConditions.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import type { RecoveryState } from '../engine/recovery.ts';
+import { proofRoomClipText } from './proofRoomText.ts';
 import { RECOVERY_STORY, recoveryInterludeFact } from './recoveryMemories.ts';
 
 export type InterludeShot = { text: string; still?: string; motion?: string; alt?: string; arrival?: true };
@@ -88,7 +89,8 @@ function storyClips(age: number, facts: readonly LifeFact[]): Candidate[] {
     if (!fact) continue;
     const { when: _when, art, ...rest } = story;
     chosen.set(story.story, {
-      clip: { ...rest, art: art as keyof typeof INTERLUDE_ART, outcome: { storyId: story.story, ids: [fact.id] } }, fact,
+      clip: { ...rest, text: proofRoomClipText(rest.text, ids), art: art as keyof typeof INTERLUDE_ART,
+        outcome: { storyId: story.story, ids: [fact.id] } }, fact,
     });
   }
   return [...chosen.values()];

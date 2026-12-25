@@ -28,10 +28,11 @@ import {
   RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES, RETURNED_WEDDING_PLACES,
 } from './returned.ts';
 import { PASSBOOK_CARDS, PASSBOOK_CLIPS, PASSBOOK_ENDINGS } from './passbook.ts';
+import { PROOF_ROOM_CARDS, PROOF_ROOM_CLIPS } from './proofRoom.ts';
 
-export type StoryId = 'returned' | 'lunch-bet' | 'passbook';
+export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'proof-room';
 
-export const STORY_CARDS = { ...RETURNED_CARDS, ...PASSBOOK_CARDS } as const;
+export const STORY_CARDS = { ...RETURNED_CARDS, ...PASSBOOK_CARDS, ...PROOF_ROOM_CARDS } as const;
 
 /** 새 이야기가 기존 묶음 카드(연애·생활)의 문장을 바꾸는 변형. life-v3 판에서만 카드의 `variants` 뒤에 더한다. */
 export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = { ...RETURNED_CARD_VARIANTS };
@@ -89,7 +90,7 @@ export interface StoryClip {
    */
   art: string;
 }
-export const STORY_CLIPS: readonly StoryClip[] = [...RETURNED_CLIPS, ...LUNCH_BET_CLIPS, ...PASSBOOK_CLIPS];
+export const STORY_CLIPS: readonly StoryClip[] = [...RETURNED_CLIPS, ...LUNCH_BET_CLIPS, ...PASSBOOK_CLIPS, ...PROOF_ROOM_CLIPS];
 
 /**
  * 엔딩 한 문장. `afterCafe`는 소개팅 카페 문장 뒤(대본 0편 9절의 3·4번), `afterCareer`는 55세 인계 뒤(6~8번)다.

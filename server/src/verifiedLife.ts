@@ -30,7 +30,7 @@ import { isRomanceFollowUp, isVersionedRomanceChoice } from '../../src/engine/ro
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
 import { raceWeekendWindow, settleWeekendRace, validRaceChoice } from '../../src/engine/weekendRace.ts';
 import { applyLunchChoice, isLunchChoice } from '../../src/engine/lunchBet.ts';
-import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
+import { buy, CHAPTER_TRADE_RULES, chapterTradeRules, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
 import { fail } from './http.ts';
 import { RecordedWorld, type SeededMarketGenerator } from './lifeMarket.ts';
 
@@ -105,7 +105,8 @@ export function validInput(v: unknown): v is LifeInput {
       Number.isSafeInteger(v.elapsedMs) && !!hourlyJobReceipt(at as unknown as GameTime, v.elapsedMs);
     case 'designatedDrive': case 'shopShift': return fields() || fields('animated') && v.animated === true;
     case 'clockUpgrade': case 'skip': case 'work': case 'recoveryClose': case 'budgetWeek': return fields();
-    case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
+    case 'buy': case 'sell': return (fields('stock', 'qty') || v.kind === 'buy' && fields('stock', 'qty', 'pay') && v.pay === 'credit') &&
+      id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
     case 'wardrobePurchase': return fields('item') && wardrobeShopItem(v.item) !== undefined;
     case 'card': return fields('key', 'pick') && id(v.key) && (v.pick === 0 || v.pick === 1);
     case 'fork': return fields('id', 'pick') && id(v.id) && (v.pick === 'yes' || v.pick === 'no');
@@ -236,9 +237,12 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       break;
     case 'buy': case 'sell': {
       if (!world.stocks.some(s => s.id === input.stock)) reject();
-      const trade = input.kind === 'buy' ? buy(a, world, at, input.stock, input.qty, 'cash', CHAPTER_TRADE_RULES)
+      // 신용은 life-v3 판의 35~55세 장에서만 열린다. 다른 판·나이의 신용 입력은 noCredit으로 거절된다
+      const trade = input.kind === 'buy'
+        ? buy(a, world, at, input.stock, input.qty, input.pay ?? 'cash', chapterTradeRules(world.calendar, a.lifeEventAge))
         : sell(a, world, at, input.stock, input.qty, CHAPTER_TRADE_RULES);
-      if (!trade.ok) reject();
+      // 신용 입력은 실제로 빌린 매수에만 남는다
+      if (!trade.ok || input.kind === 'buy' && !!input.pay !== !!trade.loan) reject();
       break;
     }
     case 'wardrobePurchase': {

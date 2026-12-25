@@ -197,6 +197,7 @@ function MorningSummary({ arrival, pending, failed, onClose, close }: {
           <dt>이번 장 시작 현금</dt><dd>{won(progress.account.cash)}원</dd>
         </dl>
       </section>
+      {last && last.quote.repaid > 0 && <p className="chapter-settlement-note">장을 마치며 신용 {won(last.quote.repaid)}원을 갚았어요.</p>}
       {progress.age === 67 && progress.account.recovery && <RetirementBudget
         budget={retirementBudget(progress.account, { cash: progress.startCash, stocks: 0, debt: 0 }, world.calendar)} />}
       {failed && <p role="status">아침 기록을 저장할 수 없어요.</p>}

@@ -105,17 +105,14 @@ describe('집·골목·차 안의 하늘', () => {
     expect(wrong.slice(0, 20)).toEqual([]);
   });
 
-  it('하늘 판 원화가 모두 들어 있다 (받는 중인 줄만 fallback 그림으로 물러나고 이 목록에 보인다)', () => {
+  it('하늘 판 원화가 모두 들어 있고, 받는 중(pending)인 줄이 하나도 없다', () => {
     const has = (file: string) => fs.existsSync(path.join(SCENE_DIR, `${file}.png`));
-    const missing = missingSkyArt(has);
-    const pending = missing.filter(row => row.pending);
-    if (pending.length) console.warn('받는 중인 하늘 판 원화:', pending.map(row => `${row.original} → ${row.file ?? row.asset}.png (지금은 ${row.fallback})`).join(', '));
-    expect(missing.filter(row => !row.pending).map(row => row.original)).toEqual([]);
-    // 원화를 넣었으면 그 줄의 pending을 지운다
+    expect(missingSkyArt(has).map(row => row.original)).toEqual([]);
+    expect(SKY_ART.filter(row => row.pending).map(row => row.original)).toEqual([]);
     expect(arrivedSkyArt(has).map(row => row.original)).toEqual([]);
   });
 
-  it('겨울 방·사무실(H1~H7)은 겨울밤·겨울 노을·겨울 새벽·겨울 사무실 판이고, 원화가 오기 전에는 지금 그림에 지금 빛이다', () => {
+  it('겨울 방·사무실(H1~H7)은 겨울밤·겨울 노을·겨울 새벽·겨울 사무실 판이고, 파일이 빠지면 지금 그림에 지금 빛이다', () => {
     const now = (scene: string) => {
       const row = skyArtFor(scene);
       return row && fs.existsSync(path.join(SCENE_DIR, `${row.asset}.png`)) ? row.asset : row?.fallback;
@@ -149,10 +146,10 @@ describe('집·골목·차 안의 하늘', () => {
     expect(at(h(7, 10), 'winter', 'rain', 'home').scene).toBe('wakeMorningRain');
     expect(at(h(7, 10), 'spring', 'snow', 'home').scene).toBe('wakeMorningSnow');
     expect(at(h(7, 10), 'spring', 'clear', 'home').row).toBeUndefined();
-    // 겨울의 맑은 사무실은 아침·낮·책상 아래 폰 모두 H7. 아침 빛은 원화가 와도 남고, 겨울 빛은 원화가 오면 빠진다(흐림·비·눈·노을·밤은 아래 W1~W6)
+    // 겨울의 맑은 사무실은 아침·낮·책상 아래 폰 모두 H7. 아침 빛은 원화에도 남고, 겨울 빛은 원화에는 덧입히지 않는다(흐림·비·눈·노을·밤은 아래 W1~W6)
     for (const minute of [h(9), h(12), h(13, 40), h(15, 50), h(16, 40)]) {
       const office = at(minute, 'winter', 'clear', 'office');
-      expect(office.row, `${minute} ${office.scene}`).toBe('H7-1');
+      expect(office.row, `${minute} ${office.scene}`).toBe('H7-2');
       expect(office.asset).toBe(now(office.scene));
     }
     expect(at(h(13, 40), 'winter', 'clear', 'office').scene).toBe('deskSneakWinter');
@@ -164,13 +161,13 @@ describe('집·골목·차 안의 하늘', () => {
     for (const asset of ['homeNightWinter', 'homeNightWinterTwo', 'homeDuskWinter', 'wakeMorningWinter', 'wakeMorningWinterTwo']) {
       expect(sceneTint(asset.replace(/Two$/, 'SnowTwo'), asset), asset).toBeUndefined();
     }
-    // 노을 방은 원화가 오기 전에도 지금처럼 노을빛 그대로다
+    // 노을 방은 파일이 빠져도 지금처럼 노을빛 그대로다
     expect(sceneTint('homeDuskWinter', 'homeDusk')).toBeUndefined();
   });
 
 
   it('날씨별 사무실(W1~W6): 흐림·비·눈인 날은 하루 내내 흐린 창이고, 아침·저물녘 햇빛은 맑은 날 노을 표 시각에만 덧입힌다', () => {
-    const OFFICE_DAY: Record<string, string> = { 'W1-1': 'cloudy', 'W2-1': 'rain', 'W3-1': 'cloudy snow', 'W4-1': 'rain' };
+    const OFFICE_DAY: Record<string, string> = { 'W1-1': 'cloudy', 'W2-2': 'rain', 'W3-2': 'cloudy snow', 'W4-2': 'rain' };
     const SUN_TINTS = new Set([sceneTint('morningOffice', 'dayOffice'), sceneTint('duskOffice', 'dayOffice')]);
     for (const season of SEASONS) {
       for (const weather of WEATHERS) {
@@ -188,14 +185,14 @@ describe('집·골목·차 안의 하늘', () => {
             if (sky === 'night') {
               // 사무실이 밤인 때는 겨울 노을이 끝난 뒤(17:40~18:00)뿐이다. 날씨를 가리지 않고 W6
               expect(season, where).toBe('winter');
-              expect(row, where).toBe('W6-1');
+              expect(row, where).toBe('W6-2');
             } else if (sky === 'dusk') {
               expect(rule.scene, where).toMatch(/^duskOffice/);
-              if (season === 'winter') expect(row, where).toBe('W5-1');
+              if (season === 'winter') expect(row, where).toBe('W5-2');
             } else if (weather !== 'clear') {
               // 흐림·비·눈: 맑은 창(계절 판·은행잎 판·H7)이 아니라 날씨 판이고, 햇빛 색을 얹지 않는다
               expect(OFFICE_DAY[row ?? ''] ?? '', where).toContain(weather);
-              expect(row === 'W3-1' || row === 'W4-1', where).toBe(season === 'winter');
+              expect(row === 'W3-2' || row === 'W4-2', where).toBe(season === 'winter');
               expect(SUN_TINTS.has(sceneTint(rule.scene, asset)), where).toBe(false);
             } else {
               expect(row && OFFICE_DAY[row], where).toBeFalsy();
@@ -222,10 +219,10 @@ describe('집·골목·차 안의 하늘', () => {
     expect(scene(h(13, 40), 'summer', 'rain')).toBe('deskSneakRain');
     expect(scene(h(15, 50), 'autumn', 'cloudy')).toBe('deskSneakCloudy');
     expect(scene(h(13, 40), 'winter', 'rain')).toBe('deskSneakRainWinter');
-    expect(skyArtFor('deskSneakSnow')?.original).toBe('W3-1');
+    expect(skyArtFor('deskSneakSnow')?.original).toBe('W3-2');
     for (const weather of WEATHERS) expect(scene(h(14, 15), 'winter', weather), weather).toBe('officeStall');
     expect(scene(h(14, 15), 'spring', 'rain')).toBe('officeStall');
-    // 비 판은 빗줄기가 그려진 원화라 비를 덧그리지 않는다(원화가 오기 전 지금 사무실에는 창 안에 덧그린다). 노을·밤 판이 오면 저물녘 빛을 빼고, 오기 전에는 지금 빛이다
+    // 비 판은 빗줄기가 그려진 원화라 비를 덧그리지 않는다(파일이 빠져 물러난 지금 사무실에는 창 안에 덧그린다). 노을·밤 판에는 저물녘 빛을 빼고, 물러난 그림에는 지금 빛이다
     expect(sceneTint('duskOfficeWinter', 'duskOfficeWinter')).toBeUndefined();
     expect(sceneTint('nightOfficeWinter', 'nightOfficeWinter')).toBeUndefined();
     expect(sceneTint('nightOfficeWinter', 'dayOffice')).toBe(sceneTint('duskOffice', 'dayOffice'));
@@ -256,10 +253,11 @@ describe('집·골목·차 안의 하늘', () => {
     expect(hasVariantArt('morningSubway', 'Car', 'commute')).toBe(false);
     expect(hasVariantArt('dayAlley', '', 'commuteHome')).toBe(false);
     expect(pixelDesignAsset('nightRainCar')).toBe('carNightRain');
-    expect(pixelDesignAsset('nightRainWinterBadCar')).toBe('carNightRain');
+    // 겨울 비 오는 밤 차는 빗줄기가 그려진 겨울 판(V11), 눈 오는 낮 차는 흐린 겨울 낮 차(V9)다
+    expect(pixelDesignAsset('nightRainWinterBadCar')).toBe('carNightRainWinter');
     expect(pixelDesignAsset('nightClearCar')).toBe('carNight');
     expect(pixelDesignAsset('nightSnowXmasCar')).toBe('carNightWinter');
-    expect(pixelDesignAsset('dayAlleySnowCar')).toBe('carDayCloudy');
+    expect(pixelDesignAsset('dayAlleySnowCar')).toBe('carDayCloudyWinter');
     expect(skyArtFor('nightRainCar')?.file).toBe('nightClearCar');
     const all = fs.readdirSync(SCENE_DIR);
     expect(all).toContain('nightRainCar.png');

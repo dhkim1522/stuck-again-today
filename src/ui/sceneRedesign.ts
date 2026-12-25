@@ -83,8 +83,8 @@ export function pixelDesignAsset(scene: string): string | undefined {
 }
 
 /**
- * 게임 화면이 고르는 장면 목록: 원화를 받는 중인 줄(src/data/scenes.ts의 art)은 그 원화가 들어올 때까지 뺀다.
- * 그래서 상한가 노을 판(A1-5)·비 안 오는 월급날(S1-1)이 없는 동안은 평소 장면이 나오고, 특별 장면도 본 것으로 세지 않는다
+ * 게임 화면이 고르는 장면 목록: art 칸이 있는 줄(src/data/scenes.ts)은 그 원화 파일이 있을 때만 넣는다.
+ * 그래서 상한가 노을 판(A1-5)·비 안 오는 월급날(S1-1) 파일이 빠지면 평소 장면이 나오고, 특별 장면도 본 것으로 세지 않는다
  */
 export const SHOWN_SCENES = SCENES.filter((rule) => !rule.art || sceneImages.has(rule.art));
 
@@ -146,8 +146,8 @@ function drawPicture(g: CanvasRenderingContext2D, image: HTMLImageElement): void
 /** 장면 이름과 원화로 고른 덧입힐 빛. undefined면 원화 그대로다 */
 export function sceneTint(scene: string, asset: string): string | undefined {
   // 겨울 원화(2.1 그림 D9·D10, D13·D14, H1~H7, W3~W6, 겨울 골목 L3·L4·L7·L9~L11, 겨울밤 차 안 V5)는 창밖이 이미 겨울이라 겨울 빛을 덧입히지 않는다.
-  // 사무실의 아침·저물녘 빛은 계절이 아니라 맑은 날 시각의 빛이라 겨울 낮 사무실(H7)에도 덧입힌다. 노을·밤이 그려진 사무실(W5·W6)이 오면 덧입히지 않고,
-  // 오기 전의 겨울 밤 사무실은 지금처럼 저물녘 빛이다. 흐림·비·눈인 날의 사무실(dayOffice…·deskSneak…)에는 아침·저물녘 빛이 없다(src/data/scenes.ts)
+  // 사무실의 아침·저물녘 빛은 계절이 아니라 맑은 날 시각의 빛이라 겨울 낮 사무실(H7)에도 덧입힌다. 노을·밤이 그려진 사무실(W5·W6)에는 덧입히지 않고,
+  // 그 파일이 없을 때 물러난 그림에만 저물녘 빛을 얹는다. 흐림·비·눈인 날의 사무실(dayOffice…·deskSneak…, W1~W4)에는 아침·저물녘 빛이 없다(src/data/scenes.ts)
   const tint = /^morningOffice/.test(scene) ? '#edb06e26'
     : /^(?:dusk|night)Office/.test(scene) && asset !== 'duskOfficeWinter' && asset !== 'nightOfficeWinter' ? '#9a4f682e'
     : winterArt(asset) ? undefined
@@ -192,9 +192,10 @@ const CAR_GLASS: readonly Glass[] = [[[55, 165], [75, 150], [340, 138], [340, 16
 
 const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   dayOffice: OFFICE_GLASS,
-  // 겨울 사무실·겨울 방(2.1 그림 H1~H7)은 원본과 같은 방, 같은 창이다. 원화가 들어오면 창 자리를 다시 본다
+  // 겨울 사무실·겨울 방(2.1 그림 H1~H7)은 원본과 같은 방, 같은 창이다(들어온 원화에 겹쳐 확인했다)
   dayOfficeWinter: OFFICE_GLASS,
-  // 날씨별 사무실(W1~W6)도 같은 책상, 같은 창이다. 비 판(W2·W4)은 빗줄기가 그려져 비를 덧그리지 않고, 눈·밤의 비·눈은 이 창 안에 덧그린다
+  // 날씨별 사무실(W1~W6)도 같은 책상, 같은 창이다(들어온 원화에 겹쳐 확인했다). 비 판(W2·W4)은 빗줄기와 작은 물방울이 그려져 비를 덧그리지 않고,
+  // 눈 오는 낮(W3)과 겨울밤(W6)의 비·눈은 이 창 안에 덧그린다
   dayOfficeCloudy: OFFICE_GLASS,
   dayOfficeRain: OFFICE_GLASS,
   dayOfficeCloudyWinter: OFFICE_GLASS,
@@ -239,7 +240,7 @@ const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   carDusk: CAR_GLASS,
   carNight: CAR_GLASS,
   carNightWinter: CAR_GLASS,
-  // 겨울 차 안(V7~V11)도 같은 차다. 원화가 들어오면 앞유리 자리를 다시 본다
+  // 겨울 차 안(V7~V11)도 같은 차, 같은 앞유리다(들어온 원화에 겹쳐 확인했다)
   carDayWinter: CAR_GLASS,
   carDuskWinter: CAR_GLASS,
   carDayCloudyWinter: CAR_GLASS,
@@ -248,22 +249,25 @@ const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   // 겨울의 흐린 방(2.1 그림 D13·D14)도 같은 방, 같은 창이다
   homeDayCloudyWinter: ONE_ROOM_GLASS,
   homeDayCloudyWinterTwo: TWO_ROOM_GLASS,
+  // 비 안 오는 월급날 책상(S1-1)은 왼쪽 위 창이다. 위는 블라인드 끝, 아래는 창틀, 오른쪽 아래의 스탠드 빛은 뺀다. 눈 오는 밤(specialPaydaySnow)만 덧그린다
+  specialPaydayClear: [[[0, 70], [160, 24], [168, 24], [168, 105], [156, 134], [0, 172]]],
 };
 
 /**
  * 빗줄기·물웅덩이가 이미 그려진 원화. 비 덧그림을 얹으면 두 겹이 되어 뺀다(아침 방의 비 젖은 창은 물방울만 있어 창 안에 빗줄기를 덧그린다).
- * 겨울 비 차 안(V10·V11)은 V4·nightClearCar.png처럼 앞유리에 비가 그려진다고 보고 넣어 두었다. 원화가 오면 다시 본다
+ * 겨울 비 차 안(V10·V11)도 V4·nightClearCar.png처럼 앞유리에 빗줄기와 물방울이 그려졌다
  */
 const RAIN_DRAWN = new Set(['morningAlleyRain', 'dayAlleyRain', 'dayAlleyRainWinter', 'nightRain', 'nightRainWinter',
   'carDayRain', 'carNightRain', 'carDayRainWinter', 'carNightRainWinter', 'specialPayday', 'dayOfficeRain', 'dayOfficeRainWinter']);
 
 /**
  * 연말(이름에 Xmas) 꼬마전구를 거는 처마: 원화마다 390×844 좌표의 [시작 x, y, 끝 x, y, 전구 수, 전구 크기(칸)].
- * 골목(L3·L4·L7·L9~L11과 dayAlley·nightRain)은 편의점 차양 앞단, 겨울밤 차 안(V5)은 창밖 집의 처마다.
- * 이 표에 없는 원화(원화를 받는 중인 겨울 차 안이 물러난 여름 차 안 등)에는 그리지 않는다
+ * 골목(L3·L4·L7·L9~L11과 dayAlley·nightRain)은 편의점 차양 앞단, 겨울 차 안(V5, V7~V11)은 창밖 왼쪽 집의 처마다(여섯 장 모두 같은 자리).
+ * 이 표에 없는 원화(겨울 차 안 파일이 없어 물러난 여름 차 안 등)에는 그리지 않는다
  */
 type Eave = readonly [x1: number, y1: number, x2: number, y2: number, count: number, size: number];
 const AWNING: readonly Eave[] = [[29, 414, 188, 438, 18, 2]];
+const CAR_EAVE: readonly Eave[] = [[59, 283, 87, 294, 5, 1]];
 const XMAS_EAVES: Record<string, readonly Eave[]> = {
   dayAlleyWinter: AWNING,
   dayAlleyCloudyWinter: AWNING,
@@ -274,7 +278,12 @@ const XMAS_EAVES: Record<string, readonly Eave[]> = {
   // 비 오는 밤 골목(L9, nightRain)은 차양이 조금 위·오른쪽이다
   nightRainWinter: [[59, 391, 196, 410, 16, 2]],
   nightRain: [[59, 391, 196, 410, 16, 2]],
-  carNightWinter: [[59, 283, 87, 294, 5, 1]],
+  carNightWinter: CAR_EAVE,
+  carDayWinter: CAR_EAVE,
+  carDuskWinter: CAR_EAVE,
+  carDayCloudyWinter: CAR_EAVE,
+  carDayRainWinter: CAR_EAVE,
+  carNightRainWinter: CAR_EAVE,
 };
 
 function drawXmas(g: CanvasRenderingContext2D, asset: string, t: number): void {

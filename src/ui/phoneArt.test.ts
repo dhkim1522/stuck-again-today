@@ -15,7 +15,7 @@ import { phoneArtAt, phoneArtFamily } from './phoneArt.ts';
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 
 describe('휴대폰·고지서 그림 고르기', () => {
-  it('월말 표 카드(sheets)는 사무실 책상의 월말 표(O1)가 오기 전에는 고지서 카드와 같은 그림이다', () => {
+  it('월말 표 카드(sheets)는 사무실 책상의 월말 표(O1) 파일이 빠지면 고지서 카드와 같은 그림이다', () => {
     const sheetsArrived = import.meta.glob('../assets/events/lifeSheetsOffice.*', { eager: true });
     if (Object.keys(sheetsArrived).length) return;
     for (const [place, minute] of [['office', h(10)], ['office', h(14)], ['home', h(9)], ['home', h(21)]] as const) {

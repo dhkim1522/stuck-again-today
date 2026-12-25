@@ -32,7 +32,7 @@ function homeAsset(minute: number, season: SeasonId, weather: WeatherId, two = f
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 const WARM: SeasonId[] = ['spring', 'summer', 'autumn'];
-// 받는 중인 겨울 방(2.1 그림 H1~H6, src/ui/skyArt.ts의 pending 줄)은 원화가 오기 전에는 지금 그림이다
+// 겨울 방(2.1 그림 H1~H6, src/ui/skyArt.ts)은 파일이 빠지면 지금 그림이다
 const SCENE_DIR = path.join(__dirname, '..', 'assets', 'redesign', 'scenes');
 const orNow = (asset: string, now: string) => (fs.existsSync(path.join(SCENE_DIR, `${asset}.png`)) ? asset : now);
 

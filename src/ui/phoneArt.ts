@@ -13,7 +13,7 @@ import { eventImageUrl } from './watercolor.ts';
 
 // 아침 식탁(N1)과 아침 책상(N3)은 겨울(12~2월)에 잎 없는 창밖 판(N1-3, N3-5)이다. 고지서 아침은 봄·여름·가을 N3-4
 // (그전 판 lifeBillsMorning.webp는 고지서가 백지라 쓰지 않는다)
-// 사무실 책상의 월말 표(O1)는 받는 중이라 파일이 있을 때만 쓴다. 없으면 지금 그림(고지서 판)이 나온다
+// 사무실 책상의 월말 표(O1)는 파일이 있을 때만 쓴다. 없으면 지금 그림(고지서 판)이 나온다
 const sheetsOfficeArt = eventImageUrl('lifeSheetsOffice');
 const MESSAGES = [messagesArt, messagesMorningArt, messagesMorningWinterArt, messagesOfficeArt];
 const BILLS = [billsArt, billsMorningArt, billsMorningWinterArt, ...(sheetsOfficeArt ? [sheetsOfficeArt] : [])];

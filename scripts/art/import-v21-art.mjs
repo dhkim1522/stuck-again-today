@@ -44,20 +44,20 @@ export const JOBS = [
   sky('V1-1', 'carNight'), sky('V2-1', 'carDusk'), sky('V3-1', 'carDay'), sky('V4-1', 'carDayRain'), sky('V5-1', 'carNightWinter'),
   sky('V6-1', 'carDayCloudy'),
   sky('D13-1', 'homeDayCloudyWinter', 'home'), sky('D14-1', 'homeDayCloudyWinterTwo', 'home'),
-  // 받는 중인 원화(skyArt.ts의 pending 줄): 겨울 차 안 V7~V11, 상한가 노을·겨울밤 A1-5·A1-6, 비 안 오는 월급날 책상 S1-1.
-  // 넣은 뒤 그 줄의 pending을 지운다(남아 있으면 test:assets가 실패한다)
+  // 겨울 차 안 V7~V11, 상한가 노을·겨울밤 A1-5·A1-6, 비 안 오는 월급날 책상 S1-1
   sky('V7-1', 'carDayWinter'), sky('V8-1', 'carDuskWinter'), sky('V9-1', 'carDayCloudyWinter'), sky('V10-1', 'carDayRainWinter'),
   sky('V11-1', 'carNightRainWinter'),
   sky('A1-5', 'specialLimitUpDusk'), sky('A1-6', 'specialLimitUpWinter'), sky('S1-1', 'specialPaydayClear'),
-  // 받는 중인 겨울 방·사무실(skyArt.ts의 pending 줄): 겨울밤 H1·H2, 겨울 노을 H3·H4, 겨울 새벽 H5·H6, 겨울 낮 사무실 H7.
+  // 겨울 방·사무실: 겨울밤 H1·H2, 겨울 노을 H3·H4, 겨울 새벽 H5·H6, 겨울 낮 사무실 H7(첫 판 H7-1은 산 위 전망탑이 빠져 H7-2를 쓴다).
   // 이야기 카드의 H1-1·H2-1·H2-2(통장 상자, art-inbox 바로 아래)와 이름이 같아 이 원화는 art-inbox/cards2에서만 읽는다
   sky('H1-1', 'homeNightWinter', 'home'), sky('H2-1', 'homeNightWinterTwo', 'home'), sky('H3-1', 'homeDuskWinter', 'home'),
   sky('H4-1', 'homeDuskWinterTwo', 'home'), sky('H5-1', 'wakeMorningWinter', 'home'), sky('H6-1', 'wakeMorningWinterTwo', 'home'),
-  sky('H7-1', 'dayOfficeWinter', 'home'),
-  // 받는 중인 날씨별 사무실(skyArt.ts의 pending 줄): 흐림 W1, 비 W2, 겨울 흐림·눈 W3, 겨울 비 W4, 겨울 노을 W5, 겨울 노을 끝 뒤의 밤 W6
-  sky('W1-1', 'dayOfficeCloudy', 'home'), sky('W2-1', 'dayOfficeRain', 'home'), sky('W3-1', 'dayOfficeCloudyWinter', 'home'),
-  sky('W4-1', 'dayOfficeRainWinter', 'home'), sky('W5-1', 'duskOfficeWinter', 'home'), sky('W6-1', 'nightOfficeWinter', 'home'),
-  // 받는 중인 사무실 책상 월말 표(O1), 명세서의 사무실 낮(O2)·집의 낮(O3). 파일이 없으면 지금 그림이 나온다(src/ui/phoneArt.ts)
+  sky('H7-2', 'dayOfficeWinter', 'home'),
+  // 날씨별 사무실: 흐림 W1, 비 W2, 겨울 흐림·눈 W3, 겨울 비 W4, 겨울 노을 W5, 겨울 노을 끝 뒤의 밤 W6.
+  // W2~W6은 둘째 판이다(첫 판은 겨울 네 장에서 산 위 전망탑이 빠졌고, W2-1은 물방울이 만화처럼 크고 처마의 흰 선이 눈처럼 보였다)
+  sky('W1-1', 'dayOfficeCloudy', 'home'), sky('W2-2', 'dayOfficeRain', 'home'), sky('W3-2', 'dayOfficeCloudyWinter', 'home'),
+  sky('W4-2', 'dayOfficeRainWinter', 'home'), sky('W5-2', 'duskOfficeWinter', 'home'), sky('W6-2', 'nightOfficeWinter', 'home'),
+  // 사무실 책상 월말 표(O1), 명세서의 사무실 낮(O2)·집의 낮(O3). 파일이 없으면 지금 그림이 나온다(src/ui/phoneArt.ts)
   redo(card('O1-1', 'lifeSheetsOffice', 'phone')), redo(card('O2-1', 'lifeFinanceOffice', 'phone')), redo(card('O3-1', 'lifeFinanceMorning', 'phone')),
   // 겨울 아침 휴대폰(N1-3), 고지서 아침 책상(N3-4 봄·여름·가을, N3-5 겨울). 백지였던 N3-2(lifeBillsMorning)는 쓰지 않지만 지우지 않는다
   redo(card('N1-3', 'lifeMessagesMorningWinter', 'phone')), redo(card('N3-4', 'lifeBillsMorningWarm', 'phone')), redo(card('N3-5', 'lifeBillsMorningWinter', 'phone')),

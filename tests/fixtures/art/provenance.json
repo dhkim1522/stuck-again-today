@@ -1934,5 +1934,293 @@
     "assets": {
       "src/assets/events/lifeBillsMorningWinter.webp": "3c5e475add9002fd0bece287c16cd2a9f92a8b109c22ff8b7ff20926ed63d011"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "71cfb9bea5692ae776710f1c40283f90f407faa5bb2bbd36b823a766de0c0304",
+    "assets": {
+      "src/assets/redesign/scenes/carDayWinter.png": "2b50f9d75ecdfeefa0409f092a740be0f482a9d4c224b0bda1a9bda733ed09ad"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "446e4cb413caf4d870d6112f8bc0a4c8e3f3d2ea85cfb2e65ad7efbf60a9eb09",
+    "assets": {
+      "src/assets/redesign/scenes/carDuskWinter.png": "95e5c0219d29dad4d58ad76ee5bbc64da4c2357c6d9726622ce2c45b6fdf50c3"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "2387c276735c2a6b7ae6945fd6412c4bbf15500aa21a38a05c3271598203aac8",
+    "assets": {
+      "src/assets/redesign/scenes/carDayCloudyWinter.png": "82f5ba184feb791530f504cd9899248b78cdad59b5866e4c5dbd417c64d06868"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "a7a8d587dfbab0b0f4c708b722eebbda78efc79d4e216cc77834a45c855ff70f",
+    "assets": {
+      "src/assets/redesign/scenes/carDayRainWinter.png": "b13d862cf1818830745b0de5202d1c909a1ee374298b21031699a0c5bfb0a6b3"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "c3c662e75fa373206938826617d3b070dcf0d846836f50b8043772555fbc2946",
+    "assets": {
+      "src/assets/redesign/scenes/carNightRainWinter.png": "81c740de7a8164abb61abf3f8c6ae3fddfb040b48cd6082118acdbba16d1d248"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "a5db6f26e997e9cb16ab10442c1542a212fd1a95020080f8a9b0b60b7e67c2c6",
+    "assets": {
+      "src/assets/redesign/scenes/specialLimitUpDusk.png": "0e38863e571eac92e65d6e85494697a4a12b951780241a6e9e8874dedffdda05"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "d12cb2a6fb6c07891e1ba6664d0c1316b45b4bf8ac9ab19a862702192fb6aecd",
+    "assets": {
+      "src/assets/redesign/scenes/specialLimitUpWinter.png": "722070c0ed615b404d42596826a02d5b7a7fedee7971a25fae560cf15d7e42f1"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "a2139fe053740e362218ac08cdbfc9a5f8c678d8e444fceb8a74ebbb9aa222ba",
+    "assets": {
+      "src/assets/redesign/scenes/specialPaydayClear.png": "d0e18df35347b46be8b065399c9ad11603c9569792579c629e388e92930339da"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "78e960c830fc06bce0f60dc55a9f50a8e51f021683030f1a96f7f8b7821a5d18",
+    "assets": {
+      "src/assets/redesign/scenes/homeNightWinter.png": "65aa1260cf7133a4571b1542194436eb9e300817e3f2e7c15a37e8092c97bd26"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "80e68d9b6bfd9bb66b558e74eaca1ae85c083d3cc4d37c5dd5a8fa8b0cb89104",
+    "assets": {
+      "src/assets/redesign/scenes/homeNightWinterTwo.png": "b5ddc01fc64c95db32e3b8dfcaa768e5b9584faafe14439d37bafc10b8204bb0"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "0cc76a194a1b7d7a51db160eda7ac8d79c7e745b370e84afb95cb6c10f2ac901",
+    "assets": {
+      "src/assets/redesign/scenes/homeDuskWinter.png": "f07f2d7e0928a0dd590715f4a06e6914216e7136ed9ec9b144b30aa618535d3b"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "73a0537fe6e80d015d8eb4efe7fcb382997f650653da24398549b9b54be3cf87",
+    "assets": {
+      "src/assets/redesign/scenes/homeDuskWinterTwo.png": "9ccfa410fdaef0e5795dc587dad49b15f671dc8d5855de67e8751ee91db85b7c"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "8742a76064575008450f8369c6ace4baec397ba2c4be8e454fd065b40131e385",
+    "assets": {
+      "src/assets/redesign/scenes/wakeMorningWinter.png": "4cc90394d8f5188f3f7409cc39409f74d288a90cf878161fb21bef9e5f0c3eb8"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "1060923e84d231c30ff6d411de4f0093a6d5819efbcdd2851548d24232a59ba2",
+    "assets": {
+      "src/assets/redesign/scenes/wakeMorningWinterTwo.png": "4224577180f7784fe5122d0a9cb1d137699ce62a5dc12b5d9b17de0f5a803c9d"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/n1-n3-phone.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-390.jpg",
+    "originalSha256": "1b4a06238451fb968c99f443aae57cd9079a05956f5139627b0d03b211b977cf",
+    "assets": {
+      "src/assets/events/lifeSheetsOffice.webp": "9a0b71d0c45313b158dc19290d8f7cf3b1b47bf8a5ef85b57d465857c8629626"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/n1-n3-phone.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-390.jpg",
+    "originalSha256": "61f45481bc45ab7defd643bf3fe6a13c23ac90fbbec6094043927e2b80f3053c",
+    "assets": {
+      "src/assets/events/lifeFinanceOffice.webp": "4c404850808d1e736efbc6f498094922e6196327cfd9f8cf1989ff7aba983e60"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/n1-n3-phone.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-390.jpg",
+    "originalSha256": "095d46456cad28356c444bc44370d444a0dadec0a0e07f47470a3dac79452e3e",
+    "assets": {
+      "src/assets/events/lifeFinanceMorning.webp": "ab73b8e45ad0a5e97047dca6b2314c56f829258ab109fd530b1a4ad3541d9939"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "f7f080f3abe5c5c33d15b1e3c89e1e395f75707ad77270861d2f6d16bf9f4a50",
+    "assets": {
+      "src/assets/redesign/scenes/dayOfficeWinter.png": "325381ade89464d309fe1fe8a081486c97b803752d580cb59aef69b3cfa38d29"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "bd6221bcd5b922a24a78d094e289863f0ed8a9cf20c1f5605838afa5cc52584b",
+    "assets": {
+      "src/assets/redesign/scenes/dayOfficeCloudy.png": "3e9ace179254ea22ae1786c77a8f259173d08d2f37ea071ea0f51146429718ed"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "e37c7b80921843db499afdea38dad011ef5503622beefc3eaa7d1404dd259f7e",
+    "assets": {
+      "src/assets/redesign/scenes/dayOfficeRain.png": "608c36257d924672636d819c8aa87a3de2d2cb722707aaa1e02a1ec8ff70c800"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "2d531d1e562e1d2d8bac49d4b140172821f6c1904ad31a15c2ba1b6033562072",
+    "assets": {
+      "src/assets/redesign/scenes/dayOfficeCloudyWinter.png": "b5c3699be4f0013e4457400d8d1a9b021e2eba59b10b01caaadd2fcfd2189fae"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "7cb3a673965e92d66d50640b0c37b191382479651a105360441c26971f5284fe",
+    "assets": {
+      "src/assets/redesign/scenes/dayOfficeRainWinter.png": "a27af9ff27d316caee8c95219a9329540594e6b69f09b979cc975df5ae648c37"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "4deb7c79114b6c1ad34a9707b2333034e5aefcfc6af7f6e952cd9cb03d3e414a",
+    "assets": {
+      "src/assets/redesign/scenes/duskOfficeWinter.png": "b1a6a6d902a1046b07f138d7040b81213d5e162db41ee32acca4dc9cdd208c55"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "845fd55bfebb87a03154eedb7b496182925ce7fbf9e79c9855e65357433d0ef2",
+    "assets": {
+      "src/assets/redesign/scenes/nightOfficeWinter.png": "0f88d0ce5ce778fbb32ff842ec692ce59b5a7d168f3eec7e9cfbf61f1e503da9"
+    }
   }
 ]

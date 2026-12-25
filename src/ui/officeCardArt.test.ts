@@ -7,8 +7,8 @@ import { lifeIllustrations, timedIllustrations } from '../data/lifeIllustrations
 import { CAREER_CARDS, CAREER_CURRENT_OWNER_CARDS } from '../data/careerStory.ts';
 import { isCareerStep } from '../engine/careerStory.ts';
 
-// 사무실 책상의 월말 표(O1)와 명세서의 사무실 낮(O2)·집의 낮(O3) 원화가 들어온 뒤 (2.1 그림, docs/game-2.0/revamp/6-art-briefs.md).
-// 원화가 오기 전의 동작은 phoneArt.test.ts와 lifeCardArt.test.ts가 지금 그림 그대로인지 본다
+// 사무실 책상의 월말 표(O1)와 명세서의 사무실 낮(O2)·집의 낮(O3) 원화 (2.1 그림, docs/game-2.0/revamp/6-art-briefs.md).
+// 파일이 빠졌을 때의 동작은 phoneArt.test.ts와 lifeCardArt.test.ts가 지금 그림 그대로인지 본다
 const ARRIVED = ['lifeSheetsOffice', 'lifeFinanceOffice', 'lifeFinanceMorning'];
 vi.mock('./watercolor.ts', async (importOriginal) => {
   const real = await importOriginal<typeof import('./watercolor.ts')>();

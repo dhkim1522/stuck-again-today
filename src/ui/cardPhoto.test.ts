@@ -118,17 +118,15 @@ describe('상한가 날 하늘에 맞춘 특별 장면과 결산 사진', async 
     return { weather: c.weather, rule };
   };
 
-  it('봄 맑은 날 노을 시각(18:12)은 노을 판이 오기 전까지 평소 노을 골목이고, 결산 사진도 평소 퇴근길이다', () => {
+  it('봄 맑은 날 노을 시각(18:12)은 노을 속 큰 달 골목(A1-5)이고, 그날의 결산 사진이 된다', () => {
     let tried = 0;
     for (const rec of days) {
       g.momentShots = {};
       const { weather, rule } = show(rec.day, 18 * 60 + 12, 'upperDay');
       if (weather !== 'clear') continue;
-      expect(rule?.moment, rec.date).toBeUndefined();
-      expect(rule?.scene, rec.date).toMatch(/^duskAlley/);
+      expect(rule, rec.date).toMatchObject({ scene: 'specialLimitUpDusk', moment: ['upperDay'] });
       const p = P.cardPhoto(g, { ...rec, holdings: [] });
-      expect(p.scene, rec.date).not.toMatch(/^special/);
-      expect(p.cap).toBe('퇴근길');
+      expect(p, rec.date).toMatchObject({ scene: 'specialLimitUpDusk', x: 14, y: 106 });
       tried++;
     }
     expect(tried).toBeGreaterThan(0);
@@ -153,7 +151,7 @@ describe('상한가 날 하늘에 맞춘 특별 장면과 결산 사진', async 
     expect(seen.has('clear')).toBe(true);
   });
 
-  it('월급날은 집의 비 오는 밤에만 책상 그림이 사진이 되고 설명은 월급 들어온 밤이다 (07:00·퇴근길에는 남기지 않는다)', () => {
+  it('월급날 집의 밤은 책상 그림이 사진이 되고 설명은 월급 들어온 밤이다. 비 오는 밤은 비 창 책상, 그 밖은 S1-1 (07:00·퇴근길에는 남기지 않는다)', () => {
     let rainy = 0;
     for (const rec of days) {
       g.momentShots = {};
@@ -165,7 +163,7 @@ describe('상한가 날 하늘에 맞춘 특별 장면과 결산 사진', async 
       if (weather === 'rain') {
         expect(p, rec.date).toMatchObject({ scene: 'specialPayday', x: 27, y: 146, cap: '월급 들어온 밤' });
         rainy++;
-      } else expect(p.scene, rec.date).not.toMatch(/^special/);
+      } else expect(p.scene, rec.date).toMatch(/^specialPayday(?:Clear|Snow)/);
     }
     expect(rainy).toBeGreaterThan(0);
   });

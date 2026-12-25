@@ -301,7 +301,7 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - 휴대폰 배경([phoneArt.ts](../../src/ui/phoneArt.ts)): 아침 판은 `SUNRISE` 뒤부터다. 겨울 07:30 전은 밤 판이다.
 - `dayAlley.webp`는 이미 제품에 있던 그림이고 같은 가게·같은 골목이라 그대로 둔다(메인 결정).
 - [asset-quality-play.mjs](../../tests/asset-quality-play.mjs): `beginChapter(…, true)`가 v1 판(무작위 씨앗)을 열어 「철벽방산, 전차 400대 9조 원 수출 계약」을 못 찾았다. 게임과 같은 `'seeded-v3'` 판을 씨앗 0으로 고정해 연다. 그 판에도 이 기사가 있다(2026-02-09 18:17, 다음 날 13:29에 연다). 날씨 판(비 오는 아침 방, 비 오는 겨울밤 차, 맑은 겨울밤 차, 눈 오는 밤 차)은 판에서 날짜를 찾는다. 비 오는 겨울밤 차는 원화에 비가 그려져 덧그림이 없는지(캔버스가 2초 동안 그대로인지), 눈 오는 밤 차는 창 안에만 눈이 내리는지 본다. 기사 그림의 크기·대체 글·연결 확인은 그대로다. 비 오는 아침 방은 이제 D3 원화(`wakeMorningRain`)가 응답하는지 본다. 이어한 시각에 생활 카드가 열려 있으면(새 판 2월 20일 18:30의 「월말 표의 마지막 줄」 등) 다 닫힐 때까지 닫기 단추를 누른 뒤 장면을 본다.
-- 원화가 오면 할 일
+- 원화가 오면 할 일 (2026-12-26 마침, 아래 「받는 중이던 원화 24장 연결」)
   1. `npm run art:v21 -- V7-1 V8-1 V9-1 V10-1 V11-1 A1-5 A1-6 S1-1`(온 것만).
   2. `SKY_ART`에서 그 줄의 `pending`을 지운다. 지우지 않으면 `skyScenes.test.ts`와 `test:assets`가 실패한다.
   3. 겨울 차 안은 `WEATHER_WINDOWS`의 앞유리(`CAR_GLASS`)와 `RAIN_DRAWN`(V10·V11에 비가 그려졌는지), `XMAS_EAVES`(처마가 보이는 판인지)를 원화로 다시 본다. S1-1은 눈 오는 밤의 창 자리를 `WEATHER_WINDOWS`에 넣는다.
@@ -317,7 +317,7 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - 상한가 차 안: 밤은 평소 밤 차와 같은 원화다. 겨울은 `carNightWinter`(V5), 봄·가을은 `carNight`(V1). 예전에는 대리운전용 맑은 밤 차 그림(`nightClearCar` 이름, 비 없음)이 나왔다. 상한가 노을의 겨울 차 안은 생기지 않는다(겨울 노을은 18:00 퇴근 전에 끝나고, 노을 줄은 봄·여름·가을만 있다). `specialLimitUpDusk…Car`는 `carDusk`(V2)로 잇는다.
 - 사무실 카드([phoneArt.ts](../../src/ui/phoneArt.ts), [lifeCardArt.ts](../../src/ui/lifeCardArt.ts)): 월말 표 카드 다섯 장(`isCareerStep`)은 사무실에서 해 뜬 뒤 17:30 전이면 O1, 그 밖은 지금 고지서 규칙. 진짜 고지서 카드는 바뀌지 않는다. 명세서 그림 카드(`lifeFinance` 여섯 장)는 사무실 낮 O2, 집에서 해 뜬 뒤~노을 전 O3, 그 밖은 지금 그림. 생활 카드 창은 연 때의 그림을 열려 있는 동안 둔다(`LifeCardModal`의 `artAt`). 그림 파일이 없으면 지금 그림과 지금 대체 글이다. 카드 글과 추첨은 바꾸지 않았다.
 - 시험: [skyScenes.test.ts](../../src/ui/skyScenes.test.ts)(겨울 방·사무실), [officeCardArt.test.ts](../../src/ui/officeCardArt.test.ts)(원화가 온 뒤를 흉내 낸 O1~O3), [phoneArt.test.ts](../../src/ui/phoneArt.test.ts)·[lifeCardArt.test.ts](../../src/ui/lifeCardArt.test.ts)(오기 전), [homeDay.test.ts](../../src/ui/homeDay.test.ts)(원화 유무로 기대값이 바뀐다). 캡처는 [sky-capture.mjs](../../docs/screens/game-2.0/street/sky-capture.mjs)의 세 번째 장 `sky-winter-390.jpg`(집·투룸·사무실 × 겨울 07:10·09:00·13:40·17:00·21:00, 월말 표·고지서·명세서 카드 × 사무실 14:00·17:40, 집 09:00·21:00)다. `SKY_SHOTS=<폴더>`로 다른 곳에 찍을 수 있다. 사무실 줄의 07:10·21:00 칸은 출근 시간 밖이라 게임에는 나오지 않는다.
-- 원화가 오면 할 일
+- 원화가 오면 할 일 (2026-12-26 마침, 아래 「받는 중이던 원화 24장 연결」)
   1. 원본을 `art-inbox/cards2/`에 두고 `npm run art:v21 -- H1-1 H2-1 H3-1 H4-1 H5-1 H6-1 H7-1 O1-1 O2-1 O3-1`(온 것만). `art-inbox/` 바로 아래의 H1-1·H2-1은 통장 상자 이야기 카드 원본이라 덮어쓰지 않는다.
   2. `SKY_ART`에서 H 줄의 `pending`을 지운다. O1~O3는 파일만 있으면 바로 쓰인다.
   3. 창 자리(`WEATHER_WINDOWS`)가 새 원화와 맞는지 본다. 비 오는 겨울밤과 눈 오는 겨울 새벽은 창 안에만 날씨가 그려져야 한다.
@@ -334,11 +334,23 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - 바뀐 부수 동작: 흐림·비·눈 날 10:40에도 화장실 칸이 나온다(전에는 계절 아침 사무실이 이겼다). 흐린 봄날에는 분홍 빛과 꽃잎, 은행잎 철의 흐림·비 날에는 잎 덧그림이 빠진다(집의 `homeDayCloudy`와 같다).
 - 새 판 카드 그림([lifeCardsV3.ts](../../src/data/lifeCardsV3.ts)): 연락·안내로 받은 돈인 `insurance-refund`·`travel-fund-back`은 `MESSAGES`(휴대폰 대화 화면)로 바꿨다. 명세서 그림 카드는 이제 네 장이다. `subscriptions`는 v1·v2와 같은 카드 객체를 쓰므로 `LegacyCardRange`에 `art` 칸을 더해 새 판에서만 `MESSAGES`로 덮는다. [lifeCardArt.ts](../../src/ui/lifeCardArt.ts)는 `LifeCardMoment.newStory`가 참일 때만 이 칸을 보고, App.tsx가 `isNewStoryMarket(game.world.calendar)`를 넘긴다. v1·v2의 그림(고지서)은 그대로다. 휴대폰 알림만 그린 그림은 없어 대화 화면을 빌려 쓴다. 가스비·전기 요금 카드는 건드리지 않았다.
 - 시험: [skyScenes.test.ts](../../src/ui/skyScenes.test.ts)의 「날씨별 사무실(W1~W6)」은 봄·여름·가을·겨울 × 맑음·흐림·비·눈 × (가을은 은행잎 철 포함) × 08:00~18:00 5분마다 흐림·비·눈 날에 맑은 창(계절 판·은행잎 판·H7)이 나오지 않는지, 햇빛 색이 없는지, 밤·노을 판을 본다. [scenes.test.ts](../../src/engine/scenes.test.ts)는 가을 17:00이 낮 사무실, 17:55가 저물녘 사무실이다. [lifeCardArt.test.ts](../../src/ui/lifeCardArt.test.ts)는 카드 그림이 판에 따라 바뀌는지, [officeCardArt.test.ts](../../src/ui/officeCardArt.test.ts)는 명세서 카드 네 장을 본다.
-- 원화가 오면 할 일
+- 원화가 오면 할 일 (2026-12-26 마침, 아래 「받는 중이던 원화 24장 연결」)
   1. 원본을 `art-inbox/cards2/`에 두고 `npm run art:v21 -- W1-1 W2-1 W3-1 W4-1 W5-1 W6-1`(온 것만).
   2. `SKY_ART`에서 W 줄의 `pending`을 지운다.
   3. W2·W4에 빗줄기가 실제로 그려졌는지(아니면 `RAIN_DRAWN`에서 뺀다), 창 자리(`OFFICE_GLASS`)가 새 원화와 맞는지 본다. 눈 오는 겨울 낮(W3)은 창 안에만 눈이 내려야 한다.
   4. `sky-capture.mjs`의 겨울 장에 날씨 사무실 칸을 더해 찍어 연다.
+
+### 받는 중이던 원화 24장 연결 (2026-12-26)
+
+위 세 절(하늘·특별 장면 후속, 겨울 방·사무실, 날씨별 사무실)의 「원화가 오면 할 일」을 마쳤다. 메인이 원본과 나란히 비교해 채택했다. 이제 `SKY_ART`에 `pending` 줄이 없고, [skyScenes.test.ts](../../src/ui/skyScenes.test.ts)와 [ui-image-assets.test.mjs](../../tests/ui-image-assets.test.mjs)가 하나라도 남으면 실패한다.
+
+- 채택: V7-1~V11-1, A1-5, A1-6, S1-1, H1-1~H6-1, H7-2, O1-1~O3-1, W1-1, W2-2~W6-2. 변환은 `npm run art:v21 -- V7-1 V8-1 V9-1 V10-1 V11-1 A1-5 A1-6 S1-1 H1-1 H2-1 H3-1 H4-1 H5-1 H6-1 H7-2 O1-1 O2-1 O3-1 W1-1 W2-2 W3-2 W4-2 W5-2 W6-2`(원본은 `art-inbox/cards2/`, 커밋하지 않는다). 첫 판 H7-1·W3-1~W6-1은 산 위 전망탑이 빠졌고, W2-1은 물방울이 만화처럼 크고 처마의 흰 선이 눈처럼 보여 둘째 판을 쓴다. 기록은 [하늘 판](../../docs/art/v2-1/sky-alley-car.md), [겨울 방과 사무실](../../docs/art/v2-1/d9-d12-home-winter-dusk.md), [O1~O3](../../docs/art/v2-1/n1-n3-phone.md).
+- 덧그림 자리: 원화를 같은 크기로 겹쳐 보고 정했다. 겨울 차 안 다섯 장은 지금 `CAR_GLASS`와 맞고, V10·V11(비 오는 겨울 낮·밤 차)은 빗줄기가 그려져 `RAIN_DRAWN`에 둔다. 겨울 차의 연말 꼬마전구는 `CAR_EAVE` 처마에만 건다. S1-1(비 안 오는 월급날 책상)은 창 자리를 새로 넣어 눈 오는 월급날에 창 안에만 눈이 내린다. 사무실 여덟 장(`dayOffice`, H7, W1~W6)은 `OFFICE_GLASS` 그대로다. W2·W4는 `RAIN_DRAWN`, 눈 오는 날은 W3 위에, 겨울밤 비·눈은 W6 위에 창 안으로 덧그린다. 집 H1~H6은 원룸·투룸 창 자리가 원본과 같다.
+- 빛: W5(겨울 노을)·W6(겨울밤)에는 저물녘 빛을 얹지 않는다. W1~W4에는 원래 빛이 없다. 맑은 겨울 아침 사무실(H7)에는 아침 빛이 그대로 얹힌다(봄·가을과 같은 규칙). `winter: true` 판에는 겨울 푸른 빛을 얹지 않는다.
+- 상한가: 맑은 날 노을(`DUSK`)은 A1-5, 겨울 밤은 A1-6이다. [chapter-upper-limit-day-check.mjs](../../tests/chapter-upper-limit-day-check.mjs)의 기대 원화를 바꿨다. 월급날 비 안 오는 밤은 S1-1이다.
+- 카드: O1은 월말 표 카드, O2·O3은 명세서 그림 카드 네 장에 쓴다. 연 때·곳으로 고르는 표시 규칙이라 life-v1·v2 판에서도 사무실 낮·집 낮에 연 카드는 새 그림이다. 글·추첨·선택·기록은 그대로다. O3은 창밖이 초록 잎이라 겨울 집 낮에 열면 계절이 어긋난다(지금 밤 판 `lifeFinance`도 같다).
+- 캡처: [sky-capture.mjs](../../docs/screens/game-2.0/street/sky-capture.mjs)에 네 번째 장 [sky-office-390.jpg](../../docs/screens/game-2.0/street/sky-office-390.jpg)(봄 맑음 09:00·13:00, 흐림·비, 겨울 맑음·흐림·비·눈, 겨울 노을 17:00, 겨울밤 17:50, 책상 아래 폰 맑음·흐림·비·겨울)를 더했다. 장 높이는 표 높이에 맞춘다. [chapter-home-scenes-check.mjs](../../tests/chapter-home-scenes-check.mjs)에는 겨울 새벽 원룸·투룸, 07:26에서 07:30을 넘긴 뒤 낮 방, 겨울 노을 투룸, 비 오는 겨울밤, 겨울밤 투룸 판을 더했다. chapter 2의 기본 날짜가 1월이라 맑은 아침 판의 기대 원화는 H5이고, 봄 아침 판을 따로 둔다.
+- 용량: 새 그림 24장(장면 21장 PNG 390×844, 카드 3장 WebP 900×400)은 10,454,718바이트(약 9.97MiB)다. 장면 한 장은 0.35~0.59MB(원본 약 2MB)다. 빌드 결과도 같은 만큼 늘었다. 장면 그림은 필요할 때 한 장씩 받고 서비스 워커는 미리 받는 목록 없이 받은 것만 담으므로 첫 실행 때 받는 양은 늘지 않는다. 겨울에 시작하면 첫 장면이 `wakeMorningWinter`(349,141바이트)로 바뀐다.
 
 ## 검수 상태
 
@@ -356,3 +368,4 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - 하늘 판(2026-12-26): `npx tsc --noEmit`, `npx vitest run` 126파일 1,549개, `npm run test:assets` 12개, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. 브라우저 검사는 `chapter-home-scenes-check` 48장과 겨울 흐림·비·눈 낮 방 6장(D13·D14), `chapter-upper-limit-day-check` 21장, `three-days-play dawn`이 통과했다. `asset-quality-play`는 첫 단계인 방산 수출 기사 찾기(21일)에서 멈춘다. 이 단계는 장면과 상관없다. [sky-390.jpg](../../docs/screens/game-2.0/street/sky-390.jpg)는 열어서 확인했다. 독립 검수는 아직 하지 않았다.
 - 하늘·특별 장면 후속(2026-12-26): `npx tsc --noEmit`, `npx vitest run` 126파일 1,560개, `npm run test:assets` 12개, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. 브라우저는 `chapter-home-scenes-check` 52장, `chapter-upper-limit-day-check` 29장(노을·여름 낮·흐림·밤·겨울·비·겨울 비·차 노을·겨울 차, 390·320, 집과 늦게 연 판), `asset-quality-play`(2026-02-09 탱크 기사 716×320, 2026-03-18 비 오는 아침 창 104칸·창 밖 0칸, 2026-02-11 비 오는 겨울밤 차 덧그림 0칸, 2026-02-20 눈 오는 밤 차 263칸·창 밖 0칸, 맑은 겨울밤 차 V5) 통과. `sky-capture.mjs`로 [sky-390.jpg](../../docs/screens/game-2.0/street/sky-390.jpg)와 [sky-special-390.jpg](../../docs/screens/game-2.0/street/sky-special-390.jpg)를 다시 찍어 열어 보았다. 꼬마전구는 차양 앞단·겨울밤 차 창밖 처마를 따라 작게 켜지고, 흐린 겨울 낮(L4)의 눈은 그늘 칸 덕에 하늘에서도 보인다. 독립 검수는 전이다.
 - 날씨별 사무실·새 판 카드 그림(2026-12-26): `npx tsc --noEmit`, `npx vitest run` 127파일 1,568개 한 번에 통과, `npm run test:assets` 12개, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. 원화가 오기 전이라 브라우저 캡처는 찍지 않았다. 독립 검수는 전이다.
+- 받는 중이던 원화 24장 연결(2026-12-26): `npx tsc --noEmit`, `npm run test:assets` 12개, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. `npx vitest run`은 127파일 1,568개 중 2개 실패했다. 하나는 이번 기록에 V7~S1 원본 해시가 빠진 것이라 [하늘 판 기록](../../docs/art/v2-1/sky-alley-car.md) 표에 넣었다. 다른 하나는 바꾸지 않은 `socialServer.test.ts`의 계정 전환 시험이다(다른 검사와 함께 돌아 부하가 높았다). 두 파일만 다시 돌려 32개 모두 통과했다. 브라우저는 `chapter-home-scenes-check` 64장, `chapter-upper-limit-day-check` 31장, `asset-quality-play`를 통과했다. `asset-quality-play`에서는 비 오는 겨울밤 차의 기대 원화를 V11(`carNightRainWinter`)로 바꿨고 덧그림은 0칸이다. `sky-capture.mjs` 네 장(sky·sky-special·sky-winter·sky-office)과 각 검사의 390·320 묶음을 열어 보았다. 겨울 방은 새벽→낮→노을→밤 창밖 가지가 원룸·투룸 모두 이어진다. 비 오는 겨울밤 방과 눈 오는 사무실은 창 안에만 날씨가 그려진다. 사무실 여덟 장에서 전망탑이 보이고, W1~W4·W5·W6에 덧입힌 햇빛이 없다. 독립 검수는 전이다.

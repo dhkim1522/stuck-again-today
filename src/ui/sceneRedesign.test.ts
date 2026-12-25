@@ -9,7 +9,7 @@ import { SCENES } from '../data/scenes.ts';
 import { hasVariantArt, pixelDesignAsset, SHOWN_SCENES } from './sceneRedesign.ts';
 import { resolveSkyAsset, skyArtFor } from './skyArt.ts';
 
-/** 원화 파일이 has에 있는 것뿐일 때 그 장면에 깔리는 원화 (받는 중인 원화가 들어온 뒤를 본다) */
+/** 원화 파일이 has에 있는 것뿐일 때 그 장면에 깔리는 원화 (빠진 원화가 있을 때와 모두 있을 때를 본다) */
 const assetWith = (scene: string, has: (name: string) => boolean) => resolveSkyAsset(skyArtFor(scene)!.asset, has);
 
 // 게임(App.tsx variantScene)처럼 차를 산 사람은 그 이름의 Car 판이 그려져 있을 때만 이름 뒤에 Car를 붙인다
@@ -29,7 +29,7 @@ function cond(minute: number, season: SeasonId, weather: WeatherId): TodayCondit
 
 /**
  * 상한가 날 그 시각에 화면에 깔리는 원화. 게임(App.tsx)처럼 원화가 있는 줄(SHOWN_SCENES)에서 고른다.
- * rules에 SCENES를 주면 받는 중인 원화(art 칸)가 모두 들어온 뒤를 본다
+ * rules에 SCENES를 주면 art 칸의 원화가 모두 있을 때를 본다
  */
 function upperDayAsset(minute: number, season: SeasonId, weather: WeatherId, car: boolean, rules = SHOWN_SCENES) {
   const rule = pickScene(cond(minute, season, weather), rules, car ? { commute: 'car' } : {}, 'upperDay');
@@ -44,17 +44,17 @@ const COMMUTE_NIGHT = 18 * 60 + 52;
 const HOME = 21 * 60;
 
 describe('상한가 날의 원화', () => {
-  it('맑거나 흐린 날 밤에 걸어서 퇴근하면 큰 달 골목이 나온다 (겨울밤 판 A1-6이 오기 전에는 같은 원화에 색만 덧입힌다)', () => {
+  it('맑거나 흐린 날 밤에 걸어서 퇴근하면 큰 달 골목이 나온다 (겨울밤은 잎 진 가지의 겨울 판 A1-6)', () => {
     for (const season of ['spring', 'autumn', 'winter'] as SeasonId[]) {
       for (const weather of ['clear', 'cloudy'] as const) {
         const got = upperDayAsset(season === 'winter' ? COMMUTE : COMMUTE_NIGHT, season, weather, false);
         expect(got, `${season} ${weather}`).toEqual({
-          scene: season === 'winter' ? 'specialLimitUpWinter' : 'specialLimitUp', moment: true, asset: 'specialLimitUp',
+          scene: season === 'winter' ? 'specialLimitUpWinter' : 'specialLimitUp', moment: true, asset: season === 'winter' ? 'specialLimitUpWinter' : 'specialLimitUp',
         });
       }
     }
-    // A1-6이 들어오면 겨울밤은 잎 진 가지의 겨울 판
-    expect(assetWith('specialLimitUpWinter', (name) => name === 'specialLimitUpWinter')).toBe('specialLimitUpWinter');
+    // A1-6 파일이 빠지면 같은 달 그림으로 물러난다(겨울 빛을 덧입힌다)
+    expect(assetWith('specialLimitUpWinter', (name) => name === 'specialLimitUp')).toBe('specialLimitUp');
   });
 
   it('밤이 아닌 하늘(낮·흐린 날의 노을 시각)에는 달을 띄우지 않고 그 하늘의 평소 골목이 나온다', () => {
@@ -71,23 +71,22 @@ describe('상한가 날의 원화', () => {
     }
   });
 
-  it('맑은 날 노을 시각은 노을 판(A1-5)이 들어온 뒤에만 특별 장면이고, 그 전에는 평소 노을 골목이다', () => {
+  it('맑은 날 노을 시각은 노을 속 큰 달 판(A1-5)이 특별 장면이다. 노을 판 파일이 없으면 고르지 않아 평소 노을 골목이다', () => {
     for (const season of ['spring', 'autumn'] as SeasonId[]) {
       const now = upperDayAsset(COMMUTE, season, 'clear', false);
-      expect(now.moment, season).toBe(false);
-      expect(now.scene, season).toMatch(/^duskAlley/);
-      expect(now.asset, season).toBe('duskAlley');
-      const later = upperDayAsset(COMMUTE, season, 'clear', false, SCENES);
-      expect(later, season).toMatchObject({ scene: 'specialLimitUpDusk', moment: true });
-      // 노을 판이 빠져도 같은 하늘(노을 골목)로 물러난다
-      expect(later.asset).toBe(pixelDesignAsset('duskAlley'));
+      expect(now, season).toEqual({ scene: 'specialLimitUpDusk', moment: true, asset: 'specialLimitUpDusk' });
       // 차로 가면 노을 차 안
-      expect(upperDayAsset(COMMUTE, season, 'clear', true, SCENES)).toMatchObject({ scene: 'specialLimitUpDuskCar', moment: true, asset: 'carDusk' });
-      expect(upperDayAsset(COMMUTE, season, 'clear', true).asset).toBe('carDusk');
+      expect(upperDayAsset(COMMUTE, season, 'clear', true)).toMatchObject({ scene: 'specialLimitUpDuskCar', moment: true, asset: 'carDusk' });
+      // 노을 판 줄(art)이 빠진 표에서는 평소 노을 골목이다
+      const without = upperDayAsset(COMMUTE, season, 'clear', false, SHOWN_SCENES.filter(rule => rule.scene !== 'specialLimitUpDusk'));
+      expect(without.moment, season).toBe(false);
+      expect(without.scene, season).toMatch(/^duskAlley/);
     }
+    expect(SHOWN_SCENES.some(rule => rule.scene === 'specialLimitUpDusk')).toBe(true);
+    expect(assetWith('specialLimitUpDusk', (name) => name === 'duskAlley')).toBe('duskAlley');
     // 여름은 18:40부터 노을
-    expect(upperDayAsset(18 * 60 + 52, 'summer', 'clear', false, SCENES).scene).toBe('specialLimitUpDusk');
-    expect(upperDayAsset(18 * 60 + 52, 'summer', 'clear', false).moment).toBe(false);
+    expect(upperDayAsset(18 * 60 + 52, 'summer', 'clear', false).scene).toBe('specialLimitUpDusk');
+    expect(upperDayAsset(COMMUTE, 'summer', 'clear', false).moment).toBe(false);
   });
 
   it('비·눈 오는 날에는 맑은 달을 띄우지 않고 그날 날씨의 평소 골목이 나온다', () => {
@@ -98,7 +97,7 @@ describe('상한가 날의 원화', () => {
       expect(rain.scene, season).toMatch(season === 'winter' ? /^nightRain/ : /^dayAlleyRain/);
       expect(rain.asset, season).toBe(season === 'winter' ? 'nightRainWinter' : 'dayAlleyRain');
       const rainCar = upperDayAsset(COMMUTE, season, 'rain', true);
-      expect(rainCar.asset, `${season} car`).toBe(season === 'winter' ? 'carNightRain' : 'carDayRain');
+      expect(rainCar.asset, `${season} car`).toBe(season === 'winter' ? 'carNightRainWinter' : 'carDayRain');
     }
     const snow = upperDayAsset(COMMUTE, 'winter', 'snow', false);
     expect(snow.moment).toBe(false);
@@ -164,27 +163,28 @@ describe('월급날의 원화 (집 책상, 밤)', () => {
     }
   });
 
-  it('비 오는 밤은 지금 원화, 비 안 오는 밤은 S1-1이 들어오기 전까지 평소 집 밤이다', () => {
+  it('비 오는 밤은 지금 원화, 비 안 오는 밤은 S1-1이고, S1-1 파일이 없으면 고르지 않아 평소 집 밤이다', () => {
     expect(pay(HOME, 'autumn', 'rain').rule).toMatchObject({ scene: 'specialPayday', moment: ['payday'] });
     expect(pay(HOME, 'winter', 'rain').rule?.scene).toBe('specialPaydayWinter');
     expect(pixelDesignAsset('specialPaydayWinter')).toBe('specialPayday');
+    const withoutClear = SHOWN_SCENES.filter(rule => rule.art !== 'specialPaydayClear');
     for (const [season, weather] of [['autumn', 'clear'], ['summer', 'cloudy'], ['winter', 'clear'], ['winter', 'snow']] as [SeasonId, WeatherId][]) {
-      expect(pay(HOME, season, weather).rule?.moment, `${season} ${weather}`).toBeUndefined();
+      expect(pay(HOME, season, weather).rule?.moment, `${season} ${weather}`).toEqual(['payday']);
+      expect(pay(HOME, season, weather, withoutClear).rule?.moment, `${season} ${weather}`).toBeUndefined();
     }
     // 여름은 19:40까지 노을이라 집에 와도 밤이 된 뒤에 나온다
     expect(pay(19 * 60 + 20, 'summer', 'rain').rule?.moment).toBeUndefined();
     expect(pay(19 * 60 + 50, 'summer', 'rain').rule?.scene).toBe('specialPayday');
   });
 
-  it('S1-1이 들어오면 맑은·흐린 밤은 그 그림, 눈 오는 밤은 같은 그림에 창 안 눈을 덧그린다', () => {
-    expect(pay(HOME, 'autumn', 'clear', SCENES).rule?.scene).toBe('specialPaydayClear');
-    expect(pay(HOME, 'winter', 'cloudy', SCENES).rule?.scene).toBe('specialPaydayClearWinter');
-    expect(pay(HOME, 'winter', 'snow', SCENES).rule?.scene).toBe('specialPaydaySnow');
-    const arrived = (name: string) => name === 'specialPaydayClear';
+  it('S1-1: 맑은·흐린 밤은 그 그림, 눈 오는 밤은 같은 그림에 창 안 눈을 덧그린다', () => {
+    expect(pay(HOME, 'autumn', 'clear').rule?.scene).toBe('specialPaydayClear');
+    expect(pay(HOME, 'winter', 'cloudy').rule?.scene).toBe('specialPaydayClearWinter');
+    expect(pay(HOME, 'winter', 'snow').rule?.scene).toBe('specialPaydaySnow');
     for (const scene of ['specialPaydayClear', 'specialPaydayClearWinter', 'specialPaydaySnow']) {
-      expect(assetWith(scene, arrived), scene).toBe('specialPaydayClear');
-      // 그 전에는 비 오는 밤 원화로 물러난다 (이 줄들은 SHOWN_SCENES에 없어 게임에서는 고르지 않는다)
-      expect(pixelDesignAsset(scene), scene).toBe('specialPayday');
+      expect(pixelDesignAsset(scene), scene).toBe('specialPaydayClear');
+      // 파일이 빠지면 비 오는 밤 원화로 물러난다 (그때 이 줄들은 SHOWN_SCENES에 없어 게임에서는 고르지 않는다)
+      expect(assetWith(scene, (name) => name === 'specialPayday'), scene).toBe('specialPayday');
     }
   });
 

@@ -345,12 +345,12 @@ try {
   await browser.shot(resolve(shots, 'rain-window-home-390.png'));
 
   // 차 안 창(src/ui/sceneRedesign.ts CAR_GLASS를 195×422 캔버스로 반으로 줄인 것).
-  // 비 오는 밤 차 안은 비가 그려진 nightClearCar.png 원화라 덧그리지 않는다(sceneRedesign.ts RAIN_DRAWN). 눈 오는 겨울밤 차 안은 창 안에만 눈을 덧그린다
+  // 비 오는 겨울밤 차 안은 빗줄기가 그려진 겨울 차 원화(2.1 그림 V11, carNightRainWinter.png)라 덧그리지 않는다(sceneRedesign.ts RAIN_DRAWN). 눈 오는 겨울밤 차 안은 창 안에만 눈을 덧그린다
   const carWindow = [[[27.5, 82.5], [37.5, 75], [170, 69], [170, 81], [150, 84], [147, 90], [147, 107.5], [152.5, 113],
     [194.5, 113], [194.5, 257.5], [33, 261.5], [29, 250], [26, 140]]];
   await installAndContinue(weatherFixtures.rainCar.progress, '비 오는 자가용 퇴근길');
   await waitFor('document.querySelector(".clock")?.innerText.includes("18:30")', `day${weatherFixtures.rainCar.day} 18:30 자가용 장면`);
-  const carStill = await canvasStill('nightRainWinterCar', 'nightClearCar-');
+  const carStill = await canvasStill('nightRainWinterCar', 'carNightRainWinter-');
   await browser.shot(resolve(shots, 'rain-car-commute-390.png'));
 
   await installAndContinue(weatherFixtures.snowCar.progress, '눈 오는 자가용 퇴근길');

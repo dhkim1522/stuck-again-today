@@ -6,6 +6,7 @@
 //       docs/screens/game-2.0/street/sky-special-390.jpg (상한가·월급날·연말·눈. 게임처럼 원화가 온 줄만 보고(SHOWN_SCENES) 그날의 특별한 때를 넘긴다.
 //       특별 장면 줄이 골라진 칸은 이름 앞에 ★. 꽃잎·낙엽·비·눈·꼬마전구 덧그림은 1.5초 지점)
 //       docs/screens/game-2.0/street/sky-winter-390.jpg (겨울 새벽·노을·밤 방과 겨울 사무실 H1~H7, 사무실·집에서 여는 월말 표·명세서 카드 O1~O3)
+//       docs/screens/game-2.0/street/sky-office-390.jpg (날씨별 사무실 W1~W6과 H7: 맑음·흐림·비·눈 × 봄/겨울, 겨울 노을·밤, 책상 아래 폰)
 // SKY_SHOTS에 폴더를 주면 결과를 그 폴더에 쓴다
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -21,6 +22,7 @@ const shotDir = process.env.SKY_SHOTS ? resolve(process.env.SKY_SHOTS) : here;
 const out = resolve(shotDir, 'sky-390.jpg');
 const outSpecial = resolve(shotDir, 'sky-special-390.jpg');
 const outWinter = resolve(shotDir, 'sky-winter-390.jpg');
+const outOffice = resolve(shotDir, 'sky-office-390.jpg');
 
 const h = (hh, mm = 0) => hh * 60 + mm;
 // [계절, 날씨, 시각, 제목]
@@ -70,6 +72,24 @@ const WINTER = [
   ['winter', 'snow', h(21), '겨울 눈 21:00'],
 ];
 const WINTER_ROWS = [['집', 'home', ''], ['투룸 집', 'home', 'Two'], ['사무실', 'office', '']];
+// 날씨별 사무실. 09:00은 맑은 아침 빛, 13:40은 책상 아래 폰(13:30~13:50), 겨울 17:00은 노을(W5), 17:50은 노을 끝 뒤의 밤(W6)
+const OFFICE = [
+  ['spring', 'clear', h(9), '봄 맑음 09:00'],
+  ['spring', 'clear', h(13), '봄 맑음 13:00'],
+  ['spring', 'cloudy', h(13), '봄 흐림 13:00'],
+  ['spring', 'rain', h(13), '봄 비 13:00'],
+  ['spring', 'rain', h(13, 40), '봄 비 13:40'],
+  ['winter', 'clear', h(9), '겨울 맑음 09:00'],
+  ['winter', 'clear', h(13, 40), '겨울 맑음 13:40'],
+  ['winter', 'cloudy', h(13), '겨울 흐림 13:00'],
+  ['winter', 'rain', h(13), '겨울 비 13:00'],
+  ['winter', 'snow', h(13), '겨울 눈 13:00'],
+  ['winter', 'snow', h(13, 40), '겨울 눈 13:40'],
+  ['winter', 'clear', h(17), '겨울 맑음 17:00'],
+  ['winter', 'clear', h(17, 50), '겨울 맑음 17:50'],
+  ['winter', 'snow', h(17, 50), '겨울 눈 17:50'],
+];
+const OFFICE_ROWS = [['사무실', 'office', '']];
 // 월말 표 카드(O1)와 명세서 카드(O2·O3)를 여는 곳과 시각. [곳, 시각, 계절, 제목]
 const CARD_AT = [
   ['office', h(14), 'winter', '사무실 14:00'],
@@ -187,9 +207,9 @@ try {
     await browser.goto(`http://127.0.0.1:${port}/sky`, 1500);
     const result = await browser.eval(`(${render})(${JSON.stringify(cases)}, ${special}${rows ? ', ' + JSON.stringify(rows) : ''})`);
     if (cards) result.push(...await browser.eval(`(${renderCards})(${JSON.stringify(cards)})`));
-    // 카드 줄이 붙은 표는 창보다 길어서 창 높이를 표에 맞춘다
-    const height = await browser.eval('Math.ceil(document.body.scrollHeight)');
-    await browser.send('Emulation.setDeviceMetricsOverride', { width: 14 * 203 + 90, height: Math.max(3 * 470 + 60, height), deviceScaleFactor: 1, mobile: false });
+    // 창 높이를 표에 맞춘다(카드 줄이 붙은 표는 창보다 길고, 한 줄짜리 사무실 표는 짧다)
+    const height = await browser.eval('Math.ceil(Math.max(...[...document.body.children].map(el => el.getBoundingClientRect().bottom)) + 16)');
+    await browser.send('Emulation.setDeviceMetricsOverride', { width: 14 * 203 + 90, height, deviceScaleFactor: 1, mobile: false });
     await sleep(300);
     const png = join(tmpdir(), `sat-sky-${process.pid}.png`);
     await browser.shot(png);
@@ -201,6 +221,7 @@ try {
   await sheet(CASES, out, false);
   await sheet(SPECIAL, outSpecial, true);
   await sheet(WINTER, outWinter, false, WINTER_ROWS, CARD_AT);
+  await sheet(OFFICE, outOffice, false, OFFICE_ROWS);
 } finally {
   browser?.close();
   await server.close();

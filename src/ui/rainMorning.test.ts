@@ -47,7 +47,7 @@ describe('비 오는 아침 방', () => {
     expect(homeAsset(WAKE, 'winter', 'rain', false).scene).toBe('wakeMorningRain');
   });
 
-  it('맑음·흐림·눈 아침과 다른 시간대는 그대로다 (겨울은 해 뜨기 전 새벽 방 H5·H6, 원화가 오기 전에는 지금 방)', () => {
+  it('맑음·흐림·눈 아침과 다른 시간대는 그대로다 (겨울은 해 뜨기 전 새벽 방 H5·H6, 파일이 빠지면 지금 방)', () => {
     const dawn = (asset: string, now: string) => (fs.existsSync(path.join(__dirname, '..', 'assets', 'redesign', 'scenes', `${asset}.png`)) ? asset : now);
     for (const season of SEASONS) {
       const winter = season === 'winter';

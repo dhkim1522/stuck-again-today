@@ -252,7 +252,7 @@ export const SCENES: SceneRule[] = [
   { scene: 'morningOfficeAutumn', place: 'office', minutes: [[h(8), h(11)]], special: ['ginkgo'], weather: ['clear'], focus: -556 },
   { scene: 'duskOfficeAutumn', place: 'office', minutes: [[h(16, 30), h(18)]], special: ['ginkgo'], sky: ['dusk'], focus: -556 },
   // 날씨별 사무실 (2.1 그림 W1~W4, src/ui/skyArt.ts): 흐림·비·눈인 날은 하루 내내 흐린 창이다. 계절 줄(조건 하나)과 은행잎 줄보다 조건이 많아(계절과 날씨) 이긴다.
-  // 비 판(W2·W4)은 빗줄기가 그려진 원화다. 눈은 겨울 흐린 판(W3) 창 안에 덧그린다(이름의 Snow). 원화가 오기 전에는 지금 사무실에 비·눈을 덧그린다
+  // 비 판(W2·W4)은 빗줄기가 그려진 원화다. 눈은 겨울 흐린 판(W3) 창 안에 덧그린다(이름의 Snow). 파일이 빠지면 물러난 지금 사무실에 비·눈을 덧그린다
   { scene: 'dayOfficeCloudy', place: 'office', season: WARM, weather: ['cloudy'], focus: -556 },
   { scene: 'dayOfficeRain', place: 'office', season: WARM, weather: ['rain'], focus: -556 },
   { scene: 'dayOfficeCloudyWinter', place: 'office', season: ['winter'], weather: ['cloudy'], focus: -556 },

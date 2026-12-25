@@ -145,8 +145,13 @@ const CASES = [
   { id: 'rain-morning', chapter: 2, minute: WAKE, weather: 'rain', expect: 'wakeMorningRain' },
   { id: 'rain-morning-two', chapter: 2, minute: WAKE, weather: 'rain', two: true, expect: 'wakeMorningTwoRain' },
   { id: 'rain-morning-autumn', chapter: 2, minute: WAKE, weather: 'rain', season: 'autumn', expect: 'wakeMorningRain' },
-  { id: 'clear-morning', chapter: 2, minute: WAKE, weather: 'clear', expect: 'wakeMorning' },
-  { id: 'snow-morning', chapter: 5, minute: WAKE, weather: 'snow', expect: 'wakeMorning' },
+  // 겨울(12~2월) 해 뜨기 전(07:30)의 아침 방은 새벽 방 H5·H6이다. chapter 2의 기본 날짜는 1월이다
+  { id: 'clear-morning', chapter: 2, minute: WAKE, weather: 'clear', expect: 'wakeMorningWinter' },
+  { id: 'clear-morning-spring', chapter: 2, minute: WAKE, weather: 'clear', season: 'spring', expect: 'wakeMorning' },
+  { id: 'clear-morning-winter-two', chapter: 2, minute: WAKE, weather: 'clear', two: true, expect: 'wakeMorningWinterTwo' },
+  { id: 'snow-morning', chapter: 5, minute: WAKE, weather: 'snow', expect: 'wakeMorningWinter' },
+  // 은퇴한 겨울 아침: 07:26에 새벽 방으로 이어하고, 07:30에 해가 뜨면 겨울 낮 방으로 넘어간다
+  { id: 'dawn-to-day-winter', chapter: 5, minute: 7 * 60 + 26, weather: 'clear', season: 'winter', expect: 'homeDayWinter' },
   { id: 'rain-sleep-cut', chapter: 2, minute: 21 * 60, weather: 'rain', sleepCut: 60, expect: 'wakeMorningRain' },
   // 집에 있는 낮 (D5~D8): 은퇴한 67세의 평일
   { id: 'day-10', chapter: 5, minute: 10 * 60, weather: 'clear', season: 'spring', expect: 'homeDay' },
@@ -164,8 +169,12 @@ const CASES = [
   { id: 'day-14-winter', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'winter', expect: 'homeDayWinter' },
   { id: 'day-14-winter-two', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'winter', two: true, expect: 'homeDayWinterTwo' },
   { id: 'day-1635-winter', chapter: 5, minute: 16 * 60 + 35, weather: 'clear', season: 'winter', expect: 'homeDayWinter' },
-  { id: 'dusk-1650-winter', chapter: 5, minute: 16 * 60 + 50, weather: 'clear', season: 'winter', expect: 'homeDusk' },
-  { id: 'day-1740-winter', chapter: 5, minute: 17 * 60 + 40, weather: 'clear', season: 'winter', expect: 'homeNight' },
+  // 겨울 노을·밤은 H1~H4다
+  { id: 'dusk-1650-winter', chapter: 5, minute: 16 * 60 + 50, weather: 'clear', season: 'winter', expect: 'homeDuskWinter' },
+  { id: 'dusk-1650-winter-two', chapter: 5, minute: 16 * 60 + 50, weather: 'clear', season: 'winter', two: true, expect: 'homeDuskWinterTwo' },
+  { id: 'day-1740-winter', chapter: 5, minute: 17 * 60 + 40, weather: 'clear', season: 'winter', expect: 'homeNightWinter' },
+  { id: 'night-21-rain-winter', chapter: 5, minute: 21 * 60, weather: 'rain', season: 'winter', expect: 'homeNightWinter' },
+  { id: 'night-21-winter-two', chapter: 5, minute: 21 * 60, weather: 'clear', season: 'winter', two: true, expect: 'homeNightWinterTwo' },
   { id: 'dusk-1750', chapter: 5, minute: 17 * 60 + 50, weather: 'clear', season: 'spring', expect: 'homeDusk' },
   { id: 'dusk-1825-two', chapter: 5, minute: 18 * 60 + 25, weather: 'clear', season: 'spring', two: true, expect: 'homeDuskTwo' },
   { id: 'day-1840', chapter: 5, minute: 18 * 60 + 40, weather: 'clear', season: 'spring', expect: 'homeNight' },
@@ -178,7 +187,8 @@ const SIZES = process.env.HOME_SCENES_SIZES === '390' ? [[390, 844]] : [[390, 84
 const assets = await readdir(resolve(build, 'assets'));
 const built = (name) => assets.find((f) => new RegExp(`^${name}-[\\w-]+\\.png$`).test(f));
 const candidates = Object.fromEntries(['wakeMorning', 'wakeMorningTwo', 'wakeMorningRain', 'wakeMorningTwoRain', 'homeNight', 'homeNightTwo',
-  'homeDay', 'homeDayTwo', 'homeDayCloudy', 'homeDayCloudyTwo', 'homeDayCloudyWinter', 'homeDayCloudyWinterTwo', 'homeDayWinter', 'homeDayWinterTwo', 'homeDusk', 'homeDuskTwo']
+  'homeDay', 'homeDayTwo', 'homeDayCloudy', 'homeDayCloudyTwo', 'homeDayCloudyWinter', 'homeDayCloudyWinterTwo', 'homeDayWinter', 'homeDayWinterTwo', 'homeDusk', 'homeDuskTwo',
+  'wakeMorningWinter', 'wakeMorningWinterTwo', 'homeNightWinter', 'homeNightWinterTwo', 'homeDuskWinter', 'homeDuskWinterTwo']
   .map((name) => [name, built(name)]).filter(([, file]) => file).map(([name, file]) => [name, '/assets/' + file]));
 
 await access(resolve(build, 'index.html'));

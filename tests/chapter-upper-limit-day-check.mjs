@@ -23,18 +23,18 @@ const NIGHT = 18 * 60 + 52;
 const HOME = 21 * 60;
 const SIZES = [[390, 844], [320, 568]];
 // 판마다 찾을 날, 퇴근길 시각과 그때 깔려야 하는 원화. 큰 달은 하늘이 밤일 때만 뜬다 (src/data/scenes.ts specialLimitUp·DUSK).
-// 18:12는 봄·가을 맑은 날 노을(A1-5 원화가 오기 전에는 평소 노을 골목), 여름은 낮, 흐린 날은 노을 끝 전이라 낮 골목,
-// 겨울은 노을 뒤라 밤이다. 18:52는 봄·가을 노을 뒤(편의점 18:35~18:50 다음)라 큰 달 밤이다.
+// 18:12는 봄·가을 맑은 날 노을(노을 속 큰 달 A1-5, 차로 가면 노을 차 안 V2), 여름은 낮, 흐린 날은 노을 끝 전이라 낮 골목,
+// 겨울은 노을 뒤라 밤이다(잎 진 가지의 겨울밤 판 A1-6). 18:52는 봄·가을 노을 뒤(편의점 18:35~18:50 다음)라 큰 달 밤이다.
 // 비 오는 날은 맑은 달 대신 그날 날씨의 평소 골목. home이 있는 판만 집(21:00 치킨)도 본다
 const CASES = [
-  { id: 'dusk', seasons: ['spring', 'autumn'], weathers: ['clear'], minute: DUSK, commute: 'duskAlley', home: true },
+  { id: 'dusk', moment: true, seasons: ['spring', 'autumn'], weathers: ['clear'], minute: DUSK, commute: 'specialLimitUpDusk', home: true },
   { id: 'summer', seasons: ['summer'], weathers: ['clear'], minute: DUSK, commute: 'dayAlley' },
   { id: 'cloudy', seasons: ['spring', 'autumn'], weathers: ['cloudy'], minute: DUSK, commute: 'dayAlleyCloudy' },
   { id: 'night', moment: true, seasons: ['spring', 'autumn'], weathers: ['clear'], minute: NIGHT, commute: 'specialLimitUp', home: true },
-  { id: 'winter', moment: true, seasons: ['winter'], weathers: ['clear', 'cloudy'], minute: DUSK, commute: 'specialLimitUp', home: true },
+  { id: 'winter', moment: true, seasons: ['winter'], weathers: ['clear', 'cloudy'], minute: DUSK, commute: 'specialLimitUpWinter', home: true },
   { id: 'rain', seasons: ['spring', 'summer', 'autumn'], weathers: ['rain'], minute: DUSK, commute: 'dayAlleyRain' },
   { id: 'rainWinter', seasons: ['winter'], weathers: ['rain'], minute: DUSK, commute: 'nightRainWinter', home: true },
-  { id: 'car', seasons: ['spring', 'autumn'], weathers: ['clear'], car: true, minute: DUSK, commute: 'carDusk', home: true },
+  { id: 'car', moment: true, seasons: ['spring', 'autumn'], weathers: ['clear'], car: true, minute: DUSK, commute: 'carDusk', home: true },
   // 상한가 밤 차 안은 그 하늘의 평소 밤 차(겨울 V5, 봄·가을 V1)다
   { id: 'carNight', moment: true, seasons: ['winter'], weathers: ['clear'], car: true, minute: DUSK, commute: 'carNightWinter' },
   { id: 'carNightWarm', moment: true, seasons: ['spring', 'autumn'], weathers: ['clear'], car: true, minute: NIGHT, commute: 'carNight' },
@@ -176,7 +176,7 @@ const built = (name) => {
   return '/assets/' + file;
 };
 const candidates = {
-  specialLimitUp: built('specialLimitUp'), nightClear: built('nightClear'), duskAlley: built('duskAlley'), dayAlley: built('dayAlley'),
+  specialLimitUp: built('specialLimitUp'), specialLimitUpDusk: built('specialLimitUpDusk'), specialLimitUpWinter: built('specialLimitUpWinter'), nightClear: built('nightClear'), duskAlley: built('duskAlley'), dayAlley: built('dayAlley'),
   dayAlleyCloudy: built('dayAlleyCloudy'), carDusk: built('carDusk'), nightRain: built('nightRain'),
   dayAlleyRain: built('dayAlleyRain'), nightRainWinter: built('nightRainWinter'), carNight: built('carNight'), carNightWinter: built('carNightWinter'), specialJackpot: built('specialJackpot'), homeNight: built('homeNight'),
   nightClearCar: '/assets/designated-driver-night-clear.webp',
@@ -192,7 +192,7 @@ for (const item of CASES) {
 if (!only || only.includes('delay')) {
   // 퇴근 직전 사무실에서 이어하고, 큰 달 원화를 붙잡은 채 18시를 넘긴다. 18시에 이미 밤인 겨울 판이다
   runs.push({ item: { id: 'winter', seasons: ['winter'], weathers: ['clear', 'cloudy'] },
-    width: 390, height: 844, place: 'commute', minute: 17 * 60 + 57, expect: 'specialLimitUp', hold: 'specialLimitUp' });
+    width: 390, height: 844, place: 'commute', minute: 17 * 60 + 57, expect: 'specialLimitUpWinter', hold: 'specialLimitUpWinter' });
 }
 
 await access(resolve(build, 'index.html'));
@@ -289,7 +289,7 @@ try {
     assert.ok(want.test(clock ?? ''), `${name}: 시계 ${clock}`);
     assert.equal(art?.best, run.expect, `${name}: 원화 ${JSON.stringify(art?.scores)}`);
     assert.ok(gameRequested.has(run.expect), `${name}: ${run.expect} 원화를 받지 않았다`);
-    if (run.expect !== 'specialLimitUp' && run.place === 'commute') assert.ok(!gameRequested.has('specialLimitUp'), `${name}: 큰 달 원화를 받았다`);
+    if (!/^specialLimitUp/.test(run.expect) && run.place === 'commute') assert.ok(!gameRequested.has('specialLimitUp'), `${name}: 큰 달 원화를 받았다`);
     assert.deepEqual(errors, [], `${name}: 콘솔 오류`);
     // 첫 원화가 늦게 오는 동안에도 장면 칸이 비어 있지 않다
     if (waiting) {

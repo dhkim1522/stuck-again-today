@@ -40,7 +40,7 @@ describe('생활 카드 그림', () => {
     expect(LEGACY_CARD_RANGES.filter(range => range.art).map(range => range.id)).toEqual(['subscriptions']);
     for (const card of LIFE_CARDS) if (card.id !== 'subscriptions') expect(lifeCardArt(card, { ...at, newStory: true }), card.id).toEqual(lifeCardArt(card, at));
   });
-  it('명세서 그림의 사무실 낮(O2)·집의 낮(O3) 원화가 오기 전에는 연 때와 상관없이 지금 그림과 설명이다', () => {
+  it('명세서 그림의 사무실 낮(O2)·집의 낮(O3) 파일이 빠지면 연 때와 상관없이 지금 그림과 설명이다', () => {
     for (const card of [...LIFE_CARDS, ...LIFE_CARDS_V3]) {
       for (const at of [{ place: 'office', minute: 14 * 60, season: 'winter' }, { place: 'home', minute: 9 * 60, season: 'summer' }] as const) {
         const scene = at.place === 'office' ? 'lifeFinanceOffice' : 'lifeFinanceMorning';

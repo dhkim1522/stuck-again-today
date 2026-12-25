@@ -81,6 +81,7 @@ import { sourceDayNews } from './marketNews.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
 import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
+import { shortPlace } from './hudPlace.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, hasOwnVariantArt, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, playOnce, unlock } from './sound.ts';
@@ -656,10 +657,6 @@ function devFriend(): FriendStart | null {
 
 /** 화면 확인용 -tut.<단계>: 첫날 따라 하기의 그 단계 말풍선을 띄운 채 (예: #0805-open-discover-tut.pick-still). -tut만이면 화면 상태대로 */
 const devTut = devFlags.find((f) => /^tut\.\w+$/.test(f))?.slice(4) as StepId | undefined;
-
-/** 시계 첫 줄의 장소는 4자까지 (아이콘이 셋이라 시계가 좁다, 시안 friends.src.html #hud-long). 장면표에 짧은 이름(label)이 없을 때 */
-const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
-export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].length > 4 ? [...p].slice(0, 4).join('') : p);
 
 export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   game: Game;

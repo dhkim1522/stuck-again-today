@@ -120,6 +120,9 @@ export function closeDay(a: Account, world: GameWorld, day: number): void {
   if (p.cash < 0) flags.push('minusCash');
   // 신용: 오늘 반대매매를 당했나, 빌린 돈이 있나, 담보 부족인가(다음 거래일 08:00 반대매매)
   if (forcedSales(a, day).length) flags.push('marginCall');
+  const severance = a.ledger.some((e) => e.day === day && e.kind === 'severance');
+  if (severance) flags.push('severance');
+  if (a.ledger.some((e) => e.day === day && e.kind === 'bonus')) flags.push('bonus');
   const debt = debtOf(a);
   const ratio = marginRatio(a, world, t);
   const interest = a.ledger.filter((e) => e.day === day && e.kind === 'interest').reduce((s, e) => s + (e.debt ?? 0), 0);
@@ -140,7 +143,8 @@ export function closeDay(a: Account, world: GameWorld, day: number): void {
     date,
     { pnl: pnlRate * 100, lossStreak, winStreak, flags, special: cond.special, weather: cond.weather, traded: trades.length > 0 },
     a.recentLines,
-    isEmployed(a) ? DAILY_LINES : RETIRED_DAILY_LINES,
+    // 위로금을 받은 날은 퇴근 때 직장을 떠났어도 그날 출근했다
+    isEmployed(a) || severance ? DAILY_LINES : RETIRED_DAILY_LINES,
   );
   a.recentLines = [...a.recentLines, line].slice(-DAILY_LINE_MEMORY);
   const followUp = lifeFollowUp(a, day);

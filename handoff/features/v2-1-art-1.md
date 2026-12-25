@@ -169,6 +169,16 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - 눈 오는 아침과 흐린 아침은 지금처럼 맑은 방 원화다(맡은 범위 밖).
 - 검사: [rainMorning.test.ts](../../src/ui/rainMorning.test.ts), 실제 빌드 [chapter-home-scenes-check.mjs](../../tests/chapter-home-scenes-check.mjs). 기록 [D3](../../docs/art/v2-1/d3-rain-morning.md) · [D4](../../docs/art/v2-1/d4-rain-morning-two.md). 캡처 [전후 390](../../docs/screens/game-2.0/rain-morning/before-after-390.jpg) · [320](../../docs/screens/game-2.0/rain-morning/wired-320.jpg).
 
+### D5~D8 집에 있는 낮
+
+- D5-1 → `src/assets/redesign/scenes/homeDay.png`, D6-1 → `homeDayTwo.png`, D7-1 → `homeDayCloudy.png`, D8-1 → `homeDayCloudyTwo.png`(모두 390×844). 무직이거나 은퇴하면 평일 낮에도 장소가 집인데, 07:30 이후 집 규칙이 밤 그림뿐이라 오전 10시에도 밤 방이 나왔다.
+- [장면 목록](../../src/data/scenes.ts)에 `homeDay`·`homeDayCloudy`·`homeDayRain`·`homeDaySnow` 규칙을 더했다. 07:30부터 해 질 때까지(겨울 17:30, 그 밖 18:30)이고, 밤 규칙(조건 최대 2개)보다 조건이 많아(시각·계절·날씨) 이긴다. 07:00~07:30 아침 방, 특별 장면(moment), 주말 장소, 이야기 카드 장소, 잠들기 연출은 그대로 먼저다. 출근하는 사람은 평일 19:00부터 집이라 이 규칙에 걸리지 않는다.
+- [원화 고르기](../../src/ui/sceneRedesign.ts): 맑음은 `homeDay`, 흐림·비·눈은 `homeDayCloudy`, 투룸은 `Two`. 창 영역은 밤 판 값을 상수(`ONE_ROOM_GLASS`·`TWO_ROOM_GLASS`)로 묶어 함께 쓴다. 원화 비율이 화면과 약 1px 차이라 크기는 그대로 두었고, 밤 판과 반씩 섞어 창틀·블라인드·모니터가 겹치는 것을 확인했다.
+- 밤에만 켜는 효과 코드는 따로 없다(창 불빛·스탠드는 원화에 그려져 있다). 낮 이름에 계절 말이 없어 계절 색·꽃잎·낙엽은 낮에 그리지 않고, 눈 낮만 기존 눈 색이 덧입혀진다.
+- 표시 전용이다. 장면 이름은 그림과 장소 표시에만 쓰여 시세·저장·서버 재생과 life-v1·v2 판의 카드 추첨·글·기록에는 영향이 없다. 장소 이름은 그대로 「집」이다.
+- 밝은 낮 그림 위에서도 시계·메뉴·알림 알약·계기판은 짙은 바탕이라 390·320 모두 읽힌다. 장면별 덮개는 넣지 않았다.
+- 검사: [homeDay.test.ts](../../src/ui/homeDay.test.ts), [rainMorning.test.ts](../../src/ui/rainMorning.test.ts)(07:30 여름비가 이제 흐린 낮), 실제 빌드 [chapter-home-scenes-check.mjs](../../tests/chapter-home-scenes-check.mjs)의 67세 판. 기록 [D5](../../docs/art/v2-1/d5-home-day.md) · [D6](../../docs/art/v2-1/d6-home-day-two.md) · [D7](../../docs/art/v2-1/d7-home-day-cloudy.md) · [D8](../../docs/art/v2-1/d8-home-day-cloudy-two.md), 캡처 [전후 390](../../docs/screens/game-2.0/home-day/before-after-390.jpg) · [320](../../docs/screens/game-2.0/home-day/wired-320.jpg).
+
 ## 검수 상태
 
 - 그림을 넣기 전 `npm run test:assets` 11개 통과(2026-12-25).
@@ -177,3 +187,4 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - C6 후속(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 101파일 1,069개, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-romance-art-check.mjs` 18장 통과. 이야기 문구 파일의 변경은 그림 키 세 줄뿐이라 life-v1·v2 판의 카드 추첨·글·기록은 그대로다. 390·320 캡처를 열어 청첩장 전체, 공원 작은 그림, 해원의 얼굴과 자막 위치를 확인했다. 독립 검수는 전이다.
 - D1·D2(2026-12-25): `npx tsc --noEmit`, `npx vitest run`(전체 103파일 중 그림 목록 시험 1개가 원화 전용 장면에서 실패해 시험을 「도트 판 또는 원화」로 넓힌 뒤 해당 파일 재실행 통과), `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-recovery-scenes-check.mjs` 12장 통과. 파산한 밤·같은 밤 새로고침·다음 날 밤·투룸 파산 밤·다시 산 다음 아침·그 아침 새로고침·그다음 아침을 390·320 캡처로 열어 확인했다. 독립 검수는 전이다.
 - D3·D4(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 104파일 중 1,088개 통과·5개 시간 초과(다른 검사와 함께 돌아 부하 평균 40 안팎. 시간 제한은 그대로 두고 그 3파일 `chapterMarket`·`romanceStory`·`chapterLifePlay`만 다시 돌려 52개 통과), `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-home-scenes-check.mjs` 12장 통과. 바꾸기 전 빌드에서 같은 판을 `HOME_SCENES_RECORD=1`로 찍어 비 오는 아침 셋이 맑은 방이던 것을 전후로 나란히 놓고 열어 확인했다. 독립 검수는 전이다.
+- D5~D8(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 105파일 중 1,090개 통과·6개 시간 초과(다른 검사와 함께 돌아 부하 평균 20~30. 시간 제한은 그대로 두고 그 5파일 `chapterMarket`·`chapterLifePlay`·`chapterPlay`·`dailyPlay`·`skipToday`만 다시 돌려 66개 통과), `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-home-scenes-check.mjs` 30장 통과(67세 평일 10시·14시·17:20·19시, 14시 비·눈, 투룸 14시, 겨울 14시·17:40과 비 오는 아침 판). 바꾸기 전 빌드에서 같은 판을 `HOME_SCENES_RECORD=1`로 찍어 낮이 모두 밤 방이던 것을 전후로 나란히 놓고, 시계·알림 알약·메뉴·계기판 글자를 390·320에서 열어 확인했다. 독립 검수는 전이다.

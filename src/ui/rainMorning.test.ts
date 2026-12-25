@@ -55,7 +55,8 @@ describe('비 오는 아침 방', () => {
     }
     expect(homeAsset(WAKE, 'winter', 'snow', false)).toEqual({ scene: 'wakeMorningSnow', asset: 'wakeMorning' });
     expect(homeAsset(WAKE, 'winter', 'snow', true)).toEqual({ scene: 'wakeMorningSnowTwo', asset: 'wakeMorningTwo' });
-    expect(homeAsset(7 * 60 + 30, 'summer', 'rain', false).asset).toBe('homeNight');
+    expect(homeAsset(7 * 60 + 30, 'summer', 'rain', false).asset).toBe('homeDayCloudy');
+    expect(homeAsset(21 * 60, 'summer', 'rain', false).asset).toBe('homeNight');
     expect(homeAsset(21 * 60, 'autumn', 'rain', true).asset).toBe('homeNightTwo');
   });
 

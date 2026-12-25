@@ -1,4 +1,4 @@
-// 집 장면의 날씨·시각별 원화 검사 (2.1 그림 D3·D4 비 오는 아침 방).
+// 집 장면의 날씨·시각별 원화 검사 (2.1 그림 D3·D4 비 오는 아침 방, D5~D8 집에 있는 낮).
 //   npm run build:chapters && node tests/chapter-home-scenes-check.mjs [판 이름,...]
 // 실제 2.0 빌드에서 원하는 날씨의 날로 맞춘 저장을 이어하기로 열고, 장면 캔버스가 어느 원화에서 나왔는지 픽셀로 견준다.
 // HOME_SCENES_RECORD=1이면 견주기만 적고 멈추지 않는다(바꾸기 전 빌드의 캡처용). 캡처는 HOME_SCENES_SHOTS(기본 out/home-scenes)에 둔다.
@@ -148,6 +148,16 @@ const CASES = [
   { id: 'clear-morning', chapter: 2, minute: WAKE, weather: 'clear', expect: 'wakeMorning' },
   { id: 'snow-morning', chapter: 5, minute: WAKE, weather: 'snow', expect: 'wakeMorning' },
   { id: 'rain-sleep-cut', chapter: 2, minute: 21 * 60, weather: 'rain', sleepCut: 60, expect: 'wakeMorningRain' },
+  // 집에 있는 낮 (D5~D8): 은퇴한 67세의 평일
+  { id: 'day-10', chapter: 5, minute: 10 * 60, weather: 'clear', season: 'spring', expect: 'homeDay' },
+  { id: 'day-14', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'spring', expect: 'homeDay' },
+  { id: 'day-1720', chapter: 5, minute: 17 * 60 + 20, weather: 'clear', season: 'spring', expect: 'homeDay' },
+  { id: 'day-19', chapter: 5, minute: 19 * 60, weather: 'clear', season: 'spring', expect: 'homeNight' },
+  { id: 'day-14-rain', chapter: 5, minute: 14 * 60, weather: 'rain', expect: 'homeDayCloudy' },
+  { id: 'day-14-snow', chapter: 5, minute: 14 * 60, weather: 'snow', expect: 'homeDayCloudy' },
+  { id: 'day-14-two', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'spring', two: true, expect: 'homeDayTwo' },
+  { id: 'day-14-winter', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'winter', expect: 'homeDay' },
+  { id: 'day-1740-winter', chapter: 5, minute: 17 * 60 + 40, weather: 'clear', season: 'winter', expect: 'homeNight' },
 ].filter((item) => !only || only.includes(item.id));
 const SIZES = process.env.HOME_SCENES_SIZES === '390' ? [[390, 844]] : [[390, 844], [320, 568]];
 

@@ -41,6 +41,11 @@ const SCENE_FAMILIES: [RegExp, string][] = [
   [/^wakeMorningRain/, 'wakeMorningRain'],
   [/^wakeMorning.*Two$/, 'wakeMorningTwo'],
   [/^wakeMorning/, 'wakeMorning'],
+  // 집에 있는 낮: 맑으면 해 드는 방, 흐림·비·눈은 흐린 방(비·눈은 이름의 Rain·Snow로 창 안에 날씨를 덧그린다)
+  [/^homeDay(?:Cloudy|Rain|Snow).*Two$/, 'homeDayCloudyTwo'],
+  [/^homeDay(?:Cloudy|Rain|Snow)/, 'homeDayCloudy'],
+  [/^homeDay.*Two$/, 'homeDayTwo'],
+  [/^homeDay/, 'homeDay'],
   [/^homeNight.*Two$/, 'homeNightTwo'],
   [/^homeNight/, 'homeNight'],
   [/^nightRain/, 'nightRain'],
@@ -125,6 +130,14 @@ type Glass = readonly [Point, Point, Point, ...Point[]];
 const pane = (left: number, top: number, right: number, bottom: number): Glass =>
   [[left, top], [right, top], [right, bottom], [left, bottom]];
 
+// 집 책상 앞 창 (원룸·투룸). 밤·낮 원화가 같은 자리다
+const ONE_ROOM_GLASS: readonly Glass[] = [[[82, 158], [323, 158], [323, 337], [310, 337], [301, 341], [279, 340],
+  [261, 347], [249, 368], [249, 389], [103, 389], [94, 379], [82, 374]]];
+const TWO_ROOM_GLASS: readonly Glass[] = [
+  [[87, 198], [181, 198], [181, 376], [116, 376], [106, 360], [97, 352], [87, 349]],
+  pane(193, 198, 289, 377),
+];
+
 const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   dayOffice: [pane(0, 170, 32, 380), pane(54, 195, 118, 362), pane(132, 238, 208, 340)],
   wakeMorning: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
@@ -132,15 +145,14 @@ const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   // 비 오는 아침 방은 맑은 아침 방과 창 자리가 같다
   wakeMorningRain: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
   wakeMorningTwoRain: [pane(19, 200, 68, 314), pane(327, 267, 350, 335), pane(358, 267, 371, 335)],
-  homeNight: [[[82, 158], [323, 158], [323, 337], [310, 337], [301, 341], [279, 340],
-    [261, 347], [249, 368], [249, 389], [103, 389], [94, 379], [82, 374]]],
-  // 파산한 밤은 homeNight와 같은 방, 같은 창이다
-  specialBankrupt: [[[82, 158], [323, 158], [323, 337], [310, 337], [301, 341], [279, 340],
-    [261, 347], [249, 368], [249, 389], [103, 389], [94, 379], [82, 374]]],
-  homeNightTwo: [
-    [[87, 198], [181, 198], [181, 376], [116, 376], [106, 360], [97, 352], [87, 349]],
-    pane(193, 198, 289, 377),
-  ],
+  homeNight: ONE_ROOM_GLASS,
+  // 파산한 밤과 낮의 방은 homeNight와 같은 방, 같은 창이다
+  specialBankrupt: ONE_ROOM_GLASS,
+  homeDay: ONE_ROOM_GLASS,
+  homeDayCloudy: ONE_ROOM_GLASS,
+  homeNightTwo: TWO_ROOM_GLASS,
+  homeDayTwo: TWO_ROOM_GLASS,
+  homeDayCloudyTwo: TWO_ROOM_GLASS,
   subwayGrip: [[[190, 255], [389, 187], [389, 405], [190, 387]]],
   morningSubway: [[[0, 220], [117, 225], [120, 348], [0, 359]]],
   morningSubwayCar: [[[22, 177], [51, 161], [348, 151], [348, 169], [295, 177], [286, 194],

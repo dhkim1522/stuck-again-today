@@ -59,6 +59,9 @@ export const CARD_DEFAULT: [number, number] = [14, 198];
 export const CARD_CAR: [number, number] = [14, 92];
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
+/** 집에 있는 낮의 시각 (해 질 때까지) */
+const DAY_HOME: [number, number][] = [[h(7, 30), h(18, 30)]];
+const DAY_HOME_WINTER: [number, number][] = [[h(7, 30), h(17, 30)]];
 
 export const SCENES: SceneRule[] = [
   // 가까이 잡은 특별 장면 (V2-4, 1인칭, docs/pixel/scene-special.js). 때(moment)는 src/ui/moments.ts가 정한다.
@@ -83,6 +86,16 @@ export const SCENES: SceneRule[] = [
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },
   // 비 오는 아침 (2.1, 원화 wakeMorningRain·wakeMorningTwoRain): 햇살·노을 없이 흐린 빛에 젖은 창. 계절 판(…RainSpring 등)이 없는 가을·겨울 비도 이 줄이 맑은 아침 방을 이긴다
   { scene: 'wakeMorningRain', place: 'home', minutes: [[h(7), h(7, 30)]], weather: ['rain'], focus: -536 },
+  // 집에 있는 낮 (2.1, 원화 homeDay·homeDayCloudy): 무직이거나 은퇴해 평일 낮에도 집이면 07:30부터 해 질 때까지(겨울 17:30, 그 밖 18:30) 낮 방, 그 뒤는 밤 방이다.
+  // 맑으면 해 드는 방, 흐림·비·눈은 흐린 방(비·눈은 창 안에 날씨를 덧그린다). 시각·계절·날씨 세 조건이라 밤의 계절·날씨 판(조건 하나~둘)을 이긴다
+  { scene: 'homeDay', place: 'home', minutes: DAY_HOME, season: ['spring', 'summer', 'autumn'], weather: ['clear'], focus: -456 },
+  { scene: 'homeDay', place: 'home', minutes: DAY_HOME_WINTER, season: ['winter'], weather: ['clear'], focus: -456 },
+  { scene: 'homeDayCloudy', place: 'home', minutes: DAY_HOME, season: ['spring', 'summer', 'autumn'], weather: ['cloudy'], focus: -456 },
+  { scene: 'homeDayCloudy', place: 'home', minutes: DAY_HOME_WINTER, season: ['winter'], weather: ['cloudy'], focus: -456 },
+  { scene: 'homeDayRain', place: 'home', minutes: DAY_HOME, season: ['spring', 'summer', 'autumn'], weather: ['rain'], focus: -456 },
+  { scene: 'homeDayRain', place: 'home', minutes: DAY_HOME_WINTER, season: ['winter'], weather: ['rain'], focus: -456 },
+  { scene: 'homeDaySnow', place: 'home', minutes: DAY_HOME, season: ['spring', 'summer', 'autumn'], weather: ['snow'], focus: -456 },
+  { scene: 'homeDaySnow', place: 'home', minutes: DAY_HOME_WINTER, season: ['winter'], weather: ['snow'], focus: -456 },
   // 집의 겨울 (2026-11-15): 창밖 지붕에 눈과 유리의 성에, 바닥의 전기난로(밤), 초록 겨울 이불(아침), 책상 위 귤. 눈 오는 날은 흐린 하늘에 눈이 내린다.
   // 눈 줄을 겨울 줄보다 위에 둬서 같은 점수면 눈이 이긴다. 투룸은 게임이 이름 뒤에 Two를 붙인다(homeNightSnowTwo 등, 모두 그려 두었다)
   { scene: 'homeNightSnow', place: 'home', weather: ['snow'], focus: -456 },

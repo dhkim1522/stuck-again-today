@@ -278,5 +278,53 @@
     "assets": {
       "src/assets/redesign/scenes/wakeMorningTwoRain.png": "5a5730fd461b27f1dc148de90eed16ca290f0568d5ed925e1a0e10aed48c3997"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d5-home-day.md",
+    "originalSha256": "f0e08ac136887da342442f138769493e3f5db053e90b7013f882b29b7aefe402",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/before-after-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/homeDay.png": "2fe6fd6e21ad1cd5041c120c02243a8122e3595542e58f348b1e714787ce0f9e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d6-home-day-two.md",
+    "originalSha256": "bfe793c13fd622d03212af416e7748d8ceba939e5f5abddd0e3f1468a0a8cfb6",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/before-after-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/homeDayTwo.png": "09f9355a2929e9606e73f16656a229e071b7f082bb75bf7be7dadf0b4a44e283"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d7-home-day-cloudy.md",
+    "originalSha256": "ec7b5e7a83a57d28967414937bff25d8b167b6b2e9bf4d4ec113920aeac0865b",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/before-after-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/homeDayCloudy.png": "9434084c0929e6216e390cd89b1157ec87ccd9c696a9049237b52c431bb4f006"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d8-home-day-cloudy-two.md",
+    "originalSha256": "62b084741e9abcf380c671b33486a740adf93a5ac798b72707d6ff7c1a97583a",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/before-after-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/homeDayCloudyTwo.png": "576936f13f57ea547b0b578c6a7964aba1cc330528a49ad029573505137f5875"
+    }
   }
 ]

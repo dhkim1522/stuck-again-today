@@ -8,7 +8,7 @@ import { EVENTS, type EventStage } from '../events.ts';
 import { seededLifeMarketsV3 } from '../lifeMarkets.ts';
 import { LIFE_V3_CLUES, LIFE_V3_COPY, type StageCopy } from './copy.ts';
 import { LIFE_V3_ERA_CLUES, LIFE_V3_ERA_COPY, LIFE_V3_MORE_COPY, type EraAge } from './eras.ts';
-import { AGE_SINCE, LIFE_V3_EVENT_SETS, LIFE_V3_LINKED_STAGES, LIFE_V3_LONE_STAGES, LIFE_V3_OFF_TONE } from './rules.ts';
+import { AGE_SINCE, LIFE_V3_EVENT_SETS, LIFE_V3_LINKED_STAGES, LIFE_V3_LONE_STAGES, LIFE_V3_NUMBER_MORE, LIFE_V3_OFF_TONE } from './rules.ts';
 
 const AGES = Object.keys(AGE_SINCE).map(Number) as EraAge[];
 const eraAt = (date: string) => AGES.filter(age => AGE_SINCE[age] <= date).sort((a, b) => b - a)[0] ?? 29;
@@ -92,9 +92,28 @@ describe('life-v3 나이별 글 연결', () => {
       const neighbors = [...(tpl.stages[name]?.next ?? []).map(n => n.to),
         ...Object.entries(tpl.stages).filter(([, s]) => s.next?.some(n => n.to === name)).map(([other]) => other)];
       if (neighbors.some(other => !other.startsWith('v3-')))
-        expect(linked(id, name) || LIFE_V3_LONE_STAGES.includes(key), `${key}: LIFE_V3_LINKED_STAGES나 LIFE_V3_LONE_STAGES에 적는다`).toBe(true);
+        expect(linked(id, name) || LIFE_V3_LONE_STAGES.includes(key) || LIFE_V3_NUMBER_MORE.includes(id),
+          `${key}: LIFE_V3_LINKED_STAGES나 LIFE_V3_LONE_STAGES, LIFE_V3_NUMBER_MORE에 적는다`).toBe(true);
     }
     for (const key of LIFE_V3_LONE_STAGES) expect(linked(...key.split(':') as [string, string]), key).toBe(false);
+  });
+
+  it('번호로 이어지는 기본 글에 덧붙일 때는 모든 단계에 같은 수를 더하고 번호가 그대로 이어진다', () => {
+    for (const id of LIFE_V3_NUMBER_MORE) {
+      const base = EVENTS.find(e => e.id === id)!;
+      const names = Object.keys(base.stages);
+      expect(names.some(name => linked(id, name) || LIFE_V3_LONE_STAGES.includes(id + ':' + name) || LIFE_V3_ERA_COPY[id + ':' + name]), id).toBe(false);
+      const counts = names.map(name => 1 + (base.stages[name]!.versions?.length ?? 0) + (LIFE_V3_MORE_COPY[id + ':' + name]?.length ?? 0));
+      expect(new Set(counts).size, `${id} ${counts.join('·')}`).toBe(1);
+      for (const set of LIFE_V3_EVENT_SETS) {
+        const tpl = set.find(e => e.id === id)!;
+        for (const name of names) {
+          const pool = [{ title: tpl.stages[name]!.title, body: tpl.stages[name]!.body }, ...tpl.stages[name]!.versions ?? []];
+          const own = [{ title: base.stages[name]!.title, body: base.stages[name]!.body }, ...base.stages[name]!.versions ?? [], ...LIFE_V3_MORE_COPY[id + ':' + name]!];
+          expect(pool, id + ':' + name).toEqual(own);
+        }
+      }
+    }
   });
 
   it('급등 발표(v3-snap·v3-late)에 급등과 어긋나는 기존 확인 글을 섞지 않는다', () => {

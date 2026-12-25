@@ -1,4 +1,4 @@
-// 생활 카드 수채화 들이기: npm run art:cards [-- 카드 id ...]
+// 생활 카드 수채화 들이기: npm run art:cards [-- 카드 id ...] [--except 카드 id,카드 id]
 // art-inbox/cards2/<카드 id>.png(ImageGen 원화, 커밋하지 않음)를 크기와 형식만 바꿔 src/assets/events/cards/<카드 id>.webp로 넣고,
 // 원화 SHA-256을 기록(docs/art/v2-1/life-cards.md)과 그림 출처 목록(tests/fixtures/art/provenance.json)에 더한다.
 // 같은 카드를 다시 넣으면 파일·기록 줄·출처 항목을 바꾼다. 코드는 고치지 않아도 된다(src/ui/lifeCardArt.ts가 파일을 찾는다).
@@ -24,9 +24,14 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const data = readFileSync(join(root, 'src/data/lifeCardsV3.ts'), 'utf8');
 const cards = new Map([...data.matchAll(/\n {4}id: '([a-z0-9-]+)',[\s\S]*?\n {4}title: '([^']+)'/g)].map(m => [m[1], m[2]]));
 
-const wanted = process.argv.slice(2);
+// --except a,b: 교체본을 기다리는 카드처럼 이번에 넣지 않을 카드
+const args = process.argv.slice(2);
+const exceptAt = args.indexOf('--except');
+const except = new Set(exceptAt >= 0 ? (args[exceptAt + 1] ?? '').split(',').filter(Boolean) : []);
+const wanted = args.filter((_, i) => exceptAt < 0 || (i !== exceptAt && i !== exceptAt + 1));
 const found = readdirSync(inbox).filter(name => name.endsWith('.png')).map(name => name.slice(0, -4)).sort();
-const ids = wanted.length ? wanted : found.filter(id => cards.has(id));
+const ids = (wanted.length ? wanted : found.filter(id => cards.has(id))).filter(id => !except.has(id));
+if (except.size) console.log(`이번에 넣지 않음: ${[...except].join(', ')}`);
 const skipped = wanted.length ? [] : found.filter(id => !cards.has(id));
 if (skipped.length) console.log(`카드 이름이 아니라 건너뜀: ${skipped.join(', ')}`);
 if (!ids.length) throw new Error(`${inbox}에 넣을 PNG가 없습니다`);

@@ -218,7 +218,7 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
   - 이야기 카드 C4-2·C5-2·C10-2·E9-2·E10-1·E11-2·E12-1·G2-2·H2-2·I2-3·J3-1·K2-2 → [기록](../../docs/art/v2-1/story-cards-second.md)
   - 휴대폰·고지서 N1-2·N2b-2·N3-2 → [기록](../../docs/art/v2-1/n1-n3-phone.md)
   - N1·N2b·N3·I2·E11은 처음 받은 판의 화풍이 기존 그림과 달라 한 번 더 받았다. 다시 받은 원화는 `art-inbox/cards2/`에 있다.
-  - 노을 방 D11·D12는 붉은 기를 줄인 교체본(D11-2, D12-2)이 올 예정이다. 오면 표의 이름을 바꾸고 `npm run art:v21 -- D11-2 D12-2`를 돌린다.
+  - 노을 방 D11·D12는 붉은 기를 줄인 교체본 D11-2·D12-2로 바꿨다(2026-12-26, `npm run art:v21 -- D11-2 D12-2`). 전후 비교는 [dusk-before-after.jpg](../../docs/screens/game-2.0/home-day/dusk-before-after.jpg).
 - 변환: `npm run art:v21 [-- 원화 이름 ...]`([표](../../scripts/art/import-v21-art.mjs)). 크기와 형식만 바꾸고 출처 목록과 기록의 원본 SHA-256을 갱신한다. 원화가 같은 이름으로 바뀌면 다시 돌린다.
 - 고르는 규칙
   - 집
@@ -240,11 +240,13 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
   - 그림 키 변경은 표시 전용이다. 시세, 카드 추첨, 글, 저장, life-v1·v2 판은 바뀌지 않는다.
 - 미리 받기: `soonScene`이 20분 뒤 장면을 미리 받고, 그림이 다 받아지기 전에는 이전 프레임을 둔다([sceneRedesign](../../src/ui/sceneRedesign.ts)). 노을·아침 경계에서 엉뚱한 그림이 깜빡이지 않는다.
 - 생활 카드
-  - 원화 23장은 메인이 취소해 제품에 넣지 않았다. 기존 생활 카드와 화풍이 달라 다시 만든다.
+  - 처음 받은 원화 23장은 화풍이 달라 넣지 않았다. 다시 받은 70장을 모두 붙였다(2026-12-26). first-checkup·checkup-two-stars·font-max·used-washer-walks·house-robot-trial은 교체본이다.
+  - 이제 자기 그림이 없는 V3 카드 23장은 모두 빌려 쓰는 수채화를 쓴다. 도트 카드는 남지 않았다. 그래서 `tests/life-cards-v3-check.mjs`의 나이별 도트 경우는 남은 카드가 있을 때만 돈다.
+  - 모음 [all-cards.jpg](../../docs/screens/game-2.0/life-cards/all-cards.jpg), 실제 카드 화면 [390](../../docs/screens/game-2.0/life-cards/cards-390.jpg)·[320](../../docs/screens/game-2.0/life-cards/cards-320.jpg).
   - 구조
     - [lifeCardArt.ts](../../src/ui/lifeCardArt.ts)는 `src/assets/events/cards/<카드 id>.webp`가 있으면 그 그림을 쓴다. 없으면 지금처럼 기존 그림이나 도트 기호를 쓴다.
     - 그림 설명은 카드 데이터의 `draw`다. 설명서 표에 맞춰 고쳤다([lifeCardsV3.ts](../../src/data/lifeCardsV3.ts)).
-  - 변환: `npm run art:cards [-- 카드 id ...]`([스크립트](../../scripts/art/import-life-cards.mjs))
+  - 변환: `npm run art:cards [-- 카드 id ...] [--except 카드 id,...]`([스크립트](../../scripts/art/import-life-cards.mjs))
     - 기본 입력은 `art-inbox/cards2/`이고, 카드 이름이 아닌 PNG는 건너뛴다.
     - webp, 기록 `docs/art/v2-1/life-cards.md`, 출처 항목을 함께 만든다.
     - 캡처 `docs/screens/game-2.0/life-cards/cards-390.jpg`가 있어야 `test:assets`가 통과한다. 찍는 순서는 스크립트가 알려 준다.
@@ -254,7 +256,6 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
   - 주말 장소 고르기 카드의 작은 경마장 그림(`racecourse-card`)은 겨울 판이 없다.
   - N1-2·N3-2의 창밖에 초록 나무가 조금 보인다. 1월 아침 카드에서는 계절이 어긋나 보일 수 있다.
   - C4는 18:00에 열려 퇴근길에서 먼저 보일 수 있다. 그림은 집 식탁이다.
-  - 생활 카드 70장은 받는 중이다.
 
 ## 검수 상태
 
@@ -268,3 +269,4 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - 이야기 E·G·H·I·K(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 118파일 1,399개 통과(시간 초과 없음), `npm run test:assets` 11개, `npm run build:chapters`, 390에서 돌아온 사람 break·hold·cafe·left, 희망퇴직 exit·stay, 통장 sell·decline·drawer, 인증방 다섯 경로, 점심 내기 join·pass·cut 통과. 320은 돌아온 사람 left, 희망퇴직 exit, 통장 sell, 인증방 scam-stay, 점심 내기 join. `node tests/weekend-race-play.mjs`도 다시 통과. 새로 붙인 카드는 390 전부와 320 대표 캡처를 열어 시각·장소·날씨·인물을 확인했다. 독립 검수는 전이다.
 - 검수 지적 후속(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 123파일 1,512개, `npm run test:assets` 11개, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. 브라우저는 `weekend-race-play`(390·320, 결승선 머리글·탭 숨김·장소 창 끝까지 내리기와 Tab 순환), `chapter-romance-art-check` 30장, `chapter-home-scenes-check` 30장, `chapter-recovery-scenes-check` 12장, `chapter-market-news-watercolors-check`(320·390), `returned-story-play`·`limited-draw-play` 390·320 통과. 같은 포트를 준 크롬 두 개를 동시에 띄워 서로 다른 탭에 붙는 것도 확인했다. 독립 검수 재확인은 전이다.
 - 급한 원화 24장(2026-12-25): `npm run art:v21` 전체 다시 변환, `npm run test:assets` 11개, `npx tsc --noEmit`, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. `npx vitest run`은 125파일 1,539개 중 5개 실패(부하 평균 20~25에서 시간 초과 4개, 같은 파일의 옷 구매 저장 실패 시험 1개). 시간 제한은 그대로 두고 그 3파일 `lifeCardsV3`·`chapterLifePlay`·`chapterPlay`만 다시 돌려 52개 통과. 브라우저는 `chapter-home-scenes-check`(1차는 경계 앞 경우가 이어하기 동안 흐른 6분 때문에 노을로 넘어가 실패. 경계 앞 경우를 15분 앞에서 시작하게 고쳐 다시 돌려 통과), `weekend-race-play` 390·320(1차는 검사 안 `RACE_ART` 선언 순서 오류로 실패, 고쳐 통과), `chapter-romance-art-check` april·april-occasional·closing-visit·reunion-old-offer·question-april(1차는 앞 판 기록이 두 판에 겹쳐 저장 형식 오류, 고쳐 통과), 390에서 돌아온 사람 네 경로·인증방 전 경로·통장 drawer·점심 내기·한정판·희망퇴직, 320에서 돌아온 사람 break·cafe·인증방 scam-dip·plain-stay·통장 drawer·점심 내기 join·한정판 win·희망퇴직 exit·morning, 사흘 dawn 390·320(「빈 계좌의 아침」 N3 확인을 더함) 통과. 모아 보기 [겨울 노을 집](../../docs/screens/game-2.0/home-day/winter-dusk-390.jpg)·[아침 골목](../../docs/screens/game-2.0/street/morning-alley-390.jpg)·[겨울 경마](../../docs/screens/game-2.0/weekend-race/winter-390.jpg)·[두 번째 묶음](../../docs/screens/game-2.0/story-art/second-390.jpg)·[휴대폰](../../docs/screens/game-2.0/story-art/phone-390.jpg)과 각 320판을 열어 확인했다. 독립 검수는 전이다.
+- A1 생활 카드·노을 방(2026-12-26): `npm run build:chapters`, `LIFE_WIDTH=390·320 node tests/life-cards-v3-check.mjs` 통과, `node tests/chapter-home-scenes-check.mjs` 48장 통과, `npx tsc --noEmit`, `npm run test:assets`.

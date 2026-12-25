@@ -25,10 +25,10 @@ const GROUPS = {
 // 장면은 390×844 PNG, 카드는 900×400 WebP(품질 90). 경마 겨울 배경은 390×845, 승패 컷은 원본 크기 그대로 WebP(품질 86)
 const scene = (src, name) => ({ src, group: 'home', asset: `src/assets/redesign/scenes/${name}.png`, size: [390, 844], format: 'png' });
 const card = (src, name, group = 'story') => ({ src, group, asset: `src/assets/events/${name}.webp`, size: [900, 400], format: 'webp', quality: 90 });
-// 화풍을 맞춰 다시 받은 다섯 장(N1-2, N2b-2, N3-2, I2-3, E11-2)은 art-inbox/cards2에 있다
+// 다시 받은 원화(N1-2, N2b-2, N3-2, I2-3, E11-2, 붉은 기를 줄인 노을 방 D11-2·D12-2)는 art-inbox/cards2에 있다
 const redo = job => ({ ...job, dir: 'cards2' });
 export const JOBS = [
-  scene('D9-1', 'homeDayWinter'), scene('D10-1', 'homeDayWinterTwo'), scene('D11-1', 'homeDusk'), scene('D12-1', 'homeDuskTwo'),
+  scene('D9-1', 'homeDayWinter'), scene('D10-1', 'homeDayWinterTwo'), redo(scene('D11-2', 'homeDusk')), redo(scene('D12-2', 'homeDuskTwo')),
   { ...scene('L1-1', 'morningAlley'), group: 'street' }, { ...scene('L2-1', 'morningAlleyRain'), group: 'street' },
   card('C4-2', 'blindDateHome'), card('C5-2', 'blindDateClosing'), card('C10-2', 'lifeMessagesHome'),
   card('E9-2', 'returnedKeyClear'), card('E10-1', 'returnedBoardAutumn'), redo(card('E11-2', 'returnedEmptySeatDiner')), card('E12-1', 'returnedCafeWindow'),

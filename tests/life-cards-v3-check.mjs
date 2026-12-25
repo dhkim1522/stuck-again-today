@@ -43,7 +43,8 @@ const CASES = [
   { name: 'watercolor-confirm', pick: ['overtime-pay', 'parking-ticket'] },
   ...[45, 55, 67].flatMap(age => [
     { name: `age${age}-watercolor`, age, pick: v3At(age, true) },
-    { name: `age${age}-dot`, age, pick: v3At(age, false) },
+    // 도트 카드는 그림이 붙을수록 줄어든다. 남은 카드가 한두 장이면 고정한 판에서 뜨지 않을 수 있어 그때는 건너뛴다
+    ...(v3At(age, false).length ? [{ name: `age${age}-dot`, age, pick: v3At(age, false), optional: true }] : []),
   ]),
   // 기존 판 저장: 기존 카드가 지금처럼 뜨고, 새 판 기록(lifeCardLog)은 생기지 않는다
   { name: 'v2-resume', version: 'v2', pick: ['tip', 'meetup', 'subscriptions', 'umbrella', 'wedding'] },
@@ -75,7 +76,14 @@ try {
   await mkdir(shots, { recursive: true });
 
   for (const test of CASES) {
-    const fixture = await enter(test);
+    const fixture = await enter(test).catch(error => {
+      if (test.optional && /뜨지 않았어요/.test(error.message)) return undefined;
+      throw error;
+    });
+    if (!fixture) {
+      console.log(`${test.name}: ${test.pick.join(', ')} 카드가 이 판에 뜨지 않아 건너뜀 (그림이 없는 카드가 이것뿐)`);
+      continue;
+    }
     const card = byId.get(fixture.card);
     const title = JSON.stringify(card.title.split('{stock}')[0].trim());
     // 같은 시각에 열린 이야기 카드가 먼저 나오면 닫고 그다음 카드를 본다

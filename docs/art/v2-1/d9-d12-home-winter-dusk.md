@@ -9,10 +9,11 @@
 |---|---|---|---|---|
 | D9-1 | 852×1846 | `591bea8ee6a9b6b55f084f413936c6e670c01eca64ded616505e805e9197a39e` | `src/assets/redesign/scenes/homeDayWinter.png` (506,565) | 원룸, 겨울(12~2월) 맑은 날 07:30부터 노을 전(16:50)까지 |
 | D10-1 | 853×1844 | `38750bea5e722a92a32c650912536d0b80c249aa7344a369d887c8e15d74662e` | `src/assets/redesign/scenes/homeDayWinterTwo.png` (452,126) | 투룸, D9와 같은 때 |
-| D11-1 | 852×1846 | `82fbef3ad96f661daccd100955c5fde26caa6199ba33844f3b6cf1fc1f8d08b2` | `src/assets/redesign/scenes/homeDusk.png` (448,098) | 원룸, 맑은 날 노을(봄·가을 17:50~18:40, 여름 18:40~19:40, 겨울 16:50~17:40) |
-| D12-1 | 852×1846 | `74bfcf21f5e8108a9024e7416a6807c7c4607d4eadde0dacfee8d7af66619268` | `src/assets/redesign/scenes/homeDuskTwo.png` (405,172) | 투룸, D11과 같은 때 |
+| D11-2 | 852×1846 | `d35becd64abd0a48c52024105f55901f1342d4a3fdce42625e27b619532b3cf1` | `src/assets/redesign/scenes/homeDusk.png` (452,494) | 원룸, 맑은 날 노을(봄·가을 17:50~18:40, 여름 18:40~19:40, 겨울 16:50~17:40) |
+| D12-2 | 852×1846 | `27cb79ceac89449ec81036856d584a3632882776e82cda05d47f866addf1b272` | `src/assets/redesign/scenes/homeDuskTwo.png` (417,744) | 투룸, D11과 같은 때 |
 
 - 결과: D9·D10은 D5·D6과 같은 책상과 창이고, 창밖 나무만 잎이 없다. 하늘은 옅은 파랑이고 책상에 낮게 든 햇빛 줄무늬가 있다. 쌓인 눈과 꽃은 없다. D11·D12는 같은 자리의 창에 주황·분홍 노을이 들고 책상에 길고 붉은 빛줄기가 있다. 스탠드는 꺼져 있고 창밖 나무는 어두운 윤곽이라 계절을 못 박지 않는다. 네 장 모두 사람·손·글자가 없다.
+- 노을 방 교체(2026-12-25): 처음 받은 D11-1·D12-1은 방 전체가 붉게 물들어 다른 집 장면과 어긋났다. 메인이 붉은 기를 줄인 D11-2·D12-2(`art-inbox/cards2/`)로 바꿨다. 창밖 하늘의 주황·분홍 노을과 책상의 긴 빛줄기는 그대로이고, 벽·책상·천장은 낮 방(D5·D6)에 가까운 색이다. 전후 비교는 [노을 방 전후](../../screens/game-2.0/home-day/dusk-before-after.jpg).
 - 변환: 내용은 고치거나 덧그리지 않았다. sharp(libvips) `lanczos3`로 가운데를 기준 삼아 390×844로 줄이고(cover, 위아래나 좌우 1~2px 잘림) 알파를 뺀 PNG(압축 9, adaptive filtering)로 저장했다.
 
 ## 고르는 규칙

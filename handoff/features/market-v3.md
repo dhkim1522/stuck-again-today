@@ -327,11 +327,12 @@ life-v3로 시작한 판의 35·45·55·67세 장에서 기사가 그 나이의 
   - `withLifeV3Copy`가 v3 사건 묶음을 만들 때만 events.ts 단계에 `MORE` 글과 `eras`를 붙인다.
   - 새 템플릿 객체를 돌려주며 `EVENTS`는 바꾸지 않는다. 테스트가 `EVENTS`에 `eras`가 없음을 확인한다.
 - **짝 단계(번호 짝).** `LIFE_V3_LINKED_STAGES`에 적는다.
-  - 같은 이야기의 단계는 같은 글 번호를 쓴다(`stageText`). 그래서 소문 글과 뒤 단계 글이 번호로 짝이면 공통 글·`MORE` 글을 섞지 않는다.
+  - 같은 이야기의 단계는 같은 글 번호를 쓴다(`stageText`). 그래서 소문 글과 뒤 단계 글이 번호로 짝이면 공통 글을 섞지 않는다.
+  - 짝 단계의 `MORE` 글은 짝 단계 모두에 같은 순서·같은 수로 더할 때만 쓴다(번호가 같은 글끼리 한 이야기). 나이별 글이 있는 나이에는 나이별 글만 나오므로 `MORE`는 29세 장의 글 수를 늘린다. eraWiring.test.ts가 단계끼리 `MORE` 수와 실제 글 목록을 대조한다.
   - `by: 'age'`: 단계끼리 같은 나이에 글이 있어야 한다. 대상은 earnings `rumor·beat·miss`.
-  - `by: 'number'`: 같은 나이에서 글 수까지 같아야 한다. 대상은 embezzle `announce·more·clear`, idol-dating `rumor·admit·deny`, factory-fire `announce·resume`.
-  - 짝이 아닌 단독 단계는 `LIFE_V3_LONE_STAGES`에 적는다(ceo-gaffe `announce`, rights-offering `announce`, 그리고 반복을 줄이려고 글을 더한 한 벌짜리 단계 16개).
-  - 기본 글이 번호로 이어지지만 나이별 글이 없는 사건은 `LIFE_V3_NUMBER_MORE`에 적고 모든 단계에 같은 순서·같은 수의 `MORE` 글을 더한다. 대상은 ma-target `rumor·deal·deny`(세 벌 → 여섯 벌).
+  - `by: 'number'`: 같은 나이에서 글 수까지 같아야 한다. 대상은 embezzle `announce·more·clear`, idol-dating `rumor·admit·deny`, factory-fire `announce·resume`, political-theme `rumor·deny·real`(나이별 글 없이 `MORE`만 더했다. 당선·낙마 단계는 번호를 받지 않아 그대로다).
+  - 짝이 아닌 단독 단계는 `LIFE_V3_LONE_STAGES`에 적는다(ceo-gaffe `announce`, rights-offering `announce`, comeback `hit`·`lip`, 그리고 반복을 줄이려고 글을 더한 한 벌짜리 단계 16개).
+  - 기본 글이 번호로 이어지지만 나이별 글이 없는 사건은 `LIFE_V3_NUMBER_MORE`에 적고 모든 단계에 같은 순서·같은 수의 `MORE` 글을 더한다. 대상은 ma-target `rumor·deal·deny`(세 벌 → 여섯 벌), celeb-buy `rumor·filed·nope`(네 벌 → 여섯 벌), patent-suit `sued·win·lose`(세 벌 → 여섯 벌), idol-debut `rumor·hit·flop`과 virtual-concert `teaser·hit·flop`(한 벌 → 세 벌).
   - 나이 글 키가 있는 기존 단계 중 앞뒤 단계가 있는 것은 셋 중 하나에 꼭 들어가야 한다. 빠지면 테스트가 실패한다.
   - `v3-*` 단계는 규칙상 늘 단독이다. 소문 본문이 단서로 바뀔 수 있어 번호 짝을 쓰지 않는다.
 - **단서.**
@@ -472,6 +473,75 @@ life-v3로 시작한 판의 35·45·55·67세 장에서 기사가 그 나이의 
 - 첫 28거래일 종목 기사의 반복 비율이 16% 아래다(다시 고르지 않으면 22%, 지금 13%).
 - `LIFE_V3_CLAIMS`의 말이 지금 글에 모두 있다(글이 바뀌어 말이 사라지면 알린다).
 
+## 한 장 전체의 제목 반복 줄이기
+
+독립 검수에서 한 장 전체로 보면 같은 제목이 28거래일 안에 다른 이야기로 다시 나오는 비율이 46%쯤이고 한 제목이 많게는 일곱 번 나왔다. 글만 더해 줄였다. 시세·기사 순서·지문은 그대로다(v1·v2·v3 저장 지문을 다시 저장하지 않았다). events.ts 글은 바꾸지 않았다.
+
+### 더한 글 (347벌, [eras.ts](../../src/data/lifeV3/eras.ts))
+
+나이별 글은 35·45·55·67세에 60벌씩(113 → 173), 덧붙이는 글(`MORE`, 주로 29세 장)은 107벌(91 → 198)이다.
+
+| 단계 | 나이별(35·45·55·67 각각) | 덧붙이는 글 |
+|---|---|---|
+| earnings `rumor` | +14 (6 → 20) | +5 |
+| earnings `beat`·`miss` | +1씩 (5 → 6) | +5씩(소문과 번호 짝) |
+| earnings-shock `announce` | +6 (6 → 12) | +7 |
+| buyback·rights-offering·block-sale·dividend-up·ceo-gaffe `announce` | +2씩 | +2씩 |
+| 공통 `v3-cut`·`v3-snap` | +3씩 | +2, +3 |
+| 공통 `v3-big`·`v3-doubt`, `v3-run` | +2씩, +1 | +2·+1, +1 |
+| recall-rumor·loan-call-rumor·ceo-exit-rumor `rumor` | +2씩 (2 → 4) | +2씩 |
+| 같은 세 사건의 `v3-bad-cut`·`v3-bad-true` | +1씩 (1 → 2) | +1씩 |
+| embezzle `announce·more·clear` | +1씩 (3 → 4, 번호 짝) | +2씩 |
+| factory-fire `announce·resume` | +1씩 (3 → 4, 번호 짝) | +2씩 |
+| political-theme `rumor·deny·real` | | +2씩(번호 짝) |
+| celeb-buy `rumor·filed·nope` | | +2씩 |
+| patent-suit `sued·win·lose` | | +3씩 |
+| idol-debut `rumor·hit·flop`, virtual-concert `teaser·hit·flop` | | +2씩 |
+| comeback `hit`·`lip`, world-tour·crypto-hack `announce` | | +2씩 |
+| stock-split `announce` | | +3 |
+
+- 새 글은 시세·거래량을 단정하지 않는다. 소문 본문은 맞을 수도 틀릴 수도 있게 썼고, 뒤 단계 글은 소문 제목의 주제만 받는다.
+- 공통 `v3-*` 글은 어떤 소문 뒤에도 맞는 말만 쓴다("계획 없다"처럼 특정 소문에만 맞는 해명은 넣지 않았다).
+- embezzle의 해명(`clear`)은 첫 기사 바로 뒤에 온다(`more`를 거치지 않는다). 해명 글은 추가 정황의 숫자를 받지 않게 썼다.
+
+### 바꾼 규칙과 글
+
+- [rules.ts](../../src/data/lifeV3/rules.ts) `withLifeV3Copy`: 짝 단계에도 `MORE` 글을 붙인다. 전에는 짝 단계의 `MORE`를 버렸다. 29세 earnings는 events.ts 다섯 벌이 번호로 이어져 있어 세 단계에 같은 수를 더하는 방법으로만 늘릴 수 있다.
+- `LIFE_V3_LINKED_STAGES`에 political-theme, `LIFE_V3_NUMBER_MORE`에 celeb-buy·patent-suit·idol-debut·virtual-concert, `LIFE_V3_LONE_STAGES`에 comeback `hit`·`lip`을 더했다.
+- `LIFE_V3_CLAIMS`에 「소속사 주가도 같이 춤춘다.」(오름 3% 이상)를 더했다. 조건이 안 맞으면 「소속사 복도에도 그 노래가 울린다.」로 바뀐다. 별빛엔터가 내린 날 이 글이 나오던 문제다.
+- eras.test.ts·eraWiring.test.ts: 번호 짝 사건의 `MORE`를 금지하던 검사를 "단계끼리 수가 같고 실제 글 목록이 `[기본, …versions, …MORE]`와 같다"로 바꿨다.
+- `v3-late` 덧붙이는 글 「물음표 떼고 공식 발표」의 본문 「의심하던 보고서가 쏙 들어갔다…」를 「물음표를 달던 사람들이 말이 없다. 다들 다시 계산한다.」로 바꿨다. 앞에 보고서 이야기가 없던 판에도 나오던 글이다.
+- 29세 호재 단서 「사옥 회의실 예약이 임원 이름으로 꽉 찼다는 목격담이다.」를 「소문이 돌자 회사 공시 담당자가 야근을 시작했다고 한다.」로 바꿨다([copy.ts](../../src/data/lifeV3/copy.ts)).
+  - 원인: 소문 기사의 45%쯤에서 본문이 단서 한 줄로 바뀌는데, 제목(사건의 글)과 단서(모든 소문이 함께 쓰는 묶음)를 따로 고른다. 단서가 "…목격담이다"처럼 소문의 내용인 척하면 목격담 제목 아래에서 다른 이야기로 읽힌다.
+  - 단서는 소문이 돈 뒤 회사와 사람들이 보인 반응으로 쓴다. 나이별 단서는 이미 그렇게 쓰여 있어 그대로 두었다.
+
+### 측정 (`npx tsx docs/game-2.0/revamp/measure/news-title-repeat.ts 1,2,3`)
+
+장 첫날부터 마감까지의 모든 기사에서, 종목 이름을 뺀 같은 제목이 28거래일 안에 다른 이야기로 다시 나온 기사의 비율이다.
+
+| | 전(`65ca137`, 시드 1·2·3) | 후(시드 1·2·3) | 후(시드 4·5·6) |
+|---|---:|---:|---:|
+| 기사 | 31,001 | 31,001 | 31,026 |
+| 제목 반복 | 47.3% | 27.9% | 27.7% |
+| 29 / 35 / 45 / 55 / 67세 | 43.0 / 47.8 / 47.2 / 48.9 / 49.3% | 27.0 / 28.2 / 26.6 / 28.2 / 29.6% | 27.7 / 29.1 / 28.4 / 25.8 / 27.6% |
+| 28거래일 창 안 한 제목 최다 | 7번 | 4번 | 4번 |
+| 한 장에서 한 제목 최다 | 37번 | 19번 | 22번 |
+
+단계별 반복(시드 1·2·3, 반복 기사 / 그 단계 기사)
+
+| 단계 | 전 | 후 |
+|---|---:|---:|
+| earnings `rumor` | 2,704 / 2,773 | 1,651 / 2,773 |
+| earnings-shock `announce` | 1,273 / 1,435 | 547 / 1,435 |
+| buyback `announce` | 528 / 718 | 283 / 718 |
+| earnings `v3-cut` | 504 / 740 | 371 / 740 |
+| political-theme `rumor` | 469 / 682 | 236 / 682 |
+| rights-offering `announce` | 414 / 646 | 218 / 646 |
+| embezzle `announce` | 322 / 479 | 188 / 479 |
+| recall-rumor `rumor` | 216 / 326 | 79 / 326 |
+
+- 새 번호 짝 이야기(정치 테마, 큰손, 특허, 신인 데뷔, 가상 공연, 횡령, 공장 화재, 29세 실적 소문)는 덤프에서 이야기별로 묶어 첫 기사부터 끝까지 읽었다. 번호가 어긋난 짝은 없었다.
+
 ## 수익 인증방 사건
 
 [이야기 대본](../../docs/game-2.0/revamp/stories/4-proof-room.md)의 시장 쪽이다. v3 판마다 29세 장(1장)에만 있다. 초대는 2026-05-18(월)이고, 05-19~05-28에 정해진 시세로 움직인다. 05-25(월)는 대체공휴일이라 쉰다. 시세와 공개 기사는 초대를 받든 거절하든 같고, 서버 재생도 같은 판 시드로 같은 값을 읽는다.
@@ -575,6 +645,12 @@ life-v3로 시작한 판의 35·45·55·67세 장에서 기사가 그 나이의 
 
 ## 검수 상태
 
+한 장 전체의 제목 반복을 줄이는 글 347벌을 더한 뒤 확인했다(`65ca137` 위).
+- 게임 타입 통과. 게임 테스트 102개 파일 1075건 모두 통과(eras.test.ts·eraWiring.test.ts·lifeV3News.test.ts 포함). 시간 초과는 없었다.
+- 서버: 테스트 12개 파일 117건 통과(`npm run server:test`).
+- 지문 대조(`market-fingerprint.ts check`): v1·v2·v3 저장 지문이 모두 그대로다. 다시 저장하지 않았다.
+- 브라우저 재생은 하지 않았다. 글 목록만 바뀌고 화면과 시세는 그대로다.
+
 기사 글과 실제 시세 맞추기, 일정 두 개 추가, 결산 순서를 고친 뒤 확인했다(codex/v2.1 `185d789`을 받은 위).
 - 게임 타입 통과. 게임 테스트 101개 파일 1066건 모두 통과(새 [lifeV3News.test.ts](../../src/engine/lifeV3News.test.ts), settlementNews.test.ts 「결산 순서」, eraWiring.test.ts 「번호로 이어지는 기본 글에 덧붙일 때」 포함).
 - 서버: 테스트 12개 파일 117건, 흐름 124개 통과.
@@ -626,7 +702,11 @@ life-v3로 시작한 판의 35·45·55·67세 장에서 기사가 그 나이의 
 ## 남은 일
 
 - 기사 글과 시세(이번 작업에서 남긴 것)
-  - earnings 소문은 28거래일에 최대 17번 나오는데 글이 5~6벌이라 반복이 가장 많다. 나이별 짝(`by: 'age'`)이라 `MORE`를 붙일 수 없고, 나이마다 글을 더하거나 사건 빈도를 줄여야 한다. earnings-shock 발표도 최대 10번에 6벌이다.
+  - earnings 소문은 글을 더한 뒤에도 반복의 가장 큰 몫이다(반복 기사 8,661건 중 1,651건). 28거래일 안에 많게는 38번 나오는데 글이 29세 10벌, 그 뒤 나이 20벌이다. 글만으로 더 줄이려면 나이마다 20벌쯤 더 필요하다. 사건 빈도를 줄이면 시세가 바뀐다.
+  - idol-dating(한두 벌), ai-assistant·snack-craze·fee-hike·movie-hit(한 벌)는 글을 더하지 않았다. 건수가 적어 전체 비율에는 거의 영향이 없지만 한 장에서 같은 글이 여러 번 보인다.
+  - 좋은 소문 뒤의 공통 해명(`v3-cut`)에는 「결정된 바 없다」처럼 회사가 정하는 일에 맞는 29세 기본 글이 남아 있어, 큰손 매수 소문 뒤에는 조금 어색하다. 기본 글을 고치는 일이라 이번에는 두었다.
+  - recall-rumor는 업종을 가리지 않아 항공·조선·제약 종목에도 「서비스센터」·「소비자 게시판」 글이 나온다. 업종을 좁히면 시세가 바뀐다.
+  - 제목과 단서를 한 이야기로 묶으려면 단서를 제목별로 두어야 한다. 단계 글에 `clues: { good, cut, … }`를 선택 칸으로 두고 `clueLine`이 그 칸을 먼저 보게 하면 뽑기 횟수를 바꾸지 않고 붙일 수 있다. 엔진과 데이터 구조를 바꾸는 일이라 하지 않았다.
   - 작전주(`PUMP_EVENT`)의 「이유 없이 오른다」·「거꾸로 급등」은 기사 전 움직임 중앙 +7.2%로 대체로 맞지만 437건 중 23건이 +2% 미만(최저 -2.3%)이다. 모든 판이 쓰는 엔진이라 손대지 않았다.
   - 좋은 소문에 작은 충격을 줘 「소문 하나에 들썩」을 실제로 만들 수도 있다. 소문 5분 뒤 매수 손익이 바뀌므로 밸런스 작업으로 따로 잰다.
   - `hydrogen-plan`·`charger-mandate`는 소문으로 보고 해명 갈래를 남겼다. 플레이에서 어색하면 `LIFE_V3_SCHEDULED`에 더한다.

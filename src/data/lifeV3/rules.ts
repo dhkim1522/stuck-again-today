@@ -149,13 +149,17 @@ export const AGE_SINCE: Record<EraAge, string> = { 35: '2032-01-01', 45: '2042-0
  * 앞뒤 단계와 번호 짝을 쓰는 사건 단계. stageText는 이야기마다 번호 하나를 정해 단계마다 같은 번호의 글을 고른다.
  * - age: 나이별 글은 서로 받지 않는다. 대신 같은 나이를 함께 채운다. 한쪽만 바뀌면 남은 쪽의 기본 글이 보이지 않은 글을 받는다.
  * - number: 나이별 글도 번호끼리 이어진다. 같은 나이를 함께 채우고 나이마다 글 수가 같다.
- * 짝 단계에는 공통 글('*:단계')과 덧붙이는 글(LIFE_V3_MORE_COPY)을 붙이지 않는다. 글 수가 달라져 번호가 어긋난다.
+ * 짝 단계에는 공통 글('*:단계')을 붙이지 않는다. 글 수가 달라져 번호가 어긋난다.
+ * 덧붙이는 글(LIFE_V3_MORE_COPY)은 짝 단계 모두에 같은 수·같은 순서로 더할 때만 쓴다. 번호가 같은 글끼리 한 이야기로 쓴다.
+ * 나이별 글이 있는 나이에는 나이별 글만 나오므로, 덧붙이는 글은 나이별 글이 없는 장(29세)의 글 수를 늘린다(eraWiring.test.ts).
  */
 export const LIFE_V3_LINKED_STAGES: readonly { id: string; stages: string[]; by: 'age' | 'number' }[] = [
   { id: 'earnings', stages: ['rumor', 'beat', 'miss'], by: 'age' },
   { id: 'embezzle', stages: ['announce', 'more', 'clear'], by: 'number' },
   { id: 'idol-dating', stages: ['rumor', 'admit', 'deny'], by: 'number' },
   { id: 'factory-fire', stages: ['announce', 'resume'], by: 'number' },
+  // 나이별 글 없이 덧붙이는 글만 더한다. 당선·낙마 단계는 번호를 받지 않아 그대로 둔다
+  { id: 'political-theme', stages: ['rumor', 'deny', 'real'], by: 'number' },
 ];
 
 /**
@@ -168,13 +172,14 @@ export const LIFE_V3_LONE_STAGES: readonly string[] = [
   'outage:announce', 'outage:compensate', 'memory-supply:rumor', 'group-tour:rumor', 'battery-fire:announce', 'ev-preorder:reveal',
   'comeback:preorder', 'mis-selling:announce', 'contract-renewal:rumor', 'crypto-rally:announce', 'contamination:announce',
   'battery-supply:rumor', 'epidemic-order:announce', 'chip-localize:rumor', 'ai-chip-launch:leak', 'data-leak:announce',
+  'comeback:hit', 'comeback:lip',
 ];
 
 /**
  * 기본 글이 단계끼리 번호로 이어지지만 나이별 글이 없는 기존 사건. 덧붙이는 글(LIFE_V3_MORE_COPY)을
  * 앞뒤 단계 모두에 같은 순서·같은 수로 더한다. 글 수가 같아 번호가 그대로 이어진다(eraWiring.test.ts).
  */
-export const LIFE_V3_NUMBER_MORE: readonly string[] = ['ma-target'];
+export const LIFE_V3_NUMBER_MORE: readonly string[] = ['ma-target', 'celeb-buy', 'patent-suit', 'idol-debut', 'virtual-concert'];
 
 /**
  * v3-snap·v3-late(그날 또는 며칠 뒤 크게 오르는 발표)에 기존 확인 단계 글을 섞을 때 빼는 글.
@@ -216,6 +221,8 @@ export const LIFE_V3_CLAIMS: readonly LifeV3Claim[] = [
   { bit: '올라간 계단을 엘리베이터로 내려온다.', rise: 0.03, plain: '기대는 올 때보다 빨리 식는다.' },
   { bit: '3km 차이에 주가가 30% 빠졌다.', off: true, plain: '3km 차이가 호가창에서는 꽤 멀었다.' },
   { bit: '오를 땐 계단, 내릴 땐 엘리베이터.', rise: 0.03, plain: '공약집을 다시 읽는 사람이 늘었다.' },
+  // 신인 데뷔 흥행(소문과 번호 짝). 흥행 기사가 난 날에도 주가는 내려 있을 수 있다
+  { bit: '소속사 주가도 같이 춤춘다.', rise: 0.03, plain: '소속사 복도에도 그 노래가 울린다.' },
   // 유튜버 추천주는 반 토막까지 빠지지 않는다
   { bit: '반 토막 난 계좌', off: true, plain: '물린 계좌' },
   // 세력이 던지는 날. 오른 만큼 다 내리지는 않고, 아침이 아닐 때도 많다
@@ -275,7 +282,7 @@ function withLifeV3Copy(tpl: EventTemplate): EventTemplate {
       stages[name] = stage;
       continue;
     }
-    const more = linkOf(tpl.id, name) ? [] : LIFE_V3_MORE_COPY[key] ?? [];
+    const more = LIFE_V3_MORE_COPY[key] ?? [];
     const versions = [...(stage.versions ?? []), ...more];
     const eras = erasOf(tpl.id, name, [...textsOf(stage), ...more]);
     stages[name] = { ...stage, ...(versions.length && { versions }), ...(eras && { eras }) };

@@ -12,8 +12,9 @@ import runningArt from '../assets/events/lifeRomanceRunning.webp';
 import reunionArt from '../assets/events/lifeRomanceReunion.webp';
 import commuteArt from '../assets/events/lifeCommute.jpg';
 import blindDateMeetArt from '../assets/events/lifeBlindDateMeet.jpg';
+import weddingArt from '../assets/events/lifeWedding.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
-import { STORY_HIDDEN_TEXT } from '../data/stories/index.ts';
+import { STORY_HIDDEN_TEXT, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
 import {
   BUNDLE_CARD_LIST, FAMILY_CHECK_IN_MEMORY, FAMILY_VISIT, HOUSEHOLD_FINAL, HOUSEHOLD_FINAL_CARD, NEIGHBOR_BOOKED, householdCopy, neighborBookingCopy,
 } from '../data/lifeStoryBundle.ts';
@@ -36,7 +37,7 @@ const art = {
   'photo-story': photoStoryArt, 'lease-story': leaseStoryArt, 'dinner-story': dinnerStoryArt,
   'shareholder-meeting': shareholderMeetingArt, 'shareholder-cinema': shareholderCinemaArt,
   'romance-running': runningArt, 'romance-reunion': reunionArt,
-  commute: commuteArt, 'blind-date-meet': blindDateMeetArt,
+  commute: commuteArt, 'blind-date-meet': blindDateMeetArt, wedding: weddingArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();
@@ -222,6 +223,15 @@ export async function chooseBundleCard(game: Game, step: BundleStep, choice: Bun
     ...(isVersionedRomanceChoice(step) && { storySet: CURRENT_LIFE_STORY_SET }) });
   if (accepted) return { from, to, minutes, cash: -decision.cost || 0, after: text,
     openInvestment: step === HOUSEHOLD_FINAL_CARD && choice === 'check' };
+}
+
+/** 주말 경마 화면의 연애 약속 알림. 결혼식 약속과 다른 만남을 나눠 쓴다. */
+export function romanceRaceNotices(plans: readonly { place: WeekendPlace; romanceAppointment?: boolean }[]): string[] {
+  const appointments = plans.filter(plan => plan.romanceAppointment);
+  return [
+    ...appointments.some(plan => STORY_WEDDING_PLACES.has(plan.place)) ? ['베팅하거나 관전하면 이번 주말 결혼식에 가지 않아요.'] : [],
+    ...appointments.some(plan => !STORY_WEDDING_PLACES.has(plan.place)) ? ['베팅하거나 관전하면 이번 주말 만남에 가지 않아요.'] : [],
+  ];
 }
 
 export function bundleWeekendOptions(game: Game, at: GameTime) {

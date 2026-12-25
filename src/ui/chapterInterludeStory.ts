@@ -164,5 +164,15 @@ export function chapterInterludeShots(age: number, facts: readonly LifeFact[], r
   if (pair) return [...pair.ordered, arrival];
 
   const featured = factShot(primary);
-  return primary.clip.slot === 2 ? [first, featured, arrival] : [featured, second, arrival];
+  if (!STORY_CLIP_IDS.has(primary.clip.id)) return primary.clip.slot === 2 ? [first, featured, arrival] : [featured, second, arrival];
+  return primary.clip.slot === 2 ? [besideStory(first, featured), featured, arrival] : [featured, besideStory(second, featured), arrival];
+}
+
+const STORY_CLIP_IDS: ReadonlySet<string> = new Set(STORY_CLIPS.map(clip => clip.id));
+
+/** 새 이야기 컷 옆의 일상 컷이 같은 그림이면 화면이 멈춘 것처럼 보이므로, 일상 컷의 그림만 승강장으로 바꾼다. 문장은 그대로다. */
+function besideStory(ordinary: InterludeShot, story: InterludeShot): InterludeShot {
+  const platform = INTERLUDE_ART.platform;
+  if (!ordinary.still || ordinary.still !== story.still || story.still === platform.still) return ordinary;
+  return { ...ordinary, ...platform };
 }

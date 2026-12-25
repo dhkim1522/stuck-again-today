@@ -29,6 +29,8 @@ export interface StoryVariant {
   title?: string;
   text?: string;
   missed?: string;
+  /** 바뀐 본문에 맞는 그림. 없으면 카드의 그림을 쓴다. */
+  art?: BundleCard['art'];
   hide?: readonly string[];
   choices?: Readonly<Record<string, { label?: string; fact?: string }>>;
 }
@@ -45,7 +47,7 @@ export interface BundleCard {
   title: string;
   text: string;
   art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' |
-    'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion' | 'commute' | 'blind-date-meet';
+    'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion' | 'commute' | 'blind-date-meet' | 'wedding';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];
   excludes?: readonly string[];

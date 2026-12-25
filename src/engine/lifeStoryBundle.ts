@@ -176,6 +176,7 @@ function storyCard(
     ...(variant.title !== undefined && { title: variant.title }),
     ...(variant.text !== undefined && { text: variant.text }),
     ...(variant.missed !== undefined && { missed: variant.missed }),
+    ...(variant.art !== undefined && { art: variant.art }),
   }), { ...card, choices });
   return { card: merged, hidden: variants.flatMap(variant => variant.hide ?? []) };
 }

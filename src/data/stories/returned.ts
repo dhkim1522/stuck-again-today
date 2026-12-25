@@ -146,12 +146,12 @@ export const RETURNED_CARDS = {
   },
   // R3b
   'returned-seen': {
-    ...at(35, '11-10', 19 * 60 + 40, 0, late), art: 'messages',
+    ...at(35, '11-10', 19 * 60 + 40, 0, late), art: 'dinner-story',
     when: { all: [PARTNER, { any: ['returned-tell:hide', 'returned-tell:missed', 'returned-contact:missed'] }] },
     title: '식탁 위의 알림',
     text: '해원과 저녁을 먹는데 식탁 위 휴대폰이 켜진다. ‘지안: 금요일 저녁 공원 입구에서 우산 줄게’ 해원이 묻는다. “지안이 누구야?”',
     variants: [{
-      when: BLIND, title: '탁자 위의 알림',
+      when: BLIND, title: '탁자 위의 알림', art: 'messages',
       text: '그 카페에서 차를 마시는데 탁자 위 휴대폰이 켜진다. ‘지안: 금요일 저녁 공원 입구에서 우산 줄게’ “지안이 누구예요?”',
       choices: {
         truth: { fact: '지안이 여섯 해를 만난 사람이라고 말했다. 이 사람은 다녀오라고 했다.' },
@@ -214,13 +214,13 @@ export const RETURNED_CARDS = {
   },
   // R4d
   'returned-confess': {
-    ...at(35, '11-15', 19 * 60 + 30, 0, late), art: 'messages',
+    ...at(35, '11-15', 19 * 60 + 30, 0, late), art: 'dinner-story',
     when: { all: [PARTNER, 'returned-rain-ex:hold'] },
     title: '해원과 마주 앉은 저녁',
     text: '전화로 할 말이 아니라서 저녁에 해원을 만났다. 해원이 내 빈손을 본다. “금요일에 전화 안 받더라. 우산은?”',
     missed: '월요일 저녁 약속에 나가지 못했다.',
     variants: [{
-      when: BLIND, title: '그 카페의 월요일',
+      when: BLIND, title: '그 카페의 월요일', art: 'messages',
       text: '전화로 할 말이 아니라서 저녁에 그 카페로 갔다. 이 사람이 내 빈손을 본다. “금요일에 전화를 안 받으셨어요. 우산은요?”',
       choices: {
         break: { fact: '이 사람에게 지안을 붙잡았다고, 헤어지자고 말했다. 지안에게는 말하고 왔다고 보냈다.' },
@@ -229,18 +229,18 @@ export const RETURNED_CARDS = {
     }],
     choices: {
       break: { label: '헤어지자고 말한다', fact: '해원에게 지안을 붙잡았다고, 헤어지자고 말했다. 지안에게는 말하고 왔다고 보냈다.', ...hour },
-      stay: { label: '지안에게 못 간다고 답한다', fact: '해원에게 지안을 붙잡았었다고 말했다. 지안에게는 못 간다고 답했다.', ...hour },
+      stay: { label: '지안에게 안 간다', fact: '해원에게 지안을 붙잡았었다고 말했다. 지안에게는 못 간다고 답했다.', ...hour },
     },
   },
   // R4e
   'returned-answer': {
-    ...at(35, '11-15', 19 * 60 + 30, 0, late), art: 'messages', chained: true,
+    ...at(35, '11-15', 19 * 60 + 30, 0, late), art: 'dinner-story', chained: true,
     when: { any: [RETURNED_BREAK, 'returned-confess:stay'] },
     title: '내려놓은 젓가락',
     text: '해원이 젓가락을 놓는다. “헤어지자고?” 한참 말이 없다. “다른 도시 일자리, 아직 대답 안 했어. 간다고 할게.” 먼저 일어선다.',
     variants: [
       {
-        when: BLIND, title: '식은 찻잔',
+        when: BLIND, title: '식은 찻잔', art: 'messages',
         text: '이 사람은 찻잔을 든 채 멈춘다. “지금 헤어지자고 하신 거예요?” 잔을 놓는다. “저는 잠깐 들른 사람이었네요.” 찻값을 내고 나간다.',
         choices: { seen: { fact: '이 사람은 자기 찻값을 내고 먼저 카페를 나갔다.' } },
       },
@@ -375,7 +375,7 @@ export const RETURNED_CARDS = {
     title: '모임에서 온 청첩장',
     text: '달리기 모임 단체 문자로 청첩장이 왔다. 모임에서 만난 두 사람이 토요일에 결혼한다. 보낸 사람은 지안이다.',
     variants: [{
-      when: RETURNED_AGAIN,
+      when: RETURNED_AGAIN, art: 'wedding',
       text: '지안이 청첩장 두 장을 흔든다. “달리기 모임 두 사람이 결혼한대. 이번 토요일이야. 같이 가자.”',
     }],
     choices: {
@@ -451,7 +451,7 @@ export const RETURNED_CARDS = {
     ...at(45, '11-14', 19 * 60 + 30, 0, late), art: 'blind-date-meet', factStep: 'returned-rain-ex',
     when: { all: [CAFE, 'returned-second:go'] },
     title: '탁자 위의 열쇠',
-    text: '창밖에 비가 온다. 그 사람이 탁자에 열쇠를 올려놓는다. “혼자 계약서에 도장을 찍었어요. 옆자리가 비어서 이상하더라고요.”',
+    text: '그 사람이 탁자에 열쇠를 올려놓는다. “혼자 계약서에 도장을 찍었어요. 옆자리가 비어서 이상하더라고요.”',
     missed: '금요일에 카페로 나가지 못했다.',
     choices: {
       hold: { label: '그 사람을 붙잡는다', fact: '열쇠는 받지 않았다. 다음에 또 이 카페에서 보기로 했다.', ...hour },
@@ -494,7 +494,7 @@ export const RETURNED_CARDS = {
   },
   // 7절 55세의 결혼식장
   'returned-wedding-invite-55': {
-    ...at(55, '09-02', 18 * 60, 4), art: 'messages', factStep: 'returned-wedding-invite',
+    ...at(55, '09-02', 18 * 60, 4), art: 'wedding', factStep: 'returned-wedding-invite',
     when: { all: [CAFE, { any: ['returned-after:*', 'returned-left:*', 'returned-again:*'] }] },
     title: '동기에게 온 초대장',
     text: '동기 부부가 결혼기념일에 식을 한 번 더 올린다고 초대장을 보냈다. 스물여섯 해 전에 소개팅을 주선한 그 동기다.',
@@ -540,7 +540,13 @@ export const RETURNED_CLIP_TEXTS = {
   '지안에게 이번 주말에는 같이 뛰자고 답장을 보냈다.': '뜸하던 지안과 주말에 다시 뛰기로 했다.',
 } as const;
 
-/** R4a·R4b(35세 11-12 금), R5 「바」(11-15 월), S4(45세 11-14 금) */
+/** 이 이야기의 결혼식 주말 장소. 경마를 고르면 「결혼식에 가지 않아요」로 알린다. */
+export const RETURNED_WEDDING_PLACES = ['returned-wedding', 'returned-wedding-late'] as const satisfies readonly WeekendPlace[];
+
+/**
+ * R4a·R4b(35세 11-12 금), R5 「바」(11-15 월), S4(45세 11-14 금).
+ * S4 본문에서는 비 문장을 뺐지만 「보낸다」의 결과가 「우산을 펴고 먼저 나갔다」라서 날짜는 둔다.
+ */
 export const RETURNED_RAIN_DATES = ['2032-11-12', '2032-11-15', '2042-11-14'] as const;
 
 /** 8절. 지금 사람이 없는 판은 첫 메시지부터 이야기가 끝날 때까지 소개팅 관계 카드의 「교제하기」를 숨긴다. */
@@ -579,17 +585,17 @@ export const RETURNED_CLIPS: readonly StoryClip[] = [
   clip35('back-blind', both(BLIND, RETURNED_BREAK, RETURNED_AGAIN), 'rain', '소개로 만난 사람에게 헤어지자고 말했다. 열하루 뒤 지안을 다시 만났다.'),
   clip35('broke-haewon', both(HAEWON, RETURNED_BREAK, 'returned-again:missed'), 'separate', '해원에게 헤어지자고 말했다. 지안이 기다린 금요일에는 나가지 못했다.'),
   clip35('broke-blind', both(BLIND, RETURNED_BREAK, 'returned-again:missed'), 'separate', '소개로 만난 사람에게 헤어지자고 말했다. 지안이 기다린 금요일에는 나가지 못했다.'),
-  clip35('stay-haewon', both(HAEWON, 'returned-confess:stay', 'returned-settle:take'), 'platform', '지안을 붙잡았다가 해원에게 돌아갔다. 해원의 답은 한 주 뒤에 왔다.'),
-  clip35('stay-blind', both(BLIND, 'returned-confess:stay', 'returned-settle:take'), 'platform', '지안을 붙잡았다가 소개로 만난 사람에게 돌아갔다. 답은 한 주 뒤에 왔다.'),
-  clip35('told-haewon', both(HAEWON, 'returned-confess:stay'), 'platform', '해원에게 지안을 붙잡았었다고 말했다. 지안에게는 못 간다고 답했다.'),
-  clip35('told-blind', both(BLIND, 'returned-confess:stay'), 'platform', '소개로 만난 사람에게 지안을 붙잡았었다고 말했다. 지안에게는 못 간다고 답했다.'),
+  clip35('stay-haewon', both(HAEWON, 'returned-confess:stay', 'returned-settle:take'), 'message', '지안을 붙잡았다가 해원에게 돌아갔다. 해원의 답은 한 주 뒤에 왔다.'),
+  clip35('stay-blind', both(BLIND, 'returned-confess:stay', 'returned-settle:take'), 'message', '지안을 붙잡았다가 소개로 만난 사람에게 돌아갔다. 답은 한 주 뒤에 왔다.'),
+  clip35('told-haewon', both(HAEWON, 'returned-confess:stay'), 'message', '해원에게 지안을 붙잡았었다고 말했다. 지안에게는 못 간다고 답했다.'),
+  clip35('told-blind', both(BLIND, 'returned-confess:stay'), 'message', '소개로 만난 사람에게 지안을 붙잡았었다고 말했다. 지안에게는 못 간다고 답했다.'),
   clip35('umbrella', { all: [JIAN, { any: ['returned-settle:take', 'returned-left:take'] }] }, 'message', '경비실에서 지안이 맡긴 우산과 쪽지를 찾아왔다.', 20),
-  clip35('hold-haewon', both(HAEWON, 'returned-rain-partner:hold'), 'platform', '정류장에서 해원을 붙잡았다. 버스는 그냥 지나갔다.'),
-  clip35('hold-blind', both(BLIND, 'returned-rain-partner:hold'), 'platform', '정류장에서 소개로 만난 사람을 붙잡았다. 버스는 그냥 지나갔다.'),
+  clip35('hold-haewon', both(HAEWON, 'returned-rain-partner:hold'), 'rain', '정류장에서 해원을 붙잡았다. 버스는 그냥 지나갔다.'),
+  clip35('hold-blind', both(BLIND, 'returned-rain-partner:hold'), 'rain', '정류장에서 소개로 만난 사람을 붙잡았다. 버스는 그냥 지나갔다.'),
   clip35('bus-haewon', both(HAEWON, RETURNED_LET_PARTNER), 'separate', '해원이 탄 버스가 떠났다. 손에는 우산만 남았다.'),
   clip35('bus-blind', both(BLIND, RETURNED_LET_PARTNER), 'separate', '소개로 만난 사람이 탄 버스가 떠났다. 손에는 우산만 남았다.'),
-  clip35('across-haewon', both(HAEWON, 'returned-rain-partner:missed', 'returned-after:seen'), 'platform', '지안에게 우산을 돌려받았다. 길 건너 정류장에 해원이 서 있었다.'),
-  clip35('across-blind', both(BLIND, 'returned-rain-partner:missed', 'returned-after:seen'), 'platform', '지안에게 우산을 돌려받았다. 길 건너에 소개로 만난 사람이 서 있었다.'),
+  clip35('across-haewon', both(HAEWON, 'returned-rain-partner:missed', 'returned-after:seen'), 'rain', '지안에게 우산을 돌려받았다. 길 건너 정류장에 해원이 서 있었다.'),
+  clip35('across-blind', both(BLIND, 'returned-rain-partner:missed', 'returned-after:seen'), 'rain', '지안에게 우산을 돌려받았다. 길 건너에 소개로 만난 사람이 서 있었다.'),
   clip35('again', both(NONE, 'returned-rain-ex:hold', RETURNED_AGAIN), 'rain', '우산은 지안에게 두고 왔다. 두 주 뒤 금요일에 지안을 다시 만났다.'),
   clip35('missed', both(NONE, 'returned-rain-ex:hold', 'returned-again:missed'), 'separate', '지안을 붙잡았다. 두 주 뒤 지안이 기다린 금요일에는 나가지 못했다.'),
   clip45('again', RETURNED_AGAIN, 'cafe', '4월에 헤어진 사람을 처음 만난 카페에서 다시 만났다. 열쇠는 그대로 맡겼다.'),

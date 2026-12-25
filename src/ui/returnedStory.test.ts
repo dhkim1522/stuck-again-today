@@ -17,7 +17,7 @@ import { sync } from '../engine/player.ts';
 vi.stubGlobal('location', { hash: '' });
 const { playingSession } = await import('./chapterPlay.ts');
 const { newGame, playState } = await import('./game.ts');
-const { bundleCardDetails, bundleWeekendOptions, chooseBundleCard, chooseBundleWeekend } = await import('./lifeStoryBundle.ts');
+const { bundleCardDetails, bundleWeekendOptions, chooseBundleCard, chooseBundleWeekend, romanceRaceNotices } = await import('./lifeStoryBundle.ts');
 
 // 서버 재생 모듈은 워커 전용 타입(http.ts)을 끌어와 화면 쪽 tsc에 넣을 수 없다. 쓰는 두 함수만 좁은 모양으로 받는다.
 interface ServerRun { account: Account; stories: string[] }
@@ -176,4 +176,11 @@ it('45세 결혼식에 다녀오면 축의금이 빠지고 서버 재생도 같�
   expect(cardFlows(run.game.account.ledger)).toEqual([['returned-wedding', -50_000]]);
   expect(cardFlows(server.account.ledger)).toEqual(cardFlows(run.game.account.ledger));
   expect(before - run.game.account.cash).toBeGreaterThanOrEqual(50_000);
+});
+
+it('경마 화면은 결혼식 약속에 「결혼식」, 다른 만남에 「만남」이라고 알린다', () => {
+  expect(romanceRaceNotices([{ place: 'returned-wedding', romanceAppointment: true }])).toEqual(['베팅하거나 관전하면 이번 주말 결혼식에 가지 않아요.']);
+  expect(romanceRaceNotices([{ place: 'returned-wedding-late', romanceAppointment: true }])).toEqual(['베팅하거나 관전하면 이번 주말 결혼식에 가지 않아요.']);
+  expect(romanceRaceNotices([{ place: 'running-walk', romanceAppointment: true }])).toEqual(['베팅하거나 관전하면 이번 주말 만남에 가지 않아요.']);
+  expect(romanceRaceNotices([{ place: 'lease-visit' }])).toEqual([]);
 });

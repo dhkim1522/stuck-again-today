@@ -2,6 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import { REUNION_DATING, REUNION_STORY, RUNNING_DATING, RUNNING_ENDED, RUNNING_STORY } from '../data/romanceStoryCopy.ts';
 import { RETURNED_PARTNER_BLIND, RETURNED_PARTNER_HAEWON, RETURNED_PARTNER_NONE, RETURNED_STORY } from '../data/stories/returned.ts';
+import { INTERLUDE_ART } from '../data/chapterInterludeClips.ts';
 import { LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 
 vi.stubGlobal('location', { hash: '' });
@@ -30,6 +31,11 @@ function story(age: Age, ids: readonly string[], start = age === 35 ? '2032-11-0
   });
 }
 const texts = (age: number, facts: readonly LifeFact[]) => chapterInterludeShots(age, facts).map(shot => shot.text);
+/** 이 이야기의 컷이 나오면 앞뒤 컷이 같은 그림이 아니어야 한다(화면이 멈춘 것처럼 보인다). */
+function expectStillsChange(age: number, facts: readonly LifeFact[]) {
+  const stills = chapterInterludeShots(age, facts).map(shot => shot.still).filter(Boolean);
+  stills.slice(1).forEach((still, index) => expect(still, `${index + 1}번째와 ${index + 2}번째 컷`).not.toBe(stills[index]));
+}
 const at67 = (facts: readonly LifeFact[]) => lifeStoryEnding(facts);
 
 const H = RETURNED_PARTNER_HAEWON;
@@ -90,6 +96,8 @@ it.each(cases)('35세 「$name」 결말의 전환 컷과 엔딩은 그 판의 �
   }
   const story35 = shots.filter(text => /지안|해원|소개로 만난/.test(text) && text !== ENDED_TEXT && text !== HAEWON_TEXT);
   if (!clip) expect(story35, '컷을 쓰지 않는 판').toEqual([]);
+  // 「아」의 컷(20)은 대표가 아니라 6월의 정리 컷(메시지 그림)과 짝으로 나와 둘 다 메시지 그림이다. 짝 컷은 바꾸지 않는다.
+  if (clip && clip !== '경비실에서 지안이 맡긴 우산과 쪽지를 찾아왔다.') expectStillsChange(35, facts);
   expect(at67(facts) ?? '').toBe(ending ?? '오늘은 천천히 하루를 시작해도 된다.');
 });
 
@@ -127,10 +135,22 @@ it.each(cafe)('45세 소개팅 상대 판 「$name」의 컷과 엔딩', ({ ids,
   const shots = texts(45, facts);
   if (clip) expect(shots).toContain(clip);
   else expect(shots.filter(text => text.startsWith('4월에 헤어진 사람'))).toEqual([]);
+  if (clip) expectStillsChange(45, facts);
   // 39짜리 컷은 4월 컷(33)을 대신하고, 우편함 판(20)은 4월 컷이 먼저다.
   if (aprilFirst) expect(shots[0]).toBe(APRIL_END_CLIP);
   else expect(shots).not.toContain(APRIL_END_CLIP);
   expect(at67(facts)).toBe(ending);
+});
+
+it('정류장 컷은 비 그림, 못 간다고 답한 컷은 메시지 그림이고, 옆의 일상 비 컷은 승강장 그림으로 바뀐다', () => {
+  const shots = (partner: string, ids: string[]) => chapterInterludeShots(35, [...(partner === H ? withHaewon : base), ...story(35, ids)]);
+  const hold = shots(H, cases.find(item => item.name === '라')!.ids);
+  expect(hold.slice(0, 2).map(shot => [shot.text, shot.still])).toEqual([
+    ['정류장에서 해원을 붙잡았다. 버스는 그냥 지나갔다.', INTERLUDE_ART.rain.still],
+    [expect.any(String), INTERLUDE_ART.platform.still],
+  ]);
+  const told = shots(H, cases.find(item => item.name === '차(경비실 카드 놓침)')!.ids);
+  expect(told.find(shot => shot.text.startsWith('해원에게 지안을 붙잡았었다고'))!.still).toBe(INTERLUDE_ART.message.still);
 });
 
 it('「라」로 끝난 뒤 45세 4월에 소개팅 상대와 관계를 마친 판은 정류장 엔딩을 쓰지 않는다', () => {

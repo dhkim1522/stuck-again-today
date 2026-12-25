@@ -4,7 +4,7 @@
 // hold: 해원 판 35세, 모임 사람이라고 했다가 정류장에서 해원을 붙잡는다(「라」) → 45세 전환 컷.
 // cafe: 소개팅 상대 판 45세, 그 카페에서 다시 만난다 → 55세 전환 컷.
 // life-v3 시장의 35세·45세 저장을 심고 「이어하기」로 연다. 배속은 1, 카드마다 캡처한다.
-// STORY_WIDTH=320이면 320×568, 기본은 390×844다. 「지안에게 못 간다고 답한다」의 줄 수를 두 폭 모두에서 재고, 두 줄이면 LABEL WRAP으로 알린다.
+// STORY_WIDTH=320이면 320×568, 기본은 390×844다. 「지안에게 안 간다」가 한 줄인지 두 폭 모두에서 재고, 나이 전환 컷의 앞뒤 그림이 다른지 본다.
 // STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고, 성공하거나 오류가 나면 서버와 Chrome을 모두 닫는다.
 import assert from 'node:assert/strict';
 import { access, mkdir } from 'node:fs/promises';
@@ -30,7 +30,6 @@ const controls = '.chapter-interlude-controls';
 const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';
 const SEED = '0123456789abcdef0123456789abcdef';
 const HAEWON = 'returned-partner:haewon';
-const labelWraps = [];
 
 // 지안과 29세에 사귀고 35세 6월에 정리했다. 해원 판은 9월에 해원과 사귀기 시작했다.
 const jian = [['running-relationship:dating', 'romance-running', 29, '2026-08-10'], ['running-reconnect:end', 'romance-running', 35, '2032-06-03']];
@@ -87,7 +86,7 @@ try {
       await choose(route, 'returned-second', '지안의 두 번째 메시지', '금요일에 나간다', 'returned-second:go');
       await choose(route, 'returned-rain-ex', '비 오는 공원 입구', '지안을 붙잡는다', 'returned-rain-ex:hold');
       await choose(route, 'returned-confess', '해원과 마주 앉은 저녁', '헤어지자고 말한다', 'returned-confess:break',
-        () => checkOneLine('지안에게 못 간다고 답한다'));
+        () => checkOneLine('지안에게 안 간다'));
       await choose(route, 'returned-answer', '내려놓은 젓가락', '혼자 남는다', 'returned-answer:seen');
       await choose(route, 'returned-again', '열하루 만의 답', '공원 입구로 간다', 'returned-again:go');
       const shots35 = await transition(route, 35, 45);
@@ -119,7 +118,6 @@ try {
     const final = await progress();
     console.log('PASS', route, final.ids.filter(id => id.startsWith('returned-')));
   }
-  if (labelWraps.length) console.warn('LABEL WRAP', labelWraps);
 } catch (error) {
   errorStatus = 1;
   console.error(error);
@@ -217,11 +215,7 @@ async function checkOneLine(label) {
     return tops.size;
   })()`);
   assert.ok(lines >= 1, `「${label}」 버튼이 없다.`);
-  // 대본의 버튼 이름은 고쳐 쓰지 않는다. 한 줄에 들지 않으면 실패 대신 기록해 메인이 정하게 한다(STORY_STRICT_LABEL=1이면 실패).
-  if (lines !== 1) {
-    labelWraps.push(`「${label}」 ${width}폭 ${lines}줄`);
-    assert.ok(process.env.STORY_STRICT_LABEL !== '1', `「${label}」가 ${width}폭에서 ${lines}줄이다.`);
-  }
+  assert.equal(lines, 1, `「${label}」가 ${width}폭에서 ${lines}줄이다.`);
   console.log(`  「${label}」 ${width}폭 ${lines}줄`);
 }
 
@@ -250,6 +244,7 @@ async function transition(route, from, next) {
   let current = await poll(() => chrome.eval(caption), from + '세 첫 컷');
   await tap('일시정지', controls);
   const seen = [current];
+  const pictures = [await poll(picture, from + '세 첫 컷 그림')];
   let index = 1;
   await chrome.shot(resolve(shots, `${route}-${from}-${next}-cut${index}.png`));
   while (!(await chrome.eval('!!document.querySelector(".chapter-arrival")'))) {
@@ -262,6 +257,10 @@ async function transition(route, from, next) {
     if (value.done) break;
     current = value.text;
     seen.push(current);
+    // 마지막 「~의 아침이 왔다」 컷은 나이에 따라 그림이 없다. 그림이 있는 컷끼리만 앞뒤를 견준다.
+    const art = await settle(picture, 3000);
+    if (art && pictures.at(-1)) assert.notEqual(art, pictures.at(-1), `${from}세 컷 ${index}·${index + 1}이 같은 그림이다: ${art}\n${seen.join('\n')}`);
+    pictures.push(art ?? null);
     index += 1;
     await sleep(400);
     await chrome.shot(resolve(shots, `${route}-${from}-${next}-cut${index}.png`));
@@ -272,8 +271,24 @@ async function transition(route, from, next) {
     const state = await progress();
     return state.phase === 'playing' && state.age === next && chrome.eval('!!document.querySelector(".hud .clock")');
   }, next + '세 아침');
-  console.log(`  ${from}→${next}`, seen);
+  console.log(`  ${from}→${next}`, seen, pictures);
   return seen;
+}
+
+/** 지금 보이는 컷의 그림 파일. 겹친 이전 컷(aria-hidden)은 보지 않는다. */
+function picture() {
+  return chrome.eval(`[...document.querySelectorAll('.chapter-interlude-pictures:not([aria-hidden]) img[data-kind="still"]')].at(-1)?.getAttribute('src')`);
+}
+
+/** 정해진 시간 안에 값이 나오면 그 값, 아니면 undefined */
+async function settle(check, ms) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    const result = await check();
+    if (result) return result;
+    await sleep(100);
+  }
+  return undefined;
 }
 
 async function poll(check, reason) {

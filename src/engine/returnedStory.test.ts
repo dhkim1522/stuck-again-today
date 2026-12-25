@@ -24,7 +24,7 @@ const markets = seededLifeMarketsV3(SEED);
 type Age = (typeof LIFE_AGES)[number];
 /** 기록 앞부분(`returned-contact`)마다 고를 버튼. `miss`는 답하지 않고 넘긴다. */
 type Plan = Record<string, BundleChoice | 'miss'>;
-type Shown = { step: string; title: string; text: string; choices: readonly string[]; date: string };
+type Shown = { step: string; title: string; text: string; art: string; choices: readonly string[]; date: string };
 
 /** 시각을 앞으로 옮기며 엔진이 보여 주는 「돌아온 사람」 카드를 계획대로 고르거나 넘긴다. */
 function play(age: Age, facts: readonly string[], plan: Plan) {
@@ -51,7 +51,7 @@ function play(age: Age, facts: readonly string[], plan: Plan) {
     if (active.length > 1) overlaps.push(`${calendar.dateOf(at.day)} ${active.map(window => window.step).join(',')}`);
     for (const window of active) {
       if (shown.some(card => card.step === window.step)) continue;
-      shown.push({ step: window.step, title: window.card.title, text: window.card.text, choices: window.choices,
+      shown.push({ step: window.step, title: window.card.title, text: window.card.text, art: window.card.art, choices: window.choices,
         date: calendar.dateOf(window.from.day) });
       for (const other of everything) {
         if (other.card.story !== 'returned' && !other.weekendDate && bundleActive(other, window.from)) {
@@ -178,6 +178,18 @@ describe('35세 지안 판', () => {
     expect(none.shown.map(card => card.text).join('\n')).not.toContain('해원');
   });
 
+  it('식탁 장면은 저녁상 그림이고, 카페 찻자리로 바뀐 소개팅 상대 판은 메시지 그림을 둔다', () => {
+    const art = (run: ReturnType<typeof play>) => Object.fromEntries(run.shown.map(card => [card.step, card.art]));
+    expect(art(play(35, WITH_HAEWON, endings[1]!.plan))['returned-seen']).toBe('dinner-story');
+    expect(art(play(35, WITH_BLIND, endings[1]!.plan))['returned-seen']).toBe('messages');
+    for (const index of [2, 4]) {
+      expect(art(play(35, WITH_HAEWON, endings[index]!.plan))).toMatchObject({ 'returned-confess': 'dinner-story', 'returned-answer': 'dinner-story' });
+      expect(art(play(35, WITH_BLIND, endings[index]!.plan))).toMatchObject({ 'returned-confess': 'messages', 'returned-answer': 'messages' });
+    }
+    const stay = play(35, WITH_HAEWON, endings[4]!.plan).shown.find(card => card.step === 'returned-answer')!;
+    expect(stay.title).toBe('내려놓은 젓가락');
+  });
+
   it('소개팅 상대와 사귀던 판이 헤어지면 소개팅 관계가 끝나고, 놓쳐서는 끝나지 않는다', () => {
     const broke = play(35, WITH_BLIND, endings[2]!.plan);
     expect(blindDateRelationship(broke.ids)).toBe('ended');
@@ -254,6 +266,12 @@ describe('45세 지안 판의 결혼식과 뒤 나이 카드', () => {
     const ending = endings[index]!;
     return play(35, ending.facts, { ...ending.plan, ...plan } as Plan).ids;
   };
+
+  it('지안이 청첩장을 들고 온 판만 결혼식 그림이고, 단체 문자로 받은 판은 메시지 그림이다', () => {
+    const card = (ids: readonly string[]) => wedding(ids).shown.find(shown => shown.step === 'returned-wedding-invite')!;
+    expect(card(after(0)).art).toBe('messages');
+    expect(card(after(2))).toMatchObject({ art: 'wedding', text: expect.stringContaining('청첩장 두 장') });
+  });
 
   it('결말마다 식장에서 지안이 묻는 말이 다르다', () => {
     expect(wedding(after(0)).result).toContain('우산은 잘 쓰느냐');
@@ -348,6 +366,14 @@ describe('45세 소개팅 상대 판', () => {
     }).steps).toEqual(['returned-wedding-invite']);
   });
 
+  it('탁자 위의 열쇠에는 날씨 문장이 없고, 보내는 결과는 우산을 편다', () => {
+    const run = play(45, BLIND_APRIL, cases[2]!.plan);
+    const card = run.shown.find(shown => shown.step === 'returned-rain-ex-45')!;
+    expect(card.title).toBe('탁자 위의 열쇠');
+    expect(card.text).not.toMatch(/비가|창밖/);
+    expect(run.results['returned-rain-ex:let']).toContain('우산을 펴고');
+  });
+
   it('카페를 지나치지 않은 판의 메시지는 창밖에서 본 일을 말하지 않는다', () => {
     const run = play(45, BLIND_APRIL, { ...cases[2]!.plan, 'returned-cafe': 'miss' });
     expect(run.shown.find(card => card.step === 'returned-contact-45')!.text).not.toContain('창밖에 서 계신 거 봤어요');
@@ -360,6 +386,8 @@ describe('45세 소개팅 상대 판', () => {
     };
     const again = wedding(0);
     expect(again.steps).toEqual(['returned-wedding-invite-55', 'returned-wedding-55']);
+    expect(again.shown[0]!.art).toBe('wedding');
+    expect(wedding(2).shown[0]!.art).toBe('wedding');
     expect(again.shown[0]!.text).toContain('우리 둘의 이름');
     expect(again.results['returned-wedding:yes']).toContain('소매를 당겼다');
     expect(wedding(1).shown[0]!.text).toContain('스물여섯 해 전에');

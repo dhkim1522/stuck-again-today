@@ -19,7 +19,7 @@ import type { StoryVariant } from '../lifeStoryBundle.ts';
 import type { StoryCond } from '../../engine/storyConditions.ts';
 import {
   RETURNED_CARDS, RETURNED_CARD_RULES, RETURNED_CARD_VARIANTS, RETURNED_CLIP_TEXTS, RETURNED_CLIPS, RETURNED_ENDINGS,
-  RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES,
+  RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES, RETURNED_WEDDING_PLACES,
 } from './returned.ts';
 
 export type StoryId = 'returned';
@@ -46,6 +46,9 @@ export function isShownFactText(text: string): boolean {
 
 /** 대본이 비를 전제로 쓴 날. life-v3 판에서는 이 날의 날씨를 비로 둔다. 날씨는 시세에 쓰이지 않는다. */
 export const STORY_RAIN_DATES: readonly string[] = [...RETURNED_RAIN_DATES];
+
+/** 결혼식 주말 장소. 주말 경마 화면의 약속 알림이 「만남」 대신 「결혼식」이라고 쓴다. */
+export const STORY_WEDDING_PLACES: ReadonlySet<string> = new Set<string>([...RETURNED_WEDDING_PLACES]);
 
 /** 이야기 도중 다른 카드에서 숨기는 선택지. 그 이야기의 카드가 하나라도 남아 있는 동안만 숨긴다. */
 export const STORY_HIDDEN_CHOICES: readonly { story: StoryId; when: StoryCond; choice: string }[] = [...RETURNED_HIDDEN_CHOICES];

@@ -1,0 +1,78 @@
+// 2.1 급한 원화 24장 들이기: npm run art:v21 [-- 원화 이름 ...]   (예: npm run art:v21 -- D9-1 N2b-2)
+// art-inbox/<원화 이름>.png(ImageGen 원화, 커밋하지 않음. 표에 dir이 있으면 art-inbox/<dir>/)를 크기와 형식만 바꿔 정해진 파일로 넣는다. 덧그리지 않는다.
+// 같은 이름의 원화가 바뀌어 다시 넣으면 그림 출처 목록(tests/fixtures/art/provenance.json)의 해시와,
+// 그 묶음 기록(docs/art/v2-1/*.md)에 적힌 예전 원화 SHA-256을 새 값으로 바꾼다. 원화를 다른 이름으로 바꿀 때는 아래 표의 이름을 고친다.
+// 넣은 뒤 그 묶음의 캡처를 다시 찍고 `npm run test:assets`를 돌린다(캡처 경로는 표의 capture).
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const rights = 'OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.';
+const review = 'handoff/features/v2-1-art-1.md';
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+// 묶음: 기록 문서와 실제 화면 캡처
+const GROUPS = {
+  home: { source: 'docs/art/v2-1/d9-d12-home-winter-dusk.md', capture: 'docs/screens/game-2.0/home-day/winter-dusk-390.jpg' },
+  street: { source: 'docs/art/v2-1/l1-l2-morning-alley.md', capture: 'docs/screens/game-2.0/street/morning-alley-390.jpg' },
+  race: { source: 'docs/art/v2-1/b4-b6-race-winter.md', capture: 'docs/screens/game-2.0/weekend-race/winter-390.jpg' },
+  story: { source: 'docs/art/v2-1/story-cards-second.md', capture: 'docs/screens/game-2.0/story-art/second-390.jpg' },
+  phone: { source: 'docs/art/v2-1/n1-n3-phone.md', capture: 'docs/screens/game-2.0/story-art/phone-390.jpg' },
+};
+// 장면은 390×844 PNG, 카드는 900×400 WebP(품질 90). 경마 겨울 배경은 390×845, 승패 컷은 원본 크기 그대로 WebP(품질 86)
+const scene = (src, name) => ({ src, group: 'home', asset: `src/assets/redesign/scenes/${name}.png`, size: [390, 844], format: 'png' });
+const card = (src, name, group = 'story') => ({ src, group, asset: `src/assets/events/${name}.webp`, size: [900, 400], format: 'webp', quality: 90 });
+// 화풍을 맞춰 다시 받은 다섯 장(N1-2, N2b-2, N3-2, I2-3, E11-2)은 art-inbox/cards2에 있다
+const redo = job => ({ ...job, dir: 'cards2' });
+export const JOBS = [
+  scene('D9-1', 'homeDayWinter'), scene('D10-1', 'homeDayWinterTwo'), scene('D11-1', 'homeDusk'), scene('D12-1', 'homeDuskTwo'),
+  { ...scene('L1-1', 'morningAlley'), group: 'street' }, { ...scene('L2-1', 'morningAlleyRain'), group: 'street' },
+  card('C4-2', 'blindDateHome'), card('C5-2', 'blindDateClosing'), card('C10-2', 'lifeMessagesHome'),
+  card('E9-2', 'returnedKeyClear'), card('E10-1', 'returnedBoardAutumn'), redo(card('E11-2', 'returnedEmptySeatDiner')), card('E12-1', 'returnedCafeWindow'),
+  card('G2-2', 'retireOfferNight'), card('H2-2', 'passbookDrawer'), redo(card('I2-3', 'proofRoomSilent')), card('J3-1', 'limitedQueueSummer'),
+  card('K2-2', 'lunchBetCoffee'),
+  redo(card('N1-2', 'lifeMessagesMorning', 'phone')), redo(card('N2b-2', 'lifeMessagesOffice', 'phone')), redo(card('N3-2', 'lifeBillsMorning', 'phone')),
+  { src: 'B4-1', group: 'race', asset: 'src/assets/weekend/racecourse-winter.webp', size: [390, 845], format: 'webp', quality: 86 },
+  { src: 'B5-1', group: 'race', asset: 'src/assets/weekend/race-win-winter.webp', format: 'webp', quality: 86 },
+  { src: 'B6-1', group: 'race', asset: 'src/assets/weekend/race-lose-winter.webp', format: 'webp', quality: 86 },
+];
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const only = process.argv.slice(2);
+  const unknown = only.filter(src => !JOBS.some(job => job.src === src));
+  if (unknown.length) throw new Error(`표에 없는 원화 이름: ${unknown.join(', ')}`);
+  const entries = JSON.parse(readFileSync(join(root, 'tests/fixtures/art/provenance.json'), 'utf8'));
+  const records = readdirSync(join(root, 'docs/art/v2-1')).filter(name => name.endsWith('.md')).map(name => `docs/art/v2-1/${name}`);
+  for (const job of JOBS.filter(job => !only.length || only.includes(job.src))) {
+    const input = readFileSync(join(root, 'art-inbox', job.dir ?? '', `${job.src}.png`));
+    let image = sharp(input);
+    if (job.size) image = image.resize(job.size[0], job.size[1], { fit: 'cover', position: 'centre', kernel: 'lanczos3' });
+    image = image.removeAlpha();
+    image = job.format === 'png' ? image.png({ compressionLevel: 9, adaptiveFiltering: true })
+      : image.webp({ quality: job.quality, effort: 6, smartSubsample: true });
+    const output = await image.toBuffer();
+    writeFileSync(join(root, job.asset), output);
+    const original = sha256(input);
+    const { source, capture } = GROUPS[job.group];
+    const at = entries.findIndex(item => item.assets && job.asset in item.assets);
+    const before = at >= 0 ? entries[at].originalSha256 : undefined;
+    const entry = { kind: 'scene', method: 'ImageGen', source, rights, review, capture, originalSha256: original, assets: { [job.asset]: sha256(output) } };
+    if (at >= 0) entries[at] = entry;
+    else entries.push(entry);
+    // 예전 원화 SHA-256이 적힌 기록은 새 값으로 바꾼다
+    if (before && before !== original) {
+      for (const record of records) {
+        const text = readFileSync(join(root, record), 'utf8');
+        if (text.includes(before)) writeFileSync(join(root, record), text.replaceAll(before, original));
+      }
+    }
+    const meta = await sharp(output).metadata();
+    console.log(`${job.src}\t${job.asset}\t${meta.width}×${meta.height}\t${output.length}바이트\t${original}${before && before !== original ? '\t(원화 바뀜)' : ''}`);
+  }
+  writeFileSync(join(root, 'tests/fixtures/art/provenance.json'), JSON.stringify(entries, null, 2) + '\n');
+  const missing = [...new Set(Object.values(GROUPS).flatMap(group => [group.source, group.capture]))].filter(path => !existsSync(join(root, path)));
+  if (missing.length) console.log(`아직 없는 기록·캡처(test:assets 전에 만든다): ${missing.join(', ')}`);
+}

@@ -5,7 +5,6 @@ const sources = import.meta.glob([
   '!../assets/redesign/scenes/dayAlley.png',
   '!../assets/redesign/scenes/deskSneak.png',
   '!../assets/redesign/scenes/nightClearCar.png',
-  '!../assets/redesign/scenes/specialLimitUp.png',
 ], {
   query: '?url',
   import: 'default',
@@ -18,9 +17,10 @@ const sceneImages = new Map(Object.entries(sources).map(([path, url]) => [nameOf
 export const clearNightCarImage = import.meta.env.BASE_URL + 'assets/designated-driver-night-clear.webp';
 sceneImages.set('nightClearCar', clearNightCarImage);
 
+// 상한가 날 퇴근길은 맑거나 흐린 날에만 나온다(src/data/scenes.ts). 겨울은 같은 원화에 색만 덧입히고, 차 안은 맑은 날 차 안 그림이다.
 const SCENE_FAMILIES: [RegExp, string][] = [
   [/^special(?:LimitUp|Payday).*Car$/, 'nightClearCar'],
-  [/^specialLimitUp/, 'nightClear'],
+  [/^specialLimitUp/, 'specialLimitUp'],
   [/^specialPayday/, 'specialPayday'],
   [/^specialBigLoss/, 'specialBigLoss'],
   [/^specialJackpot/, 'specialJackpot'],

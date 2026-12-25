@@ -438,6 +438,8 @@ async function seed({ seed, age, facts, date }) {
   const { world } = openChapterMarket(market, HOLIDAYS);
   const game = newGame('돌아온사람검수', market.entryDate, world);
   game.account.lifeEventAge = age;
+  // 실제 게임은 67세로 넘어갈 때 은퇴로 바꾼다(chapterPlay.ts). HUD 장소가 「집」이 된다.
+  game.account.retired = age === 67;
   const cash = game.account.cash;
   const history = LIFE_AGES.slice(0, index).map((previousAge, previousIndex) => ({
     chapter: previousIndex + 1, age: previousAge, market: markets[previousIndex], target: 0,

@@ -448,6 +448,8 @@ async function seed({ seed, age, facts, date, cash: startCash }) {
   const { world } = openChapterMarket(market, HOLIDAYS);
   const game = newGame('추첨검수', market.entryDate, world);
   game.account.lifeEventAge = age;
+  // 실제 게임은 67세로 넘어갈 때 은퇴로 바꾼다(chapterPlay.ts). HUD 장소가 「집」이 된다.
+  game.account.retired = age === 67;
   // 현금이 모자란 판: 장을 열기 전에 시작 잔액을 줄인다.
   if (startCash !== undefined) game.account.cash = game.account.base = startCash;
   const cash = game.account.cash;

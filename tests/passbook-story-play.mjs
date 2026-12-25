@@ -96,7 +96,11 @@ try {
     } else {
       await open(url, 67, held, '2064-03-03');
       await choose(route, 'passbook-drawer', '종이 통장을 없앤다는 안내문', '서랍을 닫는다', 'passbook-drawer:seen',
-        () => checkText('통장은 그대로다'));
+        async () => {
+          await checkText('통장은 그대로다');
+          // 은퇴한 67세의 서랍 카드는 집에서 본다. 시계 아래 장소가 「회사」로 나오면 안 된다.
+          assert.equal(await chrome.eval('document.querySelector(".hud .clock .crow .sub")?.textContent'), '집');
+        });
       assert.equal((await progress()).facts.find(fact => fact.id === 'passbook-drawer:seen').text,
         '아버지가 못 판 두 주의 통장을 그대로 두고 서랍을 닫았다.');
     }
@@ -392,6 +396,8 @@ async function seed({ seed, age, facts, date }) {
   const { world } = openChapterMarket(market, HOLIDAYS);
   const game = newGame('통장검수', market.entryDate, world);
   game.account.lifeEventAge = age;
+  // 실제 게임은 67세로 넘어갈 때 은퇴로 바꾼다(chapterPlay.ts). HUD 장소가 「집」이 된다.
+  game.account.retired = age === 67;
   const cash = game.account.cash;
   const history = LIFE_AGES.slice(0, index).map((previousAge, previousIndex) => ({
     chapter: previousIndex + 1, age: previousAge, market: markets[previousIndex], target: 0,

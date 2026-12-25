@@ -1963,6 +1963,15 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const openWeekendRace = () => {
     const at = now(game);
     if (decidingStory.current || at.day !== weekendDay || !canRaceWeekend(game, at)) return;
+    // 잠자기와 같이, 그날 밤 이야기 카드가 남았으면 경마장 대신 그 시각까지만 가서 연다
+    const story = goToNightStory(game, at.day);
+    if (story) {
+      setWeekendDay(null);
+      watched.current = story;
+      prev.current = story;
+      setT(story);
+      return;
+    }
     void preparePixelDesign(wakeScene(at.day + 1));
     setRaceDay(at.day);
   };

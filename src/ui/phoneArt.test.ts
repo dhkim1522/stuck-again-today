@@ -15,6 +15,13 @@ import { phoneArtAt, phoneArtFamily } from './phoneArt.ts';
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 
 describe('휴대폰·고지서 그림 고르기', () => {
+  it('월말 표 카드(sheets)는 사무실 책상의 월말 표(O1)가 오기 전에는 고지서 카드와 같은 그림이다', () => {
+    const sheetsArrived = import.meta.glob('../assets/events/lifeSheetsOffice.*', { eager: true });
+    if (Object.keys(sheetsArrived).length) return;
+    for (const [place, minute] of [['office', h(10)], ['office', h(14)], ['home', h(9)], ['home', h(21)]] as const) {
+      expect(phoneArtAt(billsArt, place, minute, 'summer', true), `${place} ${minute}`).toBe(phoneArtAt(billsArt, place, minute, 'summer'));
+    }
+  });
   it('사무실은 17:30 전까지 사무실 책상(N2), 그 뒤와 퇴근길·밤은 저녁 휴대폰이다', () => {
     for (const minute of [h(8), h(9), h(14), h(17, 29)]) expect(phoneArtAt(messagesArt, 'office', minute, 'spring'), `${minute}`).toBe(messagesOfficeArt);
     expect(phoneArtAt(messagesArt, 'office', h(17, 30), 'spring')).toBe(messagesArt);

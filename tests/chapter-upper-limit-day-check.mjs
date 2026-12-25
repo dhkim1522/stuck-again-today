@@ -35,7 +35,9 @@ const CASES = [
   { id: 'rain', seasons: ['spring', 'summer', 'autumn'], weathers: ['rain'], minute: DUSK, commute: 'dayAlleyRain' },
   { id: 'rainWinter', seasons: ['winter'], weathers: ['rain'], minute: DUSK, commute: 'nightRainWinter', home: true },
   { id: 'car', seasons: ['spring', 'autumn'], weathers: ['clear'], car: true, minute: DUSK, commute: 'carDusk', home: true },
-  { id: 'carNight', moment: true, seasons: ['winter'], weathers: ['clear'], car: true, minute: DUSK, commute: 'nightClearCar' },
+  // 상한가 밤 차 안은 그 하늘의 평소 밤 차(겨울 V5, 봄·가을 V1)다
+  { id: 'carNight', moment: true, seasons: ['winter'], weathers: ['clear'], car: true, minute: DUSK, commute: 'carNightWinter' },
+  { id: 'carNightWarm', moment: true, seasons: ['spring', 'autumn'], weathers: ['clear'], car: true, minute: NIGHT, commute: 'carNight' },
 ].filter((item) => !only || only.includes(item.id));
 const HOME_ASSET = 'specialJackpot';
 const HOLD_MS = 4000;
@@ -176,7 +178,7 @@ const built = (name) => {
 const candidates = {
   specialLimitUp: built('specialLimitUp'), nightClear: built('nightClear'), duskAlley: built('duskAlley'), dayAlley: built('dayAlley'),
   dayAlleyCloudy: built('dayAlleyCloudy'), carDusk: built('carDusk'), nightRain: built('nightRain'),
-  dayAlleyRain: built('dayAlleyRain'), nightRainWinter: built('nightRainWinter'), carNight: built('carNight'), specialJackpot: built('specialJackpot'), homeNight: built('homeNight'),
+  dayAlleyRain: built('dayAlleyRain'), nightRainWinter: built('nightRainWinter'), carNight: built('carNight'), carNightWinter: built('carNightWinter'), specialJackpot: built('specialJackpot'), homeNight: built('homeNight'),
   nightClearCar: '/assets/designated-driver-night-clear.webp',
 };
 

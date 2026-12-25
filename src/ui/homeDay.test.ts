@@ -32,20 +32,28 @@ function homeAsset(minute: number, season: SeasonId, weather: WeatherId, two = f
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 const WARM: SeasonId[] = ['spring', 'summer', 'autumn'];
+// 받는 중인 겨울 방(2.1 그림 H1~H6, src/ui/skyArt.ts의 pending 줄)은 원화가 오기 전에는 지금 그림이다
+const SCENE_DIR = path.join(__dirname, '..', 'assets', 'redesign', 'scenes');
+const orNow = (asset: string, now: string) => (fs.existsSync(path.join(SCENE_DIR, `${asset}.png`)) ? asset : now);
 
 describe('집에 있는 낮', () => {
   it('07:30부터 낮 방, 맑은 날은 노을 전까지(봄·가을 17:50, 여름 18:40, 겨울 16:50) 낮 방이고 그 앞은 아침 방, 노을이 끝나면 밤 방이다', () => {
     const duskFrom = { spring: h(17, 50), summer: h(18, 40), autumn: h(17, 50), winter: h(16, 50) } as const;
     const duskTo = { spring: h(18, 40), summer: h(19, 40), autumn: h(18, 40), winter: h(17, 40) } as const;
     for (const season of [...WARM, 'winter'] as SeasonId[]) {
-      const day = season === 'winter' ? 'homeDayWinter' : 'homeDay';
-      expect(homeAsset(h(7, 10), season, 'clear').asset).toBe('wakeMorning');
+      const winter = season === 'winter';
+      const day = winter ? 'homeDayWinter' : 'homeDay';
+      const wake = winter ? orNow('wakeMorningWinter', 'wakeMorning') : 'wakeMorning';
+      const dusk = winter ? orNow('homeDuskWinter', 'homeDusk') : 'homeDusk';
+      const night = winter ? orNow('homeNightWinter', 'homeNight') : 'homeNight';
+      expect(homeAsset(h(7, 10), season, 'clear').asset).toBe(wake);
       for (const minute of [h(7, 30), h(10), h(14), duskFrom[season] - 1]) expect(homeAsset(minute, season, 'clear').asset, `${season} ${minute}`).toBe(day);
-      for (const minute of [duskFrom[season], duskTo[season] - 1]) expect(homeAsset(minute, season, 'clear').asset, `${season} 노을 ${minute}`).toBe('homeDusk');
-      expect(homeAsset(duskTo[season], season, 'clear').asset, `${season} 밤`).toBe('homeNight');
-      expect(homeAsset(h(23), season, 'clear').asset).toBe('homeNight');
+      for (const minute of [duskFrom[season], duskTo[season] - 1]) expect(homeAsset(minute, season, 'clear').asset, `${season} 노을 ${minute}`).toBe(dusk);
+      expect(homeAsset(duskTo[season], season, 'clear').asset, `${season} 밤`).toBe(night);
+      expect(homeAsset(h(23), season, 'clear').asset).toBe(night);
     }
-    expect(homeAsset(h(17, 40), 'winter', 'clear')).toEqual({ scene: 'homeNightWinter', asset: 'homeNight' });
+    expect(homeAsset(h(17, 40), 'winter', 'clear')).toEqual({ scene: 'homeNightWinter', asset: orNow('homeNightWinter', 'homeNight') });
+    expect(homeAsset(h(17), 'winter', 'clear')).toEqual({ scene: 'homeDuskWinter', asset: orNow('homeDuskWinter', 'homeDusk') });
   });
 
   it('흐림·비·눈에는 노을이 없고 흐린 낮 방(겨울과 눈은 D13 겨울 흐린 방)이 노을이 끝날 때까지 이어진 뒤 밤 방이다', () => {
@@ -57,7 +65,8 @@ describe('집에 있는 낮', () => {
           const cloudy = season === 'winter' || weather === 'snow' ? 'homeDayCloudyWinter' : 'homeDayCloudy';
           expect(homeAsset(minute, season, weather).asset, `${season} ${weather} ${minute}`).toBe(cloudy);
         }
-        expect(homeAsset(duskTo[season], season, weather).asset, `${season} ${weather} 밤`).toBe('homeNight');
+        const night = season === 'winter' ? orNow('homeNightWinter', 'homeNight') : 'homeNight';
+        expect(homeAsset(duskTo[season], season, weather).asset, `${season} ${weather} 밤`).toBe(weather === 'snow' ? orNow('homeNightWinter', 'homeNight') : night);
       }
     }
   });
@@ -78,9 +87,10 @@ describe('집에 있는 낮', () => {
       expect(homeAsset(h(14), season, 'snow', true)).toEqual({ scene: 'homeDaySnowTwo', asset: 'homeDayCloudyWinterTwo' });
     }
     expect(homeAsset(h(18), 'spring', 'clear', true)).toEqual({ scene: 'homeDuskTwo', asset: 'homeDuskTwo' });
-    expect(homeAsset(h(17), 'winter', 'clear', true)).toEqual({ scene: 'homeDuskTwo', asset: 'homeDuskTwo' });
-    // 밤 방 원화 이름은 낮 방을 잡지 않는다
-    expect(pixelDesignAsset('homeNightSnow')).toBe('homeNight');
+    expect(homeAsset(h(17), 'winter', 'clear', true)).toEqual({ scene: 'homeDuskWinterTwo', asset: orNow('homeDuskWinterTwo', 'homeDuskTwo') });
+    // 밤 방 원화 이름은 낮 방을 잡지 않는다. 눈 오는 밤과 겨울 비 오는 밤은 겨울밤 방(H1·H2)에 창 안 날씨를 덧그린다
+    expect(pixelDesignAsset('homeNightSnow')).toBe(orNow('homeNightWinter', 'homeNight'));
+    expect(pixelDesignAsset('homeNightRainWinterTwo')).toBe(orNow('homeNightWinterTwo', 'homeNightTwo'));
     expect(pixelDesignAsset('homeNightRainSummerTwo')).toBe('homeNightTwo');
   });
 

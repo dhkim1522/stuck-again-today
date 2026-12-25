@@ -106,11 +106,13 @@ describe('상한가 날의 원화', () => {
     expect(snow.asset).not.toBe('specialLimitUp');
   });
 
-  it('밤에 차로 퇴근하면 맑은 밤 차 안 그림이고 걷는 골목 원화를 쓰지 않는다', () => {
+  it('밤에 차로 퇴근하면 그 하늘의 밤 차 안(겨울은 겨울밤 차 V5, 그 밖은 맑은 밤 차 V1)이고 걷는 골목 원화를 쓰지 않는다', () => {
     for (const season of ['spring', 'autumn', 'winter'] as SeasonId[]) {
       const got = upperDayAsset(season === 'winter' ? COMMUTE : COMMUTE_NIGHT, season, 'clear', true);
       expect(got.scene, season).toMatch(/^specialLimitUp(?:Winter)?Car$/);
-      expect(got.asset, season).toBe('nightClearCar');
+      expect(got.asset, season).toBe(season === 'winter' ? 'carNightWinter' : 'carNight');
+      // 같은 시각의 평소 퇴근 차 안과 같은 그림이다
+      expect(got.asset, season).toBe(upperDayAsset(season === 'winter' ? COMMUTE : COMMUTE_NIGHT, season, 'cloudy', true).asset);
     }
   });
 

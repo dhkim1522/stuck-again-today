@@ -77,11 +77,11 @@ export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCard
   // 점심 내기의 두 시 순위는 다른 이야기가 열려 있으면 건너뛴다(대본 1-lunch-bet.md 4절)
   const lunch = lunchCardDetails(game, at);
   if (lunch && !(lunch.id === LUNCH_MID_STOP && others.length)) others.push(lunch);
-  // 휴대폰·고지서 그림은 지금 시각과 장소의 판(아침 식탁·사무실 책상·저녁)으로 바꾼다(src/ui/phoneArt.ts)
+  // 휴대폰·고지서 그림은 지금 시각과 장소의 판(아침 식탁·사무실 책상·저녁)으로 바꾼다(src/ui/phoneArt.ts). 월말 표 카드는 사무실 낮에 사무실 책상의 월말 표다
   const place = isEmployed(game.account) ? placeAt(at.minute).id : 'home';
   const season = seasonOf(game.world.calendar.dateOf(at.day));
   return others
-    .map(card => card.art && phoneArtFamily(card.art) ? { ...card, art: phoneArtAt(card.art, place, at.minute, season) } : card)
+    .map(card => card.art && phoneArtFamily(card.art) ? { ...card, art: phoneArtAt(card.art, place, at.minute, season, isCareerStep(card.id)) } : card)
     .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareTime(b.from, a.from));
 }
 

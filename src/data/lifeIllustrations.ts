@@ -22,3 +22,12 @@ export const lifeIllustrations: Record<string, { scene: string; alt: string }> =
   'dinner-canceled': { scene: 'lifeMessages', alt: '책상 위 휴대폰에 열린 대화 화면' },
   'coworker-dinner': { scene: 'coworkerDinner', alt: '퇴근 뒤 작은 식당에서 저녁을 먹는 동기들' },
 };
+
+/**
+ * 연 때와 곳에 따라 바뀌는 그림의 설명 (src/ui/phoneArt.ts의 financeSceneAt). 명세서 그림(lifeFinance) 카드가
+ * 사무실 낮(해 뜬 뒤~17:30)에 열리면 사무실 책상(2.1 그림 O2), 집에서 해 뜬 뒤~노을 전에 열리면 햇빛 드는 방 책상(O3)이다. 두 그림 모두 지폐 없이 봉투와 명세서다
+ */
+export const timedIllustrations = {
+  lifeFinanceOffice: '사무실 책상 위에 놓인 봉투와 명세서',
+  lifeFinanceMorning: '햇빛이 드는 방 책상 위에 놓인 봉투와 명세서',
+} as const;

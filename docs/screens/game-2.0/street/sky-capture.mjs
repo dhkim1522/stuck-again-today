@@ -5,6 +5,8 @@
 // 결과: docs/screens/game-2.0/street/sky-390.jpg (위부터 집 · 걷는 퇴근길 · 차 안, 칸 아래에 장면 → 원화 이름)
 //       docs/screens/game-2.0/street/sky-special-390.jpg (상한가·월급날·연말·눈. 게임처럼 원화가 온 줄만 보고(SHOWN_SCENES) 그날의 특별한 때를 넘긴다.
 //       특별 장면 줄이 골라진 칸은 이름 앞에 ★. 꽃잎·낙엽·비·눈·꼬마전구 덧그림은 1.5초 지점)
+//       docs/screens/game-2.0/street/sky-winter-390.jpg (겨울 새벽·노을·밤 방과 겨울 사무실 H1~H7, 사무실·집에서 여는 월말 표·명세서 카드 O1~O3)
+// SKY_SHOTS에 폴더를 주면 결과를 그 폴더에 쓴다
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -15,8 +17,10 @@ import { launch, sleep } from '../../../../tests/lib/chrome.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../../..');
-const out = resolve(here, 'sky-390.jpg');
-const outSpecial = resolve(here, 'sky-special-390.jpg');
+const shotDir = process.env.SKY_SHOTS ? resolve(process.env.SKY_SHOTS) : here;
+const out = resolve(shotDir, 'sky-390.jpg');
+const outSpecial = resolve(shotDir, 'sky-special-390.jpg');
+const outWinter = resolve(shotDir, 'sky-winter-390.jpg');
 
 const h = (hh, mm = 0) => hh * 60 + mm;
 // [계절, 날씨, 시각, 제목]
@@ -53,6 +57,26 @@ const SPECIAL = [
   ['winter', 'snow', h(13), '연말 눈 13:00', undefined, ['yearEnd']],
   ['winter', 'snow', h(18, 30), '겨울 눈 18:30', undefined, []],
 ];
+// 겨울 방(원룸·투룸)과 사무실. 07:10은 해 뜨기 전 새벽(SUNRISE 07:30), 17:00은 맑은 노을, 21:00은 밤이고 13:40은 책상 아래 폰
+const WINTER = [
+  ['winter', 'clear', h(7, 10), '겨울 맑음 07:10'],
+  ['winter', 'snow', h(7, 10), '겨울 눈 07:10'],
+  ['winter', 'rain', h(7, 10), '겨울 비 07:10'],
+  ['winter', 'clear', h(9), '겨울 맑음 09:00'],
+  ['winter', 'cloudy', h(13, 40), '겨울 흐림 13:40'],
+  ['winter', 'clear', h(17), '겨울 맑음 17:00'],
+  ['winter', 'clear', h(21), '겨울 맑음 21:00'],
+  ['winter', 'rain', h(21), '겨울 비 21:00'],
+  ['winter', 'snow', h(21), '겨울 눈 21:00'],
+];
+const WINTER_ROWS = [['집', 'home', ''], ['투룸 집', 'home', 'Two'], ['사무실', 'office', '']];
+// 월말 표 카드(O1)와 명세서 카드(O2·O3)를 여는 곳과 시각. [곳, 시각, 계절, 제목]
+const CARD_AT = [
+  ['office', h(14), 'winter', '사무실 14:00'],
+  ['office', h(17, 40), 'winter', '사무실 17:40'],
+  ['home', h(9), 'summer', '집 09:00'],
+  ['home', h(21), 'summer', '집 21:00'],
+];
 
 const page = `<!doctype html><meta charset="utf-8"><title>sky</title><style>
 body{margin:0;background:#16151a;color:#eee;font:12px/1.35 system-ui,sans-serif}
@@ -67,8 +91,9 @@ const server = await createServer({
     vite.middlewares.use('/sky', (_request, response) => { response.setHeader('Content-Type', 'text/html'); response.end(page); });
   } }],
 });
-// 브라우저 안에서 표 하나를 그린다. special이면 게임처럼 원화가 온 줄(SHOWN_SCENES)과 그날의 특별한 때로 고른다
-async function render(cases, special) {
+// 브라우저 안에서 표 하나를 그린다. special이면 게임처럼 원화가 온 줄(SHOWN_SCENES)과 그날의 특별한 때로 고른다.
+// rows를 주면 그 줄(집·투룸·사무실 등)로 그린다
+async function render(cases, special, rows = [['집', 'home', ''], ['걷는 퇴근길', 'commuteHome', ''], ['차 안 퇴근길', 'commuteHome', 'Car']]) {
   const [{ pickScene, skyAt }, { hasVariantArt, preparePixelDesign, pixelDesignAsset, SHOWN_SCENES }, { paintPixelScene }] = await Promise.all([
     import('/src/engine/scenes.ts'), import('/src/ui/sceneRedesign.ts'), import('/src/ui/pixel.ts'),
   ]);
@@ -77,7 +102,6 @@ async function render(cases, special) {
     date: '2064-04-16', day: 1, minute, weekday: 3, place, placeName: '', timeOfDay: 'day', session: 'regular',
     season, weather, special: days ?? [], events: { today: [], ongoing: [] }, fearGreed: 50, account: 'normal',
   });
-  const rows = [['집', 'home', ''], ['걷는 퇴근길', 'commuteHome', ''], ['차 안 퇴근길', 'commuteHome', 'Car']];
   const t = document.getElementById('t');
   const head = t.insertRow();
   head.insertCell().textContent = '';
@@ -93,7 +117,8 @@ async function render(cases, special) {
     th.textContent = label;
     tr.appendChild(th);
     for (const [season, weather, minute, , moment, days] of cases) {
-      const rule = special ? pickScene(cond(season, weather, minute, place, days), SHOWN_SCENES, {}, moment) : pickScene(cond(season, weather, minute, place));
+      const variants = tail === 'Two' ? { home: 'tworoom' } : {};
+      const rule = special ? pickScene(cond(season, weather, minute, place, days), SHOWN_SCENES, variants, moment) : pickScene(cond(season, weather, minute, place), undefined, variants);
       const base = rule?.scene ?? 'homeNight';
       const scene = tail && (drawn[base + tail] || hasVariantArt(base, tail, place)) ? base + tail : base;
       await preparePixelDesign(scene);
@@ -110,14 +135,61 @@ async function render(cases, special) {
   return shown;
 }
 
+// 월말 표 카드·고지서 카드·명세서 카드(연말 성과급)를 연 곳과 시각에 나오는 그림을 한 줄씩 붙인다 (src/ui/phoneArt.ts, src/ui/lifeCardArt.ts)
+async function renderCards(cardAt) {
+  const [{ phoneArtAt }, { lifeCardArt }, { LIFE_CARDS }, { default: billsArt }] = await Promise.all([
+    import('/src/ui/phoneArt.ts'), import('/src/ui/lifeCardArt.ts'), import('/src/data/lifeCards.ts'), import('/src/assets/events/lifeBills.jpg?url'),
+  ]);
+  const bonus = LIFE_CARDS.find(card => card.id === 'bonus');
+  const name = url => decodeURIComponent(url.split('/').pop()).replace(/\.[^.]+$/, '').replace(/-[\w-]{8}$/, '');
+  const kinds = [
+    ['월말 표', (place, minute, season) => ({ url: phoneArtAt(billsArt, place, minute, season, true), alt: '' })],
+    ['고지서', (place, minute, season) => ({ url: phoneArtAt(billsArt, place, minute, season), alt: '' })],
+    ['명세서', (place, minute, season) => lifeCardArt(bonus, { place, minute, season })],
+  ];
+  const t = document.createElement('table');
+  document.body.appendChild(t);
+  const head = t.insertRow();
+  head.insertCell().textContent = '';
+  for (const [, , , title] of cardAt) {
+    const th = document.createElement('th');
+    th.textContent = title;
+    head.appendChild(th);
+  }
+  const shown = [];
+  for (const [label, pick] of kinds) {
+    const tr = t.insertRow();
+    const th = document.createElement('th');
+    th.textContent = label;
+    tr.appendChild(th);
+    for (const [place, minute, season, title] of cardAt) {
+      const art = pick(place, minute, season);
+      const cell = tr.insertCell();
+      const img = document.createElement('img');
+      img.src = art.url;
+      img.style.cssText = 'display:block;width:195px';
+      await img.decode().catch(() => { throw new Error('그림을 못 읽었다: ' + art.url); });
+      const note = document.createElement('small');
+      note.textContent = name(art.url) + (art.alt ? ' · ' + art.alt : '');
+      cell.append(img, note);
+      shown.push(label + ' ' + title + ' ' + note.textContent);
+    }
+  }
+  return shown;
+}
+
 let browser;
 try {
   await server.listen();
   const { port } = server.httpServer.address();
   browser = await launch({ width: 14 * 203 + 90, height: 3 * 470 + 60 });
-  const sheet = async (cases, file, special) => {
+  const sheet = async (cases, file, special, rows, cards) => {
     await browser.goto(`http://127.0.0.1:${port}/sky`, 1500);
-    const result = await browser.eval(`(${render})(${JSON.stringify(cases)}, ${special})`);
+    const result = await browser.eval(`(${render})(${JSON.stringify(cases)}, ${special}${rows ? ', ' + JSON.stringify(rows) : ''})`);
+    if (cards) result.push(...await browser.eval(`(${renderCards})(${JSON.stringify(cards)})`));
+    // 카드 줄이 붙은 표는 창보다 길어서 창 높이를 표에 맞춘다
+    const height = await browser.eval('Math.ceil(document.body.scrollHeight)');
+    await browser.send('Emulation.setDeviceMetricsOverride', { width: 14 * 203 + 90, height: Math.max(3 * 470 + 60, height), deviceScaleFactor: 1, mobile: false });
     await sleep(300);
     const png = join(tmpdir(), `sat-sky-${process.pid}.png`);
     await browser.shot(png);
@@ -128,6 +200,7 @@ try {
   };
   await sheet(CASES, out, false);
   await sheet(SPECIAL, outSpecial, true);
+  await sheet(WINTER, outWinter, false, WINTER_ROWS, CARD_AT);
 } finally {
   browser?.close();
   await server.close();

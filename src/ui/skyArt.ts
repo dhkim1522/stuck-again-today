@@ -1,4 +1,4 @@
-// 골목·차 안·흐린 겨울 방과 하늘에 맞춘 특별 장면의 하늘 판 원화 (2.1 그림 L3~L11, V1~V11, D13·D14, A1-5·A1-6, S1-1,
+// 골목·차 안·겨울 방·겨울 사무실과 하늘에 맞춘 특별 장면의 하늘 판 원화 (2.1 그림 L3~L11, V1~V11, D13·D14, H1~H7, A1-5·A1-6, S1-1,
 // 설명서 docs/game-2.0/revamp/6-art-briefs.md, 연결 기록 docs/art/v2-1/sky-alley-car.md).
 // 장면 이름(src/data/scenes.ts의 dayAlley·duskAlley·night… 와 차 안의 …Car)을 앞에서부터 처음 맞는 줄의 원화에 잇는다.
 // 원화 파일이 없으면 fallback(같은 하늘에 가까운 그림)으로 물러난다. 이 표는 그림을 불러오지 않아 검사(test:assets)도 읽는다.
@@ -51,12 +51,27 @@ export const SKY_ART: readonly SkyArt[] = [
   { scenes: /^night(?:Winter|Snow)/, asset: 'nightWinter', original: 'L7-1', winter: true, fallback: 'nightClear' },
   // 상한가 날 퇴근길 (src/data/scenes.ts). 맑은 노을에는 노을 속 큰 금빛 달(A1-5), 겨울밤에는 잎 진 가지의 큰 달(A1-6).
   // 노을 판은 원화가 있을 때만 고르는 줄(art)이라 없으면 평소 노을 골목이 나온다. 겨울밤 판은 없으면 지금처럼 같은 달 그림에 겨울 빛을 덧입힌다.
-  // 차를 산 사람의 노을 판은 노을 차 안이다(밤 판은 sceneRedesign의 SCENE_FAMILIES대로 맑은 밤 차 안)
+  // 차를 산 사람은 같은 차의 하늘 판이다: 노을은 노을 차 안(V2), 겨울밤은 겨울밤 차 안(V5), 봄·여름·가을 밤은 맑은 밤 차 안(V1).
+  // 상한가 노을 줄은 봄·여름·가을뿐이다(겨울 노을 16:50~17:40은 18:00 퇴근 전에 끝난다)
   { scenes: /^specialLimitUpDusk.*Car$/, asset: 'carDusk', original: 'V2-1', fallback: 'nightClearCar' },
+  { scenes: /^specialLimitUpWinter.*Car$/, asset: 'carNightWinter', original: 'V5-1', winter: true, fallback: 'carNight' },
+  { scenes: /^specialLimitUp.*Car$/, asset: 'carNight', original: 'V1-1', fallback: 'nightClearCar' },
   { scenes: /^specialLimitUpDusk/, asset: 'specialLimitUpDusk', original: 'A1-5', fallback: 'duskAlley', pending: true },
   { scenes: /^specialLimitUpWinter(?!.*Car$)/, asset: 'specialLimitUpWinter', original: 'A1-6', winter: true, fallback: 'specialLimitUp', pending: true },
   // 월급날 밤의 집 책상 (원룸·투룸 같은 그림). 비 안 오는 밤(S1-1)이고, 눈 오는 밤은 같은 그림 창 안에 눈을 덧그린다. 비 오는 밤은 기존 specialPayday
   { scenes: /^specialPayday(?:Clear|Snow)(?!.*Car$)/, asset: 'specialPaydayClear', original: 'S1-1', fallback: 'specialPayday', pending: true },
+  // 겨울 방 (원룸·투룸). 원화가 겨울 창밖(잎 진 나무, 지붕의 눈)이라 푸른 빛을 덧입히지 않는다. 오기 전에는 지금 방에 겨울 빛을 덧입힌다.
+  // 밤(H1·H2): 겨울밤과 눈 오는 밤, 겨울 비 오는 밤. 눈·비는 이름의 Snow·Rain으로 창 안에 덧그린다.
+  // 노을(H3·H4): 겨울 맑은 날 16:50~17:40. 새벽(H5·H6): 겨울 07:00~07:30은 해 뜨기 전(SUNRISE 07:30)이라 맑음·흐림·눈 아침은 새벽 방이고,
+  // 비 오는 아침은 계절과 상관없이 비 오는 아침 방(wakeMorningRain)이다. 겨울이 아닌 눈 아침(wakeMorningSnow)은 해 뜬 아침 방 그대로다
+  { scenes: /^homeNight(?:Winter|Snow|RainWinter).*Two$/, asset: 'homeNightWinterTwo', original: 'H2-1', winter: true, fallback: 'homeNightTwo', pending: true },
+  { scenes: /^homeNight(?:Winter|Snow|RainWinter)/, asset: 'homeNightWinter', original: 'H1-1', winter: true, fallback: 'homeNight', pending: true },
+  { scenes: /^homeDuskWinter.*Two$/, asset: 'homeDuskWinterTwo', original: 'H4-1', winter: true, fallback: 'homeDuskTwo', pending: true },
+  { scenes: /^homeDuskWinter/, asset: 'homeDuskWinter', original: 'H3-1', winter: true, fallback: 'homeDusk', pending: true },
+  { scenes: /^wakeMorning(?:Winter|SnowWinter).*Two$/, asset: 'wakeMorningWinterTwo', original: 'H6-1', winter: true, fallback: 'wakeMorningTwo', pending: true },
+  { scenes: /^wakeMorning(?:Winter|SnowWinter)/, asset: 'wakeMorningWinter', original: 'H5-1', winter: true, fallback: 'wakeMorning', pending: true },
+  // 겨울 낮 사무실(H7): 겨울의 아침·낮·저물녘 사무실, 눈 오는 날, 책상 아래로 보는 폰(deskSneakWinter). 아침·저물녘 빛은 그대로 덧입힌다
+  { scenes: /^(?:(?:day|morning|dusk)Office(?:Winter|Snow)|deskSneakWinter)/, asset: 'dayOfficeWinter', original: 'H7-1', winter: true, fallback: 'dayOffice', pending: true },
   // 겨울의 흐림·비·눈 낮 방 (원룸 D13, 투룸 D14)
   { scenes: /^homeDay(?:CloudyWinter|RainWinter|Snow).*Two$/, asset: 'homeDayCloudyWinterTwo', original: 'D14-1', winter: true, fallback: 'homeDayCloudyTwo' },
   { scenes: /^homeDay(?:CloudyWinter|RainWinter|Snow)/, asset: 'homeDayCloudyWinter', original: 'D13-1', winter: true, fallback: 'homeDayCloudy' },

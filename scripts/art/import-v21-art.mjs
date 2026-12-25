@@ -49,6 +49,13 @@ export const JOBS = [
   sky('V7-1', 'carDayWinter'), sky('V8-1', 'carDuskWinter'), sky('V9-1', 'carDayCloudyWinter'), sky('V10-1', 'carDayRainWinter'),
   sky('V11-1', 'carNightRainWinter'),
   sky('A1-5', 'specialLimitUpDusk'), sky('A1-6', 'specialLimitUpWinter'), sky('S1-1', 'specialPaydayClear'),
+  // 받는 중인 겨울 방·사무실(skyArt.ts의 pending 줄): 겨울밤 H1·H2, 겨울 노을 H3·H4, 겨울 새벽 H5·H6, 겨울 낮 사무실 H7.
+  // 이야기 카드의 H1-1·H2-1·H2-2(통장 상자, art-inbox 바로 아래)와 이름이 같아 이 원화는 art-inbox/cards2에서만 읽는다
+  sky('H1-1', 'homeNightWinter', 'home'), sky('H2-1', 'homeNightWinterTwo', 'home'), sky('H3-1', 'homeDuskWinter', 'home'),
+  sky('H4-1', 'homeDuskWinterTwo', 'home'), sky('H5-1', 'wakeMorningWinter', 'home'), sky('H6-1', 'wakeMorningWinterTwo', 'home'),
+  sky('H7-1', 'dayOfficeWinter', 'home'),
+  // 받는 중인 사무실 책상 월말 표(O1), 명세서의 사무실 낮(O2)·집의 낮(O3). 파일이 없으면 지금 그림이 나온다(src/ui/phoneArt.ts)
+  redo(card('O1-1', 'lifeSheetsOffice', 'phone')), redo(card('O2-1', 'lifeFinanceOffice', 'phone')), redo(card('O3-1', 'lifeFinanceMorning', 'phone')),
   // 겨울 아침 휴대폰(N1-3), 고지서 아침 책상(N3-4 봄·여름·가을, N3-5 겨울). 백지였던 N3-2(lifeBillsMorning)는 쓰지 않지만 지우지 않는다
   redo(card('N1-3', 'lifeMessagesMorningWinter', 'phone')), redo(card('N3-4', 'lifeBillsMorningWarm', 'phone')), redo(card('N3-5', 'lifeBillsMorningWinter', 'phone')),
   { src: 'B4-1', group: 'race', asset: 'src/assets/weekend/racecourse-winter.webp', size: [390, 845], format: 'webp', quality: 86 },

@@ -2624,6 +2624,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       {fork && <ForkCard fork={fork} onChoose={(pick) => decide({ kind: 'fork', id: fork.id, pick })} />}
       {card && !lifeCardExpired && (
         <LifeCardModal key={card.key} t={t} shown={card} preview={card.preview}
+          artAt={{ place: cond.place, minute: t.minute, season: cond.season }}
           dismissible={chapterEdition && !!card.pending && !card.preview}
           onChoose={(pick) => decide({ kind: 'card', key: card.key, pick })}
           onClose={() => {

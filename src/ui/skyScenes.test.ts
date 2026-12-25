@@ -6,7 +6,7 @@ import type { PlaceId, SeasonId, WeatherId } from '../data/conditions.ts';
 import { DUSK, SUNRISE, type SkyId } from '../data/scenes.ts';
 import type { TodayConditions } from '../engine/conditions.ts';
 import { pickScene, pickStreetScene, skyAt } from '../engine/scenes.ts';
-import { hasVariantArt, pixelDesignAsset } from './sceneRedesign.ts';
+import { hasVariantArt, pixelDesignAsset, sceneTint } from './sceneRedesign.ts';
 import { SKY_ART, arrivedSkyArt, missingSkyArt, resolveSkyAsset, skyArtFor } from './skyArt.ts';
 
 // 집·골목·차 안이 같은 날짜·날씨·시각에 같은 하늘(낮·노을·밤)인가 (2.1 그림 L3~L11, V1~V6, D13·D14).
@@ -113,6 +113,61 @@ describe('집·골목·차 안의 하늘', () => {
     expect(missing.filter(row => !row.pending).map(row => row.original)).toEqual([]);
     // 원화를 넣었으면 그 줄의 pending을 지운다
     expect(arrivedSkyArt(has).map(row => row.original)).toEqual([]);
+  });
+
+  it('겨울 방·사무실(H1~H7)은 겨울밤·겨울 노을·겨울 새벽·겨울 사무실 판이고, 원화가 오기 전에는 지금 그림에 지금 빛이다', () => {
+    const now = (scene: string) => {
+      const row = skyArtFor(scene);
+      return row && fs.existsSync(path.join(SCENE_DIR, `${row.asset}.png`)) ? row.asset : row?.fallback;
+    };
+    const at = (minute: number, season: SeasonId, weather: WeatherId, place: PlaceId, two = false) => {
+      const scene = pickScene(cond(minute, season, weather, place), undefined, two ? { home: 'tworoom' } : {})!.scene;
+      const name = two ? variant(scene, 'Two', place) : scene;
+      return { scene: name, row: skyArtFor(name)?.original, asset: pixelDesignAsset(name) };
+    };
+    // 겨울밤 방: 맑음·흐림·눈·비 모두 H1(투룸 H2). 비·눈은 이름으로 창 안에 덧그린다
+    for (const weather of WEATHERS) {
+      const one = at(h(21), 'winter', weather, 'home');
+      expect(one.row, weather).toBe('H1-1');
+      expect(one.asset, weather).toBe(now(one.scene));
+      expect(at(h(21), 'winter', weather, 'home', true).row, weather).toBe('H2-1');
+    }
+    expect(at(h(21), 'winter', 'rain', 'home').scene).toBe('homeNightRainWinter');
+    expect(at(h(21), 'winter', 'snow', 'home').scene).toBe('homeNightSnow');
+    expect(at(h(21), 'spring', 'clear', 'home').row).toBeUndefined();
+    // 겨울 맑은 노을 방(16:50~17:40)은 H3(투룸 H4)
+    expect(at(h(17), 'winter', 'clear', 'home')).toMatchObject({ scene: 'homeDuskWinter', row: 'H3-1' });
+    expect(at(h(17), 'winter', 'clear', 'home', true)).toMatchObject({ scene: 'homeDuskWinterTwo', row: 'H4-1' });
+    expect(at(h(18), 'spring', 'clear', 'home').scene).toBe('homeDusk');
+    // 겨울 07:00~07:30은 해 뜨기 전 새벽 방 H5(투룸 H6). 맑음·흐림·눈이고 비 오는 아침은 비 오는 아침 방이다
+    expect(SUNRISE.winter).toBe(h(7, 30));
+    for (const weather of ['clear', 'cloudy', 'snow'] as WeatherId[]) {
+      expect(at(h(7, 10), 'winter', weather, 'home').row, weather).toBe('H5-1');
+      expect(at(h(7, 10), 'winter', weather, 'home', true).row, weather).toBe('H6-1');
+    }
+    expect(at(h(7, 10), 'winter', 'snow', 'home').scene).toBe('wakeMorningSnowWinter');
+    expect(at(h(7, 10), 'winter', 'rain', 'home').scene).toBe('wakeMorningRain');
+    expect(at(h(7, 10), 'spring', 'snow', 'home').scene).toBe('wakeMorningSnow');
+    expect(at(h(7, 10), 'spring', 'clear', 'home').row).toBeUndefined();
+    // 겨울 사무실은 아침·낮·저물녘·책상 아래 폰 모두 H7. 아침·저물녘 빛은 원화가 와도 남고, 겨울 빛은 원화가 오면 빠진다
+    for (const minute of [h(9), h(12), h(13, 40), h(15, 50), h(17)]) {
+      for (const weather of WEATHERS) {
+        const office = at(minute, 'winter', weather, 'office');
+        expect(office.row, `${minute} ${weather} ${office.scene}`).toBe('H7-1');
+        expect(office.asset).toBe(now(office.scene));
+      }
+    }
+    expect(at(h(13, 40), 'winter', 'clear', 'office').scene).toBe('deskSneakWinter');
+    expect(at(h(13, 40), 'spring', 'clear', 'office').scene).toBe('deskSneak');
+    expect(sceneTint('morningOfficeWinter', 'dayOfficeWinter')).toBe(sceneTint('morningOffice', 'dayOffice'));
+    expect(sceneTint('duskOfficeWinter', 'dayOfficeWinter')).toBe(sceneTint('duskOffice', 'dayOffice'));
+    expect(sceneTint('dayOfficeWinter', 'dayOfficeWinter')).toBeUndefined();
+    expect(sceneTint('dayOfficeWinter', 'dayOffice')).toBe(sceneTint('dayOfficeSnow', 'dayOffice'));
+    for (const asset of ['homeNightWinter', 'homeNightWinterTwo', 'homeDuskWinter', 'wakeMorningWinter', 'wakeMorningWinterTwo']) {
+      expect(sceneTint(asset.replace(/Two$/, 'SnowTwo'), asset), asset).toBeUndefined();
+    }
+    // 노을 방은 원화가 오기 전에도 지금처럼 노을빛 그대로다
+    expect(sceneTint('homeDuskWinter', 'homeDusk')).toBeUndefined();
   });
 
   it('원화가 없으면 같은 하늘에 가까운 그림으로 물러나고, 겨울밤 차는 맑은 밤 차, 흐린 낮 차는 맑은 낮 차다', () => {

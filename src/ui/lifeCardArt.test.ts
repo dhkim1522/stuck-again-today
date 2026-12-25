@@ -24,6 +24,14 @@ describe('생활 카드 그림', () => {
       else expect(lifeCardArt(card), card.id).toBeUndefined();
     }
   });
+  it('명세서 그림의 사무실 낮(O2)·집의 낮(O3) 원화가 오기 전에는 연 때와 상관없이 지금 그림과 설명이다', () => {
+    for (const card of [...LIFE_CARDS, ...LIFE_CARDS_V3]) {
+      for (const at of [{ place: 'office', minute: 14 * 60, season: 'winter' }, { place: 'home', minute: 9 * 60, season: 'summer' }] as const) {
+        const scene = at.place === 'office' ? 'lifeFinanceOffice' : 'lifeFinanceMorning';
+        if (!eventImageUrl(scene)) expect(lifeCardArt(card, at), card.id).toEqual(lifeCardArt(card));
+      }
+    }
+  });
   it('카드 그림 파일 이름은 모두 새 판 카드 이름이고, 그 카드에는 그림 설명(draw)이 있다', () => {
     const ids = new Set(LIFE_CARDS_V3.map(card => card.id));
     for (const path of Object.keys(ownArt)) {

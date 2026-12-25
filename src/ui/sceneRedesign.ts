@@ -25,7 +25,8 @@ export const clearNightCarImage = import.meta.env.BASE_URL + 'assets/designated-
 sceneImages.set('nightClearCar', clearNightCarImage);
 
 // 상한가 날 퇴근길은 맑거나 흐린 날의 밤 하늘에만 나온다(src/data/scenes.ts, 노을 판과 겨울밤 판은 src/ui/skyArt.ts).
-// 겨울밤 판 원화(A1-6)가 없으면 같은 달 그림에 색만 덧입히고, 밤 차 안은 맑은 밤 차 안 그림이다. 월급날 Car 판은 집으로 옮겨 이제 고르지 않는다.
+// 겨울밤 판 원화(A1-6)가 없으면 같은 달 그림에 색만 덧입힌다. 차 안은 하늘 판 표의 같은 차(V1·V2·V5)이고, 아래 줄은 그 그림이 없을 때의
+// 맑은 밤 차 안이다. 월급날 Car 판은 집으로 옮겨 이제 고르지 않는다.
 const SCENE_FAMILIES: [RegExp, string][] = [
   [/^special(?:LimitUp|Payday).*Car$/, 'nightClearCar'],
   [/^specialLimitUp/, 'specialLimitUp'],
@@ -142,17 +143,26 @@ function drawPicture(g: CanvasRenderingContext2D, image: HTMLImageElement): void
   g.drawImage(image, (image.naturalWidth - w) / 2, (image.naturalHeight - h) / 2, w, h, 0, 0, width, height);
 }
 
-function shadeScene(g: CanvasRenderingContext2D, scene: string, asset: string): void {
-  // 겨울 원화(2.1 그림 D9·D10, D13·D14, 겨울 골목 L3·L4·L7·L9~L11, 겨울밤 차 안 V5)는 창밖이 이미 겨울이라 겨울 빛을 덧입히지 않는다
-  const tint = winterArt(asset) ? undefined
-    : /^morningOffice/.test(scene) ? '#edb06e26'
+/** 장면 이름과 원화로 고른 덧입힐 빛. undefined면 원화 그대로다 */
+export function sceneTint(scene: string, asset: string): string | undefined {
+  // 겨울 원화(2.1 그림 D9·D10, D13·D14, H1~H7, 겨울 골목 L3·L4·L7·L9~L11, 겨울밤 차 안 V5)는 창밖이 이미 겨울이라 겨울 빛을 덧입히지 않는다.
+  // 사무실의 아침·저물녘 빛은 계절이 아니라 시각의 빛이라 겨울 사무실(H7)에도 덧입힌다
+  const tint = /^morningOffice/.test(scene) ? '#edb06e26'
     : /^duskOffice/.test(scene) ? '#9a4f682e'
+    : winterArt(asset) ? undefined
       // 가을이어도 비 오는 아침은 비 오는 아침 방 위에 여름비와 같은 흐린 빛을 덮는다
       : /RainAutumn/.test(scene) ? '#4691bb27'
       : /Autumn/.test(scene) ? '#a85f2222'
+        // 노을 방은 겨울 판(H3·H4)이 오기 전에도 지금처럼 노을빛 그대로 둔다
+        : /^homeDusk/.test(scene) ? undefined
         : /Winter|Snow|RainSummer/.test(scene) ? '#4691bb27'
           : /Spring/.test(scene) ? '#b9618f18'
             : undefined;
+  return tint;
+}
+
+function shadeScene(g: CanvasRenderingContext2D, scene: string, asset: string): void {
+  const tint = sceneTint(scene, asset);
   if (tint) {
     g.fillStyle = tint;
     g.fillRect(0, 0, g.canvas.width, g.canvas.height);
@@ -178,6 +188,14 @@ const CAR_GLASS: readonly Glass[] = [[[55, 165], [75, 150], [340, 138], [340, 16
 
 const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   dayOffice: [pane(0, 170, 32, 380), pane(54, 195, 118, 362), pane(132, 238, 208, 340)],
+  // 겨울 사무실·겨울 방(2.1 그림 H1~H7)은 원본과 같은 방, 같은 창이다. 원화가 들어오면 창 자리를 다시 본다
+  dayOfficeWinter: [pane(0, 170, 32, 380), pane(54, 195, 118, 362), pane(132, 238, 208, 340)],
+  wakeMorningWinter: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
+  wakeMorningWinterTwo: [pane(19, 200, 68, 314), pane(327, 267, 350, 335), pane(358, 267, 371, 335)],
+  homeNightWinter: ONE_ROOM_GLASS,
+  homeNightWinterTwo: TWO_ROOM_GLASS,
+  homeDuskWinter: ONE_ROOM_GLASS,
+  homeDuskWinterTwo: TWO_ROOM_GLASS,
   wakeMorning: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
   wakeMorningTwo: [pane(19, 200, 68, 314), pane(327, 267, 350, 335), pane(358, 267, 371, 335)],
   // 비 오는 아침 방은 맑은 아침 방과 창 자리가 같다

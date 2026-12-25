@@ -174,15 +174,22 @@ export const SCENES: SceneRule[] = [
   // 흐림·비·눈은 흐린 방이 노을 끝까지 이어진다(비·눈은 창 안에 날씨를 덧그린다). 그 뒤는 밤 방이다. 시각은 위 DUSK 표를 따른다.
   // 시각·계절·날씨 세 조건이라 밤의 계절·날씨 판(조건 하나~둘)을 이긴다. 투룸은 게임이 이름 뒤에 Two를 붙인다(homeDayWinterTwo·homeDuskTwo)
   ...homeDayRules(season => season.includes('winter') ? 'homeDayWinter' : 'homeDay', 'clear'),
-  ...HOME_DAY_SEASONS.map((season): SceneRule => ({ scene: 'homeDusk', place: 'home', season, weather: ['clear'], minutes: [DUSK[season[0]!]], focus: -456 })),
+  // 겨울 노을 방은 잎 진 창밖의 겨울 판(2.1 그림 H3·H4, src/ui/skyArt.ts)이다
+  ...HOME_DAY_SEASONS.map((season): SceneRule => ({
+    scene: season.includes('winter') ? 'homeDuskWinter' : 'homeDusk', place: 'home', season, weather: ['clear'], minutes: [DUSK[season[0]!]], focus: -456,
+  })),
   // 겨울의 흐림·비는 잎 없는 창밖의 흐린 방(2.1 그림 D13·D14, 이름의 Winter). 눈은 이름이 homeDaySnow라도 같은 겨울 방이다(src/ui/skyArt.ts)
   ...homeDayRules(season => season.includes('winter') ? 'homeDayCloudyWinter' : 'homeDayCloudy', 'cloudy'),
   ...homeDayRules(season => season.includes('winter') ? 'homeDayRainWinter' : 'homeDayRain', 'rain'),
   ...homeDayRules(() => 'homeDaySnow', 'snow'),
   // 집의 겨울 (2026-11-15): 창밖 지붕에 눈과 유리의 성에, 바닥의 전기난로(밤), 초록 겨울 이불(아침), 책상 위 귤. 눈 오는 날은 흐린 하늘에 눈이 내린다.
   // 눈 줄을 겨울 줄보다 위에 둬서 같은 점수면 눈이 이긴다. 투룸은 게임이 이름 뒤에 Two를 붙인다(homeNightSnowTwo 등, 모두 그려 두었다)
+  // 2.1 원화는 겨울밤 방(H1·H2)과 해 뜨기 전 겨울 새벽 방(H5·H6)이다. 겨울 비 오는 밤과 겨울 눈 오는 아침은 그 판의 창 안에 비·눈을 덧그린다(이름의 Rain·Snow).
+  // 겨울 비 오는 아침은 위의 비 오는 아침 방(wakeMorningRain)이 이긴다
   { scene: 'homeNightSnow', place: 'home', weather: ['snow'], focus: -456 },
+  { scene: 'homeNightRainWinter', place: 'home', season: ['winter'], weather: ['rain'], focus: -456 },
   { scene: 'homeNightWinter', place: 'home', season: ['winter'], focus: -456 },
+  { scene: 'wakeMorningSnowWinter', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['winter'], weather: ['snow'], focus: -536 },
   { scene: 'wakeMorningSnow', place: 'home', minutes: [[h(7), h(7, 30)]], weather: ['snow'], focus: -536 },
   { scene: 'wakeMorningWinter', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['winter'], focus: -536 },
   // 집의 봄 (2026-11-15): 창 왼쪽 위로 들어온 마당 벚나무 가지와 날리는 꽃잎(밤·아침 같은 가지), 봄비 아침은 흐린 빛에 유리를 타고 흐르는 빗줄기. 투룸 판(…Two)도 그려 두었다
@@ -232,6 +239,8 @@ export const SCENES: SceneRule[] = [
   { scene: 'dayOfficeWinter', place: 'office', season: ['winter'], focus: -556 },
   { scene: 'morningOfficeWinter', place: 'office', minutes: [[h(8), h(11)]], season: ['winter'], focus: -556 },
   { scene: 'duskOfficeWinter', place: 'office', minutes: [[h(16, 30), h(18)]], season: ['winter'], focus: -556 },
+  // 책상 아래로 보는 폰도 사무실 책상 원화라 겨울에는 겨울 사무실(2.1 그림 H7)이다
+  { scene: 'deskSneakWinter', place: 'office', minutes: [[h(13, 30), h(13, 50)], [h(15, 40), h(16)]], season: ['winter'], focus: -400 },
   // 봄의 회사 (2026-11-15): 창밖 건물 사이 길가의 벚나무 셋과 유리 앞을 지나는 꽃잎, 달력은 4월. 방 안은 그대로
   { scene: 'dayOfficeSpring', place: 'office', season: ['spring'], focus: -556 },
   { scene: 'morningOfficeSpring', place: 'office', minutes: [[h(8), h(11)]], season: ['spring'], focus: -556 },

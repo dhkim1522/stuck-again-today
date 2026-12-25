@@ -85,7 +85,7 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
   - 겨울: 같은 원화에 겨울 색만 덧입힌다(`specialLimitUpWinter`).
   - 비·눈: 맑은 하늘 그림 위로 비가 내리지 않게 상한가 퇴근길을 맑거나 흐린 날로 한정했다. 비·눈 오는 날은 평소 날씨 골목(`nightRain`·`nightSnow`)이 나오고 집에서 치킨으로 이어진다.
   - 자가용: 차 안 맑은 밤(`nightClearCar`)이 나오고 집에서 치킨으로 이어진다.
-- 확인: `npm run build:chapters && node tests/chapter-upper-limit-day-check.mjs`(실제 2.0 빌드, 390·320 폭, 퇴근길 18:12~·18:52~와 집 21:00~, 캔버스를 원화 후보와 픽셀로 견준다. 판을 고르려면 `dusk,summer,cloudy,night,winter,rain,rainWinter,car,carNight,delay` 중 일부를 인자로 준다). 묶음 캡처는 [390](../../docs/screens/game-2.0/upper-limit-day/wired-390.jpg)·[320](../../docs/screens/game-2.0/upper-limit-day/wired-320.jpg)(판 순서대로, 위 퇴근길 · 아래 집. 하늘에 맞춘 규칙은 아래 「하늘·특별 장면 후속」).
+- 확인: `npm run build:chapters && node tests/chapter-upper-limit-day-check.mjs`(실제 2.0 빌드, 390·320 폭, 퇴근길 18:12~·18:52~와 집 21:00~, 캔버스를 원화 후보와 픽셀로 견준다. 판을 고르려면 `dusk,summer,cloudy,night,winter,rain,rainWinter,car,carNight,carNightWarm,delay` 중 일부를 인자로 준다). 묶음 캡처는 [390](../../docs/screens/game-2.0/upper-limit-day/wired-390.jpg)·[320](../../docs/screens/game-2.0/upper-limit-day/wired-320.jpg)(판 순서대로, 위 퇴근길 · 아래 집. 하늘에 맞춘 규칙은 아래 「하늘·특별 장면 후속」).
 - 남은 일
   - 비·눈 오는 상한가 날과 자가용 퇴근은 퇴근길이 평소와 같다. 상한가임을 퇴근길에서 보여 주려면 비 오는 판·차 안 판 원화가 따로 필요하다(그림 할 일 후보).
   - 처음 화면을 여는 순간 원화를 받는 동안 장면 칸이 잠깐 비는 것은 모든 장면에 공통인 예전 동작이다. 다른 장면에서 넘어올 때는 이전 장면이 남아 빈 칸이 생기지 않는다(검사의 `delay` 판).
@@ -306,6 +306,22 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
   2. `SKY_ART`에서 그 줄의 `pending`을 지운다. 지우지 않으면 `skyScenes.test.ts`와 `test:assets`가 실패한다.
   3. 겨울 차 안은 `WEATHER_WINDOWS`의 앞유리(`CAR_GLASS`)와 `RAIN_DRAWN`(V10·V11에 비가 그려졌는지), `XMAS_EAVES`(처마가 보이는 판인지)를 원화로 다시 본다. S1-1은 눈 오는 밤의 창 자리를 `WEATHER_WINDOWS`에 넣는다.
   4. `sky-capture.mjs`, `chapter-upper-limit-day-check.mjs`(A1-5가 오면 `dusk`·`car` 판의 기대 원화를 `specialLimitUpDusk`·`carDusk`, 특별 장면 줄로 바꾼다), `asset-quality-play.mjs`를 다시 돌리고 390·320 캡처를 연다.
+
+### 겨울 방·사무실과 사무실 카드 자리 (2026-12-26)
+
+게임이 1월에 시작해 첫 화면의 겨울밤 방 창밖에 초록 나무가 보이고, 사무실에서 연 월말 표·명세서 카드에 밤의 집 책상이 나왔다. 원화 10장(H1~H7, O1~O3)은 받는 중이고 자리만 준비했다. 설명은 [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md#겨울-방사무실과-사무실-카드-10장-2026-12-26)에 있다.
+
+- 장면 이름([scenes.ts](../../src/data/scenes.ts)): 겨울 맑은 노을 방은 `homeDuskWinter`, 겨울 비 오는 밤은 `homeNightRainWinter`, 겨울 눈 오는 아침은 `wakeMorningSnowWinter`, 겨울의 책상 아래 폰은 `deskSneakWinter`를 더했다. 겨울 비 오는 아침은 위의 `wakeMorningRain`이 그대로 이긴다. 겨울이 아닌 눈 아침은 `wakeMorningSnow` 그대로다.
+- 원화 자리([skyArt.ts](../../src/ui/skyArt.ts) `SKY_ART`, 모두 `pending`·`winter: true`): 겨울밤(맑음·흐림·비·눈) H1·H2, 겨울 노을 H3·H4, 겨울 07:00~07:30 새벽(맑음·흐림·눈) H5·H6, 겨울 사무실(아침·낮·저물녘·책상 아래 폰, 날씨 무관) H7. 파일이 없으면 `fallback`(지금 그림)이고, 빛도 지금과 같다(노을 방은 덧입히는 빛이 없고, 겨울 사무실은 원화가 오기 전 겨울 푸른 빛, 책상 아래 폰은 겨울에 이 빛이 새로 얹힌다).
+- 빛과 덧그림([sceneRedesign.ts](../../src/ui/sceneRedesign.ts) `sceneTint`): 사무실의 아침·저물녘 빛은 겨울 원화가 와도 남는다. 창 자리(`WEATHER_WINDOWS`)는 원본과 같게 넣었다. 사진 장면의 덧그림은 빛과 날씨(창 안)뿐이라 새벽 판에 햇살·먼지가 겹치지 않는다.
+- 상한가 차 안: 밤은 평소 밤 차와 같은 원화다. 겨울은 `carNightWinter`(V5), 봄·가을은 `carNight`(V1). 예전에는 대리운전용 맑은 밤 차 그림(`nightClearCar` 이름, 비 없음)이 나왔다. 상한가 노을의 겨울 차 안은 생기지 않는다(겨울 노을은 18:00 퇴근 전에 끝나고, 노을 줄은 봄·여름·가을만 있다). `specialLimitUpDusk…Car`는 `carDusk`(V2)로 잇는다.
+- 사무실 카드([phoneArt.ts](../../src/ui/phoneArt.ts), [lifeCardArt.ts](../../src/ui/lifeCardArt.ts)): 월말 표 카드 다섯 장(`isCareerStep`)은 사무실에서 해 뜬 뒤 17:30 전이면 O1, 그 밖은 지금 고지서 규칙. 진짜 고지서 카드는 바뀌지 않는다. 명세서 그림 카드(`lifeFinance` 여섯 장)는 사무실 낮 O2, 집에서 해 뜬 뒤~노을 전 O3, 그 밖은 지금 그림. 생활 카드 창은 연 때의 그림을 열려 있는 동안 둔다(`LifeCardModal`의 `artAt`). 그림 파일이 없으면 지금 그림과 지금 대체 글이다. 카드 글과 추첨은 바꾸지 않았다.
+- 시험: [skyScenes.test.ts](../../src/ui/skyScenes.test.ts)(겨울 방·사무실), [officeCardArt.test.ts](../../src/ui/officeCardArt.test.ts)(원화가 온 뒤를 흉내 낸 O1~O3), [phoneArt.test.ts](../../src/ui/phoneArt.test.ts)·[lifeCardArt.test.ts](../../src/ui/lifeCardArt.test.ts)(오기 전), [homeDay.test.ts](../../src/ui/homeDay.test.ts)(원화 유무로 기대값이 바뀐다). 캡처는 [sky-capture.mjs](../../docs/screens/game-2.0/street/sky-capture.mjs)의 세 번째 장 `sky-winter-390.jpg`(집·투룸·사무실 × 겨울 07:10·09:00·13:40·17:00·21:00, 월말 표·고지서·명세서 카드 × 사무실 14:00·17:40, 집 09:00·21:00)다. `SKY_SHOTS=<폴더>`로 다른 곳에 찍을 수 있다. 사무실 줄의 07:10·21:00 칸은 출근 시간 밖이라 게임에는 나오지 않는다.
+- 원화가 오면 할 일
+  1. 원본을 `art-inbox/cards2/`에 두고 `npm run art:v21 -- H1-1 H2-1 H3-1 H4-1 H5-1 H6-1 H7-1 O1-1 O2-1 O3-1`(온 것만). `art-inbox/` 바로 아래의 H1-1·H2-1은 통장 상자 이야기 카드 원본이라 덮어쓰지 않는다.
+  2. `SKY_ART`에서 H 줄의 `pending`을 지운다. O1~O3는 파일만 있으면 바로 쓰인다.
+  3. 창 자리(`WEATHER_WINDOWS`)가 새 원화와 맞는지 본다. 비 오는 겨울밤과 눈 오는 겨울 새벽은 창 안에만 날씨가 그려져야 한다.
+  4. `sky-capture.mjs`를 돌려 `sky-winter-390.jpg`를 열고, `chapter-home-scenes-check`·`chapter-upper-limit-day-check`로 실제 빌드를 본다.
 
 ## 검수 상태
 

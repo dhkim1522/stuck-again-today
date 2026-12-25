@@ -73,7 +73,9 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
   const [page, setPage] = useState<Page>('career');
   const [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  const [result, setResult] = useState<{ text: string; error?: boolean; day: number }>();
+  // 고른 결과 문장은 고른 날에만 둔다. 메뉴를 연 채 날이 바뀌면 지난 퇴사·지원을 다시 알리는 것처럼 보인다.
+  const message = result?.day === t.day ? result : undefined;
   const view = employmentForGame(game, t);
   const costs = livingCosts(game.account);
   // 한 줄에 놓이는 월세와 하루 생활비는 같은 단위로 쓴다.
@@ -81,13 +83,13 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
   const finances = view?.mode === 'investor' ? investmentLivelihood(game.account) : undefined;
 
   const goTo = (next: Page) => {
-    setMessage(undefined);
+    setResult(undefined);
     setPage(next);
   };
   const dismissConfirmation = () => {
     if (busy.current) return false;
     returnLabel.current = copy.resign;
-    setMessage(undefined);
+    setResult(undefined);
     setConfirm(false);
   };
   const back = () => {
@@ -121,16 +123,16 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
-    setMessage(undefined);
+    setResult(undefined);
     try {
       if (!await commitEmployment(game, action)) {
-        setMessage({ text: copy.retry, error: true });
+        setResult({ text: copy.retry, error: true, day: t.day });
         return;
       }
       setConfirm(false);
-      setMessage({ text });
+      setResult({ text, day: t.day });
     } catch {
-      setMessage({ text: copy.retry, error: true });
+      setResult({ text: copy.retry, error: true, day: t.day });
     } finally {
       busy.current = false;
       setPending(false);
@@ -171,7 +173,7 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
             <LifeChoiceActions choices={[
               { key: 'jobs', label: copy.jobs, disabled: pending, onClick: openJobs },
               { key: 'applications', label: copy.applications, disabled: pending, onClick: openApplications },
-              ...(mode === 'employed' ? [{ key: 'resign', label: copy.resign, disabled: pending || !canChange, onClick: () => { setMessage(undefined); setConfirm(true); } }]
+              ...(mode === 'employed' ? [{ key: 'resign', label: copy.resign, disabled: pending || !canChange, onClick: () => { setResult(undefined); setConfirm(true); } }]
                 : mode === 'unemployed' ? [{ key: 'investor', label: copy.invest, disabled: pending || !canChange,
                   onClick: () => void takeAction({ kind: 'investor' }, copy.startInvesting) }] : []),
             ]} />

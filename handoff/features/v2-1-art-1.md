@@ -2,7 +2,7 @@
 
 브랜치 `codex/v2.1-art-1` · 바탕 `codex/v2.1` · [그림 할 일](../../docs/game-2.0/revamp/5-art-todo.md) · [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md)
 
-상태: 이미지 생성 도구가 켜진 세션이 준비됐다. A1의 1안(만세) 후보 두 장은 주인공의 소매가 옷장과 어긋나 쓰지 않는다. 손 없는 3안(큰 달)과 C1 후보를 보냈다.
+상태: A1 상한가 퇴근길(3안 큰 달, 후보 A1-3)을 게임에 연결했다. A1의 1안(만세) 후보 두 장은 주인공의 소매가 옷장과 어긋나 쓰지 않는다.
 
 ## 누가 무엇을 하나
 
@@ -75,7 +75,22 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 
 `art-inbox/`는 원화를 잠시 두는 곳이고 커밋하지 않는다.
 
+## 연결한 그림
+
+### A1 상한가 날 퇴근길
+
+- 원화 `art-inbox/A1-3.png` → `src/assets/redesign/scenes/specialLimitUp.png`(390×844). 기록은 [a1-upper-limit-day.md](../../docs/art/v2-1/a1-upper-limit-day.md). 사용자가 A1-4로 바꾸면 그 파일과 기록의 원본 SHA-256, 출처 목록의 해시만 바꾼다.
+- 플레이어가 보는 것: 가진 종목이 상한가를 친 날 맑거나 흐리면 퇴근길에 큰 금빛 달과 별똥별이 뜬 골목이 나오고, 집에 오면 치킨 그림(`specialJackpot`, 대박 날과 같은 그림)이 이어진다.
+- 앞뒤 맞춤(`src/data/scenes.ts`, `src/ui/sceneRedesign.ts`)
+  - 겨울: 같은 원화에 겨울 색만 덧입힌다(`specialLimitUpWinter`).
+  - 비·눈: 맑은 하늘 그림 위로 비가 내리지 않게 상한가 퇴근길을 맑거나 흐린 날로 한정했다. 비·눈 오는 날은 평소 날씨 골목(`nightRain`·`nightSnow`)이 나오고 집에서 치킨으로 이어진다.
+  - 자가용: 차 안 맑은 밤(`nightClearCar`)이 나오고 집에서 치킨으로 이어진다.
+- 확인: `npm run build:chapters && node tests/chapter-upper-limit-day-check.mjs`(실제 2.0 빌드, 390·320 폭, 퇴근길 18:17·집 21:05, 캔버스를 원화 후보와 픽셀로 견준다. 판을 고르려면 `clear,winter,rain,car,delay` 중 일부를 인자로 준다). 묶음 캡처는 [390](../../docs/screens/game-2.0/upper-limit-day/wired-390.jpg)·[320](../../docs/screens/game-2.0/upper-limit-day/wired-320.jpg)(왼쪽부터 봄 맑음 · 겨울 · 여름 비 · 자가용, 위 퇴근길 · 아래 집).
+- 남은 일
+  - 비·눈 오는 상한가 날과 자가용 퇴근은 퇴근길이 평소와 같다. 상한가임을 퇴근길에서 보여 주려면 비 오는 판·차 안 판 원화가 따로 필요하다(그림 할 일 후보).
+  - 처음 화면을 여는 순간 원화를 받는 동안 장면 칸이 잠깐 비는 것은 모든 장면에 공통인 예전 동작이다. 다른 장면에서 넘어올 때는 이전 장면이 남아 빈 칸이 생기지 않는다(검사의 `delay` 판).
+
 ## 검수 상태
 
 - 그림을 넣기 전 `npm run test:assets` 11개 통과(2026-12-25).
-- 그림 생성, 화면 연결, 캡처는 시작 전이다.
+- A1(2026-12-25): `npx vitest run src/ui/sceneRedesign.test.ts` 등 관련 검사, `npx tsc --noEmit`, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-upper-limit-day-check.mjs` 17장 통과. 독립 검수는 전이다.

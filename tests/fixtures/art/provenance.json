@@ -110,5 +110,17 @@
       "src/assets/chapter-interlude/photoGroup.webp": "d6e1e11b5ea4c8bc989a2b6d6abc697829e8e8cb7b4135b6bdfacd17cf6c1ee5",
       "src/assets/chapter-interlude/windowSeat.webp": "5399fc22ed4d0633e4fe3d8cca7982febcad0792b42aed39740bb59ea0c951a5"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/a1-upper-limit-day.md",
+    "originalSha256": "085e47ec00f5b229e11b1003bf6075b6591763390dfc9e0ccd5a5c8505fd1287",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/upper-limit-day/wired-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/specialLimitUp.png": "25ff654246df0eb950a32b09e9a6505cce3a59298c9fbcbaf734fcb2cdb7e256"
+    }
   }
 ]

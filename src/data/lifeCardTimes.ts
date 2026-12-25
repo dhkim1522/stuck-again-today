@@ -42,6 +42,7 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   'boss-birthday': { time: 'office', why: '"팀에서 선물 값을 모은다". 사무실의 봉투' },
   'dinner-canceled': { time: 'office', why: '회식 취소는 회사에서 듣는다' },
   // 새 카드 (LIFE_CARDS_V3)
+  'friend-moving': { time: 'commute', why: '「간다」를 고르면 바로 90분 짐을 나른다. 재직 판은 근무 중이 아닌 퇴근길(18:20)에 받는다' },
   'empty-kimchi-box': { time: 'home', why: '"싱크대 밑에서 다섯 개가 나왔다"' },
   'gym-pass': { time: 'out', why: '"집 앞 헬스장"을 지나며 본다. "지나간다"를 고른다' },
   'landlord-boiler': { time: 'home', why: '집 보일러가 멈춘 것을 집에서 안다' },

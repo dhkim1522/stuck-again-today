@@ -75,8 +75,9 @@ function showCard(a: Account, world: GameWorld, t: GameTime, date: string, card:
   return { key: `${date}:${card.id}`, card: card.id, ...t, stock, pending: !!card.choices };
 }
 
-export function cardText(shown: CardShown, stockName: (id: string) => string): { title: string; text: string } {
-  const card = lifeCardById(shown.card)!;
+/** newStory: 새 판(life-v3)이면 그 판의 글(lifeCardById) */
+export function cardText(shown: CardShown, stockName: (id: string) => string, newStory = false): { title: string; text: string } {
+  const card = lifeCardById(shown.card, newStory)!;
   const fill = (s: string) => s.replaceAll('{stock}', shown.stock ? stockName(shown.stock) : '');
   return { title: fill(card.title), text: fill(card.text) };
 }

@@ -34,6 +34,7 @@ export function LifeCardModal({
   onClose,
   preview = false,
   dismissible = false,
+  newStory = false,
 }: {
   onChoose: (i: 0 | 1) => void;
   t: GameTime;
@@ -41,9 +42,11 @@ export function LifeCardModal({
   onClose: () => void;
   preview?: boolean;
   dismissible?: boolean;
+  /** 새 판(life-v3)이면 그 판의 글을 읽는다(lifeCardById) */
+  newStory?: boolean;
 }) {
-  const card = lifeCardById(shown.card)!;
-  const { title, text } = cardText(shown, (id) => stockOf(id).name);
+  const card = lifeCardById(shown.card, newStory)!;
+  const { title, text } = cardText(shown, (id) => stockOf(id).name, newStory);
   // 고른 선택지 (고르는 카드). 이미 골랐던 카드면 그 결과부터
   const [picked, setPicked] = useState<number | null>(shown.pending ? null : (shown.choice ?? null));
   const [failedArt, setFailedArt] = useState<string>();

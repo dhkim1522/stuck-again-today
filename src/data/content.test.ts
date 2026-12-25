@@ -6,7 +6,8 @@ import { SPECIAL_DAYS, WEATHER, SEASONS, ACCOUNT_MOOD } from './conditions.ts';
 import { DAILY_LINES } from './dailyLines.ts';
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
-import { LIFE_CARDS_V3 } from './lifeCardsV3.ts';
+import { lifeCardById } from './lifeCardCatalog.ts';
+import { LEGACY_CARD_RANGES, LIFE_CARDS_V3 } from './lifeCardsV3.ts';
 import { LIFE_MARKET_SERIES_EVENTS } from './lifeMarketSeriesEvents.ts';
 import { lifeIllustrations } from './lifeIllustrations.ts';
 import { FIRST_DAY, GUIDE, OPENING } from './guide.ts';
@@ -77,7 +78,8 @@ describe('생활 카드', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
   it('글이 카드에 들어간다', () => {
-    for (const c of [...LIFE_CARDS, ...LIFE_CARDS_V3]) {
+    const v3Copies = LEGACY_CARD_RANGES.flatMap(range => range.copy ? [lifeCardById(range.id, true)!] : []);
+    for (const c of [...LIFE_CARDS, ...LIFE_CARDS_V3, ...v3Copies]) {
       expect(width(c.title), c.title).toBeLessThanOrEqual(22);
       expect(width(c.text), c.text).toBeLessThanOrEqual(50);
       for (const ch of c.choices ?? []) {

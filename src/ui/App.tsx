@@ -28,6 +28,7 @@ import type { GameTime } from '../engine/clock.ts';
 import { advance, compareTime, formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
+import { isNewStoryMarket } from '../engine/storyConditions.ts';
 import { SCENES } from '../data/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { affectsOrder, newsCue, strongest, verdictOf } from './breaking.ts';
@@ -2624,7 +2625,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       {askNotify && <NotifyAsk game={game} onClose={() => setAskNotify(false)} />}
       {fork && <ForkCard fork={fork} onChoose={(pick) => decide({ kind: 'fork', id: fork.id, pick })} />}
       {card && !lifeCardExpired && (
-        <LifeCardModal key={card.key} t={t} shown={card} preview={card.preview}
+        <LifeCardModal key={card.key} t={t} shown={card} preview={card.preview} newStory={isNewStoryMarket(game.world.calendar)}
           dismissible={chapterEdition && !!card.pending && !card.preview}
           onChoose={(pick) => decide({ kind: 'card', key: card.key, pick })}
           onClose={() => {

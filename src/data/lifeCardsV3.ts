@@ -171,9 +171,9 @@ const FROM_29: LifeCardV3[] = [
     id: 'friend-moving',
     pic: 'box',
     title: '친구의 이삿날',
-    text: '친구가 토요일 이사를 도와 달라고 한다. 새집은 4층이고 엘리베이터가 없다.',
+    text: '친구가 이사 중이다. 짐 올리는 걸 도와 달라고 한다. 새집은 4층이고 엘리베이터가 없다.',
     choices: [
-      { label: '간다', cash: 0, after: '아홉 시까지 가기로 했다. 친구가 덧붙였다. "냉장고는 양문형이다."' },
+      { label: '간다', cash: 0, minutes: 90, after: '양문형 냉장고를 4층까지 올렸다. 친구가 짜장면을 샀다. 젓가락 든 손이 떨렸다.' },
       { label: '3만 원 보낸다', cash: -30000, after: '짜장면값이라고 3만 원을 보냈다. 친구가 답했다. "몸이 와야지."' },
     ],
     weight: 1,
@@ -421,7 +421,7 @@ const FROM_35: LifeCardV3[] = [
     text: '아빠가 전화기를 바꿨다. 첫 전화가 왔다. "화면이 왜 자꾸 돌아가냐."',
     choices: [
       { label: '전화로 푼다', cash: 0, minutes: 30, after: '30분 걸려 화면을 잠갔다. 아빠는 끊기 전에 한 번 더 돌려 봤다.' },
-      { label: '주말에 간다', cash: 0, after: '토요일에 가기로 했다. 아빠는 그때까지 전화기를 세워 두겠다고 했다.' },
+      { label: '영상으로 푼다', cash: 0, after: '영상 통화를 걸었다. 화면 가득 아빠의 이마가 나왔다. 그 화면도 돌아갔다.' },
     ],
     weight: 1,
     cooldown: ONCE,
@@ -722,7 +722,7 @@ const FROM_45: LifeCardV3[] = [
     text: '동창회 총무가 연락했다. 단체방에서 인사한 사람부터 회비를 걷는다고 한다.',
     choices: [
       { label: '낸다', cash: -50000, after: '5만 원을 보냈다. 명단 맨 위에 내 이름이 올라갔다. 가나다순은 아니다.' },
-      { label: '미룬다', cash: 0, after: '다음 달에 내겠다고 했다. 총무가 달력에 적는 소리가 여기까지 들렸다.' },
+      { label: '읽고 둔다', cash: 0, after: '읽고 답하지 않았다. 총무가 다시 올렸다. "안 낸 사람 명단은 가나다순입니다."' },
     ],
     weight: 4,
     cooldown: ONCE,
@@ -944,7 +944,7 @@ const FROM_55: LifeCardV3[] = [
     text: '돌잔치의 그 아이가 스물한 살이다. 학교 앞 공연장에서 노래한다고 표를 판다.',
     choices: [
       { label: '표를 산다', cash: -20000, after: '관객은 서른 명이다. 절반은 친척이고 나머지는 나 같은 사람이다.' },
-      { label: '응원만 한다', cash: 0, after: '잘하라고 보냈다. 친구가 바로 전화했다. "표는 내가 사 놨다. 와라."' },
+      { label: '응원만 한다', cash: 0, after: '잘하라고 보냈다. 친구가 답했다. "표는 서른 장 남았다." 박수 치는 그림을 하나 더 보냈다.' },
     ],
     weight: 4,
     cooldown: ONCE,
@@ -1646,12 +1646,20 @@ export interface LegacyCardRange {
   employedOnly?: true;
   /** 앞 카드에서 고른 판에만 뜬다. 판정은 새 카드의 follows와 같다 */
   follows?: LifeCardFollow;
+  /** 새 판에서만 읽는 설명과 두 선택지의 결과. 이름·돈·조건·id는 기존 카드 그대로다. 찾기는 lifeCardCatalog.ts */
+  copy?: { text: string; after: readonly [string, string] };
   /** 범위를 이렇게 잡은 이유 */
   why: string;
 }
 
 export const LEGACY_CARD_RANGES: LegacyCardRange[] = [
-  { id: 'wedding', ages: [29, 35], once: 'life', why: '"얼굴 본 지 3년" 된 대학 동기의 결혼식. 같은 사람이 두 번 결혼하지 않는다' },
+  { id: 'wedding', ages: [29, 35], once: 'life', why: '"얼굴 본 지 3년" 된 대학 동기의 결혼식. 같은 사람이 두 번 결혼하지 않는다',
+    // 1회차 재주행 나7: 평일에 받은 청첩장이 그 자리에서 끝나게, 못 가는 결혼식으로 축의금만 보낸다(주말 화면과 어긋나지 않는다)
+    copy: {
+      text: '단톡방에 청첩장이 올라왔다. 얼굴 본 지는 3년 됐다. 식장은 민수의 고향이다. 축의금만 보낼까?',
+      after: ['5만 원을 보냈다. 민수가 답했다. "고맙다. 밥은 다음에." 다음은 3년 뒤일 것이다.',
+        '10만 원을 보냈다. 민수가 바로 전화했다. 통화는 3년 만이고 2분 걸렸다.'],
+    } },
   { id: 'meetup', ages: EVERY_AGE, cooldown: 85, why: '친구 모임은 어느 나이에나 있다. 간격만 늘린다' },
   { id: 'festival', ages: [29, 35, 45, 55], why: '부모님께 용돈을 드리는 글. 67세에는 부모님이 나오지 않는다' },
   { id: 'tip', ages: [29, 35, 45, 55], cooldown: 85, why: '재직 카드. 간격만 늘린다' },

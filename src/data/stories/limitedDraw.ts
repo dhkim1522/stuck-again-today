@@ -105,7 +105,7 @@ export const LIMITED_DRAW_CARDS = {
   },
   // X5
   'draw-35-use': {
-    ...at(35, '08-19', 19 * 60, 4), art: 'messages',
+    ...at(35, '08-19', 19 * 60, 4), art: 'limited-shoe-box',
     when: 'draw-35-buy:buy',
     title: '문 앞의 상자',
     text: '상자가 왔다. 구름밟기 0호. 중고마당에는 같은 신발이 52만 원에 올라와 있다. 비닐을 뜯는 순간 그냥 신발이다.',
@@ -205,7 +205,7 @@ export const LIMITED_DRAW_CARDS = {
   },
   // Y5
   'draw-45-use': {
-    ...at(45, '08-21', 19 * 60, 4), art: 'messages',
+    ...at(45, '08-21', 19 * 60, 4), art: 'limited-watch-box',
     when: 'draw-45-buy:buy',
     title: '문 앞의 작은 상자',
     text: '상자가 왔다. 한결 30주년. 중고마당에는 같은 시계가 135만 원에 올라와 있다. 보호 비닐 한 장이 66만 원인 셈이다.',

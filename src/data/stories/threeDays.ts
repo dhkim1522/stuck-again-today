@@ -145,7 +145,7 @@ const DAWN_PLACE = { label: '물류센터', street: true } as const;
 /** W1~W3 새벽 일(4절). 일은 05:00~07:00, 카드는 일을 마친 07:00에 뜬다. 일당은 sync가 넣는다 */
 function dawn1(age: Age) {
   return {
-    ...on(age, 1, 7 * 60), factStep: 'three-days-day1', art: 'bills', when: DAWN, place: DAWN_PLACE,
+    ...on(age, 1, 7 * 60), factStep: 'three-days-day1', art: 'three-days-warehouse', when: DAWN, place: DAWN_PLACE,
     title: '새벽 다섯 시의 상자',
     text: '반장님이 장갑을 던져 준다. “주식?” “네…” “이번 달에 자네가 셋째야. 허리 말고 무릎으로 들어.”',
     choices: { seen: { label: '장갑을 낀다', fact: '새벽 물류 센터에서 상자를 날랐다. 일당은 7만 원이다.' } },
@@ -154,7 +154,7 @@ function dawn1(age: Age) {
 
 function dawn2(age: Age) {
   return {
-    ...on(age, 2, 7 * 60), factStep: 'three-days-day2', art: 'bills', when: DAWN, place: DAWN_PLACE,
+    ...on(age, 2, 7 * 60), factStep: 'three-days-day2', art: 'three-days-warehouse', when: DAWN, place: DAWN_PLACE,
     title: '십 분의 쉬는 시간',
     text: '쉬는 시간에 휴대폰을 꺼냈다. 반장님이 본다. “장은 아홉 시에 열려. 지금은 상자가 먼저야.”',
     choices: {
@@ -166,7 +166,7 @@ function dawn2(age: Age) {
 
 function dawn3(age: Age) {
   return {
-    ...on(age, 3, 7 * 60), factStep: 'three-days-day3', art: 'bills', when: DAWN, place: DAWN_PLACE,
+    ...on(age, 3, 7 * 60), factStep: 'three-days-day3', art: 'three-days-warehouse', when: DAWN, place: DAWN_PLACE,
     title: '사흘째의 봉투',
     text: '반장님이 봉투를 준다. “다시 사게 되면 문자 넣어. 명단에서 지워야 하니까. 지워지는 사람이 드물어.”',
     choices: { seen: { label: '번호를 받는다', fact: '사흘 일을 마쳤다. 다시 주식을 사면 반장님께 문자를 넣기로 했다.' } },

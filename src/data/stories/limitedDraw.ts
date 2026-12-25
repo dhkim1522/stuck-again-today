@@ -60,7 +60,7 @@ const both = (y: typeof Y35, when: StoryCond, up: string, down: string): StoryVa
 export const LIMITED_DRAW_CARDS = {
   // X1
   'draw-35-entry': {
-    ...at(35, '08-09', 13 * 60 + 10, 2, late), art: 'queue-shop',
+    ...at(35, '08-09', 13 * 60 + 10, 2, late), art: 'limited-queue-summer',
     title: '가게 앞의 긴 줄',
     text: '신발 가게 앞 줄 끝에 ‘품절’이 붙었다. 구름밟기 0호, 259,000원. 그 밑에 작은 글씨가 있다. “남은 수량은 앱 추첨. 응모 무료.”',
     choices: {
@@ -153,7 +153,7 @@ export const LIMITED_DRAW_CARDS = {
 
   // Y1. 기본 문장은 「가게 판」(35세에 응모하지 않았거나 그 카드를 놓친 판)이다.
   'draw-45-entry': {
-    ...at(45, '08-11', 13 * 60 + 10, 2, late), art: 'queue-shop',
+    ...at(45, '08-11', 13 * 60 + 10, 2, late), art: 'limited-queue-summer',
     title: '시계 가게 앞의 줄',
     text: '시계 가게 앞 줄 끝에 ‘품절’이 붙었다. 한결 30주년, 690,000원. 그 밑에 작은 글씨가 있다. “남은 수량은 앱 추첨. 응모 무료.”',
     variants: [

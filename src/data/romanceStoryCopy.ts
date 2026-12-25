@@ -170,7 +170,7 @@ export const ROMANCE_CARDS = {
     },
   },
   'running-old-offer': {
-    ...runningLate, ...contact, age: 67, start: { beforeWeekend: oldWalk }, minute: 9 * 60,
+    ...runningLate, ...contact, age: 67, start: { beforeWeekend: oldWalk }, minute: 9 * 60, art: 'messages-home',
     title: '지안과 예전 공원 길을 걸을까',
     text: '지안이 토요일에 예전 공원 입구에서 만나 천천히 걷자고 한다.',
     missed: '지안과 공원을 걸을지 답하지 못했다.',
@@ -266,7 +266,7 @@ export const ROMANCE_CARDS = {
     },
   },
   'reunion-old-offer': {
-    ...reunionLate, ...contact, age: 67, start: { beforeWeekend: oldPhotos }, minute: 9 * 60,
+    ...reunionLate, ...contact, age: 67, start: { beforeWeekend: oldPhotos }, minute: 9 * 60, art: 'messages-home',
     title: '해원과 오래된 사진을 볼까',
     text: '해원이 그날 결혼식 사진을 다시 찾았다. 토요일에 만나 사진 속 사람들 이름을 맞혀 보자고 한다.',
     missed: '해원과 오래된 사진을 함께 볼지 답하지 못했다.',

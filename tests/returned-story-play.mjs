@@ -32,7 +32,9 @@ const shots = resolve('out/returned-story-ui', String(width));
 const ART = {
   'returned-contact': 'returnedNightMessage', 'returned-contact-45': 'returnedNightMessage', 'returned-seen': 'returnedTableAlert',
   'returned-rain-ex': 'returnedRainPark', 'returned-rain-partner': 'returnedBusStop', 'returned-left': 'returnedUmbrellaLeft',
-  'returned-answer': 'returnedEmptySeat', 'returned-again': 'returnedParkAgain', 'returned-rain-ex-45': 'returnedKeyRain',
+  // 「내려놓은 젓가락」은 해원과 간 식당 판(break 경로)이라 식당 탁자 그림이다
+  'returned-answer': 'returnedEmptySeatDiner', 'returned-again': 'returnedParkAgain', 'returned-rain-ex-45': 'returnedKeyRain',
+  'returned-board': 'returnedBoardAutumn', 'returned-cafe': 'returnedCafeWindow', 'returned-again-45': 'returnedKeyClear',
 };
 const options = '.blind-date-options';
 const controls = '.chapter-interlude-controls';

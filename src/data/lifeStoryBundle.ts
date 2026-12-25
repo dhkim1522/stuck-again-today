@@ -94,7 +94,8 @@ export interface BundleCard {
     'running-notice' | 'reunion-old-photos' | 'commute' | 'blind-date-meet' | 'wedding' | 'queue-shop' |
     'returned-night-message' | 'returned-rain-park' | 'returned-table-alert' | 'returned-bus-stop' | 'returned-umbrella-left' |
     'returned-empty-seat' | 'returned-park-again' | 'returned-key-rain' | 'retire-offer-meeting' | 'retire-offer-box' | 'retire-offer-night' |
-    'passbook-box' | 'proof-room-feed' |
+    'passbook-box' | 'proof-room-feed' | 'messages-home' | 'returned-key-clear' | 'returned-board-autumn' |
+    'returned-empty-seat-diner' | 'returned-cafe-window' | 'passbook-drawer' | 'proof-room-silent' | 'limited-queue-summer' |
     'three-days-warehouse' | 'three-days-handover' | 'limited-shoe-box' | 'limited-watch-box';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];

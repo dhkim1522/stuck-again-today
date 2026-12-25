@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import messagesArt from '../assets/events/lifeMessages.jpg';
+import messagesHomeArt from '../assets/events/lifeMessagesHome.webp';
+import messagesMorningArt from '../assets/events/lifeMessagesMorning.webp';
+import messagesOfficeArt from '../assets/events/lifeMessagesOffice.webp';
+import billsArt from '../assets/events/lifeBills.jpg';
+import billsMorningArt from '../assets/events/lifeBillsMorning.webp';
+import parkArt from '../assets/weekend/park.png';
+import type { SeasonId } from '../data/conditions.ts';
+import { phoneArtAt, phoneArtFamily } from './phoneArt.ts';
+
+const h = (hh: number, mm = 0) => hh * 60 + mm;
+
+describe('휴대폰·고지서 그림 고르기', () => {
+  it('사무실은 17:30 전까지 사무실 책상(N2), 그 뒤와 퇴근길·밤은 저녁 휴대폰이다', () => {
+    for (const minute of [h(8), h(9), h(14), h(17, 29)]) expect(phoneArtAt(messagesArt, 'office', minute, 'spring'), `${minute}`).toBe(messagesOfficeArt);
+    expect(phoneArtAt(messagesArt, 'office', h(17, 30), 'spring')).toBe(messagesArt);
+    expect(phoneArtAt(messagesArt, 'commuteHome', h(18, 10), 'summer')).toBe(messagesArt);
+    expect(phoneArtAt(messagesArt, 'home', h(22, 10), 'summer')).toBe(messagesArt);
+    expect(phoneArtAt(messagesArt, 'home', h(25), 'summer')).toBe(messagesArt);
+    expect(phoneArtAt(messagesArt, 'home', h(4, 59), 'summer')).toBe(messagesArt);
+  });
+
+  it('집·출근길은 05:00부터 그 계절 노을 전까지 아침 식탁(N1)이다. 무직·은퇴로 낮에 집이어도 같다', () => {
+    const dusk: Record<SeasonId, number> = { spring: h(17, 50), summer: h(18, 40), autumn: h(17, 50), winter: h(16, 50) };
+    for (const season of Object.keys(dusk) as SeasonId[]) {
+      for (const minute of [h(5), h(7), h(8, 5), h(14), dusk[season] - 1]) {
+        expect(phoneArtAt(messagesArt, 'home', minute, season), `${season} ${minute}`).toBe(messagesMorningArt);
+      }
+      expect(phoneArtAt(messagesArt, 'home', dusk[season], season), `${season} 노을`).toBe(messagesArt);
+    }
+    expect(phoneArtAt(messagesArt, 'commute', h(7, 40), 'winter')).toBe(messagesMorningArt);
+  });
+
+  it('고지서는 05:00~11:00에 아침 책상(N3), 그 밖은 지금 그림이다', () => {
+    expect(phoneArtAt(billsArt, 'home', h(5), 'spring')).toBe(billsMorningArt);
+    expect(phoneArtAt(billsArt, 'home', h(7, 30), 'winter')).toBe(billsMorningArt);
+    expect(phoneArtAt(billsArt, 'office', h(10, 59), 'summer')).toBe(billsMorningArt);
+    expect(phoneArtAt(billsArt, 'office', h(11), 'summer')).toBe(billsArt);
+    expect(phoneArtAt(billsArt, 'home', h(21), 'autumn')).toBe(billsArt);
+    expect(phoneArtAt(billsArt, 'home', h(4, 30), 'autumn')).toBe(billsArt);
+  });
+
+  it('고른 판끼리는 같은 갈래이고, 다른 그림(은퇴 뒤 집 휴대폰 등)은 바꾸지 않는다', () => {
+    expect(phoneArtAt(messagesOfficeArt, 'home', h(22), 'spring')).toBe(messagesArt);
+    expect(phoneArtAt(billsMorningArt, 'home', h(22), 'spring')).toBe(billsArt);
+    expect(phoneArtFamily(messagesMorningArt)).toBe('messages');
+    expect(phoneArtFamily(billsMorningArt)).toBe('bills');
+    for (const url of [messagesHomeArt, parkArt]) {
+      expect(phoneArtFamily(url)).toBeUndefined();
+      expect(phoneArtAt(url, 'office', h(10), 'spring')).toBe(url);
+    }
+  });
+});

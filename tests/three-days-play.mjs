@@ -2,6 +2,7 @@
 // 이야기 2 「다시 일어서는 사흘」과 2.0 신용 매수를 out/chapters 빌드에서 실제로 눌러 본다(먼저 `npm run build:chapters`).
 // call: 29세, 빚을 지고 시작해 결산마다 유예를 확인해 파산한 다음 날 → 동기에게 말한다 → 답장({내일}) → 고깃집 → 셋째 날 점심 → 새로고침.
 // dawn: 29세, 같은 파산 → 새벽 일 → 사흘 아침의 일당 7만 원 → 가계부 이름.
+// dawn-spring: dawn과 같지만 4월 29일부터 빚을 둔다(5월 11일 파산). 비 오는 첫 새벽은 아침 골목 비(L2), 맑은 둘째 새벽은 아침 골목(L1)인지 원화와 견준다.
 // credit: 35세 첫날 아침의 신용 알림 → 종목 매수의 신용 탭 → 최대 수량의 위험 한 줄(내릴 폭) → 신용 체결.
 // retired: 67세 매수 화면의 신용 탭이 막히고 「은퇴 뒤에는 신용으로 살 수 없어요.」가 보인다.
 // repaid: 지난 장 마감에 신용을 갚은 45세 아침 결산에 「장을 마치며 신용 N원을 갚았어요.」가 보인다.
@@ -14,14 +15,15 @@
 // STORY_WIDTH=320이면 320×568, 기본은 390×844다.
 // STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고, 성공하거나 오류가 나면 서버와 Chrome을 모두 닫는다.
 import assert from 'node:assert/strict';
-import { access, mkdir } from 'node:fs/promises';
+import { access, mkdir, readdir } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
+import { expectCardArt } from './lib/story-art.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 
-const ROUTES = ['call', 'dawn', 'credit', 'retired', 'repaid', 'outfit', 'outfit-smile', 'outfit-missed', 'outfit-broke'];
+const ROUTES = ['call', 'dawn', 'dawn-spring', 'credit', 'retired', 'repaid', 'outfit', 'outfit-smile', 'outfit-missed', 'outfit-broke'];
 const requested = process.argv.slice(2).length ? process.argv.slice(2) : ROUTES;
 assert.ok(requested.every(route => ROUTES.includes(route)), '검수 경로는 ' + ROUTES.join(', ') + ' 중에서 골라야 한다.');
 const configuredPort = process.env.STORY_CDP_PORT;
@@ -113,6 +115,25 @@ try {
       const state = await progress();
       assert.deepEqual(state.dawn, [[first + 1, 70_000], [first + 2, 70_000], [first + 3, 70_000]], '사흘 아침의 일당');
       console.log('  일당', state.dawn);
+    } else if (route === 'dawn-spring') {
+      // 시드의 29세 판은 빚을 두고 일곱 거래일 뒤가 첫 새벽이다. 05-12는 비, 05-13은 맑음이다
+      const first = await open(url, 29, { bankrupt: true, from: '2026-04-29' });
+      await choose(route, 'three-days-start-29', '빈 계좌의 아침', '새벽 일을 구한다', 'three-days-start:dawn');
+      const alley = (name, expect) => async () => {
+        await checkPlace('물류센터');
+        await chrome.eval(`document.querySelector('.scene-event-card[role=dialog]').style.setProperty('visibility', 'hidden')`);
+        const weather = await chrome.eval(`document.querySelector('.hud .clock')?.innerText.replace(/\\s+/g, ' ').trim()`);
+        const art = await chrome.eval(`(${closestArt})(${JSON.stringify(await alleyArt())})`);
+        await chrome.shot(resolve(shots, `${name}.png`));
+        await chrome.eval(`document.querySelector('.scene-event-card[role=dialog]').style.removeProperty('visibility')`);
+        console.log(`  ${name}`, weather, JSON.stringify(art.scores));
+        assert.equal(art.best, expect, `${name}: 원화 ${JSON.stringify(art.scores)}`);
+      };
+      await choose(route, 'three-days-dawn1-29', '새벽 다섯 시의 상자', '장갑을 낀다', 'three-days-day1:seen', alley('dawn-spring-rain', 'morningAlleyRain'));
+      await checkPlace('집');
+      await choose(route, 'three-days-dawn2-29', '십 분의 쉬는 시간', '종가를 본다', 'three-days-day2:peek', alley('dawn-spring-clear', 'morningAlley'));
+      const state = await progress();
+      assert.deepEqual(state.dawn.slice(0, 2), [[first + 1, 70_000], [first + 2, 70_000]], '봄 새벽 일당');
     } else if (route === 'credit') {
       await open(url, 35);
       await choose(route, 'credit-notice', '신용 거래가 열렸어요', '확인', 'credit-notice:seen', () => checkText('연 8% 이자'));
@@ -188,10 +209,10 @@ function openPort(port) {
 }
 
 /** 그 나이 저장을 심고 이어한다. 파산 판은 파산한 다음 거래일(사흘 첫날) 아침이고 그 거래일을 돌려준다 */
-async function open(url, age, { bankrupt = false, attended = false, owned, wear } = {}) {
+async function open(url, age, { bankrupt = false, attended = false, owned, wear, from } = {}) {
   await chrome.goto(url + 'fixture', 100);
   await chrome.eval('window.setStoryOffset(0)');
-  const day = await chrome.eval(`(${seed.toString()})(${JSON.stringify({ seed: SEED, age, bankrupt, attended, owned, wear })})`);
+  const day = await chrome.eval(`(${seed.toString()})(${JSON.stringify({ seed: SEED, age, bankrupt, attended, owned, wear, from })})`);
   await chrome.goto(url, 500);
   await tap('이어하기', '.lobby');
   await poll(async () => (await progress()).phase === 'playing' && chrome.eval('!!document.querySelector(".hud .clock")'), age + '세 이어하기');
@@ -431,6 +452,8 @@ async function choose(route, step, title, label, id, check) {
     scroll: ['.scene-event-content'],
   });
   await check?.();
+  // 07:30에 여는 고지서 카드라 아침 고지서 그림(N3, src/ui/phoneArt.ts)이다
+  if (title === '빈 계좌의 아침') await expectCardArt(chrome, title, 'lifeBillsMorning');
   await chrome.shot(resolve(shots, `${route}-${step}.png`));
   await tap(label, options);
   await poll(async () => (await progress()).ids.includes(id), id);
@@ -439,6 +462,40 @@ async function choose(route, step, title, label, id, check) {
 
 
 
+
+/** 빌드에 든 아침 골목 원화(L1·L2) 주소 */
+async function alleyArt() {
+  const files = await readdir(resolve(build, 'assets'));
+  return Object.fromEntries(['morningAlley', 'morningAlleyRain'].map(name =>
+    [name, '/assets/' + files.find(f => new RegExp(`^${name}-[\\w-]+\\.png$`).test(f))]));
+}
+
+/** 장면 캔버스와 가장 가까운 원화. tests/chapter-home-scenes-check.mjs와 같은 방식으로 가운데를 채워 견준다 */
+async function closestArt(candidates) {
+  const scene = document.querySelector('#scene');
+  const now = scene.getContext('2d').getImageData(0, 0, scene.width, scene.height).data;
+  const scores = [];
+  for (const [name, url] of Object.entries(candidates)) {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = scene.width;
+    canvas.height = scene.height;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+    const w = canvas.width / scale;
+    const h = canvas.height / scale;
+    g.drawImage(image, (image.naturalWidth - w) / 2, (image.naturalHeight - h) / 2, w, h, 0, 0, canvas.width, canvas.height);
+    const art = g.getImageData(0, 0, canvas.width, canvas.height).data;
+    let diff = 0;
+    for (let i = 0; i < art.length; i += 4) diff += Math.abs(art[i] - now[i]) + Math.abs(art[i + 1] - now[i + 1]) + Math.abs(art[i + 2] - now[i + 2]);
+    scores.push([name, Math.round(diff / (art.length / 4) * 10) / 10]);
+  }
+  scores.sort((a, b) => a[1] - b[1]);
+  return { best: scores[0]?.[0], scores };
+}
 
 /** 화면 위 장소 글이 그 이름인지 보고, 바뀐 배경 그림이 칠해질 때까지 기다린다. */
 async function checkPlace(place) {
@@ -582,7 +639,7 @@ async function readProgress() {
  * life-v3 시장의 그 나이 저장을 심는다. 지난 나이는 아무 일 없이 지나간 것으로 둔다.
  * 파산 판은 첫날부터 빚 10만 원으로 시작해 결산마다 유예를 확인한다(재기 화면과 같은 엔진 함수). 파산한 다음 거래일을 돌려준다.
  */
-async function seed({ seed, age, bankrupt, repaid = 0, attended = false, owned, wear }) {
+async function seed({ seed, age, bankrupt, repaid = 0, attended = false, owned, wear, from }) {
   const [{ seededLifeMarketsV3 }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress, isChapterProgress },
     { newGame, playState }, { sync }, { chapterDeadline, LIFE_AGES }, { TIME }, { confirmRecoveryClose, initializeRecovery }] = await Promise.all([
     import('/src/data/lifeMarkets.ts'), import('/src/data/holidays.ts'), import('/src/engine/chapterMarket.ts'),
@@ -627,11 +684,17 @@ async function seed({ seed, age, bankrupt, repaid = 0, attended = false, owned, 
     return put({ ...start, chapter: index + 1, revision: 3 * index, history, phase: 'arrival', play: playState(game), facts: [] });
   }
   let day = a.startDay;
+  if (from) {
+    // 그날 아침까지는 아무 일 없이 지낸 판으로 둔다
+    while (world.calendar.dateOf(day) < from) day++;
+    sync(a, world, { day, minute: TIME.wakeMinute });
+  }
+  const debtFrom = day;
   if (bankrupt) {
     if (!a.recovery) initializeRecovery(a, market);
     a.cash = a.base = -100_000;
     for (;; day++) {
-      if (day > a.startDay + 20) throw Error('파산하지 않았다');
+      if (day > debtFrom + 20) throw Error('파산하지 않았다');
       const close = { day, minute: TIME.afterClose };
       sync(a, world, close);
       confirmRecoveryClose(a, world, close);

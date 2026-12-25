@@ -178,12 +178,12 @@ describe('35세 지안 판', () => {
     expect(none.shown.map(card => card.text).join('\n')).not.toContain('해원');
   });
 
-  it('들킨 알림과 빈 맞은편 자리는 식탁·카페 판이 같은 그림이고, 마주 앉은 장면은 저녁상·메시지 그림을 둔다', () => {
+  it('들킨 알림은 식탁·카페 판이 같은 그림이고, 빈 맞은편 자리는 식당 판이 식당 탁자, 카페 판이 찻잔 그림이며, 마주 앉은 장면은 저녁상·메시지 그림을 둔다', () => {
     const art = (run: ReturnType<typeof play>) => Object.fromEntries(run.shown.map(card => [card.step, card.art]));
     expect(art(play(35, WITH_HAEWON, endings[1]!.plan))['returned-seen']).toBe('returned-table-alert');
     expect(art(play(35, WITH_BLIND, endings[1]!.plan))['returned-seen']).toBe('returned-table-alert');
     for (const index of [2, 4]) {
-      expect(art(play(35, WITH_HAEWON, endings[index]!.plan))).toMatchObject({ 'returned-confess': 'dinner-story', 'returned-answer': 'returned-empty-seat' });
+      expect(art(play(35, WITH_HAEWON, endings[index]!.plan))).toMatchObject({ 'returned-confess': 'dinner-story', 'returned-answer': 'returned-empty-seat-diner' });
       expect(art(play(35, WITH_BLIND, endings[index]!.plan))).toMatchObject({ 'returned-confess': 'messages', 'returned-answer': 'returned-empty-seat' });
     }
     const stay = play(35, WITH_HAEWON, endings[4]!.plan).shown.find(card => card.step === 'returned-answer')!;

@@ -32,6 +32,7 @@ const KEEP = {
   lifeMessages: {},
   lifeRunningNotice: { notice: [470, 20, 795, 365] },
   lifeReunionOldPhotos: {},
+  blindDateHome: {}, blindDateClosing: {}, lifeForkApartment: {}, lifeMessagesHome: {}, lifeMessagesOffice: {},
 };
 const bd = (step, result) => ({ blindDate: [step, result] });
 const bundle = (step, result) => ({ bundle: [step, result] });
@@ -56,13 +57,24 @@ const CASES = [
   // 지안을 만나기 전이라 함께 달린 뒤의 벤치 대신 동네 게시판의 안내문을 쓴다
   { id: 'notice', age: 29, title: '동네에 달리기 모임이 생겼다', art: 'lifeRunningNotice', step: 'running-offer', facts: [] },
   // 67세에 다시 보는 사진이라 35세 식장 그림 대신 탁자 위 앨범을 쓴다. 작은 그림은 가운데만 남아 지킬 칸을 두지 않는다
-  // 35세 「앞으로도 만날까요」는 산책한 주말 다음 월요일 아침에 뜨고 판 끝까지 남는다. 겨울에는 눈 내린 산책길(C3), 봄에는 예전 휴대폰 그림.
+  // 35세 「앞으로도 만날까요」는 산책한 주말 다음 월요일 아침에 뜨고 판 끝까지 남는다. 겨울에는 눈 내린 산책길(C3), 봄에는 사무실 휴대폰 그림(N2, 08:05).
   // 사무실에서 여는 카드라 모든 판이 그 주말 뒤에 온 메시지로 읽힌다
-  ...[['question', 'blindDateQuestion'], ['question-april', 'lifeMessages', '2032-04']].flatMap(([id, art, month]) => [false, true].map((v3) => ({
+  ...[['question', 'blindDateQuestion'], ['question-april', 'lifeMessagesOffice', '2032-04']].flatMap(([id, art, month]) => [false, true].map((v3) => ({
     id: v3 ? id + '-v3' : id, age: 35, title: '앞으로도 만날까요', art, month, v3, step: 'relationship',
     text: '주말에 같이 걸은 사람의 메시지다.',
     earlier: [bd('offer', 'yes'), bd('weekend', 'yes')],
     facts: [bd('reconnect', 'walk'), bd('reunion', 'walk'), bd('reunion-follow-up', 'weekend'), bd('reunion-weekend', 'walk')] }))),
+  // 45세 4월 저녁 집 이야기: 사귀는 판은 둘이 앉은 식탁(C4), 가끔 보는 판의 안부 글은 지금의 집 그림
+  { id: 'april', age: 45, title: '오랜만에 꺼낸 이야기', art: 'blindDateHome', step: 'april',
+    earlier: [bd('offer', 'yes'), bd('weekend', 'yes'), bd('relationship', 'dating')], facts: [] },
+  { id: 'april-occasional', age: 45, title: '오랜만에 꺼낸 이야기', art: 'lifeForkApartment', step: 'april',
+    text: '예전에 만났던 사람에게 안부가 왔다.', earlier: [bd('offer', 'yes'), bd('weekend', 'yes'), bd('relationship', 'occasional')], facts: [] },
+  // 67세 11월 16일 저녁, 함께 가기로 한 폐점 전 카페(C5)
+  { id: 'closing-visit', age: 67, title: '다시 펼친 메뉴판', art: 'blindDateClosing', step: 'closing-visit',
+    earlier: [bd('offer', 'yes'), bd('weekend', 'yes'), bd('relationship', 'dating')], facts: [bd('closing', 'together')] },
+  // 67세 연락 카드는 은퇴 뒤 집에서 받는 메시지라 집 휴대폰(C10)
+  { id: 'reunion-old-offer', age: 67, title: '해원과 오래된 사진을 볼까', art: 'lifeMessagesHome', step: 'reunion-old-offer',
+    earlier: [bundle('reunion-relationship', 'dating')], facts: [] },
   { id: 'oldphotos', age: 67, weekend: '해원과 오래된 사진 보기', art: 'lifeReunionOldPhotos', keep: [], step: 'reunion-old-photos',
     facts: [bundle('reunion-old-offer', 'yes')] },
 ].filter((item) => !only || only.includes(item.id));
@@ -122,7 +134,8 @@ async function seedStory(database, want, writeSlot) {
     history.push({ chapter: i + 1, age: LIFE_AGES[i], market: before, startCash: cash, target: 0, date, reason: 'deadline', annual: true,
       quote: { at, target: 0, cashBefore: cash, cashAfter: cash, proceeds: 0, repaid: 0, realized: 0, sales: [] },
       choice: { id: 'keep', cost: 0 } });
-    facts.push(...(want.earlier ?? []).map((spec) => fact(spec, i + 1, LIFE_AGES[i], opened.world.calendar.dateOf(opened.entryDay + 10))));
+    // 앞 판의 기록은 한 번만 남긴다(같은 기록이 두 판에 있으면 저장 형식이 맞지 않다). 바로 앞 판에 둔다
+    if (i === index - 1) facts.push(...(want.earlier ?? []).map((spec) => fact(spec, i + 1, LIFE_AGES[i], opened.world.calendar.dateOf(opened.entryDay + 10))));
   }
   const entryDate = world.calendar.dateOf(account.startDay);
   facts.push(...want.facts.map((spec) => fact(spec, index + 1, want.age, entryDate)));

@@ -38,7 +38,14 @@ assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어�
 const height = width === 320 ? 568 : 844;
 const shots = resolve('out/proof-room-story-ui', String(width));
 // 카드마다 붙은 그림(2.1 I1). 사기 방의 「줄줄이 올라오는」 인증 사진에만 쓰고, 평범한 방은 「한 종목은 파랗다」라 예전 그림이다
-const artOf = (route, step) => step === 'proof-room-look' ? (route.startsWith('plain') ? 'lifeMessages' : 'proofRoomFeed') : undefined;
+// 휴대폰 그림은 카드가 열린 때와 곳으로 고른다(phoneArt.ts). 20:30 집은 저녁 판, 평일 08:10·10:45 사무실은 사무실 판이다
+const artOf = (route, step) => {
+  const plain = route.startsWith('plain');
+  if (step === 'proof-room-look') return plain ? 'lifeMessages' : 'proofRoomFeed';
+  if (step === 'proof-room-notice') return 'lifeMessagesOffice';
+  if (step === 'proof-room-exit') return plain ? 'lifeMessagesOffice' : 'proofRoomSilent';
+  return undefined;
+};
 const options = '.blind-date-options';
 const card = '.scene-event-card[role=dialog]';
 const controls = '.chapter-interlude-controls';

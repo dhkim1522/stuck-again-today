@@ -1,5 +1,5 @@
 import {
-  BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_RETIREMENT_COPY, BLIND_DATE_RETIREMENT_MEMORIES, BLIND_DATE_PERSONAL_COPY,
+  BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_RELATIONSHIP_RECALL, BLIND_DATE_RETIREMENT_COPY, BLIND_DATE_RETIREMENT_MEMORIES, BLIND_DATE_PERSONAL_COPY,
   BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
   type BlindDateCardId,
 } from '../data/blindDateCards.ts';
@@ -8,6 +8,7 @@ import { EARLY_RETIREMENT_BLIND_DATE as RETIRE_OFFER_DATE } from '../data/storie
 import { APRIL_END_KEY_FACT } from '../data/stories/returned.ts';
 import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
+import { seasonOf } from '../engine/conditions.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import {
   blindDateFactId, blindDateMissedWindows, blindDateWindows, resolveBlindDateChoice,
@@ -111,6 +112,12 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
     return { ...copy, text: '예전에 만났던 사람에게 안부가 왔다. 앞으로도 어떻게 지내고 싶은지 서로 묻는다.' };
   }
   if (step === 'housing' && !window.options.includes('view')) return BLIND_DATE_SOLO_HOUSING;
+  if (step === 'relationship') {
+    // 카드는 주말 다음 날부터 판 끝까지 남는다. 눈 내린 산책길은 보는 날이 겨울일 때만 쓴다
+    const recall = BLIND_DATE_RELATIONSHIP_RECALL;
+    const winter = seasonOf(game.world.calendar.dateOf(now(game).day)) === recall.season;
+    return { ...copy, ...(isNewStoryMarket(game.world.calendar) ? { text: recall.text } : {}), ...(winter ? { art: recall.art } : {}) };
+  }
   // 교제 중이던 판이 4월에 관계를 마치면 3편 「돌아온 사람」의 열쇠를 남긴다(life-v3 판만).
   if (step === 'april' && window.options.includes(true) && isNewStoryMarket(game.world.calendar)) {
     return { ...copy, actions: copy.actions.map(action => action.choice === 'end' ? { ...action, fact: APRIL_END_KEY_FACT } : action) };

@@ -28,6 +28,8 @@ const KEEP = {
   lifeReunionInvite: { invite: [380, 115, 725, 345], envelope: [200, 15, 530, 325] },
   park: {},
   blindDateReunion: { face: [340, 10, 470, 135], cups: [345, 260, 815, 380] },
+  blindDateQuestion: { face: [330, 20, 560, 270], lamp: [650, 0, 730, 90] },
+  lifeMessages: {},
   lifeRunningNotice: { notice: [470, 20, 795, 365] },
   lifeReunionOldPhotos: {},
 };
@@ -54,6 +56,13 @@ const CASES = [
   // 지안을 만나기 전이라 함께 달린 뒤의 벤치 대신 동네 게시판의 안내문을 쓴다
   { id: 'notice', age: 29, title: '동네에 달리기 모임이 생겼다', art: 'lifeRunningNotice', step: 'running-offer', facts: [] },
   // 67세에 다시 보는 사진이라 35세 식장 그림 대신 탁자 위 앨범을 쓴다. 작은 그림은 가운데만 남아 지킬 칸을 두지 않는다
+  // 35세 「앞으로도 만날까요」는 산책한 주말 다음 월요일 아침에 뜨고 판 끝까지 남는다. 겨울에는 눈 내린 산책길(C3), 봄에는 예전 휴대폰 그림.
+  // 새 판(life-v3)은 주말을 떠올리는 글, 예전 판은 예전 글 그대로다
+  ...[['question', 'blindDateQuestion'], ['question-april', 'lifeMessages', '2032-04']].flatMap(([id, art, month]) => [false, true].map((v3) => ({
+    id: v3 ? id + '-v3' : id, age: 35, title: '앞으로도 만날까요', art, month, v3, step: 'relationship',
+    text: v3 ? '주말 산책 끝에 그 사람이 물었다.' : '산책을 마치고 잠시 서 있다.',
+    earlier: [bd('offer', 'yes'), bd('weekend', 'yes')],
+    facts: [bd('reconnect', 'walk'), bd('reunion', 'walk'), bd('reunion-follow-up', 'weekend'), bd('reunion-weekend', 'walk')] }))),
   { id: 'oldphotos', age: 67, weekend: '해원과 오래된 사진 보기', art: 'lifeReunionOldPhotos', keep: [], step: 'reunion-old-photos',
     facts: [bundle('reunion-old-offer', 'yes')] },
 ].filter((item) => !only || only.includes(item.id));
@@ -69,7 +78,22 @@ async function seedStory(database, want, writeSlot) {
     import('/src/data/lifeStoryBundle.ts'),
   ]);
   const index = LIFE_AGES.indexOf(want.age);
-  const market = lifeMarkets[index];
+  // 새 판은 이야기 창이 열리는 첫 시드를 쓴다(재회 만남은 열 판에 한 판쯤 빠진다)
+  let markets = lifeMarkets;
+  if (want.v3) {
+    const { seededLifeMarketsV3 } = await import('/src/data/lifeMarkets.ts');
+    const earlyIds = (want.earlier ?? []).concat(want.facts).filter((spec) => spec.blindDate).map((spec) => blindDateFactId(...spec.blindDate));
+    for (let i = 1; ; i++) {
+      if (i > 50) throw new Error(`${want.id}: 새 판 시드를 찾지 못했다`);
+      markets = seededLifeMarketsV3(i.toString(16).padStart(32, 'a'));
+      const probe = openChapterMarket(markets[index], HOLIDAYS);
+      const probeGame = newGame('그림검수', markets[index].entryDate, probe.world);
+      const probeCut = chapterDeadline(probe.world.calendar, probeGame.account.startDay);
+      if (blindDateWindows(want.age, probeGame.account.startDay, probeCut, earlyIds, chapterMarketCalendar(markets[index]), probeGame.account)
+        .some((w) => w.step === want.step)) break;
+    }
+  }
+  const market = markets[index];
   const { world } = openChapterMarket(market, HOLIDAYS);
   const game = newGame('그림검수', market.entryDate, world);
   const { account } = game;
@@ -91,7 +115,7 @@ async function seedStory(database, want, writeSlot) {
   const history = [];
   const facts = [];
   for (let i = 0; i < index; i++) {
-    const before = lifeMarkets[i];
+    const before = markets[i];
     const opened = openChapterMarket(before, HOLIDAYS);
     const at = chapterDeadline(opened.world.calendar, opened.entryDay);
     const date = opened.world.calendar.dateOf(at.day);
@@ -108,7 +132,11 @@ async function seedStory(database, want, writeSlot) {
     ...bundleWindows(want.age, account, cutoff, ids, calendar)];
   const window = windows.find((w) => w.step === want.step);
   if (!window) throw new Error(`${want.id}: ${want.step} 창이 없다 ${JSON.stringify(windows.map((w) => w.step))}`);
-  const at = { day: window.from.day, minute: window.from.minute + 3 };
+  let day = window.from.day;
+  // month를 주면 창이 열린 채 그 달의 첫 거래일 같은 시각으로 옮긴다
+  while (want.month && !calendar.dateOf(day).startsWith(want.month)) day++;
+  if (day >= window.until.day) throw new Error(`${want.id}: ${want.month}에는 창이 닫혔다`);
+  const at = { day, minute: window.from.minute + 3 };
   sync(account, world, at);
   const start = createChapterProgress('romance-art-check-' + want.id, { market, age: want.age, target: 0 }, account);
   game.clock = { game: at, real: Date.now(), speed: 1, msPerMinute: 1000 };
@@ -117,7 +145,8 @@ async function seedStory(database, want, writeSlot) {
   const slot = { ...start, chapter: index + 1, startCash: cash, history, revision: 3 * history.length, account, facts, play: playState(game) };
   if (!isChapterProgress(slot)) throw new Error(`${want.id}: 저장 형식이 맞지 않다`);
   await writeSlot(database, slot);
-  return { date: calendar.dateOf(at.day), minute: at.minute, step: window.step, from: window.from, until: window.until };
+  return { date: calendar.dateOf(at.day), minute: at.minute, step: window.step, from: window.from, until: window.until,
+    seed: world.calendar.lifeMarketSeed };
 }
 
 async function slot(database, value) {
@@ -176,7 +205,7 @@ async function frontCard(want) {
     const overflow = getComputedStyle(parent).overflow;
     if (overflow !== 'visible' && (box.left < p.left - 0.5 || box.right > p.right + 0.5)) clipped = true;
   }
-  return { state: 'ready', label, src: img.currentSrc.replace(location.origin, ''), natural: [nw, nh],
+  return { state: 'ready', label, text: want.text ? front.textContent.includes(want.text) : undefined, src: img.currentSrc.replace(location.origin, ''), natural: [nw, nh],
     box: [Math.round(box.left), Math.round(box.top), Math.round(box.width), Math.round(box.height)],
     fit: style.objectFit, visible: visible.map(Math.round), clipped, count: images.length };
 }
@@ -260,11 +289,12 @@ try {
       const clock = await browser.eval('document.querySelector(".clock")?.innerText.replace(/\\s+/g, " ").trim()');
       const errors = browser.logs.filter((line) => /^(error|EXCEPTION)/.test(line));
       results.push({ name, file });
-      console.log(name, JSON.stringify({ clock, seeded: { date: seeded.date, minute: seeded.minute }, passed, card }));
+      console.log(name, JSON.stringify({ clock, seeded: { date: seeded.date, minute: seeded.minute, seed: seeded.seed }, passed, card }));
       assert.equal(card.state, 'ready', `${name}: ${item.title ?? item.weekend} 카드에 그림이 없다`);
       const [nw, nh] = card.natural;
       assert.deepEqual([nw, nh], item.size ?? [900, 400], `${name}: 그림 크기`);
       assert.ok(!card.clipped, `${name}: 카드가 그림을 가린다`);
+      if (item.text) assert.ok(card.text, `${name}: 카드 글이 「${item.text}」로 시작하지 않는다`);
       for (const [part, [x0, y0, x1, y1]] of Object.entries(KEEP[item.art]).filter(([part]) => !item.keep || item.keep.includes(part))) {
         const [vx0, vy0, vx1, vy1] = card.visible;
         assert.ok(vx0 <= x0 && vy0 <= y0 && vx1 >= x1 && vy1 >= y1, `${name}: ${part}이(가) 잘린다 ${JSON.stringify(card.visible)}`);

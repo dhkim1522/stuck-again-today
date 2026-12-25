@@ -132,17 +132,17 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 ### C2~C5 소개팅 상대의 35·45·67세
 
 - 원화 C2-1 → `src/assets/events/blindDateReunion.webp`(900×400). 35세 「오랜만에 차 한 잔」(`reunion`)에 연결하고 C1 임시 사용을 뺐다([소개팅 카드](../../src/data/blindDateCards.ts)). 실제 2.0 빌드에서 1월 15일 18:05에 뜨며 눈 내린 저녁 창과 켜진 등이 맞는다. 기록 [c2-blind-date-reunion.md](../../docs/art/v2-1/c2-blind-date-reunion.md).
-- C3-1, C4-1, C5-1은 카드가 실제로 뜨는 때와 그림이 어긋나 연결하지 않았다(파일도 만들지 않았다). 자세한 이유는 [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md#c3-35세-앞으로도-만날까요) C3~C5의 「연결 보류」 줄.
-  - C3 「앞으로도 만날까요」: 판 `question`으로 실제 빌드에서 열어 보니 산책한 주말 다음 월요일 08:05 사무실에서 뜬다(`blindDateWindows`의 `relationship` 창이 `end.day`의 `TIME.preOpen`부터). 그림과 글은 주말 저녁 산책 끝이다. 글의 「산책을 마치고 잠시 서 있다」도 화면 시각과 어긋나는 기존 문제다.
-  - C4 「오랜만에 꺼낸 이야기」·「집을 알아본 뒤」: 45세 4월 1일 18:00~4월 말. 창밖이 겨울 나뭇가지다. 「집을 알아본 뒤」는 화면을 보여 주는 글인데 빈 종이 그림이다.
-  - C5 「다시 펼친 메뉴판」: 67세 11월 16일 18:00. 그림은 눈 쌓인 맑은 오전이다.
+- C3-1 → `src/assets/events/blindDateQuestion.webp`(900×400). 35세 「앞으로도 만날까요」(`relationship`). 카드는 산책한 주말 다음 월요일 08:05 사무실에서 뜨고(`blindDateWindows`의 `relationship` 창이 `end.day`의 `TIME.preOpen`부터), 처음 뜨는 날은 2032년 1~2월이지만 답하지 않으면 판 끝(2033년 1월)까지 남는다. 그래서 [cardCopy](../../src/ui/blindDate.ts)가 보는 날의 계절로 그림을 고른다. 겨울(12~2월)은 C3-1, 3~11월은 예전 휴대폰 그림. 글은 새 판(life-v3)만 「주말 산책 끝에 그 사람이 물었다. 앞으로 어떻게 만나고 싶으냐고. 아직 답을 하지 못했다.」([BLIND_DATE_RELATIONSHIP_RECALL](../../src/data/blindDateCards.ts))이고, 예전 판(life-v1·v2)은 글·선택·기록이 그대로다. 시험 [blindDate.test.ts](../../src/ui/blindDate.test.ts)의 「35세 앞으로도 만날까요」. 브라우저 판 `question`·`question-v3`·`question-april`·`question-april-v3`. 캡처 [390](../../docs/screens/game-2.0/romance-art/question-390.jpg)·[320](../../docs/screens/game-2.0/romance-art/question-320.jpg)(왼쪽부터 예전 판 1월 · 새 판 2월 · 예전 판 4월 · 새 판 4월). [기록](../../docs/art/v2-1/c3-blind-date-question.md)
+- C4-1, C5-1은 연결하지 않았다. 메인이 12월 27일 10시 이후 다시 받기로 정했다. 조건은 [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md#c4-45세-집-이야기) C4·C5의 「다시 받을 조건」 줄.
+  - C4 「오랜만에 꺼낸 이야기」: 45세 4월 1일 18:00~4월 말. 4월 초 해 질 무렵, 창밖 움트는 가지로 다시 받는다. 「집을 알아본 뒤」는 화면을 보여 주는 글이라 C4 대상에서 뺐다.
+  - C5 「다시 펼친 메뉴판」: 67세 11월 16일 18:00. 11월 중순 저녁, 눈 없음, 등이 켜진 같은 자리로 다시 받는다.
 
 ### C7~C10 지안·해원 카드 후속
 
 - C7-1 → `src/assets/events/lifeRunningNotice.webp`, 그림 키 `running-notice`, 29세 `running-offer`(7월 저녁). [기록](../../docs/art/v2-1/c7-running-notice.md)
 - C8-1 → `src/assets/chapter-interlude/running.webp`(195×422), 29세를 돌아보는 컷 `running`. 설명글도 바꿨다. [기록](../../docs/art/v2-1/c8-running-portrait.md)
 - C9-1 → `src/assets/events/lifeReunionOldPhotos.webp`, 그림 키 `reunion-old-photos`, 67세 주말 장소 `reunion-old-photos`. [기록](../../docs/art/v2-1/c9-reunion-old-photos.md)
-- C10-1은 연결하지 않았다. 창밖의 여름 수국이 9월 중순·10월 중순 09:00에 뜨는 두 연락 카드와 계절이 어긋난다. 두 카드는 지금처럼 `messages`(사무실 책상 휴대폰) 그림이다.
+- C10-1은 연결하지 않았다. 창밖의 여름 수국이 9월 중순·10월 중순 09:00에 뜨는 두 연락 카드와 계절이 어긋난다. 두 카드는 지금처럼 `messages`(사무실 책상 휴대폰) 그림이다. 12월 27일 10시 이후 초가을 낮(창밖 국화나 물들기 시작한 잎)으로 다시 받는다.
 - 그림 키 두 개는 [이야기 묶음 타입](../../src/data/lifeStoryBundle.ts)과 [그림 지도](../../src/ui/lifeStoryBundle.ts)에 함께 더했다. 글·추첨·기록은 바꾸지 않았다.
 
 ### B1~B3 경마와 의약품 속보

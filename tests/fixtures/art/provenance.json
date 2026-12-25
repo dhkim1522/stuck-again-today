@@ -186,6 +186,18 @@
   {
     "kind": "illustration",
     "method": "ImageGen",
+    "source": "docs/art/v2-1/c3-blind-date-question.md",
+    "originalSha256": "a7b02302ce70921c159abf88d5402b891112cc2ce122165136fc4473fdea05dc",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/romance-art/question-390.jpg",
+    "assets": {
+      "src/assets/events/blindDateQuestion.webp": "bf9d2aac1abe356572d68b915397e97117015c4a218b4a32db87fe4ec279327c"
+    }
+  },
+  {
+    "kind": "illustration",
+    "method": "ImageGen",
     "source": "docs/art/v2-1/c7-running-notice.md",
     "originalSha256": "bbf3b8ad3783851b1350e2f7e15e8c58d391110431a913aca9d444169699ccc1",
     "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",

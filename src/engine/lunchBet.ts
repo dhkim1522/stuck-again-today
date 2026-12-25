@@ -8,6 +8,7 @@
 import { LUNCH_BET_CARD, LUNCH_BET_COPY, LUNCH_BET_RULES as RULES, type LunchBetAge, type LunchOfferLine,
   type LunchOfferMood } from '../data/stories/lunchBet.ts';
 import { FIRST_EMPLOYER } from '../data/employment.ts';
+import { PROOF_ROOM_SCAM } from '../data/stories/proofRoom.ts';
 import { TIME } from '../data/time.ts';
 import { addFlow, type Account, type GameWorld } from './account/state.ts';
 import { blindDateWindows } from './blindDateWindows.ts';
@@ -18,6 +19,7 @@ import { specialDaysOf } from './conditions.ts';
 import { isDelisted } from './delisting.ts';
 import { employmentStoryWorkplace, isEmployed } from './employment.ts';
 import { bundleCardDays } from './lifeStoryBundle.ts';
+import { proofRoomPausesLunch } from './proofRoomStory.ts';
 import { Rng } from './rng.ts';
 import { isNewStoryMarket } from './storyConditions.ts';
 
@@ -111,6 +113,7 @@ export function isLunchScheduled(a: Account, world: GameWorld, day: number): boo
   const age = a.lifeEventAge;
   const end = lastDay(a);
   if (!isNewStoryMarket(world.calendar) || !isAge(age) || end === undefined || !isEmployed(a)) return false;
+  if (proofRoomPausesLunch(a, world.calendar, day)) return false;
   return lunchSchedule(a.seed, employmentStoryWorkplace(a), age, firstDay(a, world.calendar, age), a.startDay, end,
     world.calendar).includes(day);
 }
@@ -146,6 +149,26 @@ export function lunchOfferStep(a: Account, world: GameWorld, day: number): void 
   bets.push({ day, workplace, line, ...(mood && { mood }) });
 }
 
+/** 「인증방 뒤 한 번」의 근거: 사기인 방이었고, 05-27 점심에 그 방 얘기를 한(또는 말이 없던) 동료를 봤다 */
+const PROOF_ROOM_LUNCH_FACTS = [PROOF_ROOM_SCAM, 'proof-room-coworker:seen'] as const;
+
+/**
+ * 오늘 내기가 「인증방 뒤 한 번」인지(대본 3절 L1). 29세 첫 직장의 6월 첫 내기이고 `PROOF_ROOM_LUNCH_FACTS`가 모두 있는 판만이다.
+ * 그날 동료는 내린 종목을 고르므로, 12:10에 내린 종목(우량주·방어주 빼고)이 둘 이상이어야 한다. 내가 하나를 먼저 골라도
+ * 동료 몫이 남는다. 모자란 날은 평소 줄과 평소 고르기를 쓰고, 6월 둘째 내기로 미루지 않는다.
+ * `ids`는 그 판의 기록이다. 화면은 `bundleFactIds(life.facts)`, 서버 재생은 `run.stories`를 넘긴다.
+ */
+export function proofRoomLunch(a: Pick<Account, 'lunchBets' | 'lifeEventAge'>, world: GameWorld, day: number,
+  ids: readonly string[]): boolean {
+  const bet = lunchBetOn(a, day);
+  if (!bet || a.lifeEventAge !== 29 || bet.workplace !== FIRST_EMPLOYER.id) return false;
+  if (!PROOF_ROOM_LUNCH_FACTS.every(id => ids.includes(id))) return false;
+  const june = (d: number) => world.calendar.dateOf(d).slice(5, 7) === '06';
+  if (!june(day) || a.lunchBets!.find(item => june(item.day)) !== bet) return false;
+  const offer = { day, minute: offerMinute };
+  return listed(world, offer).filter(stock => !safe(stock) && changeAt(world, stock.id, offer) < 0).length >= 2;
+}
+
 /** 12:10에 화면에 보인 오늘 등락률(정규장 기준가 대비) */
 function changeAt(world: GameWorld, id: string, at: GameTime): number {
   const base = world.day(at.day).stocks[id]?.base;
@@ -168,25 +191,34 @@ function lunchOptions(a: Account, world: GameWorld, at: GameTime): [string, stri
   return second ? [first, second] : undefined;
 }
 
-/** 두 사람의 종목. 동료는 우량주·방어주가 아닌 것 중 가장 많이 오른 것, 동기·막내는 우량주·방어주 중 가장 많이 내린 것 */
-function rivalPicks(world: GameWorld, at: GameTime, mine: string): { up: string; down: string } | undefined {
+const safe = (stock: { character?: string }) => stock.character === 'bluechip' || stock.character === 'defensive';
+
+/**
+ * 두 사람의 종목. 동료는 우량주·방어주가 아닌 것 중 가장 많이 오른 것, 동기·막내는 우량주·방어주 중 가장 많이 내린 것.
+ * `fallen`(「인증방 뒤 한 번」)이면 동료도 우량주·방어주가 아닌 것 중 가장 많이 내린 것을 고른다.
+ */
+function rivalPicks(world: GameWorld, at: GameTime, mine: string, fallen = false): { up: string; down: string } | undefined {
   const offer = { day: at.day, minute: offerMinute };
   const stocks = listed(world, at).filter(stock => stock.id !== mine)
-    .map(stock => ({ id: stock.id, safe: stock.character === 'bluechip' || stock.character === 'defensive',
-      change: changeAt(world, stock.id, offer) }));
+    .map(stock => ({ id: stock.id, safe: safe(stock), change: changeAt(world, stock.id, offer) }));
   const best = (list: typeof stocks, sign: 1 | -1) =>
     list.sort((x, y) => sign * (y.change - x.change) || x.id.localeCompare(y.id))[0]?.id;
-  const up = best(stocks.filter(stock => !stock.safe), 1);
+  const up = fallen ? best(stocks.filter(stock => !stock.safe && stock.change < 0), -1) : best(stocks.filter(stock => !stock.safe), 1);
   const down = best(stocks.filter(stock => stock.safe), -1);
   return up && down ? { up, down } : undefined;
 }
 
-/** 플레이어의 선택. 받아들이면 true. 클라이언트와 서버가 같은 시각의 계좌로 부른다. */
-export function applyLunchChoice(a: Account, world: GameWorld, at: GameTime, choice: LunchChoice): boolean {
+/**
+ * 플레이어의 선택. 받아들이면 true. 클라이언트와 서버가 같은 시각의 계좌와 판의 기록(`ids`)으로 부른다.
+ * 「인증방 뒤 한 번」이 맞는 날은 제안에 답할 때 `mood`에 남기고, 고를 때 동료도 내린 종목을 고른다.
+ */
+export function applyLunchChoice(a: Account, world: GameWorld, at: GameTime, choice: LunchChoice,
+  ids: readonly string[] = []): boolean {
   const bet = lunchBetOn(a, at.day);
   if (!bet || at.minute < offerMinute || at.minute >= pickUntil || bet.pick) return false;
   if (choice === 'join' || choice === 'pass') {
     if (bet.choice) return false;
+    if (proofRoomLunch(a, world, at.day, ids)) bet.mood = 'proofRoom';
     if (choice === 'pass') {
       bet.choice = 'pass';
       return true;
@@ -200,7 +232,7 @@ export function applyLunchChoice(a: Account, world: GameWorld, at: GameTime, cho
   if (bet.choice !== 'join' || !bet.options) return false;
   const me = bet.options[choice === 'pick-0' ? 0 : 1];
   if (isDelisted(world.seed, me, at)) return false;
-  const rivals = rivalPicks(world, at, me);
+  const rivals = rivalPicks(world, at, me, bet.mood === 'proofRoom');
   if (!rivals) return false;
   bet.pick = { minute: at.minute, me, ...rivals,
     prices: [world.price(me, at), world.price(rivals.up, at), world.price(rivals.down, at)] };
@@ -253,7 +285,7 @@ const object = (v: unknown): v is Record<string, unknown> => typeof v === 'objec
 /** 저장 검사 */
 export function validLunchBet(v: unknown): boolean {
   if (!object(v) || !count(v.day) || !named(v.workplace) || ![0, 1, 2, 3].includes(v.line as number) ||
-    (v.mood !== undefined && !['streak5', 'streak3', 'lose3'].includes(v.mood as string)) ||
+    (v.mood !== undefined && !['streak5', 'streak3', 'lose3', 'proofRoom'].includes(v.mood as string)) ||
     (v.choice !== undefined && v.choice !== 'join' && v.choice !== 'pass')) return false;
   if (v.options !== undefined && !(Array.isArray(v.options) && v.options.length === 2 && v.options.every(named))) return false;
   const pick = v.pick;

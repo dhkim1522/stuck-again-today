@@ -32,10 +32,13 @@ import {
   EARLY_RETIREMENT_ENDINGS,
 } from './earlyRetirement.ts';
 import { PASSBOOK_CARDS, PASSBOOK_CLIPS, PASSBOOK_ENDINGS } from './passbook.ts';
+import { PROOF_ROOM_CARDS, PROOF_ROOM_CLIPS } from './proofRoom.ts';
 
-export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'retire-offer';
+export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'retire-offer' | 'proof-room';
 
-export const STORY_CARDS = { ...RETURNED_CARDS, ...PASSBOOK_CARDS, ...EARLY_RETIREMENT_CARDS } as const;
+export const STORY_CARDS = {
+  ...RETURNED_CARDS, ...PASSBOOK_CARDS, ...EARLY_RETIREMENT_CARDS, ...PROOF_ROOM_CARDS,
+} as const;
 
 /** 새 이야기가 기존 묶음 카드(연애·생활)의 문장을 바꾸는 변형. life-v3 판에서만 카드의 `variants` 뒤에 더한다. */
 export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = {
@@ -96,7 +99,7 @@ export interface StoryClip {
   art: string;
 }
 export const STORY_CLIPS: readonly StoryClip[] = [
-  ...RETURNED_CLIPS, ...LUNCH_BET_CLIPS, ...PASSBOOK_CLIPS, ...EARLY_RETIREMENT_CLIPS,
+  ...RETURNED_CLIPS, ...LUNCH_BET_CLIPS, ...PASSBOOK_CLIPS, ...EARLY_RETIREMENT_CLIPS, ...PROOF_ROOM_CLIPS,
 ];
 
 /**

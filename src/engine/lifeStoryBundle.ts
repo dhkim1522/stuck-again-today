@@ -16,6 +16,7 @@ import { retireOfferContext, retireOfferWindow } from './earlyRetirement.ts';
 import { RETIRE_OFFER_APPLY } from '../data/stories/earlyRetirement.ts';
 import { specialDaysOf } from './conditions.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeStorySet } from './lifeVerification.ts';
+import { proofRoomContext } from './proofRoomStory.ts';
 import { canStartRelationship, isRomanceBundle, isRomanceFollowUp } from './romanceRelationships.ts';
 import { shareholderEligible } from './shareholderStory.ts';
 import { isNewStoryMarket, matchesStory } from './storyConditions.ts';
@@ -186,6 +187,7 @@ type BundleAccount = Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' |
 /** 조건 판정에 쓰는 기록. 저장된 기록에 소개팅 관계처럼 여러 기록으로 정해지는 값을 더한다. */
 function storyContext(ids: readonly string[], age: number, account: BundleAccount, calendar: Calendar): string[] {
   const context = [...ids, `@blind-date:${blindDateRelationship(ids)}`, ...retireOfferContext(age, account, calendar, ids)];
+  context.push(...proofRoomContext(age, account, calendar));
   // 45세 4월 카드에서 교제 중이던 판이 관계를 마쳤는지. 그 판에만 「내 집 열쇠」 문장이 나온다(3편 13절).
   if (ids.includes(APRIL_END) && blindDateRelationship(ids.filter(id => id !== APRIL_END)) === 'dating') context.push('@blind-date:april-dating');
   return context;

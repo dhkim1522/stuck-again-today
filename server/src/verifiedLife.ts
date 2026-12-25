@@ -330,7 +330,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       break;
     }
     case 'lunch': {
-      if (!applyLunchChoice(a, world, at, input.choice)) return reject();
+      if (!applyLunchChoice(a, world, at, input.choice, run.stories)) return reject();
       break;
     }
     case 'recoveryClose': {

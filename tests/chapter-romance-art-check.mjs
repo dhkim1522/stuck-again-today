@@ -32,7 +32,7 @@ const KEEP = {
   lifeMessages: {},
   lifeRunningNotice: { notice: [470, 20, 795, 365] },
   lifeReunionOldPhotos: {},
-  blindDateHome: {}, blindDateClosing: {}, lifeForkApartment: {}, lifeMessagesHome: {}, lifeMessagesOffice: {},
+  blindDateHome: {}, blindDateClosing: {}, lifeForkApartment: {}, lifeMessagesHome: {}, lifeMessagesOffice: {}, lifeMessagesHomeNight: {},
 };
 const bd = (step, result) => ({ blindDate: [step, result] });
 const bundle = (step, result) => ({ bundle: [step, result] });
@@ -75,6 +75,13 @@ const CASES = [
   // 67세 연락 카드는 은퇴 뒤 집에서 받는 메시지라 집 휴대폰(C10)
   { id: 'reunion-old-offer', age: 67, title: '해원과 오래된 사진을 볼까', art: 'lifeMessagesHome', step: 'reunion-old-offer',
     earlier: [bundle('reunion-relationship', 'dating')], facts: [] },
+  // 같은 카드는 금요일 장 마감까지 열려 있어 가을 저녁에도 연다. 그때는 집의 저녁·밤 식탁(N4-1)이다 (src/ui/phoneArt.ts)
+  { id: 'reunion-old-offer-evening', age: 67, title: '해원과 오래된 사진을 볼까', art: 'lifeMessagesHomeNight', step: 'reunion-old-offer',
+    minute: 19 * 60 + 30, earlier: [bundle('reunion-relationship', 'dating')], facts: [] },
+  // 노을(가을 17:50) 전에 연 카드는 열려 있는 동안 시계가 노을을 넘어가도 연 때의 그림(C10)을 둔다.
+  // 이어하기 동안 몇 분이 흐르므로 10분 앞에서 연다
+  { id: 'reunion-old-offer-dusk', age: 67, title: '해원과 오래된 사진을 볼까', art: 'lifeMessagesHome', step: 'reunion-old-offer',
+    minute: 17 * 60 + 40, holdPast: 17 * 60 + 52, earlier: [bundle('reunion-relationship', 'dating')], facts: [] },
   { id: 'oldphotos', age: 67, weekend: '해원과 오래된 사진 보기', art: 'lifeReunionOldPhotos', keep: [], step: 'reunion-old-photos',
     facts: [bundle('reunion-old-offer', 'yes')] },
 ].filter((item) => !only || only.includes(item.id));
@@ -148,13 +155,16 @@ async function seedStory(database, want, writeSlot) {
   let day = window.from.day;
   // month를 주면 창이 열린 채 그 달의 첫 거래일 같은 시각으로 옮긴다
   while (want.month && !calendar.dateOf(day).startsWith(want.month)) day++;
-  const at = { day, minute: window.from.minute + 3 };
+  // minute을 주면 그날 그 시각에 연다(창이 그날 열려 있어야 한다)
+  const at = { day, minute: want.minute ?? window.from.minute + 3 };
   // 차 약속처럼 그날 저녁에만 열리는 창이 있어 날짜가 아니라 시각으로 견준다
   if (at.day > window.until.day || (at.day === window.until.day && at.minute >= window.until.minute)) {
     throw new Error(`${want.id}: ${want.month ?? '여는 날'}에는 창이 닫혔다 ${JSON.stringify({ at, until: window.until })}`);
   }
   sync(account, world, at);
   const start = createChapterProgress('romance-art-check-' + want.id, { market, age: want.age, target: 0 }, account);
+  // 67세 판은 실제 나이 전환(chooseChapterLife)처럼 은퇴한 계좌다. 낮에도 집이다(첫 판 모양으로 만든 뒤에 표시한다)
+  account.retired = want.age === 67;
   game.clock = { game: at, real: Date.now(), speed: 1, msPerMinute: 1000 };
   game.lastSeen = { at, total: account.cash };
   game.seen.push(...account.days.map((rec) => 'settle:' + rec.day));
@@ -198,7 +208,8 @@ async function frontCard(want) {
   }
   // 주말 장소는 맡은 장소 버튼 안의 그림만 본다(다른 장소도 같은 그림을 쓸 수 있다)
   const scope = want.weekend ? [...front.querySelectorAll('button')].filter((b) => b.textContent.includes(want.weekend)) : [front];
-  const images = scope.flatMap((node) => [...node.querySelectorAll('img')]).filter((img) => img.currentSrc.includes(want.art));
+  // 이름이 겹치는 판(lifeMessagesHome과 lifeMessagesHomeNight)을 가르게 파일 이름 끝(해시 앞의 -, 또는 확장자 .)까지 본다
+  const images = scope.flatMap((node) => [...node.querySelectorAll('img')]).filter((img) => new RegExp(`/${want.art}[-.]`).test(img.currentSrc));
   const img = images[0];
   if (!img || !img.complete || !img.naturalWidth) return { state: 'loading', label };
   const box = img.getBoundingClientRect();
@@ -314,6 +325,23 @@ try {
       for (const [part, [x0, y0, x1, y1]] of Object.entries(KEEP[item.art]).filter(([part]) => !item.keep || item.keep.includes(part))) {
         const [vx0, vy0, vx1, vy1] = card.visible;
         assert.ok(vx0 <= x0 && vy0 <= y0 && vx1 >= x1 && vy1 >= y1, `${name}: ${part}이(가) 잘린다 ${JSON.stringify(card.visible)}`);
+      }
+      if (item.holdPast) {
+        // 시계가 holdPast를 넘을 때까지 두었다가, 같은 카드에 같은 그림이 남았는지 본다
+        let passedMinute;
+        for (let i = 0; i < 150; i++) {
+          const text = await browser.eval('document.querySelector(".clock")?.innerText ?? ""');
+          const [, hh, mm] = text.match(/(\d{1,2}):(\d{2})/) ?? [];
+          passedMinute = hh === undefined ? undefined : Number(hh) * 60 + Number(mm);
+          if (passedMinute >= item.holdPast) break;
+          await sleep(200);
+        }
+        assert.ok(passedMinute >= item.holdPast, `${name}: 시계가 ${item.holdPast}분을 넘지 않았다 (${passedMinute})`);
+        const after = await browser.eval(`(${frontCard})(${JSON.stringify(item)})`);
+        console.log(name, '시각이 넘어간 뒤', JSON.stringify({ minute: passedMinute, src: after.src }));
+        assert.equal(after.state, 'ready', `${name}: 시각이 넘어간 뒤 그림이 바뀌었다`);
+        assert.equal(after.src, card.src, `${name}: 시각이 넘어간 뒤 그림`);
+        await browser.shot(resolve(shots, `${name}-after.png`));
       }
       assert.deepEqual(errors, [], `${name}: 콘솔 오류`);
       browser.close();

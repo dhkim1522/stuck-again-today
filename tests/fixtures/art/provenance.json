@@ -2222,5 +2222,65 @@
     "assets": {
       "src/assets/redesign/scenes/nightOfficeWinter.png": "0f88d0ce5ce778fbb32ff842ec692ce59b5a7d168f3eec7e9cfbf61f1e503da9"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/n1-n3-phone.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-night-390.jpg",
+    "originalSha256": "c58f53f1bdd1993f2e7defc57ce5768b577bd82149419a3641de6a21ab3722f1",
+    "assets": {
+      "src/assets/events/lifeFinanceMorningWinter.webp": "aebbae1ca68aa5cba14ef2499e8d3ba4ab5ead868e900873f0e891661f9656a3"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/n1-n3-phone.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-night-390.jpg",
+    "originalSha256": "4a89348e9b1d46614592381541d3adf4174b8d1eea0f332c76af457d2a474864",
+    "assets": {
+      "src/assets/events/lifeFinanceWinter.webp": "5837d52a04dcc130d21800e5bf7c0ae64cc3e2feebfa17b1a3113a95babc1463"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/n1-n3-phone.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-night-390.jpg",
+    "originalSha256": "e01b3b5cf1c5914536ddac27b89f5c28f519bb65cc3e79237a022aa62179eab5",
+    "assets": {
+      "src/assets/events/lifeBillsWinter.webp": "6ef179ba64e7e8af9d681d06e4b99bf6ff38710e54addf979d06c0c78c84672c"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/n1-n3-phone.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-night-390.jpg",
+    "originalSha256": "bbac096112eff23e5318c0dcf800ee0c91b0849427a06097f33d4785b3e1aa3d",
+    "assets": {
+      "src/assets/events/lifeMessagesHomeNight.webp": "81706710aba269872e1e9c06ace0d843c61ed78943f0a88fef7b3fcca3932224"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/n1-n3-phone.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-night-390.jpg",
+    "originalSha256": "d5f72538d5c737f03ff5d43067dcbb48958d42ac75f485a3660932cc72d539e6",
+    "assets": {
+      "src/assets/events/lifeMessagesHomeNightWinter.webp": "a21fda936246ca3a6ba359917052895e6a84d7cbfcbf52df48dad7435b8788fc"
+    }
   }
 ]

@@ -5,7 +5,7 @@
 // 결과: docs/screens/game-2.0/street/sky-390.jpg (위부터 집 · 걷는 퇴근길 · 차 안, 칸 아래에 장면 → 원화 이름)
 //       docs/screens/game-2.0/street/sky-special-390.jpg (상한가·월급날·연말·눈. 게임처럼 원화가 온 줄만 보고(SHOWN_SCENES) 그날의 특별한 때를 넘긴다.
 //       특별 장면 줄이 골라진 칸은 이름 앞에 ★. 꽃잎·낙엽·비·눈·꼬마전구 덧그림은 1.5초 지점)
-//       docs/screens/game-2.0/street/sky-winter-390.jpg (겨울 새벽·노을·밤 방과 겨울 사무실 H1~H7, 사무실·집에서 여는 월말 표·명세서 카드 O1~O3)
+//       docs/screens/game-2.0/street/sky-winter-390.jpg (겨울 새벽·노을·밤 방과 겨울 사무실 H1~H7, 사무실·집에서 여는 월말 표·고지서·명세서·휴대폰 카드 O1~O6, N1~N4)
 //       docs/screens/game-2.0/street/sky-office-390.jpg (날씨별 사무실 W1~W6과 H7: 맑음·흐림·비·눈 × 봄/겨울, 겨울 노을·밤, 책상 아래 폰)
 // SKY_SHOTS에 폴더를 주면 결과를 그 폴더에 쓴다
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -96,6 +96,9 @@ const CARD_AT = [
   ['office', h(17, 40), 'winter', '사무실 17:40'],
   ['home', h(9), 'summer', '집 09:00'],
   ['home', h(21), 'summer', '집 21:00'],
+  // 겨울 집 낮은 은퇴·무직이거나 출근 전후라야 연다. 명세서 카드(재직 카드)는 이 칸이 게임에 나오지 않는다
+  ['home', h(10), 'winter', '겨울 집 10:00'],
+  ['home', h(21), 'winter', '겨울 집 21:00'],
 ];
 
 const page = `<!doctype html><meta charset="utf-8"><title>sky</title><style>
@@ -155,17 +158,19 @@ async function render(cases, special, rows = [['집', 'home', ''], ['걷는 퇴�
   return shown;
 }
 
-// 월말 표 카드·고지서 카드·명세서 카드(연말 성과급)를 연 곳과 시각에 나오는 그림을 한 줄씩 붙인다 (src/ui/phoneArt.ts, src/ui/lifeCardArt.ts)
+// 월말 표 카드·고지서 카드·명세서 카드(연말 성과급)·휴대폰 카드(동료의 종목 추천)를 연 곳과 시각에 나오는 그림을 한 줄씩 붙인다 (src/ui/phoneArt.ts, src/ui/lifeCardArt.ts)
 async function renderCards(cardAt) {
   const [{ phoneArtAt }, { lifeCardArt }, { LIFE_CARDS }, { default: billsArt }] = await Promise.all([
     import('/src/ui/phoneArt.ts'), import('/src/ui/lifeCardArt.ts'), import('/src/data/lifeCards.ts'), import('/src/assets/events/lifeBills.jpg?url'),
   ]);
   const bonus = LIFE_CARDS.find(card => card.id === 'bonus');
+  const tip = LIFE_CARDS.find(card => card.id === 'tip');
   const name = url => decodeURIComponent(url.split('/').pop()).replace(/\.[^.]+$/, '').replace(/-[\w-]{8}$/, '');
   const kinds = [
     ['월말 표', (place, minute, season) => ({ url: phoneArtAt(billsArt, place, minute, season, true), alt: '' })],
     ['고지서', (place, minute, season) => ({ url: phoneArtAt(billsArt, place, minute, season), alt: '' })],
     ['명세서', (place, minute, season) => lifeCardArt(bonus, { place, minute, season })],
+    ['휴대폰', (place, minute, season) => lifeCardArt(tip, { place, minute, season })],
   ];
   const t = document.createElement('table');
   document.body.appendChild(t);

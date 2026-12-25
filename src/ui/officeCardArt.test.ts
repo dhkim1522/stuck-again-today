@@ -7,9 +7,9 @@ import { lifeIllustrations, timedIllustrations } from '../data/lifeIllustrations
 import { CAREER_CARDS, CAREER_CURRENT_OWNER_CARDS } from '../data/careerStory.ts';
 import { isCareerStep } from '../engine/careerStory.ts';
 
-// 사무실 책상의 월말 표(O1)와 명세서의 사무실 낮(O2)·집의 낮(O3) 원화 (2.1 그림, docs/game-2.0/revamp/6-art-briefs.md).
-// 파일이 빠졌을 때의 동작은 phoneArt.test.ts와 lifeCardArt.test.ts가 지금 그림 그대로인지 본다
-const ARRIVED = ['lifeSheetsOffice', 'lifeFinanceOffice', 'lifeFinanceMorning'];
+// 사무실 책상의 월말 표(O1), 명세서의 사무실 낮(O2)·집의 낮(O3, 겨울 O4)·밤(겨울 O5), 고지서 밤(겨울 O6) 원화 (2.1 그림, docs/game-2.0/revamp/6-art-briefs.md).
+// 여기서는 주소를 /art/로 바꿔 어느 판이 골라졌는지 본다. 파일이 빠졌을 때의 동작은 lifeCardArt.test.ts가 본다
+const ARRIVED = ['lifeSheetsOffice', 'lifeFinanceOffice', 'lifeFinanceMorning', 'lifeFinanceMorningWinter', 'lifeFinanceWinter', 'lifeBillsWinter'];
 vi.mock('./watercolor.ts', async (importOriginal) => {
   const real = await importOriginal<typeof import('./watercolor.ts')>();
   return { ...real, eventImageUrl: (scene: string) => (ARRIVED.includes(scene) ? `/art/${scene}.webp` : real.eventImageUrl(scene)) };
@@ -41,22 +41,27 @@ describe('사무실에서 여는 월말 표·명세서 그림 (원화가 들어�
     for (const [id, card] of Object.entries(CAREER_CURRENT_OWNER_CARDS)) if (card.art === billsArt) expect(isCareerStep(id), id).toBe(true);
   });
 
-  it('명세서 그림 카드는 사무실 낮(해 뜬 뒤~17:30)에 사무실 책상(O2), 집에서 해 뜬 뒤~노을 전에 낮 책상(O3)이고 설명도 그 그림 것이다', () => {
+  it('명세서 그림 카드는 사무실 낮(해 뜬 뒤~17:30)에 사무실 책상(O2), 집에서 해 뜬 뒤~노을 전에 낮 책상(O3, 겨울 O4), 그 밖은 밤 책상(겨울 O5)이고 설명도 그 그림 것이다', () => {
     const finance = [...LIFE_CARDS, ...LIFE_CARDS_V3].filter(card => (lifeIllustrations[card.id] ?? (card as { art?: { scene: string } }).art)?.scene === 'lifeFinance');
     expect(finance.map(card => card.id).sort()).toEqual(['annual-leave-pay', 'bonus', 'overtime-pay', 'tax-refund']);
     for (const card of finance) {
       const now = lifeCardArt(card);
       expect(lifeCardArt(card, { place: 'office', minute: h(14), season: 'winter' }), card.id).toEqual({ url: '/art/lifeFinanceOffice.webp', alt: timedIllustrations.lifeFinanceOffice });
-      expect(lifeCardArt(card, { place: 'office', minute: h(17, 30), season: 'winter' }), card.id).toEqual(now);
-      expect(lifeCardArt(card, { place: 'home', minute: h(7, 40), season: 'winter' }), card.id).toEqual({ url: '/art/lifeFinanceMorning.webp', alt: timedIllustrations.lifeFinanceMorning });
-      expect(lifeCardArt(card, { place: 'home', minute: h(7, 10), season: 'winter' }), card.id).toEqual(now);
-      expect(lifeCardArt(card, { place: 'home', minute: h(16, 50), season: 'winter' }), card.id).toEqual(now);
+      const winterNight = { url: '/art/lifeFinanceWinter.webp', alt: timedIllustrations.lifeFinanceWinter };
+      expect(lifeCardArt(card, { place: 'office', minute: h(17, 30), season: 'winter' }), card.id).toEqual(winterNight);
+      expect(lifeCardArt(card, { place: 'home', minute: h(7, 40), season: 'winter' }), card.id).toEqual({ url: '/art/lifeFinanceMorningWinter.webp', alt: timedIllustrations.lifeFinanceMorningWinter });
+      expect(lifeCardArt(card, { place: 'home', minute: h(7, 10), season: 'winter' }), card.id).toEqual(winterNight);
+      expect(lifeCardArt(card, { place: 'home', minute: h(16, 50), season: 'winter' }), card.id).toEqual(winterNight);
+      // 퇴근길에 여는 명세서도 밤 그림 규칙이다
+      expect(lifeCardArt(card, { place: 'commuteHome', minute: h(18, 10), season: 'winter' }), card.id).toEqual(winterNight);
       expect(lifeCardArt(card, { place: 'home', minute: h(18, 39), season: 'summer' }), card.id).toEqual({ url: '/art/lifeFinanceMorning.webp', alt: timedIllustrations.lifeFinanceMorning });
       expect(lifeCardArt(card, { place: 'home', minute: h(21), season: 'summer' }), card.id).toEqual(now);
       expect(lifeCardArt(card, { place: 'commuteHome', minute: h(18, 10), season: 'summer' }), card.id).toEqual(now);
     }
-    // 다른 그림 카드는 연 때와 상관없이 지금 그림이다
+    // 고지서 그림 카드도 같은 함수로 고른다. 겨울 밤 책상은 O6다
     const other = LIFE_CARDS.find(card => lifeIllustrations[card.id]?.scene === 'lifeBills')!;
-    expect(lifeCardArt(other, { place: 'office', minute: h(14), season: 'winter' })).toEqual(lifeCardArt(other));
+    expect(lifeCardArt(other, { place: 'office', minute: h(14), season: 'winter' })).toEqual({ url: '/art/lifeBillsWinter.webp', alt: timedIllustrations.lifeBillsWinter });
+    expect(lifeCardArt(other, { place: 'office', minute: h(14), season: 'summer' })).toEqual(lifeCardArt(other));
+    expect(phoneArtAt(billsArt, 'home', h(21), 'winter')).toBe('/art/lifeBillsWinter.webp');
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { LEGACY_CARD_RANGES, LIFE_CARDS_V3 } from '../data/lifeCardsV3.ts';
-import { lifeIllustrations } from '../data/lifeIllustrations.ts';
+import { lifeIllustrations, timedIllustrations } from '../data/lifeIllustrations.ts';
 import { lifeCardArt } from './lifeCardArt.ts';
 import { eventImageUrl } from './watercolor.ts';
 
@@ -33,7 +33,10 @@ describe('생활 카드 그림', () => {
     }
     const subscriptions = LIFE_CARDS.find(card => card.id === 'subscriptions')!;
     const at = { place: 'home', minute: 21 * 60, season: 'summer' } as const;
-    expect(lifeCardArt(subscriptions, { ...at, newStory: true })).toEqual(messages);
+    // 새 판 구독료는 휴대폰 그림이라, 집의 밤이면 저녁·밤 식탁(N4)이다
+    expect(lifeCardArt(subscriptions, { ...at, newStory: true }))
+      .toEqual({ url: eventImageUrl('lifeMessagesHomeNight'), alt: timedIllustrations.lifeMessagesHomeNight });
+    expect(lifeCardArt(subscriptions, { ...at, place: 'commuteHome', minute: 18 * 60 + 10, newStory: true })).toEqual(messages);
     expect(lifeCardArt(subscriptions, at)).toEqual({ url: eventImageUrl('lifeBills'), alt: lifeIllustrations.subscriptions!.alt });
     expect(lifeCardArt(subscriptions)).toEqual(lifeCardArt(subscriptions, at));
     // 새 판에서만 그림을 바꾼 기존 카드는 지금 구독료 하나다. 다른 기존 카드는 새 판에서도 같은 그림이다

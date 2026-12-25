@@ -21,6 +21,7 @@ const GROUPS = {
   race: { source: 'docs/art/v2-1/b4-b6-race-winter.md', capture: 'docs/screens/game-2.0/weekend-race/winter-390.jpg' },
   story: { source: 'docs/art/v2-1/story-cards-second.md', capture: 'docs/screens/game-2.0/story-art/second-390.jpg' },
   phone: { source: 'docs/art/v2-1/n1-n3-phone.md', capture: 'docs/screens/game-2.0/story-art/phone-390.jpg' },
+  phoneNight: { source: 'docs/art/v2-1/n1-n3-phone.md', capture: 'docs/screens/game-2.0/story-art/phone-night-390.jpg' },
   sky: { source: 'docs/art/v2-1/sky-alley-car.md', capture: 'docs/screens/game-2.0/street/sky-390.jpg' },
 };
 // 장면은 390×844 PNG, 카드는 900×400 WebP(품질 90). 경마 겨울 배경은 390×845, 승패 컷은 원본 크기 그대로 WebP(품질 86)
@@ -61,6 +62,9 @@ export const JOBS = [
   redo(card('O1-1', 'lifeSheetsOffice', 'phone')), redo(card('O2-1', 'lifeFinanceOffice', 'phone')), redo(card('O3-1', 'lifeFinanceMorning', 'phone')),
   // 겨울 아침 휴대폰(N1-3), 고지서 아침 책상(N3-4 봄·여름·가을, N3-5 겨울). 백지였던 N3-2(lifeBillsMorning)는 쓰지 않지만 지우지 않는다
   redo(card('N1-3', 'lifeMessagesMorningWinter', 'phone')), redo(card('N3-4', 'lifeBillsMorningWarm', 'phone')), redo(card('N3-5', 'lifeBillsMorningWinter', 'phone')),
+  // 겨울 판: 명세서 집 낮(O4), 명세서 밤(O5), 고지서 밤(O6). 집의 저녁·밤 휴대폰(N4-1 봄·여름·가을, N4-2 겨울)
+  redo(card('O4-1', 'lifeFinanceMorningWinter', 'phoneNight')), redo(card('O5-1', 'lifeFinanceWinter', 'phoneNight')), redo(card('O6-1', 'lifeBillsWinter', 'phoneNight')),
+  redo(card('N4-1', 'lifeMessagesHomeNight', 'phoneNight')), redo(card('N4-2', 'lifeMessagesHomeNightWinter', 'phoneNight')),
   { src: 'B4-1', group: 'race', asset: 'src/assets/weekend/racecourse-winter.webp', size: [390, 845], format: 'webp', quality: 86 },
   { src: 'B5-1', group: 'race', asset: 'src/assets/weekend/race-win-winter.webp', format: 'webp', quality: 86 },
   { src: 'B6-1', group: 'race', asset: 'src/assets/weekend/race-lose-winter.webp', format: 'webp', quality: 86 },

@@ -24,10 +24,21 @@ export const lifeIllustrations: Record<string, { scene: string; alt: string }> =
 };
 
 /**
- * 연 때와 곳에 따라 바뀌는 그림의 설명 (src/ui/phoneArt.ts의 financeSceneAt). 명세서 그림(lifeFinance) 카드가
- * 사무실 낮(해 뜬 뒤~17:30)에 열리면 사무실 책상(2.1 그림 O2), 집에서 해 뜬 뒤~노을 전에 열리면 햇빛 드는 방 책상(O3)이다. 두 그림 모두 지폐 없이 봉투와 명세서다
+ * 연 때와 곳에 따라 바뀌는 그림의 설명 (src/ui/phoneArt.ts의 phoneSceneAt). 휴대폰(lifeMessages)·고지서(lifeBills)·명세서(lifeFinance)를
+ * 빌려 쓰는 카드가 지금 그림이 아닌 판으로 열리면 그 판의 설명을 쓴다. 지금 그림 그대로면 카드의 설명 그대로다.
+ * 설명은 그림에 보이는 것만 적는다. 명세서의 집 판(O3·O4·O5)에는 지폐·서류 묶음·봉투·도장이 있다
  */
-export const timedIllustrations = {
+export const timedIllustrations: Record<string, string> = {
+  lifeMessagesMorning: '아침빛이 드는 부엌 식탁 위 휴대폰에 열린 대화 화면과 김이 나는 머그',
+  lifeMessagesMorningWinter: '잎 진 나무가 보이는 아침 부엌 식탁 위 휴대폰에 열린 대화 화면과 김이 나는 머그',
+  lifeMessagesOffice: '사무실 책상 위 휴대폰에 열린 대화 화면과 출입증',
+  lifeMessagesHomeNight: '밤 창가 부엌 식탁 위 휴대폰에 열린 대화 화면과 김이 나는 머그',
+  lifeMessagesHomeNightWinter: '잎 진 나무가 보이는 밤 부엌 식탁 위 휴대폰에 열린 대화 화면과 김이 나는 머그',
+  lifeBillsWinter: '잎 진 나무가 보이는 밤 창가 책상 위에 펼쳐진 고지서 두 장과 계산기',
+  lifeBillsMorningWarm: '아침빛이 드는 창가 책상 위에 펼쳐진 고지서 두 장과 계산기',
+  lifeBillsMorningWinter: '잎 진 나무가 보이는 아침 창가 책상 위에 펼쳐진 고지서 두 장과 계산기',
   lifeFinanceOffice: '사무실 책상 위에 놓인 봉투와 명세서',
-  lifeFinanceMorning: '햇빛이 드는 방 책상 위에 놓인 봉투와 명세서',
-} as const;
+  lifeFinanceMorning: '햇빛이 드는 방 책상 위에 놓인 지폐와 서류 묶음, 봉투, 도장',
+  lifeFinanceMorningWinter: '잎 진 나무가 보이는 햇빛 드는 방 책상 위의 지폐와 서류 묶음, 봉투, 도장',
+  lifeFinanceWinter: '잎 진 나무가 보이는 저녁 창가 책상 위의 지폐와 서류 묶음, 봉투, 도장',
+};

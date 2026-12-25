@@ -51,21 +51,29 @@ export async function startPreview(_ignored) {
   return { base, stop };
 }
 
-/** 크롬을 헤드리스로 띄워 첫 탭에 연결한다. 폰 크기 500x900 */
-export async function launch({ width = 500, height = 900, port = 9333 } = {}) {
+/** 크롬을 헤드리스로 띄워 첫 탭에 연결한다. 폰 크기 500x900
+ *  디버깅 포트는 매번 크롬이 빈 포트를 고른다(port 인자는 무시. 호환용). 정한 포트를 쓰면 함께 도는 다른 검사의
+ *  크롬이 이미 그 포트를 쓸 때 새 크롬은 포트를 못 열고, 이 검사가 남의 크롬 탭에 붙어 엉뚱한 화면을 조종했다. */
+export async function launch({ width = 500, height = 900 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'sat-chrome-'));
   const proc = spawn(CHROME, [
-    '--headless=new', '--disable-gpu', '--hide-scrollbars', `--remote-debugging-port=${port}`,
+    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=0',
     `--user-data-dir=${dir}`, `--window-size=${width},${height}`, '--no-first-run', '--mute-audio', 'about:blank',
   ], { stdio: 'ignore' });
   let targets;
+  // 이 크롬이 고른 포트는 자기 프로필 폴더에 적힌다. 그 포트로만 붙는다
+  const activePort = join(dir, 'DevToolsActivePort');
+  let opened;
   for (let i = 0; i < 60; i++) {
     await sleep(250);
     try {
-      targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+      opened ??= Number(readFileSync(activePort, 'utf8').split('\n')[0]) || undefined;
+      if (!opened) continue;
+      targets = await (await fetch(`http://127.0.0.1:${opened}/json`)).json();
       if (targets.some((t) => t.type === 'page')) break;
     } catch {}
   }
+  const port = opened;
   const pages = new Set();
   const close = () => {
     for (const page of pages) page.disconnect();
@@ -73,6 +81,7 @@ export async function launch({ width = 500, height = 900, port = 9333 } = {}) {
     try { rmSync(dir, { recursive: true, force: true }); } catch {}
   };
   try {
+    if (!opened) throw new Error('크롬이 디버깅 포트를 열지 못했다');
     const main = await connectPage(targets?.find((t) => t.type === 'page'), width, height);
     pages.add(main);
     return {

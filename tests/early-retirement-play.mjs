@@ -28,6 +28,9 @@ const shots = resolve('out/early-retirement-ui', String(width));
 const options = '.blind-date-options';
 const controls = '.chapter-interlude-controls';
 const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';
+// EMPLOYMENT_COPY.firstMorningOff, TIME.wakeMinute
+const MORNING_OFF = '출근 알람 없이 아침을 맞았다.';
+const TIME_WAKE = 7 * 60;
 const OPENING = [
   ['retire-offer-rumor', '옆 부서의 빈자리', '자리로 돌아간다', 'retire-offer-rumor:seen'],
   ['retire-offer-notice', '희망퇴직 공고', '창을 닫는다', 'retire-offer-notice:seen'],
@@ -99,32 +102,52 @@ try {
       // 마지막 출근 카드는 퇴사가 발효되는 4월 30일 17:30에 열린다
       await jump((await progress()).exitDay, 17 * 60 + 34);
       await poll(async () => (await progress()).windows.some(window => window.step === 'retire-offer-last-day'), '4월 30일 17:30');
-      await choose(route, 'retire-offer-last-day', '상자 하나', '건물을 나선다', 'retire-offer-last-day:seen');
+      // 카드를 읽는 동안과 닫은 뒤 퇴근 시각까지 HUD와 장면은 회사다
+      await choose(route, 'retire-offer-last-day', '상자 하나', '건물을 나선다', 'retire-offer-last-day:seen',
+        async () => assert.equal(await place(), '회사', '마지막 출근 카드 뒤 HUD'));
+      await poll(async () => await place() === '회사', '카드를 닫은 뒤 회사');
+      await chrome.shot(resolve(shots, `${route}-last-day-closed.png`));
       const last = (await progress()).facts.find(fact => fact.id === 'retire-offer-last-day:seen');
       assert.equal(last.text, '위로금 2,000만 원을 받고 회사를 나왔다.');
       // 그날 20시 결산에 위로금 줄이 보인다
       await jump((await progress()).exitDay, 20 * 60 + 2);
       // 앞서 건너뛴 날의 결산이 먼저 뜨면 닫고 4월 30일 결산을 기다린다
-      const settle = await poll(async () => {
+      const settleText = await poll(async () => {
         const text = await chrome.eval(`document.querySelector('.settle-modal')?.innerText`);
         if (text?.includes('4월 30일')) return text;
         if (text) await dismissIntervening(true);
         return null;
       }, '4월 30일 결산');
-      assert.ok(settle.includes('위로금 +20,000,000원'), settle);
+      assert.ok(settleText.includes('위로금 +20,000,000원'), settleText);
       // 오늘의 한 줄도 나온 날의 일을 말한다
       assert.ok(['출입증을 반납했다. 여덟 달 치가 들어왔다.', '마지막 퇴근이었다. 통장에 여덟 달이 왔다.',
-        '내일부터 출근이 없다. 여덟 달 치는 있다.'].some(line => settle.includes(line)), settle);
+        '내일부터 출근이 없다. 여덟 달 치는 있다.'].some(line => settleText.includes(line)), settleText);
       await chrome.shot(resolve(shots, `${route}-settle-0430.png`));
       await dismissIntervening(true);
-      // 자산의 이번 달 수입에 위로금이 한 줄로 들어간다
+      // 출근 없는 아침의 한 줄은 그날 저녁이 아니라 다음 날 아침에 뜬다
+      assert.equal(await settle(() => chrome.eval(`document.body.innerText.includes(${JSON.stringify(MORNING_OFF)})`), 2500), undefined,
+        '4월 30일 저녁에 다음 날 아침의 한 줄이 떴다');
       await checkMoneyRow('자산', '.nb-led', '희망퇴직 위로금', '+20,000,000', `${route}-budget-0430`, '이번 달 수입');
       const state = await progress();
       assert.deepEqual(state.flows, [['severance', 20_000_000]]);
+      await jump(state.exitDay + 1, TIME_WAKE + 1);
+      await poll(async () => {
+        if (await morningNote()) return true;
+        // 장면 위 한 줄(생활 이야기 닫기)은 닫지 않고, 앞을 가린 결산·알림만 닫는다
+        if (!await chrome.eval(`!!document.querySelector('.guide-scene')`)) await dismissIntervening(false);
+        return false;
+      }, '5월 1일 07시 출근 없는 아침');
+      assert.equal(await place(), '집');
+      await chrome.shot(resolve(shots, `${route}-morning-0501.png`));
+      // 이어하기 뒤에는 같은 아침의 한 줄을 다시 띄우지 않는다
+      await reopen();
+      assert.equal(await settle(morningNote, 3000), undefined, '이어하기 뒤 같은 한 줄이 다시 떴다');
       await choose(route, 'retire-offer-after', '막내에게서 온 문자', '화면을 끈다', 'retire-offer-after:seen');
       const paid = (await progress()).salary.filter(([date]) => date > state.salary.at(-1)?.[0]);
       assert.deepEqual(paid, [], '5월 뒤 월급이 없다');
       const cuts = await transition(route, 55, 67);
+      // 두 번째 컷(아침 볕이 방 안으로)은 집 창가 그림이고 67세 아침의 정돈한 집과 겹치지 않는다
+      assert.match(cuts.pictures[1] ?? '', /windowSeat/, cuts.pictures.join('\n'));
       assert.ok(cuts.includes('쉰다섯 봄에 여덟 달 치를 받고 나왔다. 가을에 회사는 살아났다.'), cuts.join('\n'));
     } else {
       await choose(route, 'retire-offer-decide', '마감 전날 밤', '서랍에 넣는다', 'retire-offer-decide:drawer');
@@ -191,6 +214,15 @@ async function reopen() {
   }, '페이지 새로고침');
   await tap('이어하기', '.lobby');
   await poll(() => chrome.eval('!!document.querySelector(".hud .clock")'), '이어하기 뒤 게임 화면');
+}
+
+/** HUD 시계 옆 장소 */
+function place() {
+  return chrome.eval(`document.querySelector('.hud .clock .crow span:nth-child(2)')?.textContent`);
+}
+
+function morningNote() {
+  return chrome.eval(`[...document.querySelectorAll('.guide-scene .gtxt')].some(note => note.textContent.includes(${JSON.stringify(MORNING_OFF)}))`);
 }
 
 async function progress() {
@@ -264,7 +296,7 @@ async function transition(route, from, next) {
     return state.phase === 'playing' && state.age === next && chrome.eval('!!document.querySelector(".hud .clock")');
   }, next + '세 아침');
   console.log(`  ${from}→${next}`, seen, pictures);
-  return seen;
+  return Object.assign(seen, { pictures });
 }
 
 /** 지금 보이는 컷의 그림 파일. 겹친 이전 컷(aria-hidden)은 보지 않는다. */

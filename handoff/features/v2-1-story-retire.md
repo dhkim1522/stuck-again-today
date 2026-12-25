@@ -64,12 +64,24 @@
 - 앞으로 한 달 살림(`essentialBudget`, 자산 탭의 회복 예측): 신청한 판의 4월 30일 위로금을 잔액·부족액에만 넣는다. 예정 월급(`income`)과 `nextPayday`에는 넣지 않는다. 4월 30일 17:30 전이면 그날 위로금도 든다. 10월 상여는 넣지 않는다. 30일 앞을 보면 10-07 공지 전에 부족 경고가 사라져 상여를 미리 아는 셈이 되기 때문이다. 이 함수는 화면(`Notebook.tsx`의 `EssentialBudget`)에서만 쓰고 엔진·서버 재생은 쓰지 않는다.
 - 카드와 확인 창의 {위로금}은 줄바꿈 없는 공백으로 채운다(`retireOfferText`). 기록으로 남는 결과 문장은 보통 공백이다(`screen: false`).
 
+### 독립 검수의 조건부 통과 뒤 고친 것 (4차)
+
+- 출근 없는 아침의 한 줄: 희망퇴직으로 나간 판은 「출근 알람 없이 아침을 맞았다.」를 나간 날(04-30 17:36)이 아니라 다음 날(05-01) 07:00부터 띄운다(`morningAfterRetireOffer`, [App.tsx](../../src/ui/App.tsx)). 보통 퇴사·이직·67세 은퇴는 전처럼 바뀐 날 08:00부터다. 본 기록(`life-follow-up:<날>`)이 저장에 남아 이어하기 뒤 다시 뜨지 않는다.
+- 나가는 날 장면: 퇴사 기록(17:30)과 장부·서버 재생은 그대로 두고 화면만 고쳤다. 그날은 평소 시간표(회사 → 18:00 퇴근길 → 19:00 집)를 따르고(`leavingOnRetireOffer`), 「상자 하나」가 열려 있는 동안은 회사에 머문다. 18:00 뒤에 열면 장면은 17:59의 저물녘 회사다(`OFFICE_UNTIL`). `conditionsFor`가 무직이면 장소를 집으로 바꾸므로 그날만 `lastWorkdayConditions`로 시간표 장소를 되돌린다([earlyRetirement.ts(화면)](../../src/ui/earlyRetirement.ts)). HUD의 회사 이름은 마지막 직장(`retireOfferEmployer`)이다.
+  - 화면에서 고친 이유: 퇴사 시각을 18시 뒤로 옮기면 그날 결산·장부·서버 재생과 저장된 판이 모두 바뀐다. 보이는 장소만 문제라 화면 조건만 바꿨다.
+- 55→67 전환 두 번째 컷(「아침 볕이 창가에서 방 안으로 조금씩 옮겨 왔다.」): 55세 장의 도착 컷도 같은 「정돈한 집」(`retire`)이라 집 컷이 두 번째에 오면 창가(`windowSeat`, 기존 그림)를 쓴다(`EMPLOYMENT_INTERLUDE.homeBeforeArrival`, [chapterInterludeStory.ts](../../src/ui/chapterInterludeStory.ts)). 나간 판은 retire → windowSeat → 67세 아침 장면이다.
+  - 예전 저장: 두 번째 컷이 집 컷인 55세 판(일하지 않거나 55세에 직장이 바뀐 판, life-v1·v2 포함)은 모두 창가로 보인다. 화면 컷만 바뀌고 기록·엔딩은 그대로다.
+- 퇴사 알림 중복: 취업 패널의 결과 문장은 패널 상태라 메뉴를 연 채 날이 바뀌면 3월 25일의 「회사를 그만두었다」가 4월 30일에도 남았다. 엔진은 55세에 이미 직장이 바뀐 판에 희망퇴직을 내지 않으므로 다시 알린 것이 아니다. 검수 도구의 「메뉴 닫기」가 패널의 닫기 버튼(「내 정보로 돌아가기」)을 찾지 못해 메뉴가 열린 채 시계를 옮긴 것이 재현 조건이다. 결과 문장에 고른 날을 담고 그날에만 보인다([EmploymentPanel.tsx](../../src/ui/EmploymentPanel.tsx)).
+- 나간 뒤 월급 예측: 신청한 판은 4월 30일 뒤 월급날(5월 24일)을 예정 월급·`essentialBudget` 잔액에서 뺀다(`retireOfferExitDay`(엔진), `upcomingSalary`(화면)). 가계부·오늘 챙길 일·알림 계획도 같은 함수를 쓴다. 엔진 지급과 서버 재생은 그대로다.
+- 시험으로 메운 것: 소문을 놓친 판, 45세에 옮긴 직장에서 55세를 시작한 판(뜬다)과 55세 장에서 옮긴 판(안 뜬다), life-v1·v2 시드 판(엔진 시험). 무직 55세·면담·마감·마지막 출근 놓침, 3월 퇴사, 점심 내기 컷과의 순서는 기존 시험이 본다(엔진 시험 「무직으로 55세를…」 「면담에서 두고 나오거나…」 「마감을 놓치면…」 「상자 장면을 놓친 판…」 「신청하지 않은 판이 3월에…」, 화면 시험 「다른 이야기와 함께 있으면…」).
+
 ## 다음에 할 일
 
 - 이야기 2 「사흘」이 들어오면 02-26·03-04 카드를 하루 미루고, 05-01 소개팅 카드와 산책 날을 사흘 뒤로 미는 규칙을 넣는다(대본 4절·6절, 지금은 없음).
 - 서버 재생은 `retire-offer-stay:end`를 모른다. 화면 컷 전용이라 지금은 문제없지만, 서버가 컷을 검사하게 되면 같은 계산(`retireOfferStayedToEnd`)을 장 끝에 넣는다.
 - `valuation.ts`의 payday 조건과 `moments.ts`의 월급날 연출은 `salary` 장부만 본다(메인 결정으로 그대로 둔다).
-- 신청한 판의 4월 30일 전 `essentialBudget`과 가계부 예정 월급은 5월 24일 월급(`paydaySalary`)을 예정으로 센다. 나가면 위로금이 그 월급을 대신해 실제로는 들어오지 않는다. 기존 월급 예측이라 이번에 바꾸지 않았다.
+- 무직으로 집에 있는 07:30 뒤 평일에는 밤의 집(`homeNight`) 그림만 있다(`src/data/scenes.ts`). 나간 판의 5월 1일 08시 이후도 그렇다. 보통 퇴사와 같은 기존 동작이라 이번에 바꾸지 않았다.
+- 기한부 이사 이야기의 `lease-retirement:tidy` 컷도 그림이 `retire`라 55세 도착 컷 앞에 오면 같은 그림이 이어질 수 있다. 이번 범위(취업 집 컷)만 바꿨다.
 - 자산 탭의 「이번 달 수입」 합계가 2,000만 원대가 되면 탭 금액이 390에서 「+22,956,000 / 원」, 320에서 「+22,956,00 / 0원」으로 줄이 바뀐다(공통 `TabButton`·`.nb-budget-amount`). 메인 결정: 공통 부품이라 지금은 두고 사용자 승인 목록에 올린다. 캡처 `out/early-retirement-ui/<폭>/exit-budget-0430.png`.
 - #275의 상여 장부와 `bonus` 종류를 합칠지 정한다. 지금은 `bonus` 그대로다.
 - 나간 판에는 55세 직장 제안·인계가 없다(대본대로). #270·career-freedom이 55세 제안을 더하면 나간 판을 빼는지 확인한다.
@@ -78,12 +90,18 @@
 ## 확인 방법
 
 - `npx tsc --noEmit`, `npx vitest run src/engine/earlyRetirement.test.ts src/engine/storyDays.test.ts src/ui/earlyRetirement.test.ts src/ui/characterDay.test.ts`, 전체 `npx vitest run`, `npm run server:test`, `npx tsx src/tools/market-fingerprint.ts check`
-- `npm run build:chapters` 뒤 `node tests/early-retirement-play.mjs [exit|stay]`, `STORY_WIDTH=320 node tests/early-retirement-play.mjs`. 캡처는 `out/early-retirement-ui/<폭>/`. exit는 일정의 다가오는 위로금(`exit-schedule-severance`), 4월 30일 결산의 오늘의 한 줄(`exit-settle-0430`), 자산의 이번 달 수입(`exit-budget-0430`)까지 본다.
+- `npm run build:chapters` 뒤 `node tests/early-retirement-play.mjs [exit|stay]`, `STORY_WIDTH=320 node tests/early-retirement-play.mjs`. 캡처는 `out/early-retirement-ui/<폭>/`. exit는 마지막 출근 카드와 닫은 뒤의 회사(`exit-retire-offer-last-day`, `exit-last-day-closed`), 일정의 다가오는 위로금(`exit-schedule-severance`), 4월 30일 결산의 오늘의 한 줄(`exit-settle-0430`), 자산의 이번 달 수입(`exit-budget-0430`), 5월 1일 07시의 출근 없는 아침(`exit-morning-0501`, 이어하기 뒤 다시 뜨지 않음), 전환 두 번째 컷의 창가(`exit-55-67-cut2`)까지 본다.
 - 합쳐진 이야기: `node tests/returned-story-play.mjs`, `node tests/passbook-story-play.mjs`, `node tests/lunch-bet-play.mjs`.
 
 ## 검수 상태
 
 - 자동 검사와 브라우저 검사는 통과했다(아래). 독립 테스터 검수는 아직이다.
+
+### 검수 기록 (2026-12-25, 4차: 독립 검수 조건부 통과 뒤 ef990a6 위)
+
+- `npx tsc --noEmit` 통과. `npx vitest run` 112파일 1277개 중 1274개 통과, 시간 초과 3개(chapterMarket·chapterLifePlay·lifeCardsV3, 머신 부하 25~30)는 따로 돌려 62개 모두 통과. `npm run server:test` 재생 124개 통과. 지문 검사 life-v1·v2·v3 그대로. `npm run build:chapters` 통과.
+- `tests/early-retirement-play.mjs` exit·stay × 390·320 통과. 390 캡처 `exit-retire-offer-last-day`(17:34 회사), `exit-last-day-closed`(17:35 회사), `exit-morning-0501`(07:09 집과 한 줄), `exit-55-67-cut2`(창가)를 열어 봤다.
+- 처음 전체 실행은 지문 검사·서버 시험과 함께 돌려 무거운 시험 7개가 시간 초과로 실패했다. 그 4파일만 따로 돌리면 74개 모두 통과한다.
 
 ### 검수 기록 (2026-12-25, 3차: 최신 codex/v2.1 52a2367 합친 7f1b13d 위)
 

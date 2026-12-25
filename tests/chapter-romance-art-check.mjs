@@ -1,7 +1,7 @@
 // 소개팅 상대·해원·지안 그림의 실제 화면 검사 (2.1 C1·C6).
 //   npm run build:chapters && node tests/chapter-romance-art-check.mjs [판 이름,...]
 // 실제 2.0 빌드에서 이야기 카드가 열리는 때의 저장을 이어하기로 열고, 카드에 새 그림이 잘리지 않고 다 들어오는지 본다.
-// 판: 29세 같이 차 마시기, 29세 소개팅 주말, 35세 오랜만에 차 한 잔, 35세 동기의 결혼식 초대(청첩장), 35세 결혼식 주말,
+// 판: 29세 같이 차 마시기, 29세 소개팅 주말, 29세 달리기 모임 안내, 67세 해원과 오래된 사진 보기(주말), 35세 오랜만에 차 한 잔, 35세 동기의 결혼식 초대(청첩장), 35세 결혼식 주말,
 //     35세 해원과 걷기 주말·29세 지안과 걷기 주말(공원) × 390·320.
 // 돌아보는 컷(35세 결혼식 reunionWedding, 29세 지안 running)은 tests/interlude-art-gallery.mjs처럼 실제 나이 전환 부품에 넣어 본다.
 // 캡처는 ROMANCE_ART_SHOTS(기본 out/romance-art)에 둔다.
@@ -28,6 +28,8 @@ const KEEP = {
   lifeReunionInvite: { invite: [380, 115, 725, 345], envelope: [200, 15, 530, 325] },
   park: {},
   blindDateReunion: { face: [340, 10, 470, 135], cups: [345, 260, 815, 380] },
+  lifeRunningNotice: { notice: [470, 20, 795, 365] },
+  lifeReunionOldPhotos: {},
 };
 const bd = (step, result) => ({ blindDate: [step, result] });
 const bundle = (step, result) => ({ bundle: [step, result] });
@@ -49,6 +51,11 @@ const CASES = [
   { id: 'runwalk', age: 29, weekend: '지안과 천천히 걷기', art: 'park', size: [102, 112], step: 'running-walk',
     facts: [bundle('running-offer', 'yes'), bundle('running-first-run', 'yes'), bundle('running-second-offer', 'yes'),
       bundle('running-second-run', 'yes'), bundle('running-schedule', 'yes')] },
+  // 지안을 만나기 전이라 함께 달린 뒤의 벤치 대신 동네 게시판의 안내문을 쓴다
+  { id: 'notice', age: 29, title: '동네에 달리기 모임이 생겼다', art: 'lifeRunningNotice', step: 'running-offer', facts: [] },
+  // 67세에 다시 보는 사진이라 35세 식장 그림 대신 탁자 위 앨범을 쓴다. 작은 그림은 가운데만 남아 지킬 칸을 두지 않는다
+  { id: 'oldphotos', age: 67, weekend: '해원과 오래된 사진 보기', art: 'lifeReunionOldPhotos', keep: [], step: 'reunion-old-photos',
+    facts: [bundle('reunion-old-offer', 'yes')] },
 ].filter((item) => !only || only.includes(item.id));
 
 // 격리된 fixture 문서에서 돈다. 이야기 사실을 넣은 저장을 만들고, 맡은 카드의 창이 열린 직후로 시계를 맞춘다
@@ -267,10 +274,10 @@ try {
       browser = undefined;
     }
   }
-  // 세로 컷(195×422)은 다 들어오고, 가로 그림(900×400)은 가운데만 남는다. 지안 컷은 가운데로 뜻이 통하는지 캡처로 본다
+  // 세로 컷(195×422)은 다 들어온다. 자막은 아래 3분의 1에 놓인다
   const INTERLUDES = [
     { id: 'interlude', art: 'reunionWedding', src: 'chapter-interlude/reunionWedding', size: [195, 422] },
-    { id: 'running', art: 'running', src: 'lifeRomanceRunning', size: [900, 400] },
+    { id: 'running', art: 'running', src: 'chapter-interlude/running', size: [195, 422] },
   ].filter((item) => !only || only.includes(item.id));
   for (const item of INTERLUDES) {
     for (const [width, height] of SIZES) {

@@ -1,7 +1,7 @@
 # C6 결혼식에서 다시 만난 해원
 
 - 2026-12-25, OpenAI 내장 ImageGen(Codex 내장 이미지 생성)으로 이 프로젝트를 위해 생성했다. 외부 이미지와 상표는 쓰지 않았다. 별도 모델 버전은 도구에서 제공하지 않았다.
-- 대상은 `src/assets/events/lifeRomanceReunion.webp`(같은 이름으로 교체)다. 처음에는 해원 이야기의 연락이 아닌 카드(동기의 결혼식 초대, 결혼식에 가기, 해원과 걷기, 67세의 오래된 결혼식 사진)와 35세를 돌아보는 컷 `reunionWedding`에 연결했다. 후속 연결 뒤에는 「결혼식에 가기」(주말 장소 포함)와 67세 「해원과 오래된 사진 보기」에만 나온다. 초대 카드는 [C6-3 청첩장](c6-3-reunion-invite.md), 해원과 걷기는 기존 공원 그림, 돌아보는 컷은 [C6-2 세로 컷](c6-2-reunion-wedding-portrait.md)으로 바꿨다([이야기 문구](../../../src/data/romanceStoryCopy.ts), [나이 전환 컷](../../../src/data/chapterInterludeClips.ts)). 예전 그림은 상대가 넥타이를 맨 남성으로 보여 바꿨다.
+- 대상은 `src/assets/events/lifeRomanceReunion.webp`(같은 이름으로 교체)다. 처음에는 해원 이야기의 연락이 아닌 카드(동기의 결혼식 초대, 결혼식에 가기, 해원과 걷기, 67세의 오래된 결혼식 사진)와 35세를 돌아보는 컷 `reunionWedding`에 연결했다. 후속 연결 뒤에는 「결혼식에 가기」(주말 장소 포함)에만 나온다. 67세 「해원과 오래된 사진 보기」는 [C9 앨범](c9-reunion-old-photos.md), 초대 카드는 [C6-3 청첩장](c6-3-reunion-invite.md), 해원과 걷기는 기존 공원 그림, 돌아보는 컷은 [C6-2 세로 컷](c6-2-reunion-wedding-portrait.md)으로 바꿨다([이야기 문구](../../../src/data/romanceStoryCopy.ts), [나이 전환 컷](../../../src/data/chapterInterludeClips.ts)). 예전 그림은 상대가 넥타이를 맨 남성으로 보여 바꿨다.
 - 원본 PNG(1881×836, 후보 1)의 SHA-256은 `9aee05d89f46188c64eb3a4b38d6abf35cb0b0d5fa4fd4fc507b0e0de36185a7`다. 후보 원본 파일은 저장소에 넣지 않는다.
 - 요청은 [그림별 설명서](../../game-2.0/revamp/6-art-briefs.md)의 C6이다.
 - 결과: 결혼식장 원탁 건너편에 연한 복숭앗빛 블라우스의 여성이 앉아 찻잔 옆에 손을 얹었다. 얼굴은 설명서대로 위로 잘리고 긴 머리끝만 보인다. 이쪽에는 김이 나는 찻잔만 있고, 꽃병, 초, 빈 이름표 카드, 뒤로 신랑 신부와 하객이 흐리게 보인다. 주인공의 손, 맞잡는 손, 넥타이, 글자는 없다.

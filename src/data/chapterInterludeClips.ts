@@ -40,7 +40,7 @@ import alley from '../assets/redesign/scenes/dayAlley.webp';
 import desk from '../assets/redesign/scenes/deskSneak.png';
 import office from '../assets/redesign/scenes/dayOffice.png';
 import rain from '../assets/redesign/scenes/nightRain.png';
-import running from '../assets/events/lifeRomanceRunning.webp';
+import running from '../assets/chapter-interlude/running.webp';
 import reunionWedding from '../assets/chapter-interlude/reunionWedding.webp';
 import { blindDateFactId, type BlindDateStep } from '../engine/blindDateWindows.ts';
 import { CAREER_HANDOVER_ACCEPTED, CAREER_STORY_ID } from '../engine/careerStory.ts';
@@ -79,7 +79,7 @@ export const INTERLUDE_ART = {
   rain: image(rain, '비 오는 퇴근길'),
   reunionWedding: image(reunionWedding, '결혼식장 원탁 건너편에서 웃는 해원'),
   retire: image(retire, '이불 속에서 바라보는 아침 창가', retireMotion),
-  running: image(running, '강변 산책로 벤치 앞에 놓인 운동화 한 켤레와 물병 두 개'),
+  running: image(running, '아침 강변 산책로 벤치에 놓인 물병 두 개와 수건, 앞서 걸어가는 지안의 뒷모습'),
   separate: image(separate, '골목 끝으로 멀어지는 상대', separateMotion),
   share: image(share, '담당자 옆에서 함께 열어 본 팀 폴더', shareMotion),
   walk: image(walk, '저녁 골목을 함께 걷는 상대', walkMotion),

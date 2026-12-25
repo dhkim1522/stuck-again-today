@@ -11,6 +11,8 @@ import dinnerStoryArt from '../assets/events/lifeDinnerStory.webp';
 import runningArt from '../assets/events/lifeRomanceRunning.webp';
 import reunionArt from '../assets/events/lifeRomanceReunion.webp';
 import reunionInviteArt from '../assets/events/lifeReunionInvite.webp';
+import runningNoticeArt from '../assets/events/lifeRunningNotice.webp';
+import reunionOldPhotosArt from '../assets/events/lifeReunionOldPhotos.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
 import {
   BUNDLE_CARD_LIST, FAMILY_CHECK_IN_MEMORY, FAMILY_VISIT, HOUSEHOLD_FINAL, HOUSEHOLD_FINAL_CARD, NEIGHBOR_BOOKED, householdCopy, neighborBookingCopy,
@@ -34,6 +36,7 @@ const art = {
   'photo-story': photoStoryArt, 'lease-story': leaseStoryArt, 'dinner-story': dinnerStoryArt,
   'shareholder-meeting': shareholderMeetingArt, 'shareholder-cinema': shareholderCinemaArt,
   'romance-running': runningArt, 'romance-reunion': reunionArt, 'reunion-invite': reunionInviteArt,
+  'running-notice': runningNoticeArt, 'reunion-old-photos': reunionOldPhotosArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();

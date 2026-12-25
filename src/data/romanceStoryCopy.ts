@@ -71,7 +71,7 @@ function weekend(date: string, requires: string, place: WeekendPlace, minutes: n
 
 export const ROMANCE_CARDS = {
   'running-offer': {
-    ...running, age: 29, start: { beforeWeekend: firstRun }, minute: evening, days: 4,
+    ...running, age: 29, start: { beforeWeekend: firstRun }, minute: evening, days: 4, art: 'running-notice',
     title: '동네에 달리기 모임이 생겼다',
     text: '게시판에 주말 아침 함께 달릴 사람을 찾는 글이 붙었다. 천천히 달리는 사람도 환영한단다.',
     missed: '동네 달리기 모임의 첫 안내를 보지 못한 채 주말이 왔다.',
@@ -278,6 +278,7 @@ export const ROMANCE_CARDS = {
   'reunion-old-photos': {
     ...reunion, age: 67, ...weekend(oldPhotos, 'reunion-old-offer:yes', 'reunion-old-photos', 60,
       '해원과 사진을 보기로 했던 주말에 다른 활동을 골랐다.', '해원과 오래된 사진을 보기로 한 주말이 지나갔다.'),
+    art: 'reunion-old-photos',
   },
 } as const;
 

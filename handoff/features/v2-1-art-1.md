@@ -137,6 +137,14 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
   - C4 「오랜만에 꺼낸 이야기」·「집을 알아본 뒤」: 45세 4월 1일 18:00~4월 말. 창밖이 겨울 나뭇가지다. 「집을 알아본 뒤」는 화면을 보여 주는 글인데 빈 종이 그림이다.
   - C5 「다시 펼친 메뉴판」: 67세 11월 16일 18:00. 그림은 눈 쌓인 맑은 오전이다.
 
+### C7~C10 지안·해원 카드 후속
+
+- C7-1 → `src/assets/events/lifeRunningNotice.webp`, 그림 키 `running-notice`, 29세 `running-offer`(7월 저녁). [기록](../../docs/art/v2-1/c7-running-notice.md)
+- C8-1 → `src/assets/chapter-interlude/running.webp`(195×422), 29세를 돌아보는 컷 `running`. 설명글도 바꿨다. [기록](../../docs/art/v2-1/c8-running-portrait.md)
+- C9-1 → `src/assets/events/lifeReunionOldPhotos.webp`, 그림 키 `reunion-old-photos`, 67세 주말 장소 `reunion-old-photos`. [기록](../../docs/art/v2-1/c9-reunion-old-photos.md)
+- C10-1은 연결하지 않았다. 창밖의 여름 수국이 9월 중순·10월 중순 09:00에 뜨는 두 연락 카드와 계절이 어긋난다. 두 카드는 지금처럼 `messages`(사무실 책상 휴대폰) 그림이다.
+- 그림 키 두 개는 [이야기 묶음 타입](../../src/data/lifeStoryBundle.ts)과 [그림 지도](../../src/ui/lifeStoryBundle.ts)에 함께 더했다. 글·추첨·기록은 바꾸지 않았다.
+
 ## 검수 상태
 
 - 그림을 넣기 전 `npm run test:assets` 11개 통과(2026-12-25).

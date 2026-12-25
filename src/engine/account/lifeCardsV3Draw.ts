@@ -30,6 +30,8 @@ interface PoolEntry {
   ages: readonly number[];
   once?: 'life' | 'chapter';
   cooldown: number;
+  /** 재직 중에만 뜬다. 카드의 employedOnly에 범위표(LEGACY_CARD_RANGES)가 더한 조건을 합친 값 */
+  employedOnly: boolean;
   car?: 'yes' | 'no' | 'before';
   partner?: 'dating';
   tenure?: 'sinceChapterStart';
@@ -39,10 +41,11 @@ interface PoolEntry {
 const POOL: readonly PoolEntry[] = [
   ...LEGACY_CARD_RANGES.map(range => {
     const card = LIFE_CARDS.find(c => c.id === range.id)!;
-    return { card, ages: range.ages, once: range.once, cooldown: range.cooldown ?? card.cooldown, car: range.car };
+    return { card, ages: range.ages, once: range.once, cooldown: range.cooldown ?? card.cooldown,
+      employedOnly: !!(card.employedOnly || range.employedOnly), car: range.car, follows: range.follows };
   }),
   ...LIFE_CARDS_V3.map(card => ({ card, ages: card.ages, once: card.once, cooldown: card.cooldown,
-    car: card.car, partner: card.partner, tenure: card.tenure, follows: card.follows })),
+    employedOnly: !!card.employedOnly, car: card.car, partner: card.partner, tenure: card.tenure, follows: card.follows })),
 ];
 
 /** 같은 나이 안의 뒤 카드를 앞 카드 id로 모은다 */
@@ -83,7 +86,7 @@ function followWindow(log: LifeCardLog, follows: LifeCardFollow): [number, numbe
 function allowed(entry: PoolEntry, a: Account, log: LifeCardLog, day: number, employed: boolean): boolean {
   const { card } = entry;
   const age = a.lifeEventAge!;
-  if (card.weight <= 0 || (card.employedOnly && !employed) || !entry.ages.includes(age)) return false;
+  if (card.weight <= 0 || (entry.employedOnly && !employed) || !entry.ages.includes(age)) return false;
   let last: number | undefined;
   let shows = 0;
   for (const e of log.here) if (e.card === card.id) { last = e.day; shows++; }
@@ -152,7 +155,7 @@ export function newStorySpecialDay(a: Account, world: GameWorld, day: number, be
   const employed = isEmployed(a);
   return POOL.some(entry => {
     const card = entry.card;
-    if (!card.always || card.weight <= 0 || (card.employedOnly && !employed) || !entry.ages.includes(a.lifeEventAge!)) return false;
+    if (!card.always || card.weight <= 0 || (entry.employedOnly && !employed) || !entry.ages.includes(a.lifeEventAge!)) return false;
     if (log.here.some(e => e.card === card.id && e.day < before && day - e.day < entry.cooldown)) return false;
     const when = card.when;
     return (!when?.months || when.months.includes(Number(world.calendar.dateOf(day).slice(5, 7))))
@@ -168,7 +171,7 @@ export function followUpDays(a: Account): (time: number) => boolean {
   const windows: [number, number][] = [];
   for (const list of CHAPTER_FOLLOW_UPS.values()) {
     for (const entry of list) {
-      if (log.here.some(e => e.card === entry.card.id) || (entry.card.employedOnly && !employed) ||
+      if (log.here.some(e => e.card === entry.card.id) || (entry.employedOnly && !employed) ||
         !entry.ages.includes(a.lifeEventAge!)) continue;
       const window = followWindow(log, entry.follows!);
       if (window) windows.push(window);

@@ -1631,6 +1631,7 @@ export const LIFE_CARDS_V3: LifeCardV3[] = [
 // ── 기존 카드의 나이 범위 (제안) ────────────────────────────────
 // 기존 카드의 글과 조건은 lifeCards.ts 그대로다. 새 판에서 나이에 안 맞는 카드를 걸러 내려고
 // 범위만 따로 적는다. 여기에 없는 기존 카드(coworker-dinner, secondhand-monitor)는 지금처럼 다른 흐름이 띄운다.
+// 그 흐름에서 직접 고른 답도 lifeCardLog에 남아 follows가 읽는다(secondhand).
 
 export interface LegacyCardRange {
   /** lifeCards.ts의 카드 id */
@@ -1640,6 +1641,10 @@ export interface LegacyCardRange {
   /** 한 해 세 번을 넘지 않게 새 판에서 쓸 간격. 없으면 기존 cooldown을 그대로 쓴다 */
   cooldown?: number;
   car?: 'no';
+  /** 기존 카드에 없는 재직 조건을 새 판에서만 더한다 */
+  employedOnly?: true;
+  /** 앞 카드에서 고른 판에만 뜬다. 판정은 새 카드의 follows와 같다 */
+  follows?: LifeCardFollow;
   /** 범위를 이렇게 잡은 이유 */
   why: string;
 }
@@ -1649,7 +1654,7 @@ export const LEGACY_CARD_RANGES: LegacyCardRange[] = [
   { id: 'meetup', ages: EVERY_AGE, cooldown: 85, why: '친구 모임은 어느 나이에나 있다. 간격만 늘린다' },
   { id: 'festival', ages: [29, 35, 45, 55], why: '부모님께 용돈을 드리는 글. 67세에는 부모님이 나오지 않는다' },
   { id: 'tip', ages: [29, 35, 45, 55], cooldown: 85, why: '재직 카드. 간격만 늘린다' },
-  { id: 'phone', ages: [29, 35, 45, 55], once: 'chapter', car: 'no', why: '"퇴근길 지하철". 퇴직한 뒤와 차로 다니는 판에는 맞지 않는다. 액정은 한 해에 한 번만 깨진다' },
+  { id: 'phone', ages: [29, 35, 45, 55], once: 'chapter', car: 'no', employedOnly: true, why: '"퇴근길 지하철". 다니는 회사가 있고 차가 없는 판에만 맞는다. 액정은 한 해에 한 번만 깨진다' },
   { id: 'kickboard', ages: [29, 35], once: 'chapter', why: '공유 킥보드를 타는 나이. 넘어진 해에 또 넘어지지 않는다' },
   { id: 'bonus', ages: [29, 35, 45, 55], why: '재직 카드. 조건 그대로' },
   { id: 'tax-refund', ages: [29, 35, 45, 55], why: '재직 카드. 조건 그대로' },
@@ -1661,7 +1666,8 @@ export const LEGACY_CARD_RANGES: LegacyCardRange[] = [
   { id: 'umbrella', ages: EVERY_AGE, cooldown: 85, why: '간격만 늘린다' },
   { id: 'lotto', ages: EVERY_AGE, cooldown: 123, why: '5등도 자주 되면 운이 아니다. 한 해 두 번까지' },
   { id: 'boss-birthday', ages: [29, 35, 45], why: '재직 카드. 55세에는 내가 부장 나이다' },
-  { id: 'secondhand', ages: [35, 45], once: 'life', why: '29세에 산 중고 모니터를 몇 년 뒤에 판다. 같은 모니터는 한 번만 판다' },
+  { id: 'secondhand', ages: [35, 45], once: 'life', follows: { card: 'secondhand-monitor', choice: 0, span: 'later' },
+    why: '29세에 직접 골라 산 중고 모니터(secondhand-monitor 0번)를 몇 년 뒤에 판다. 같은 모니터는 한 번만 판다' },
   { id: 'bus-fare', ages: [29, 35, 45, 55], cooldown: 85, car: 'no', why: '차가 있으면 교통비 카드가 어색하다. 67세에는 경로 우대 카드(senior-gate)와 부딪힌다' },
   { id: 'dinner-canceled', ages: [29, 35, 45, 55], why: '재직 카드. 조건 그대로' },
 ];

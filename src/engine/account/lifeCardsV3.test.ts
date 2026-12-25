@@ -11,6 +11,7 @@ import { datingNow, RETURNED_AGAIN, RETURNED_PARTNER_ENDED } from '../datingNow.
 import { newAccount, sync, type Account, type GameWorld } from '../player.ts';
 import { canStartRelationship } from '../romanceRelationships.ts';
 import { carryLifeCardLog, type LifeCardLog } from './lifeCardLog.ts';
+import { chooseCard } from './lifeCards.ts';
 import { drawNewStoryCard, followUpLeadDays, MAX_SHOWS_PER_AGE, newStoryCandidates, newStoryPool } from './lifeCardsV3Draw.ts';
 import { runLifeCards } from '../../tools/lifeCardRun.ts';
 
@@ -208,6 +209,77 @@ describe('새 판 생활 카드 조건', () => {
     expect(shown[0]!.pending).toBeFalsy();
     const paid = a.ledger.filter(e => e.kind === 'card' && e.card === 'molar-again');
     expect(paid).toEqual([expect.objectContaining({ day: shown[0]!.day, amount: -1500000, note: '임플란트' })]);
+  });
+
+  it('중고 모니터를 파는 카드는 29세에 모니터를 직접 골라 산 판에서만 뜬다', () => {
+    // 29세 둘째 주 출근길의 모니터 이야기(1주차 이야기 흐름)에서 고른 답이 lifeCardLog를 거쳐 35·45세로 넘어간다
+    const play = (pick: 0 | 1 | 'none' | 'auto') => {
+      const young = setup(29);
+      young.a.firstDayDinner = young.a.firstWeekStories = true;
+      const day = young.a.startDay + 6;
+      sync(young.a, young.world, { day, minute: 18 * 60 });
+      let monitor = young.a.cards.find(c => c.card === 'secondhand-monitor')!;
+      expect(monitor).toMatchObject({ day, pending: true });
+      if (pick === 'auto') {
+        // 저절로 정해지는 일반 선택 카드 자리에 둔다: 다음 날 아침 missCards가 고른다
+        young.a.cards = young.a.cards.filter(c => c !== monitor);
+        monitor = { ...monitor, day: day + 1, key: `auto:${monitor.key}` };
+        young.a.cards.push(monitor);
+        young.a.lifeCardLog!.here.push({ card: monitor.card, day: monitor.day });
+        sync(young.a, young.world, { day: day + 2, minute: MORNING });
+        expect(monitor).toMatchObject({ pending: false, missed: true, choice: expect.any(Number) });
+      } else if (pick !== 'none') {
+        expect(chooseCard(young.a, monitor.key, pick, { day, minute: 18 * 60 })).toBe(true);
+      }
+      // 산 판은 나이 끝까지 간다: 결산이 a.cards에서 오래된 카드를 덜어 내도 기록은 남는다
+      if (pick === 0) {
+        sync(young.a, young.world, { day: young.last, minute: 18 * 60 });
+        expect(young.a.cards.some(c => c.card === 'secondhand-monitor')).toBe(false);
+      }
+      const mid = setup(35);
+      carryLifeCardLog(young.a, mid.a, mid.world.calendar, false);
+      const late = setup(45);
+      carryLifeCardLog(mid.a, late.a, late.world.calendar, false);
+      return {
+        picked: late.a.lifeCardLog!.picked,
+        at35: daysOf(mid.a, mid.world, mid.last, 'secondhand').length,
+        at45: daysOf(late.a, late.world, late.last, 'secondhand').length,
+      };
+    };
+    const bought = play(0);
+    expect(bought.picked).toContain('secondhand-monitor:0');
+    expect(bought.at35).toBeGreaterThan(0);
+    expect(bought.at45).toBeGreaterThan(0);
+    for (const pick of [1, 'none', 'auto'] as const) {
+      const r = play(pick);
+      expect(r.picked, String(pick)).not.toContain('secondhand-monitor:0');
+      expect([r.at35, r.at45], String(pick)).toEqual([0, 0]);
+    }
+    // 카드를 못 본 판(29세 기록이 없는 판)
+    const unseen = setup(35);
+    expect(daysOf(unseen.a, unseen.world, unseen.last, 'secondhand')).toEqual([]);
+    // 같은 모니터는 한 번만 판다
+    const sold = setup(45, { seen: ['secondhand-monitor', 'secondhand'], picked: ['secondhand-monitor:0'] });
+    expect(daysOf(sold.a, sold.world, sold.last, 'secondhand')).toEqual([]);
+  });
+
+  it('퇴근길 지하철 카드는 재직 중에만 뜬다', () => {
+    const at = (a: Account, world: GameWorld, mode: 'unemployed' | 'investor' | 'retired') => {
+      const t = { day: a.startDay, minute: MORNING };
+      a.employment = { version: 1, applications: [], completedTradingDays: 0,
+        history: [{ mode, age: a.lifeEventAge, at: t, date: world.calendar.dateOf(t.day) } as never] };
+    };
+    const working = setup(35);
+    expect(daysOf(working.a, working.world, working.last, 'phone').length).toBeGreaterThan(0);
+    for (const mode of ['unemployed', 'investor', 'retired'] as const) {
+      const off = setup(45);
+      at(off.a, off.world, mode);
+      expect(daysOf(off.a, off.world, off.last, 'phone'), mode).toEqual([]);
+    }
+    // 55세에 은퇴로 넘어간 판(retired 표시만 있는 판)
+    const retired = setup(55);
+    retired.a.retired = true;
+    expect(daysOf(retired.a, retired.world, retired.last, 'phone')).toEqual([]);
   });
 
   it('뒤 카드가 있는 앞 카드는 뒤 카드가 뜰 거래일이 남을 때만 뽑힌다', () => {

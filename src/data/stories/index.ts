@@ -27,10 +27,11 @@ import {
   RETURNED_CARDS, RETURNED_CARD_RULES, RETURNED_CARD_VARIANTS, RETURNED_CLIP_TEXTS, RETURNED_CLIPS, RETURNED_ENDINGS,
   RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES, RETURNED_WEDDING_PLACES,
 } from './returned.ts';
+import { PASSBOOK_CARDS, PASSBOOK_CLIPS, PASSBOOK_ENDINGS } from './passbook.ts';
 
-export type StoryId = 'returned' | 'lunch-bet';
+export type StoryId = 'returned' | 'lunch-bet' | 'passbook';
 
-export const STORY_CARDS = { ...RETURNED_CARDS } as const;
+export const STORY_CARDS = { ...RETURNED_CARDS, ...PASSBOOK_CARDS } as const;
 
 /** 새 이야기가 기존 묶음 카드(연애·생활)의 문장을 바꾸는 변형. life-v3 판에서만 카드의 `variants` 뒤에 더한다. */
 export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = { ...RETURNED_CARD_VARIANTS };
@@ -55,6 +56,11 @@ export const STORY_RAIN_DATES: readonly string[] = [...RETURNED_RAIN_DATES];
 
 /** 결혼식 주말 장소. 주말 경마 화면의 약속 알림이 「만남」 대신 「결혼식」이라고 쓴다. */
 export const STORY_WEDDING_PLACES: ReadonlySet<string> = new Set<string>([...RETURNED_WEDDING_PLACES]);
+
+/** 연애가 아닌 이야기의 주말 약속. 주말 경마 화면이 「만남」 대신 이 문장으로 알린다. */
+export const STORY_RACE_NOTICES: Readonly<Record<string, string>> = {
+  'passbook-home': '베팅하거나 관전하면 이번 주말 본가에 가지 않아요.',
+};
 
 /** 이야기 도중 다른 카드에서 숨기는 선택지. 그 이야기의 카드가 하나라도 남아 있는 동안만 숨긴다. */
 export const STORY_HIDDEN_CHOICES: readonly { story: StoryId; when: StoryCond; choice: string }[] = [...RETURNED_HIDDEN_CHOICES];
@@ -83,7 +89,7 @@ export interface StoryClip {
    */
   art: string;
 }
-export const STORY_CLIPS: readonly StoryClip[] = [...RETURNED_CLIPS, ...LUNCH_BET_CLIPS];
+export const STORY_CLIPS: readonly StoryClip[] = [...RETURNED_CLIPS, ...LUNCH_BET_CLIPS, ...PASSBOOK_CLIPS];
 
 /**
  * 엔딩 한 문장. `afterCafe`는 소개팅 카페 문장 뒤(대본 0편 9절의 3·4번), `afterCareer`는 55세 인계 뒤(6~8번)다.
@@ -95,7 +101,7 @@ export interface StoryEnding {
   when: StoryCond;
   text: string;
 }
-export const STORY_ENDINGS: readonly StoryEnding[] = [...RETURNED_ENDINGS];
+export const STORY_ENDINGS: readonly StoryEnding[] = [...PASSBOOK_ENDINGS, ...RETURNED_ENDINGS];
 
 /**
  * 이야기끼리 겹칠 때 뒤 편을 미루는 규칙(대본 0편 5절)의 자리. 아직 미루는 편이 없다.

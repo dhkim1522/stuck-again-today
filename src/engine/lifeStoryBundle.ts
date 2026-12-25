@@ -68,6 +68,15 @@ export function isStoryStep(step: string): boolean {
   return Object.hasOwn(STORY_CARDS, step);
 }
 
+const NEW_STORIES: ReadonlySet<string> = new Set(Object.values(STORY_CARDS).map(card => card.story));
+/**
+ * 주말 약속을 연애 이야기처럼 다루는 이야기. 주말 화면에서 다른 곳을 고르면 「가지 않음」이 남고,
+ * 경마 화면과 일정표가 약속을 알린다. 연애 이야기와 새 이야기(life-v3에만 열린다)의 주말 장소다.
+ */
+export function isStoryAppointment(story: string): boolean {
+  return isRomanceBundle(story) || NEW_STORIES.has(story);
+}
+
 /** 기록 ID의 앞부분. 나이가 다른 같은 장면은 카드 키가 달라도 같은 앞부분을 쓴다. */
 export function bundleFactStep(step: BundleStep): string {
   return BUNDLE_CARD_LIST[step].factStep ?? step;
@@ -228,7 +237,7 @@ function windowsFor(
       const action = card.choices[choice]!;
       return (!action.requires || action.requires.some(id => ids.includes(id))) &&
         (!newStories || !hidden.includes(choice) && matchesStory(action.when, context)) &&
-        !(choice === 'no' && timing.weekendDate && isRomanceBundle(card.story)) &&
+        !(choice === 'no' && timing.weekendDate && isStoryAppointment(card.story)) &&
         (choice !== 'dating' || canStartRelationship(card.story, ids, blindDateRelationship(ids) === 'dating'));
     });
     windows.push({ step, card, ...timing, choices,
@@ -350,7 +359,7 @@ export function missedBundleWindows(windows: readonly BundleWindow[], at: GameTi
 export function declinedRomanceWeekends(windows: readonly BundleWindow[], at: GameTime) {
   return windows.flatMap(window => {
     const action = window.card.choices.no;
-    return window.weekendDate && action && isRomanceBundle(window.card.story) && bundleActive(window, at)
+    return window.weekendDate && action && isStoryAppointment(window.card.story) && bundleActive(window, at)
       ? [{ window, id: bundleFactId(window.step, 'no'), text: action.fact }] : [];
   });
 }

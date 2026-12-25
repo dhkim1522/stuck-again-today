@@ -374,7 +374,11 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     }
   }
   sync(a, world, to);
-  if (selectedWeekend && to.day > at.day) run.stories.push(...declinedRomanceWeekends(bundle(), at).map(result => result.id));
+  // 클라이언트(bundleWeekendDeclineFacts)와 같이, 주말 장소를 고른 그 시각의 창으로 본다.
+  if (selectedWeekend && to.day > at.day) {
+    const windows = bundleWindows(a.lifeEventAge!, a, deadline, run.stories, world.calendar, CURRENT_LIFE_STORY_SET, at);
+    run.stories.push(...declinedRomanceWeekends(windows, at).map(result => result.id));
+  }
   recordMissed(to);
   if (compareTime(to, at) || nextSpeed !== run.speed || input.kind === 'finishSideJob') {
     run.clock = to;

@@ -82,8 +82,9 @@ export function bridgeContext(account: Pick<Account, 'recovery'>): string[] {
   return account.recovery?.events.some(event => event.kind === 'bankrupt') ? [BRIDGE_BANKRUPT] : [];
 }
 
-function workingAt(account: BridgeAccount, transitions: readonly EmploymentTransition[], day: number): boolean {
-  const status = transitions.filter(item => item.at.day <= day).at(-1);
+/** 그날 직장에 다니는지. 앞 나이의 전이는 그 장의 날 번호라 나이로 먼저 가른다 */
+function workingAt(account: BridgeAccount, transitions: readonly EmploymentTransition[], age: number, day: number): boolean {
+  const status = transitions.filter(item => item.age < age || item.age === age && item.at.day <= day).at(-1);
   return status ? status.mode === 'employed' : !account.retired;
 }
 
@@ -207,7 +208,7 @@ export function bridgePlan(
       const person = locked ?? partner;
       const day = pushed(first, meeting ? meeting.from.day - 1 : lastDay);
       const ok = day !== undefined && person !== 'none' && has('retire-offer-notice:seen') && !has(RETIRE_OFFER.leaving) &&
-        workingAt(account, transitions, day);
+        workingAt(account, transitions, age, day);
       if (!ok || !open(step, day, person, { marks: [bridgeNoticeWith(person)] })) close(step, { day: day ?? first, minute: card.minute });
     }
     // 다8 뒤. 신청하지 않고 남은 판. 그 사람과 아직 만나는 판에만
@@ -219,7 +220,7 @@ export function bridgePlan(
       const day = pushed(first, dayOf(stayCard.start.latest));
       const person = (['jian', 'haewon', 'blind'] as const).find(item => has(bridgeNoticeWith(item)));
       const ok = day !== undefined && person === partner && has(RETIRE_OFFER.stayed) && !has(RETIRE_OFFER_APPLY) &&
-        !has(RETIRE_OFFER.leaving) && workingAt(account, transitions, day);
+        !has(RETIRE_OFFER.leaving) && workingAt(account, transitions, age, day);
       if (!ok || !open(stay, day, person!)) close(stay, { day: day ?? first, minute: stayCard.minute });
     }
   }
@@ -286,7 +287,7 @@ export function bridgePlan(
       else if (record) {
         const costs = livingCosts(account);
         const month = costs.rent + costs.livingPerDay * 30;
-        const ok = !workingAt(account, transitions, day) && record.total < month * TWO_MONTHS_MONTHS;
+        const ok = !workingAt(account, transitions, age, day) && record.total < month * TWO_MONTHS_MONTHS;
         if (!ok || !open(step, day, 'none', { context: record.total <= 0 ? [BRIDGE_BROKE] : [] })) {
           close(step, { day, minute: card.minute });
         }

@@ -130,6 +130,14 @@ const MISSED: Record<Exclude<BlindDateStep, 'closing'>, string> = {
 };
 
 /**
+ * life-v3 판에서만 바꾼 놓침 글(대본 9 나1). 각자 집을 갱신하는 판이라 놓친 판도 계약이 각자 집으로 이어진다.
+ * 나이 전환 컷은 이 문장을 `src/data/stories/copyFixes.ts` `COPY_FIX_CLIP_TEXTS`로 고른다. 예전 판은 위의 글 그대로다.
+ */
+const MISSED_V3: Partial<Record<Exclude<BlindDateStep, 'closing'>, string>> = {
+  'housing-follow-up': '함께 살 집은 정하지 못했다. 계약은 각자 집으로 이어졌다.',
+};
+
+/**
  * 35세 「앞으로도 만날까요」의 답장 기한 (life-v3 판만). 받은 날을 0일로 세어 14일까지는 처음 문장,
  * 15일부터 42일까지는 답장을 미룬 문장을 보이고, 42일이 지나면 닫힌다. 닫힌 뒤는 장 끝까지 답하지 않은 판과 같다.
  */
@@ -192,7 +200,8 @@ export function blindDateWindows(
       : extra.exited && step === 'retirement' ? RETIRE_OFFER_DATE.retirement.missed
       : extra.exited && step === 'retirement-walk' ? RETIRE_OFFER_DATE.walkMissed
       : extra.personal && step === 'retirement' ? '안부를 전할 기회를 놓쳤다.'
-      : extra.personal && step === 'retirement-walk' ? '산책을 약속했지만 그날 함께 걷지 못했다.' : MISSED[step];
+      : extra.personal && step === 'retirement-walk' ? '산책을 약속했지만 그날 함께 걷지 못했다.'
+      : (isNewStoryMarket(calendar) && MISSED_V3[step]) || MISSED[step];
     windows.push({ ...extra, ...windowDates, until, step, missed,
       retry: retried ? undefined : retry,
       options: options.filter(choice => (choice !== 'reschedule' || (!retried && retry)) &&

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RecordedWorld } from '../../server/src/lifeMarket.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarkets, seededLifeMarkets } from '../data/lifeMarkets.ts';
+import { lifeMarkets, seededLifeMarkets, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { shareholderDates } from '../data/shareholderStory.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar, dateToEpochDay, weekday } from './calendar.ts';
@@ -261,6 +261,24 @@ describe('blind date over the five chapters', () => {
     expect(s.window('retirement')?.options).toContain('walk');
     expect(s.window('retirement')?.housingMemory).toBe(choice);
     expect(blindDateRelationship(s.ids)).toBe('dating');
+  });
+
+  it('life-v3 판만 「집을 알아본 뒤」 놓침 글이 각자 집 계약으로 이어진다(대본 9 나1)', () => {
+    const s = play();
+    s.ids.push('blind-date-weekend-yes', 'blind-date-relationship-dating');
+    s.next();
+    s.next();
+    s.choose('april', true);
+    s.choose('housing', 'view');
+    expect(s.window('housing-follow-up')?.missed).toBe('함께 살 집에 대한 결정을 내리지 못했다.');
+    const v3 = seededLifeMarketsV3('0123456789abcdef0123456789abcdef')[LIFE_AGES.indexOf(45)]!;
+    const calendar = chapterMarketCalendar(v3);
+    const start = calendar.indexOf(v3.entryDate);
+    const follow = blindDateWindows(45, start, chapterDeadline(calendar, start), s.ids, calendar)
+      .find(w => w.step === 'housing-follow-up');
+    expect(follow?.missed).toBe('함께 살 집은 정하지 못했다. 계약은 각자 집으로 이어졌다.');
+    expect(blindDateWindows(45, start, chapterDeadline(calendar, start), s.ids, calendar)
+      .find(w => w.step === 'housing')).toBeUndefined();
   });
 
   it('does not recall a quote that the player only planned to look at', () => {

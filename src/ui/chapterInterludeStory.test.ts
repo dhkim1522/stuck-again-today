@@ -227,6 +227,11 @@ it('미이행·확정 결과와 단순 수락·선택 사실을 구분한다', (
   expect(chapterInterludeShots(55, [work('handover-missed', 55, '2053-01-07', 'result')])).toEqual(chapterInterludeShots(55, []));
   expect(chapterInterludeShots(45, [...viewing, relation('housing-follow-up-missed', 45, '2042-05-01', 'result')])[0].text)
     .toBe('함께 살 집을 알아보기로 했지만, 집에 대한 결정을 내리지 못했다.');
+  // life-v3 판의 놓침 기록 글(대본 9 나1)은 컷도 같은 문장이다
+  const v3Missed = { ...relation('housing-follow-up-missed', 45, '2042-05-01', 'result'),
+    text: '함께 살 집은 정하지 못했다. 계약은 각자 집으로 이어졌다.' };
+  expect(chapterInterludeShots(45, [...viewing, v3Missed])[0].text)
+    .toBe('함께 살 집은 정하지 못했다. 계약은 각자 집으로 이어졌다.');
 });
 
 it('혼자 한 계약 갱신과 관계의 결과를 별개로 보여 준다', () => {

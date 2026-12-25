@@ -69,7 +69,7 @@
 
 ## 측정
 
-`npx tsx docs/game-2.0/revamp/measure/life-cards.ts [시드 수=5] [v1|v2|v3] [--order]`. 시드 5개에 약 30초. 거래는 하지 않고 선택 카드는 25%를 놓치고 나머지를 반반 고른다. 값은 시드 평균이다. 「처음 보는 카드」는 그 나이에 뜬 카드 가운데 앞선 나이에 본 적 없는 비율, 「새 카드 비율」은 `LIFE_CARDS_V3`의 비율, 「뒤 카드가 창 안에 뜸」은 창이 열린 뒤 카드 가운데 실제로 뜬 수다.
+`npx tsx docs/game-2.0/revamp/measure/life-cards.ts [시드 수=5] [v1|v2|v3] [--order]`. 시드 5개에 30~40초. 거래는 하지 않고 선택 카드는 25%를 놓치고 나머지를 반반 고른다. 값은 시드 평균이다. 「처음 보는 카드」는 그 나이에 뜬 카드 가운데 앞선 나이에 본 적 없는 비율, 「새 카드 비율」은 `LIFE_CARDS_V3`의 비율, 「뒤 카드가 창 안에 뜸」은 창이 열린 뒤 카드 가운데 실제로 뜬 수다.
 
 연결 전 v3 (`bcf9567`, 기존 19장 규칙)
 
@@ -81,7 +81,7 @@
 | 55 | 69.4 | 15.8 | 0% | 12 (tip) | 0% | 2.4/53 |
 | 67 | 55.4 | 11.0 | 0% | 14 (meetup) | 0% | 10.4/53 |
 
-연결 후 v3
+연결 후 v3, 기존 카드 범위 조정 전 (`825eabe`)
 
 | 나이 | 카드 칸 | 서로 다른 카드 | 처음 보는 카드 | 같은 카드 최다 | 새 카드 비율 | 뒤 카드가 창 안에 뜸 | 빈 묶음 |
 |---|---|---|---|---|---|---|---|
@@ -91,21 +91,42 @@
 | 55 | 43.0 | 32.2 | 28% | 3 (lotto) | 53% | 5/5 | 10.0/53 |
 | 67 | 36.0 | 26.0 | 44% | 3 (weekday-lunch) | 59% | 5/5 | 17.0/53 |
 
-- 한 인생의 카드는 약 323번에서 약 219번으로 줄고, 서로 다른 카드는 나이마다 11~19장에서 26~38장으로 늘었다. 45세부터도 그 나이에 뜨는 카드의 28~44%는 처음 보는 카드다.
-- life-v1은 연결 전후 측정 결과가 글자 하나까지 같다(29세 61.0칸·18.6장 … 67세 57.6칸·11.0장). life-v2는 따로 재지 않았다. 새 판 판별(`isNewStoryMarket`)이 `life-v3:` 시드만 고르므로 기존 추첨을 그대로 탄다.
+연결 후 v3, 기존 카드 범위 조정 뒤 (지금)
+
+| 나이 | 카드 칸 | 서로 다른 카드 | 처음 보는 카드 | 같은 카드 최다 | 새 카드 비율 | 뒤 카드가 창 안에 뜸 | 빈 묶음 |
+|---|---|---|---|---|---|---|---|
+| 29 | 43.2 | 35.6 | 100% | 3 (tip) | 44% | 8/8 | 6.8/49 |
+| 35 | 46.0 | 37.2 | 32% | 3 (bus-fare) | 55% | 10/10 | 7.0/53 |
+| 45 | 42.2 | 33.0 | 34% | 3 (tip) | 53% | 10/10 | 10.8/53 |
+| 55 | 41.4 | 32.2 | 29% | 3 (subscriptions) | 55% | 5/5 | 11.6/53 |
+| 67 | 33.8 | 25.0 | 46% | 3 (weekday-lunch) | 63% | 3/3 | 19.2/53 |
+
+- 조정 내용(메인 결정, `LEGACY_CARD_RANGES`만): `secondhand` 35·45세 평생 한 번, `bus-fare` 29~55세(67세 제외), `phone`·`kickboard` 한 나이 한 번, `lotto` 간격 85 → 123. 카드 글과 `LIFE_CARDS_V3`는 그대로다.
+- 조정으로 빈 묶음이 나이마다 1.6~3.2개 늘었다. 67세는 17.0 → 19.2개(+2.2)다. 빈 묶음을 채우려고 상한을 풀지 않았다(메인 결정).
+
+- 한 인생의 카드는 약 323번에서 약 207번으로 줄고, 서로 다른 카드는 나이마다 11~19장에서 25~37장으로 늘었다. 45세부터도 그 나이에 뜨는 카드의 29~46%는 처음 보는 카드다.
+- life-v1·life-v2는 연결 전(`bcf9567`, 비교용 워크트리에 실행기만 복사)과 후를 값으로 비교했다. 측정과 같은 시드 5개·다섯 나이에서 카드마다 「나이 안의 날:카드:고른 번호|놓침」과 나이 끝 현금(`cardRunDigest`)이 한 글자도 같다(v1 1,606장, v2 1,621장). 측정표도 같다.
+
+  | 나이 | v1 카드 칸 | v1 서로 다른 카드 | v1 같은 카드 최다 | v2 카드 칸 | v2 서로 다른 카드 | v2 같은 카드 최다 |
+  |---|---|---|---|---|---|---|
+  | 29 | 61.0 | 18.6 | 11 | 63.0 | 18.8 | 11 (tip) |
+  | 35 | 69.8 | 15.8 | 12 | 70.0 | 16.0 | 13 (meetup) |
+  | 45 | 66.2 | 15.8 | 12 | 68.0 | 16.0 | 13 (meetup) |
+  | 55 | 66.6 | 15.8 | 13 | 66.2 | 15.8 | 12 (meetup) |
+  | 67 | 57.6 | 11.0 | 14 | 57.0 | 11.0 | 14 (meetup) |
 
 ### 나이별 이어 읽기 (첫 시드, `--order`)
 
-- 이어지는 카드는 앞 선택과 맞게 나왔다. 29세 `mom-sidedish` → `empty-kimchi-box`, 35세 `new-hire-mistake`(한마디 한다) → 8일 뒤 `new-hire-thanks`, `gym-pass`(등록한다) → `gym-text`, 45세 `washer-broke`(새로 산다) → `new-washer-song`. 나이를 넘어 35세 `travel-fund`(낸다) → 45세 `travel-fund-back`, 35세 `gray-hair` → 45세 `hair-dye` → 55세 `silver-hair`, 45세 `reading-glasses`(돋보기를 산다) → 55세 `three-glasses`, 29세 `first-checkup` → 35세 `checkup-clean`. 55세 `molar-crack`을 놓친 판에는 `molar-again`이 오지 않았다.
+- 이어지는 카드는 앞 선택과 맞게 나왔다. 29세 `mom-sidedish` → `empty-kimchi-box`, 35세 `new-hire-mistake`(한마디 한다) → 8일 뒤 `new-hire-thanks`, `gym-pass`(등록한다) → `gym-text`, 45세 `washer-broke`(새로 산다) → `new-washer-song`. 나이를 넘어 35세 `travel-fund`(낸다) → 45세 `travel-fund-back`, 35세 `gray-hair` → 45세 `hair-dye` → 55세 `silver-hair`, 45세 `reading-glasses`(돋보기를 산다) → 55세 `three-glasses`, 55세 `molar-crack`을 놓친 판에는 `molar-again`이 오지 않았다.
 - 67세에 재직 카드(`tip`, `bonus`, `boss-birthday`, 회식)는 나오지 않았다.
-- **어색한 곳(글과 조건, 고치지 않음)**
-  - 29세 1월 `secondhand-monitor`(중고 모니터를 산다) 뒤 7월에 기존 카드 `secondhand`(안 쓰는 모니터를 팔았다). 산 모니터를 판 것처럼 읽힌다. 45세에는 `secondhand`가 3월과 8월에 두 번 떠 모니터를 두 번 판다.
-  - 67세 `senior-gate`(경로 우대 개찰구) 뒤 `bus-fare`(교통비가 올랐다). 기존 카드가 67세에도 범위에 있다.
-  - 기존 카드가 한 해에 세 번까지 뜬다. 29세 `phone` 5월·11월, `kickboard` 5월·10월, `lotto` 세 번. 상한 안이지만 "또"가 잦다. 줄이려면 `LEGACY_CARD_RANGES`의 간격을 늘린다.
+- 조정 전에 본 어색한 곳과 조정 뒤
+  - 29세에 `secondhand-monitor`(중고 모니터를 산다)를 사고 같은 해에 `secondhand`(안 쓰는 모니터를 팔았다)가 뜨고, 45세에는 모니터를 두 번 팔았다. → 조정 뒤 `secondhand`는 35세 6월에 한 번만 떴다.
+  - 67세 `senior-gate`(경로 우대 개찰구) 뒤 `bus-fare`(교통비가 올랐다). → 67세에 `bus-fare`가 뜨지 않는다.
+  - 29세 `phone`·`kickboard`가 한 해에 두 번, `lotto`가 세 번. → `phone`·`kickboard`는 나이마다 한 번, `lotto`는 나이마다 두 번이다.
 
 ## 다음에 할 일
 
-1. **메인** · 위 어색한 곳을 designer에 넘길지 정한다(`secondhand`·`bus-fare`의 나이 범위나 간격 조정이 가장 작은 수정이다).
+1. **메인** · 없다. 이어 읽기에서 본 기존 카드의 어색한 곳은 `LEGACY_CARD_RANGES` 조정으로 정리했다.
 2. **그림이 들어오면** · `src/assets/events/cards/<id>.webp`만 넣으면 된다. [`lifeCardArt.test.ts`](../../src/ui/lifeCardArt.test.ts)의 「없으면 도트 그림」 기대값에서 그 카드를 뺀다.
 3. **그림** · 새로 그릴 70장은 [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md#생활-카드-70장)에 옮겼다. Codex에서 만든다.
 4. **tester** · 실제 빌드에서 새 판 한 인생을 끝까지 돌려 나이별 카드 횟수, 같은 카드의 되풀이, 이어지는 카드가 앞 선택과 맞게 나오는지, 조건 밖의 판(퇴직 뒤의 직장 카드, 차 없는 판의 주차 딱지, 헤어진 판의 기념일)에 카드가 새지 않는지 확인한다. 카드 화면은 `node tests/life-cards-v3-check.mjs`가 도트·수채화·뒤 카드·확인 카드를 다시 띄운다.
@@ -115,7 +136,7 @@
 
 ### 2단계 (연결)
 
-- 마지막 검사(측정·문서 커밋 직전): `npx tsc --noEmit` 통과. 전체 `npx vitest run` 97파일 1032개 가운데 1030개 통과, 2개는 `market-fingerprint`와 동시에 돌린 부하로 시간 초과(`chapterMarket.test.ts`의 67세 임시 휴장 복구 30초, `chapterLifePlay.test.ts`의 20% 수익 정산 60초). 두 파일만 다시 돌려 40개 모두 통과했고, 그 전의 단독 전체 실행(`33fb9d9` 직전)은 1032개 모두 통과했다. `npm run server:test` 12파일 117개와 흐름 124개 통과. `npm run build:chapters` 뒤 `node tests/seeded-life-play.mjs` 통과. `npx tsx src/tools/market-fingerprint.ts check` 「저장된 life-v1·life-v2·life-v3 지문이 모두 같다」.
+- 마지막 검사(기존 카드 범위 조정 뒤): `npx tsc --noEmit` 통과. 전체 `npx vitest run`(혼자 실행) 1032개 가운데 1031개 통과, 1개는 같은 시각 다른 작업 폴더의 무거운 실행과 겹쳐 시간 초과(`chapterLifePlay.test.ts`의 20% 수익 정산, 60초 한도에 60.1초). 그 시험 하나를 연결 전 `bcf9567`과 번갈아 두 번씩 재면 전 24.5·25.6초, 후 26.6·22.5초로 같고, 파일만 다시 돌려 19개 모두 통과했다. `npm run server:test` 12파일 117개와 흐름 124개 통과. `npm run build:chapters` 뒤 `node tests/seeded-life-play.mjs` 통과. `tests/life-cards-v3-check.mjs` 320·390 통과(뒤 카드 `empty-kimchi-box`는 7월 1일, 앞 카드 6월 5일). `npx tsx src/tools/market-fingerprint.ts check`는 범위 조정 전 `825eabe`에서 「저장된 life-v1·life-v2·life-v3 지문이 모두 같다」였고, 이번 조정은 카드 데이터만 바꿨다.
 - 새 단위 시험: [`lifeCardsV3.test.ts`](../../src/engine/account/lifeCardsV3.test.ts)(나이 범위, 한 번 카드, 차·연애·근속, 뒤 카드 열림·창·우선, 좁은 창, 임플란트의 돈, 한 나이 세 번, 같은 시드·다시 열기), [`lifeCardsLegacy.test.ts`](../../src/engine/account/lifeCardsLegacy.test.ts)(기존 판 순서 고정), [`lifeCardArt.test.ts`](../../src/ui/lifeCardArt.test.ts), [`verifiedLifeCards.test.ts`](../../server/test/verifiedLifeCards.test.ts).
 - 화면: `npm run build:chapters && LIFE_WIDTH=320 node tests/life-cards-v3-check.mjs`(390도 같게). 29세 판의 저장을 만들어 이어하기로 열고 수채화 고르는 카드(`wrong-chat`), 도트 고르는 카드(`two-servings`), 뒤 카드(`empty-kimchi-box`), 수채화 확인 카드(`overtime-pay`)를 띄워 그림·대체 글·선택 저장을 확인한다. 두 폭 모두 통과, 캡처를 열어 글 잘림과 돈 줄을 확인했다. 기존 `tests/chapter-reopen-life-events-check.mjs`(320)도 통과.
 - **하지 않은 것**: 독립 검수, 실제 손으로 한 인생을 끝까지 플레이하기, 오디오.
@@ -125,7 +146,7 @@
 - `father-pingpong`(3~5월)의 창은 `father-center`(2~4월)를 4월 말에 고르면 5월 안에 13거래일뿐이다. 달 조건으로 창이 잘리면 그 판에서는 뒤 카드가 안 뜰 수 있다.
 - `always` 조건 카드(이야기 예약일과 특별한 날)는 묶음의 카드 날을 먼저 쓴다. 좁은 창(`robot-fridge` 6거래일)이 그런 날과 겹치면 뒤 카드가 밀릴 수 있다. 측정 5시드에서는 모두 창 안에 떴다.
 - 연애 상태(`partner`)는 입력을 반영할 때마다 갱신한다. 같은 날 이야기 선택과 카드 추첨의 순서가 바뀌면 그날 하루는 어긋날 수 있다. 서버와 클라이언트는 같은 자리에서 갱신해 서로는 같다.
-- 67세는 빈 묶음이 약 17/53이다. 카드가 뜨지 않는 주가 셋에 하나꼴이다(메인 결정대로 67세 카드는 더 쓰지 않았다).
+- 67세는 빈 묶음이 약 19/53이다. 카드가 뜨지 않는 묶음이 셋에 하나를 넘는다(메인 결정대로 67세 카드는 더 쓰지 않고 상한도 풀지 않았다).
 - `datingNow`는 이야기 3의 `returned-*` 기록을 읽고 `canStartRelationship`은 읽지 않는다. 이야기 3 구현이 들어오면 두 판정이 어긋나는지 다시 본다.
 - 임플란트 시험은 현금이 모자랄 때 기존 확인 카드와 같은 경로(바로 빼고 넘어감)를 타는 것만 본다. 마이너스 현금의 복구 화면은 기존 검사에 맡겼다.
 

@@ -6,8 +6,9 @@
 /**
  * office: 회사에서 일어나는 일. lunch: 점심시간. commute: 출퇴근 지하철·버스. home: 집에서. out: 밖에서(근무 중이 아닐 때).
  * meal: 밖에서 먹는 끼니. dinner: 고르면 바로 나가는 저녁 약속. idleLunch: 일하지 않는 사람의 늦은 점심(「평일 낮 한 시 반」).
+ * daytime: 해가 떠 있는 낮에 밖에서 하는 일(놀이터·정자·벤치).
  */
-export type LifeCardTime = 'office' | 'lunch' | 'commute' | 'home' | 'out' | 'meal' | 'dinner' | 'idleLunch';
+export type LifeCardTime = 'office' | 'lunch' | 'commute' | 'home' | 'out' | 'meal' | 'dinner' | 'idleLunch' | 'daytime';
 
 type Window = readonly [from: number, to: number];
 
@@ -17,6 +18,7 @@ const h = (hour: number, minute = 0) => hour * 60 + minute;
  * 때마다 카드가 뜰 수 있는 시각 [from, to) (그날 0시부터 센 분). 재직 중이면 평일 시간표(data/conditions.ts PLACES)를 따른다:
  * 07:00 집, 07:30 출근길, 08:00~18:00 회사(12:00~13:00 점심), 18:00 퇴근길, 19:00 집. 재직하지 않으면 하루 내내 집이 기준이고,
  * 밖에 나가는 일은 09:00~22:00에 있다.
+ * 낮(daytime)의 끝 16:30은 40분짜리 장기 한 판이 11월의 해 지는 때(17시 15분쯤)보다 먼저 끝나게 잡은 것이다.
  */
 export const LIFE_CARD_TIME_WINDOWS: Record<LifeCardTime, { employed: readonly Window[]; jobless: readonly Window[] }> = {
   office: { employed: [[h(8), h(18)]], jobless: [] },
@@ -27,6 +29,7 @@ export const LIFE_CARD_TIME_WINDOWS: Record<LifeCardTime, { employed: readonly W
   meal: { employed: [[h(12), h(13)], [h(18), h(21)]], jobless: [[h(11, 30), h(14)], [h(18), h(21)]] },
   dinner: { employed: [[h(18), h(21)]], jobless: [[h(17), h(21)]] },
   idleLunch: { employed: [], jobless: [[h(13), h(14)]] },
+  daytime: { employed: [[h(12), h(13)]], jobless: [[h(10), h(16, 30)]] },
 };
 
 /** 카드 id → 뜰 수 있는 때와 그 이유(글의 어느 부분 때문인지) */
@@ -95,4 +98,27 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   'spring-one-tree': { time: 'lunch', why: '"점심시간이면 그 앞에 줄을 서서"' },
   'blood-donation': { time: 'out', why: '"건물 앞에 헌혈 버스". 근무 중이 아니라 점심·퇴근길에 지나간다' },
   'desk-chocolate': { time: 'office', why: '"자리에 초콜릿이 놓여 있다"' },
+  // 늦은 나이 카드 (docs/game-2.0/revamp/stories/11-late-life-cards.md 7절)
+  'tasting-robot': { time: 'out', why: '"마트 시식 로봇". 장을 보러 나간 자리다' },
+  'sleep-order': { time: 'home', why: '"졸다 깨니 텔레비전에". 집 안의 일이다' },
+  'song-contest': { time: 'out', why: '"주민센터 강당에서". 고르면 그 자리에서 40분·20분을 쓴다' },
+  'flyer-face': { time: 'out', why: '"반찬 가게 사장님이". 가게 앞에서 받는 부탁이다' },
+  'job-blank': { time: 'out', why: '"역 앞에서 설문 조사에". 길에서 겪는 일이다' },
+  'jump-rope-note': { time: 'home', why: '"현관문에 쪽지가". 집에서 본다' },
+  'doorstep-cat': { time: 'home', why: '"문 앞 택배 상자 위에". 집 현관 앞이다' },
+  'friend-cast': { time: 'out', why: '「가 본다」를 고르면 바로 친구 집에 가서 60분을 쓴다' },
+  'paper-plane': { time: 'daytime', why: '"놀이터에서 아이가". 해가 있는 낮에 놀이터에서 겪는다' },
+  'janggi-coffee': { time: 'daytime', why: '"정자에서 장기 두던". 해가 있는 낮에 그 자리에서 40분·20분을 쓴다' },
+  'free-tissue': { time: 'out', why: '"상가 2층에서". 길에서 본 줄이다' },
+  'crossing-flag': { time: 'idleLunch', why: '"하굣길 한 시간". 낮 한 시쯤에 뜨고 고르면 바로 60분을 쓴다' },
+  'short-two-thousand': { time: 'out', why: '"계산대 앞사람". 가게에서 줄을 서 있다' },
+  'vending-two': { time: 'daytime', why: '"자판기에서", "옆 벤치에". 해가 있는 낮에 밖에서 겪는다' },
+  'retro-menu': { time: 'meal', why: '"식당에". 끼니때 밖에서 본다' },
+  'wave-stranger': { time: 'out', why: '"길에서 누가". 밖에서 마주친다' },
+  'alumni-talk': { time: 'lunch', why: '"화상으로 30분". 고르면 점심시간에 바로 30분을 쓴다' },
+  'young-man': { time: 'meal', why: '"시장 국숫집". 끼니때 밖에서 겪는다' },
+  'exit-three': { time: 'out', why: '"3번 출구에 서 있다". 약속 장소에 나와 있다' },
+  'phone-face-down': { time: 'out', why: '"커피를 산다". 친구와 카페에 앉아 있다' },
+  'moving-rice-cake': { time: 'home', why: '"옆집에서 가져왔다". 집에서 받는다' },
+  'photo-booth': { time: 'out', why: '"사진 기계가 묻는다". 밖의 무인 사진 기계 앞이다' },
 };

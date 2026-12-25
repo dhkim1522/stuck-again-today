@@ -35,6 +35,7 @@ export const LIFE_CARD_HOME_TIME_PLACES: Readonly<Partial<Record<LifeCardTime, {
   meal: { employed: NEIGHBORHOOD, jobless: NEIGHBORHOOD },
   dinner: { employed: NEIGHBORHOOD, jobless: NEIGHBORHOOD },
   idleLunch: { jobless: NEIGHBORHOOD },
+  daytime: { jobless: NEIGHBORHOOD },
   commute: { jobless: NEIGHBORHOOD },
   home: { employed: { label: '집' }, jobless: { label: '집' } },
 };

@@ -15,6 +15,9 @@ import { carryLifeCardLog, type LifeCardLog } from './lifeCardLog.ts';
 import { chooseCard } from './lifeCards.ts';
 import { drawNewStoryCard, followUpLeadDays, joinedDayThisAge, MAX_SHOWS_PER_AGE, newStoryCandidates, newStoryPool } from './lifeCardsV3Draw.ts';
 import { runLifeCards } from '../../tools/lifeCardRun.ts';
+import { LIFE_CARD_TIMES } from '../../data/lifeCardTimes.ts';
+import { lifeCardTimeFits } from './lifeCardTime.ts';
+import { conditionsFor } from './valuation.ts';
 
 const SEED = '0123456789abcdef0123456789abcdef';
 const MORNING = 9 * 60;
@@ -456,5 +459,84 @@ describe('새 판 한 인생', () => {
     expect(reopened.lifeCardLog!.here.length).toBeGreaterThan(30);
     expect(reopened.lifeCardLog).toEqual(one.a.lifeCardLog);
     expect(reopened.cash).toBe(one.a.cash);
+  });
+});
+
+describe('55·67세 늦은 나이 카드(#50)', () => {
+  const monthOf = (world: GameWorld, day: number) => Number(world.calendar.dateOf(day).slice(5, 7));
+  const firstDayIn = (a: Account, world: GameWorld, last: number, month: number) => {
+    for (let day = a.startDay; day <= last; day++) if (monthOf(world, day) === month) return day;
+    throw new Error(`${month}월이 없다`);
+  };
+
+  it('텃밭의 뒤 카드는 「신청한다」를 고른 판에만 40~65거래일 뒤에 열린다', () => {
+    const follow = LIFE_CARDS_V3.find(c => c.id === 'garden-stranger')!.follows!;
+    expect(follow).toEqual({ card: 'garden-plot', choice: 0, span: 'chapter', minDays: 40, maxDays: 65 });
+    const none = setup(55);
+    expect(daysOf(none.a, none.world, none.last, 'garden-stranger')).toEqual([]);
+    for (const choice of [0, 1] as const) {
+      const { a, world, last } = setup(55);
+      const day = firstDayIn(a, world, last, 3) + 5;
+      a.lifeCardLog!.here.push({ card: 'garden-plot', day, choice, chosen: day });
+      const days = daysOf(a, world, last, 'garden-stranger');
+      if (choice === 1) {
+        expect(days).toEqual([]);
+        continue;
+      }
+      expect(days.length).toBeGreaterThan(0);
+      expect(Math.min(...days)).toBeGreaterThanOrEqual(day + 40);
+      expect(Math.max(...days)).toBeLessThanOrEqual(day + 65);
+    }
+  });
+
+  it('텃밭 카드는 3~4월에만 뜨고 뒤 카드가 뜰 거래일이 남는다', () => {
+    const { a, world, last } = setup(55);
+    const days = daysOf(a, world, last, 'garden-plot');
+    expect(days.length).toBeGreaterThan(0);
+    for (const day of days) expect([3, 4]).toContain(monthOf(world, day));
+  });
+
+  it.each(['exit-three', 'phone-face-down', 'moving-rice-cake', 'photo-booth'])(
+    '%s: 55·67세에 뜨고, 55세에 봤으면 67세에는 다시 뜨지 않는다', id => {
+      for (const age of [55, 67]) {
+        const fresh = setup(age);
+        expect(daysOf(fresh.a, fresh.world, fresh.last, id).length, String(age)).toBeGreaterThan(0);
+      }
+      const from = setup(55);
+      from.a.lifeCardLog!.here.push({ card: id, day: from.a.startDay + 30, choice: 0, chosen: from.a.startDay + 30 });
+      const next = setup(67);
+      carryLifeCardLog(from.a, next.a, next.world.calendar, false);
+      expect(daysOf(next.a, next.world, next.last, id)).toEqual([]);
+    });
+
+  it.each([
+    ['paper-plane', [3, 4, 5, 6, 7, 8, 9, 10, 11]],
+    ['janggi-coffee', [3, 4, 5, 6, 7, 8, 9, 10, 11]],
+    ['vending-two', [3, 4, 5, 6, 7, 8, 9, 10, 11]],
+    ['crossing-flag', [3, 4, 5, 6, 9, 10, 11, 12]],
+  ] as const)('%s: 정한 달의 비·눈이 오지 않는 날에만 뜬다', (id, months) => {
+    const { a, world, last } = setup(67);
+    const shown = new Set(daysOf(a, world, last, id));
+    let wet = 0;
+    for (let day = a.startDay; day <= last; day++) {
+      const { weather } = conditionsFor(a, world, { day, minute: MORNING });
+      const fits = (months as readonly number[]).includes(monthOf(world, day)) && (weather === 'clear' || weather === 'cloudy');
+      if (!fits) expect(shown.has(day), `${world.calendar.dateOf(day)} ${weather}`).toBe(false);
+      if ((months as readonly number[]).includes(monthOf(world, day)) && !fits) wet++;
+    }
+    expect(shown.size).toBeGreaterThan(0);
+    // 정한 달 안에도 비·눈이 와서 빠지는 날이 있다
+    expect(wet).toBeGreaterThan(0);
+  });
+
+  it('해 있는 낮(daytime) 카드는 일하지 않는 판의 10:00~16:30에만 맞는다', () => {
+    for (const id of ['paper-plane', 'janggi-coffee', 'vending-two']) {
+      expect(LIFE_CARD_TIMES[id]?.time, id).toBe('daytime');
+      expect(lifeCardTimeFits(id, 9 * 60 + 59, false), id).toBe(false);
+      expect(lifeCardTimeFits(id, 10 * 60, false), id).toBe(true);
+      expect(lifeCardTimeFits(id, 16 * 60 + 29, false), id).toBe(true);
+      expect(lifeCardTimeFits(id, 16 * 60 + 30, false), id).toBe(false);
+      expect(lifeCardTimeFits(id, 18 * 60 + 20, false), id).toBe(false);
+    }
   });
 });

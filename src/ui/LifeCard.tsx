@@ -17,6 +17,7 @@ import { drawLifeIcon } from './pixel.ts';
 import { useLeave } from './motion.ts';
 import { ActionButton, ActionRow } from './UiChrome.tsx';
 import { lifeCardArt } from './lifeCardArt.ts';
+import { LIFE_CARD_SHORTFALL, lifeChoicesShort } from './lifeCardShortfall.ts';
 
 function Money({ label, cash }: { label: string; cash: number }) {
   return (
@@ -35,6 +36,7 @@ export function LifeCardModal({
   preview = false,
   dismissible = false,
   newStory = false,
+  cash,
 }: {
   onChoose: (i: 0 | 1) => void;
   t: GameTime;
@@ -44,6 +46,8 @@ export function LifeCardModal({
   dismissible?: boolean;
   /** 새 판(life-v3)이면 그 판의 글을 읽는다(lifeCardById) */
   newStory?: boolean;
+  /** 보유 현금. 주면 그보다 많이 나가는 선택지를 막는다(lifeChoicesShort) */
+  cash?: number;
 }) {
   const card = lifeCardById(shown.card, newStory)!;
   const { title, text } = cardText(shown, (id) => stockOf(id).name, newStory);
@@ -68,6 +72,8 @@ export function LifeCardModal({
   const fill = (s: string) => s.replaceAll('{stock}', shown.stock ? stockOf(shown.stock).name : '');
   const [leaving, close] = useLeave(onClose, shown);
   const showCosts = card.choices?.some((choice) => choice.cash !== 0);
+  const short = card.choices && cash !== undefined && !preview ? lifeChoicesShort(card.choices, cash) : [];
+  const underfunded = picked == null && short.some(Boolean);
   const actions = card.choices && picked == null ? (
     <LifeChoiceActions choices={card.choices.map((choice, i) => ({
       key: choice.label,
@@ -77,6 +83,7 @@ export function LifeCardModal({
         ? signedChoiceWon(choice.cash, card.choices!.map(other => other.cash))
         : undefined,
       detailTone: tone(choice.cash) || 'sub',
+      disabled: short[i],
       onClick: () => choose(i as 0 | 1),
     }))} />
   ) : (
@@ -103,6 +110,7 @@ export function LifeCardModal({
         </div>
       </div>}>
       {hasArt && art && <img className="life-illustration" src={illustration} alt={art.alt} decoding="async" onError={() => setFailedArt(illustration)} />}
+      {underfunded && <p className="t9 warn-t">{LIFE_CARD_SHORTFALL}</p>}
       {!card.choices && card.cash != null && <Money label={card.label ?? (card.cash < 0 ? '나간 돈' : '들어온 돈')} cash={card.cash} />}
       {ch && ch.cash !== 0 && <Money label={ch.cash < 0 ? '나간 돈' : '들어온 돈'} cash={ch.cash} />}
       {ch && ch.cash === 0 && ch.effect === 'watchTip' && shown.stock && (

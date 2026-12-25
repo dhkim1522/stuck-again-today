@@ -115,11 +115,15 @@ export const LIFE_V3_YEARS: readonly LifeV3Year[] = [
 ];
 
 const SKIP = new Set(['delisting', PUMP_EVENT.id]);
+/** 회사가 날짜를 미리 알린 일정(발사·시연·개봉·출시·컴백 등). 헛소문이 아니라서 해명·의심·바로 확인 결말이 붙으면 모순이므로 원래 성공·실패 결말을 쓴다 */
+export const LIFE_V3_SCHEDULED = new Set([
+  'space-launch', 'missile-test', 'quantum-demo', 'air-taxi-flight', 'virtual-concert', 'oil-discovery', 'movie-hit', 'game-launch', 'comeback',
+]);
 
 /** 새 결말을 붙일 기업 호재 소문 */
 export function rewritesRumor(tpl: EventTemplate): boolean {
   const start = tpl.stages[tpl.start];
-  return tpl.layer === 'company' && tpl.group !== 'saga' && !SKIP.has(tpl.id) && (tpl.impact.target ?? 0) > 0 &&
+  return tpl.layer === 'company' && tpl.group !== 'saga' && !SKIP.has(tpl.id) && !LIFE_V3_SCHEDULED.has(tpl.id) && (tpl.impact.target ?? 0) > 0 &&
     start?.tag === '소문' && !!start.hype && !!start.next?.length;
 }
 

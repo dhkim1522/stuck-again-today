@@ -13,7 +13,7 @@ import { PEOPLE } from '../people.ts';
 import { STOCKS } from '../stocks.ts';
 import { LIFE_V3_CLUES, LIFE_V3_COPY, PROOF_ROOM_COPY, PROOF_ROOM_SUPPLIER } from './copy.ts';
 import { PROOF_ROOM_ID, PROOF_ROOM_RULES } from './proofRoom.ts';
-import { LIFE_V3_EVENT_SETS, LIFE_V3_EVENTS, LIFE_V3_ONLY_EVENTS, LIFE_V3_REST, LIFE_V3_REST_STAGES, LIFE_V3_YEARS, buildLifeV3Events, lifeV3EventsFor, lifeV3Structure, lifeV3YearOf } from './rules.ts';
+import { LIFE_V3_EVENT_SETS, LIFE_V3_EVENTS, LIFE_V3_ONLY_EVENTS, LIFE_V3_REST, LIFE_V3_REST_STAGES, LIFE_V3_SCHEDULED, LIFE_V3_YEARS, buildLifeV3Events, lifeV3EventsFor, lifeV3Structure, lifeV3YearOf, rewritesRumor } from './rules.ts';
 
 const ALL = LIFE_V3_EVENTS;
 const setsById = LIFE_V3_EVENT_SETS.map(set => new Map(set.map(tpl => [tpl.id, tpl])));
@@ -165,6 +165,25 @@ describe('life-v3 시세', () => {
     const [chapter] = seededLifeMarketsV3(fingerprintRunSeed(0));
     expect(chapter!.seed.startsWith('life-v3:')).toBe(true);
     expect(chapter!.dataVersion.startsWith('life-v3-')).toBe(true);
+  });
+});
+
+describe('예정된 일', () => {
+  it('회사가 알린 일정에는 v3 결말과 단서 글이 붙지 않고 원래 성공·실패 결말을 쓴다', () => {
+    expect(LIFE_V3_SCHEDULED.size).toBe(9);
+    for (const set of LIFE_V3_EVENT_SETS) for (const id of LIFE_V3_SCHEDULED) {
+      const tpl = set.find(x => x.id === id)!, base = EVENTS.find(x => x.id === id)!;
+      expect(rewritesRumor(base), id).toBe(false);
+      expect(Object.keys(tpl.stages), id).toEqual(Object.keys(base.stages));
+      for (const [name, stage] of Object.entries(tpl.stages)) {
+        expect(stage.clues, id + ':' + name).toBeUndefined();
+        expect(stage.next, id + ':' + name).toEqual(base.stages[name]!.next);
+        expect([stage.title, stage.body], id + ':' + name).toEqual([base.stages[name]!.title, base.stages[name]!.body]);
+      }
+    }
+    const seen = SAMPLE.flatMap(({ news }) => news.filter(item => LIFE_V3_SCHEDULED.has(item.template)));
+    expect(seen.length).toBeGreaterThan(20);
+    expect(seen.filter(item => item.stage.startsWith('v3-')).map(item => item.template + ':' + item.stage)).toEqual([]);
   });
 });
 

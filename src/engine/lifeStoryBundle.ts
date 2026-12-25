@@ -4,8 +4,8 @@ import {
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { LEGACY_REUNION_RELATIONSHIP_START, REUNION_RELATIONSHIP } from '../data/romanceStoryCopy.ts';
-import { STORY_CARD_RULES, STORY_CARD_VARIANTS, STORY_CARDS, STORY_DEFERRALS, STORY_HIDDEN_CHOICES } from '../data/stories/index.ts';
-import { THREE_DAYS_DAWN_FACT } from '../data/stories/threeDays.ts';
+import { STORY_CARD_RULES, STORY_CARD_VARIANTS, STORY_CARDS, STORY_DEFERRALS, STORY_HIDDEN_CHOICES, STORY_YIELDS } from '../data/stories/index.ts';
+import { THREE_DAYS_DAWN_FACT, THREE_DAYS_STORY } from '../data/stories/threeDays.ts';
 import { TIME } from '../data/time.ts';
 import type { LifeFact } from './chapterLife.ts';
 import { addFlow, type Account } from './account/state.ts';
@@ -194,6 +194,27 @@ export function bundleCardOpenings(age: number, startDay: number, deadline: Game
   });
 }
 
+const deferredDays = new WeakMap<Calendar, Map<string, ReadonlySet<number>>>();
+
+/**
+ * 사흘 때문에 날을 옮긴 새 이야기 카드(`STORY_DEFERRALS`, `STORY_YIELDS`)가 이 계좌에서 새로 열리게 된 날.
+ * 달력만 보는 일정(`bundleCardDays`)에는 없는 날이라, 점심 내기가 이 날도 쉰다(0편 5절 「다른 이야기 카드가 열리는 날」).
+ */
+export function deferredStoryDays(age: number, account: BundleAccount, deadline: GameTime, calendar: Calendar): ReadonlySet<number> {
+  const first = threeDaysStart(account, calendar);
+  if (first === undefined) return new Set();
+  let cache = deferredDays.get(calendar);
+  if (!cache) deferredDays.set(calendar, cache = new Map());
+  const key = `${age}:${account.startDay}:${deadline.day}:${deadline.minute}:${first}`;
+  const saved = cache.get(key);
+  if (saved) return saved;
+  const plain = new Set(bundleCardOpenings(age, account.startDay, deadline, calendar).map(open => `${open.step}:${open.day}`));
+  const days = new Set(bundleCardOpenings(age, account.startDay, deadline, calendar, account)
+    .filter(open => open.story !== THREE_DAYS_STORY && !plain.has(`${open.step}:${open.day}`)).map(open => open.day));
+  cache.set(key, days);
+  return days;
+}
+
 export function attendedCoworkerDinner(account: Pick<Account, 'startDay' | 'cards'>): boolean {
   return account.cards.some(card => card.card === COWORKER_DINNER_ID && card.day === account.startDay &&
     card.choice === 0 && !card.missed && !card.pending);
@@ -360,6 +381,38 @@ function shiftStart(start: StaticStart, calendar: Calendar, startDay: number, da
  * 그대로면 `timing`, 그 생애에 열지 않으면 `null`을 돌려준다. 이미 열린 카드(첫날 앞)는 원래 기한대로 둔다.
  */
 function deferredTiming(step: BundleStep, card: BundleCard, account: BundleAccount, deadline: GameTime, calendar: Calendar,
+  timing: Timing): Timing | null {
+  const own = ownDeferred(step, card, account, deadline, calendar, timing);
+  return own && yieldedTiming(step, card, account, deadline, calendar, own);
+}
+
+/**
+ * `STORY_YIELDS`의 카드가 사흘로 밀린 다른 이야기의 카드와 같은 날이 되면 다음 거래일로 하루씩 민다.
+ * 밀린 카드만 보므로 밀리지 않은 판의 날짜와 겹침 규칙은 그대로다. 열린 시각과 머무는 시간은 그대로 옮긴다.
+ */
+function yieldedTiming(step: BundleStep, card: BundleCard, account: BundleAccount, deadline: GameTime, calendar: Calendar,
+  timing: Timing): Timing | null {
+  const rule = STORY_YIELDS.find(item => item.story === card.story && item.age === card.age && item.steps.includes(step));
+  if (!rule || threeDaysStart(account, calendar) === undefined) return timing;
+  const busy = new Set<number>();
+  for (const other of steps) {
+    const item = BUNDLE_CARD_LIST[other];
+    if (item.age !== card.age || item.story === card.story || !isStoryStep(other) || isDynamicStart(item.start)) continue;
+    const original = bundleTiming(other, item, account.startDay, deadline, calendar, false);
+    const moved = ownDeferred(other, item, account, deadline, calendar, original);
+    if (moved && moved.from.day !== original.from.day) busy.add(moved.from.day);
+  }
+  let shift = 0;
+  while (busy.has(timing.from.day + shift)) shift++;
+  if (!shift) return timing;
+  const from = { day: timing.from.day + shift, minute: timing.from.minute };
+  const until = { day: timing.until.day + shift, minute: timing.until.minute };
+  if (compareTime(from, deadline) >= 0) return null;
+  return { ...timing, from, until: compareTime(until, deadline) > 0 ? deadline : until };
+}
+
+/** 그 카드의 이야기에 걸린 `STORY_DEFERRALS` 규칙만 적용한다 */
+function ownDeferred(step: BundleStep, card: BundleCard, account: BundleAccount, deadline: GameTime, calendar: Calendar,
   timing: Timing): Timing | null {
   const rule = STORY_DEFERRALS.find(item => item.story === card.story && item.age === card.age);
   if (!rule || 'fixed' in card.start || isDynamicStart(card.start)) return timing;

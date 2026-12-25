@@ -162,6 +162,18 @@
   {
     "kind": "illustration",
     "method": "ImageGen",
+    "source": "docs/art/v2-1/f2-three-days-handover.md",
+    "originalSha256": "6801353787ce4569192b8001d89da7c04126ece0f69ff429d8cd67d2d1fcd6f6",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-story-impl.md",
+    "capture": "docs/screens/game-2.0/story-art/handover-390.jpg",
+    "assets": {
+      "src/assets/events/threeDaysHandover.webp": "458abb93ad0847c6fe012d7f762c9d92f7f4ce68bb73da22c4cb5f3f5a6f0a14"
+    }
+  },
+  {
+    "kind": "illustration",
+    "method": "ImageGen",
     "source": "docs/art/v2-1/j1-limited-shoe-box.md",
     "originalSha256": "9b9f23d851c537c72ab459932eeb961cad938335bc40fe1e9fa17dc1596c61a8",
     "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",

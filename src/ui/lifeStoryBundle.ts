@@ -15,6 +15,7 @@ import blindDateMeetArt from '../assets/events/lifeBlindDateMeet.jpg';
 import weddingArt from '../assets/events/lifeWedding.webp';
 import queueShopArt from '../assets/events/queueShop.jpg';
 import warehouseArt from '../assets/events/threeDaysWarehouse.webp';
+import handoverArt from '../assets/events/threeDaysHandover.webp';
 import shoeBoxArt from '../assets/events/limitedShoeBox.webp';
 import watchBoxArt from '../assets/events/limitedWatchBox.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
@@ -28,13 +29,13 @@ import { CURRENT_LIFE_STORY_SET } from '../engine/lifeVerification.ts';
 import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
 import {
   applyBundleEffect, bundleActive, bundleFactIds, bundleWindows, declinedRomanceWeekends, isStoryAppointment, isStoryStep, leaseMoveTerms, livesInTwoRoom,
-  missedBundleWindows, resolveBundleChoice, storyAutoFacts, type BundleChoice, type BundleStep, type BundleWindow,
+  missedBundleWindows, outfitWardrobeAfter, resolveBundleChoice, storyAutoFacts, type BundleChoice, type BundleDecision, type BundleStep, type BundleWindow,
 } from '../engine/lifeStoryBundle.ts';
 import { shareholderTradeStock } from '../engine/shareholderStory.ts';
 import { investProfit, livingCosts, sync, type Account } from '../engine/player.ts';
 import { isVersionedRomanceChoice } from '../engine/romanceRelationships.ts';
 import { retireOfferText } from './earlyRetirement.ts';
-import { appointmentSkipLabel, dateLabel, won } from './format.ts';
+import { appointmentSkipLabel, dateLabel, josa, won } from './format.ts';
 import { goToSleep, now, type Game } from './game.ts';
 import type { LifeStoryCardDetails } from './lifeStoryCards.ts';
 import { proofRoomWindows } from './proofRoomText.ts';
@@ -45,7 +46,7 @@ const art = {
   'shareholder-meeting': shareholderMeetingArt, 'shareholder-cinema': shareholderCinemaArt,
   'romance-running': runningArt, 'romance-reunion': reunionArt,
   commute: commuteArt, 'blind-date-meet': blindDateMeetArt, wedding: weddingArt, 'queue-shop': queueShopArt,
-  'three-days-warehouse': warehouseArt, 'limited-shoe-box': shoeBoxArt, 'limited-watch-box': watchBoxArt,
+  'three-days-warehouse': warehouseArt, 'three-days-handover': handoverArt, 'limited-shoe-box': shoeBoxArt, 'limited-watch-box': watchBoxArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();
@@ -57,12 +58,15 @@ for (const step of Object.keys(BUNDLE_CARD_LIST) as BundleStep[]) {
   }
 }
 
+/** 묶음 카드가 읽는 계좌. 사흘의 옷 길이 옷장(장 진행 기록의 값)을 함께 읽는다 */
+const storyAccount = (game: Game) => ({ ...game.account, ownedWardrobe: game.ownedWardrobe });
+
 function openWindows(game: Game, pendingFact?: string, at?: GameTime) {
   const life = game.life;
   if (!life) return [];
   const ids = bundleFactIds(life.facts);
   if (pendingFact) ids.push(pendingFact);
-  return proofRoomWindows(bundleWindows(life.age, game.account, life.deadline, ids, game.world.calendar, CURRENT_LIFE_STORY_SET,
+  return proofRoomWindows(bundleWindows(life.age, storyAccount(game), life.deadline, ids, game.world.calendar, CURRENT_LIFE_STORY_SET,
     at ?? game.account.at), game.world.calendar);
 }
 
@@ -116,7 +120,7 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
     return {
       id: step, from, priority: card.chained ? 2 : card.appointment ? 1 : 0,
       title: card.title, art: art[card.art],
-      text: storyWords(game, from.day, retireOfferText([detail, card.text, offer].filter(Boolean).join(' '), game.account)),
+      text: storyWords(game, from.day, retireOfferText([detail, card.text, offer].filter(Boolean).join(' '), game.account), window.outfit),
       ...(card.place && { place: card.place }),
       ...(card.shortfall && { shortfall: card.shortfall }),
       ...(reservation && {
@@ -137,18 +141,24 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
 }
 
 /**
- * 대사 속 자리 글(이야기 2 「사흘」). `{내일}`은 카드가 열린 날의 다음 거래일이 달력으로 내일일 때만 「내일」,
+ * 대사 속 자리 글(이야기 2 「사흘」). `{내일}`·`{모레}`는 카드가 열린 날의 다음·그다음 거래일이 달력으로 내일·모레일 때만 그 말,
  * 주말이나 휴장일이 끼면 요일 이름이다. `{종목}`은 카드가 열린 날 처음 산 종목이다.
+ * `{옷}`과 `{값}`은 옷 길에서 내놓는 옷의 이름과 판 값이다. `{옷}{을/를}`처럼 바로 뒤의 조사를 받침에 맞춘다.
  */
-function storyWords(game: Game, day: number, text: string) {
+function storyWords(game: Game, day: number, text: string, outfit?: Pick<NonNullable<BundleDecision['outfit']>, 'item' | 'value'>) {
   if (!text.includes('{')) return text;
   const calendar = game.world.calendar;
   const today = calendar.epochDayOf(day);
-  const next = calendar.epochDayOf(day + 1);
-  const tomorrow = next - today === 1 ? '내일' : `${WEEKDAY_NAMES[weekday(next)]}요일`;
+  const later = (days: number, word: string) => {
+    const date = calendar.epochDayOf(day + days);
+    return date - today === days ? word : `${WEEKDAY_NAMES[weekday(date)]}요일`;
+  };
   const bought = game.account.ledger.find(entry => entry.kind === 'buy' && entry.day === day)?.stock;
   const stock = game.world.stocks.find(item => item.id === bought)?.name ?? '';
-  return text.replaceAll('{내일}', tomorrow).replaceAll('{종목}', stock);
+  const name = outfit?.item.label ?? '';
+  return text.replaceAll('{내일}', later(1, '내일')).replaceAll('{모레}', later(2, '모레')).replaceAll('{종목}', stock)
+    .replace(/\{옷\}(?:\{(\S)\/(\S)\})?/g, (_, withBatchim?: string, without?: string) => withBatchim ? josa(name, withBatchim, without!) : name)
+    .replaceAll('{값}', outfit ? won(outfit.value) : '');
 }
 
 function bundleAppointment(game: Game, { step, from, card, weekendDate }: BundleWindow) {
@@ -195,7 +205,7 @@ export function bundleMissedFacts(game: Game, at: GameTime): LifeFact[] {
 export function storyAutoLifeFacts(game: Game, at: GameTime): LifeFact[] {
   const life = game.life;
   if (!life) return [];
-  return storyAutoFacts(life.age, game.account, life.deadline, bundleFactIds(life.facts), game.world.calendar, at)
+  return storyAutoFacts(life.age, storyAccount(game), life.deadline, bundleFactIds(life.facts), game.world.calendar, at)
     .map(({ window, id, day, text }) => ({
       ...bundleFact(game, window, id, 'result', day, text || STORY_HIDDEN_TEXT),
       date: window.weekendDate ?? game.world.calendar.dateOf(day), chapter: life.chapter, age: life.age,
@@ -241,11 +251,15 @@ export async function chooseBundleCard(game: Game, step: BundleStep, choice: Bun
   const text = meetingDate ? neighborBookingCopy.booked(meetingDate)
     : id === SHAREHOLDER_BOOKED ? `${action.fact} ${shareholderCopy.reservation.dateLabel} ${shareholderTime(shareholderDates.meeting)}`
     : step === 'shareholder-earnings' ? `${shareholderBasis(game)} ${action.fact}`
-    : retireOfferText(action.fact, game.account, false);
+    : storyWords(game, from.day, retireOfferText(action.fact, game.account, false), decision.outfit ?? window.outfit);
   const fact = bundleFact(game, window, id, action.kind ?? 'choice', to.day, text);
   const accepted = await life.commit(fact, draft => {
     sync(draft.account, draft.world, from);
+    // 옷 길에서 판 옷은 옷장에서 빠지고 되사면 돌아온다. 장 진행 기록의 옷장은 life.commit이 넘겨준 값이다
+    const owned = outfitWardrobeAfter(draft.ownedWardrobe ?? [], decision);
+    if (!owned) return false;
     if (!applyBundleEffect(draft.account, step, decision, from)) return false;
+    draft.ownedWardrobe = owned;
     if (minutes) {
       draft.clock = { ...draft.clock, game: to, real: Date.now() };
       sync(draft.account, draft.world, to);

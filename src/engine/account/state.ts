@@ -165,6 +165,11 @@ export interface Account {
   lunchBets?: import('../lunchBet.ts').LunchBet[];
   /** 이야기 2 「사흘」에서 새벽 일을 구한 거래일. 다음 거래일부터 사흘 아침에 일당이 든다 (src/engine/threeDays.ts) */
   dawnShift?: number;
+  /**
+   * 이야기 2 「사흘」에서 중고로 올린 옷(item), 판 값(value), 올린 거래일(day). 판 것과 되산 것은 장부의 옷 카드 줄로 남는다
+   * (src/engine/threeDays.ts `threeDaysOutfit`)
+   */
+  outfitSale?: { item: WardrobeShopItemId; value: number; day: number };
 }
 
 // ───────────────────────── 만들기·저장 ─────────────────────────

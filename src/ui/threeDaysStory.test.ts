@@ -1,9 +1,12 @@
 // 이야기 2 「다시 일어서는 사흘」을 실제 게임 세션의 파산으로 열고, 저장된 입력을 서버 재생에 넣어 같은 기록과 계좌가 되는지 본다.
 import { afterEach, expect, it, vi } from 'vitest';
 import { HOLIDAYS } from '../data/holidays.ts';
+import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { TIME } from '../data/time.ts';
+import { DEFAULT_WARDROBE, type Wardrobe } from '../data/characterAppearance.ts';
+import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import { LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { createChapterProgress, isChapterProgress, type ChapterMarket, type ChapterProgress } from '../engine/chapterProgress.ts';
@@ -13,7 +16,7 @@ import type { Account, GameWorld } from '../engine/account/state.ts';
 import type { LifeInput } from '../engine/lifeVerification.ts';
 import { isLunchScheduled } from '../engine/lunchBet.ts';
 import { sync } from '../engine/player.ts';
-import { THREE_DAYS_DAWN_CARD, threeDaysActive, threeDaysContext, threeDaysStart } from '../engine/threeDays.ts';
+import { THREE_DAYS_DAWN_CARD, THREE_DAYS_OUTFIT_CARD, threeDaysActive, threeDaysContext, threeDaysStart } from '../engine/threeDays.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { playingSession } = await import('./chapterPlay.ts');
@@ -21,7 +24,7 @@ const { newGame, playState } = await import('./game.ts');
 const { bundleCardDetails, chooseBundleCard } = await import('./lifeStoryBundle.ts');
 
 // 서버 재생 모듈은 워커 전용 타입(http.ts)을 끌어와 화면 쪽 tsc에 넣을 수 없다. 쓰는 두 함수만 좁은 모양으로 받는다.
-interface ServerRun { account: Account; stories: string[] }
+interface ServerRun { account: Account; stories: string[]; ownedWardrobe?: WardrobeShopItemId[] }
 const serverPath = '../../server/src/verifiedLife.ts';
 const { applyLifeInput, freshLife } = await import(/* @vite-ignore */ serverPath) as {
   freshLife(chapter: number, previous: undefined, market: ChapterMarket): ServerRun;
@@ -41,7 +44,10 @@ const ATTENDED: LifeFact = {
 };
 
 /** 첫날부터 빚을 지고 시작해 결산마다 유예를 확인하면 파산까지 간다(재기 화면과 같은 입력). */
-function scenario(age: Age, facts: readonly LifeFact[] = [], markets = V3, debt = -100_000) {
+/** 옷장. `owned`는 장을 시작할 때 이미 산 옷, `wear`는 그중 입고 있는 윗옷이다 */
+type Closet = { owned: WardrobeShopItemId[]; wear?: Wardrobe['outfit'] };
+
+function scenario(age: Age, facts: readonly LifeFact[] = [], markets = V3, debt = -100_000, closet: Closet = { owned: [] }) {
   vi.spyOn(Date, 'now').mockReturnValue(100_000);
   const index = LIFE_AGES.indexOf(age);
   const market = markets[index]!;
@@ -56,7 +62,9 @@ function scenario(age: Age, facts: readonly LifeFact[] = [], markets = V3, debt 
       sales: [], proceeds: 0, repaid: 0, realized: 0 },
   }));
   const initial = { ...createChapterProgress('three-days-test', { age, target: 0, market }, game.account),
-    chapter: index + 1, revision: 3 * index, history, facts: [...facts] };
+    chapter: index + 1, revision: 3 * index, history, facts: [...facts],
+    ...(closet.owned.length && { ownedWardrobe: [...closet.owned] }),
+    ...(closet.wear && { wardrobe: { ...DEFAULT_WARDROBE, outfit: closet.wear } }) };
   expect(isChapterProgress(initial)).toBe(true);
   const writes: { progress: ChapterProgress; input?: LifeInput }[] = [];
   const write = async (_: unknown, progress: ChapterProgress, _finishing?: boolean, input?: LifeInput) => {
@@ -83,7 +91,8 @@ function scenario(age: Age, facts: readonly LifeFact[] = [], markets = V3, debt 
   }
   const ids = () => bundleFactIds(game.life!.facts);
   function windows() {
-    return bundleWindows(age, game.account, game.life!.deadline, ids(), world.calendar, undefined, game.clock.game);
+    return bundleWindows(age, { ...game.account, ownedWardrobe: game.ownedWardrobe }, game.life!.deadline, ids(), world.calendar,
+      undefined, game.clock.game);
   }
   const window = (step: BundleStep) => windows().find(window => window.step === step);
   const story = () => windows().filter(window => window.card.story === 'three-days');
@@ -118,14 +127,16 @@ function scenario(age: Age, facts: readonly LifeFact[] = [], markets = V3, debt 
     const saved = writes.at(-1)!.progress as ChapterProgress & { play: ReturnType<typeof playState> };
     return playingSession({ ...structuredClone(saved.play), account: structuredClone(saved.account), world }, saved, vi.fn(), write).game;
   }
-  function replay() {
+  /** 저장된 입력을 서버에 다시 넣는다. `count`를 주면 그만큼만 넣고 멈춘 서버 판을 돌려준다 */
+  function replay(count?: number) {
     const run = freshLife(index + 1, undefined, market);
     run.account.cash = run.account.base = debt;
     run.account.retired = game.account.retired;
     run.stories = bundleFactIds(facts);
+    if (closet.owned.length) run.ownedWardrobe = [...closet.owned];
     applyLifeInput(run, { kind: 'start', speed: 2 }, world, 0);
-    for (const { input } of writes) if (input) applyLifeInput(run, input, world, 0);
-    applyLifeInput(run, { kind: 'speed', at: game.clock.game, speed: 2 }, world, 0);
+    for (const { input } of writes.slice(0, count)) if (input) applyLifeInput(run, input, world, 0);
+    if (count === undefined) applyLifeInput(run, { kind: 'speed', at: game.clock.game, speed: 2 }, world, 0);
     return run;
   }
   const text = (step: BundleStep) => {
@@ -136,11 +147,12 @@ function scenario(age: Age, facts: readonly LifeFact[] = [], markets = V3, debt 
   function reloaded() {
     const again = reopen();
     const facts = bundleFactIds(again.life!.facts);
-    const open = bundleWindows(age, again.account, again.life!.deadline, facts, world.calendar, undefined, again.clock.game)
+    const open = bundleWindows(age, { ...again.account, ownedWardrobe: again.ownedWardrobe }, again.life!.deadline, facts,
+      world.calendar, undefined, again.clock.game)
       .filter(window => window.card.story === 'three-days');
     return { game: again, facts, open };
   }
-  return { at, bankrupt, choose, game, ids, miss, rebuy, reloaded, reopen, replay, story, text, window, world };
+  return { at, bankrupt, choose, game, ids, miss, rebuy, reloaded, reopen, replay, story, text, window, world, writes: () => writes };
 }
 
 const threeDays = (ids: readonly string[]) => ids.filter(id => id.startsWith('three-days-'));
@@ -375,4 +387,183 @@ it('신용 때문에 파산한 판과 빚이 그대로 남은 판은 첫 카드 
   account.ledger.at(-1)!.day = graceDay - 21;
   expect(threeDaysContext(account, run.world.calendar)).not.toContain('@three-days:credit');
   expect(day).toBeGreaterThan(graceDay);
+});
+
+const outfitRows = (ledger: readonly { kind: string; card?: string; amount: number; day: number; wardrobeItem?: string }[]) =>
+  ledger.filter(entry => entry.card === THREE_DAYS_OUTFIT_CARD).map(entry => [entry.day, entry.wardrobeItem, entry.amount]);
+/** 다시 살 수 있을 때까지(상환이 끝날 때까지) 결산을 넘기고 그다음 거래일에 산다 */
+async function rebuyAfterRepaying(run: ReturnType<typeof scenario>, from: number) {
+  let buyDay = from;
+  while (run.game.account.recovery!.phase === 'repaying') run.at({ day: ++buyDay, minute: TIME.afterClose });
+  await run.rebuy(buyDay + 1);
+  return buyDay + 1;
+}
+
+it('35세 옷 길(혼자 해 본다): 겨울에 입을 수 있는 옷 중 가장 비싼 옷을 팔고 같은 값에 되산다. 서버 재생과 이어하기가 같다', async () => {
+  // 1월이라 얇은 겉옷(코치 재킷)은 빠지고 맨투맨이 남는다. 모자는 옷 길에 나오지 않는다
+  const run = scenario(35, [ATTENDED], V3, -100_000,
+    { owned: ['burgundy-coach', 'sage-sweatshirt', 'beige-cap'], wear: 'sage-sweatshirt' });
+  const first = await run.bankrupt() + 1;
+  expect(run.world.calendar.dateOf(first).slice(5, 7)).toBe('01');
+  expect(run.window('three-days-start-35')!.choices).toEqual(['call', 'self']);
+  await run.choose('three-days-start-35', 'self');
+  const self = run.window('three-days-self-35')!;
+  expect(self.from).toEqual({ day: first, minute: 19 * 60 });
+  expect(self.choices).toEqual(['clothes', 'dawn']);
+  expect(run.text('three-days-self-35')).toBe('방을 둘러본다. 아끼던 세이지 맨투맨이 눈에 들어온다. 휴대폰에는 새벽 물류 센터 사람 구하는 글이 떠 있다.');
+  const listed = await run.choose('three-days-self-35', 'clothes');
+  expect(listed.after).toBe('세이지 맨투맨을 중고마당에 12,000원에 올렸다.');
+  expect(listed.cash).toBe(0);
+  expect(run.game.account.outfitSale).toEqual({ item: 'sage-sweatshirt', value: 12_000, day: first });
+  // 올린 뒤에도 옷은 옷장에 있고 입고 있다
+  expect(run.game.ownedWardrobe).toContain('sage-sweatshirt');
+  expect(run.game.wardrobe!.outfit).toBe('sage-sweatshirt');
+  // C1: {모레}는 셋째 날(면접), {내일}은 둘째 날(직거래)이다. 주말이 끼면 요일이 된다
+  const calendar = run.world.calendar;
+  const later = (days: number, word: string) => calendar.epochDayOf(first + days) - calendar.epochDayOf(first) === days
+    ? word : `${WEEKDAY_NAMES[weekday(calendar.epochDayOf(first + days))]}요일`;
+  expect(run.window('three-days-clothes1-35')!.from).toEqual({ day: first, minute: 21 * 60 });
+  expect(run.text('three-days-clothes1-35')).toBe(`중고마당에 올린 세이지 맨투맨에 문의가 왔다. “${later(2, '모레')} 면접인데 편하게 입고 오래요. ` +
+    `그 말이 제일 어렵네요. ${later(1, '내일')} 저녁에 받을 수 있을까요?”`);
+  await run.choose('three-days-clothes1-35', 'seen');
+  const handover = run.window('three-days-clothes2-35')!;
+  expect(handover.from).toEqual({ day: first + 1, minute: 19 * 60 });
+  expect(handover.card.art).toBe('three-days-handover');
+  const sold = await run.choose('three-days-clothes2-35', 'honest');
+  expect(sold.cash).toBe(12_000);
+  expect(run.game.ownedWardrobe).toEqual(['burgundy-coach', 'beige-cap']);
+  // 입고 있던 옷을 팔았으니 기본 옷으로 돌아간다. 다른 부위는 그대로다
+  expect(run.game.wardrobe).toEqual(DEFAULT_WARDROBE);
+  const afterSale = run.reloaded();
+  expect(afterSale.game.ownedWardrobe).toEqual(['burgundy-coach', 'beige-cap']);
+  expect(afterSale.game.wardrobe).toEqual(DEFAULT_WARDROBE);
+  expect(afterSale.open.map(window => window.step)).toEqual(['three-days-clothes3-35']);
+  expect(run.text('three-days-clothes3-35')).toContain('주식도 잘되시길요');
+  await run.choose('three-days-clothes3-35', 'seen');
+  const buyDay = await rebuyAfterRepaying(run, first + 3);
+  const message = run.window('three-days-clothes4-35')!;
+  expect(message.from).toEqual({ day: buyDay, minute: 21 * 60 });
+  expect(run.text('three-days-clothes4-35')).toContain('주식 때문에 파신다고 했죠');
+  const card = bundleCardDetails(run.game, message.from).find(item => item.id === 'three-days-clothes4-35')!;
+  expect(card.actions.map(action => [action.label, action.requiredCash])).toEqual([['되산다', 12_000], ['그 사람에게 둔다', 0]]);
+  expect(card.shortfall).toBe('되살 돈이 부족해요.');
+  const cash = run.game.account.cash;
+  const back = await run.choose('three-days-clothes4-35', 'buyback');
+  expect(back.after).toBe('판 값 그대로 옷을 되샀다. 종이 가방에 박하사탕이 하나 들어 있었다.');
+  expect(run.game.account.cash).toBe(cash - 12_000);
+  expect(run.game.ownedWardrobe).toEqual(['burgundy-coach', 'beige-cap', 'sage-sweatshirt']);
+  expect(threeDays(run.ids())).toEqual([
+    'three-days-start:self', 'three-days-self:clothes', 'three-days-day1:seen', 'three-days-day2:honest', 'three-days-day3:seen',
+    'three-days-return:buyback',
+  ]);
+  expect(outfitRows(run.game.account.ledger)).toEqual([[first + 1, 'sage-sweatshirt', 12_000], [buyDay, 'sage-sweatshirt', -12_000]]);
+  // 되산 옷은 다시 입을 수 있다
+  expect(await run.game.commands!.wear({ ...DEFAULT_WARDROBE, outfit: 'sage-sweatshirt' })).toBe(true);
+  const server = run.replay();
+  expect(threeDays(server.stories)).toEqual(threeDays(run.ids()));
+  expect(server.ownedWardrobe).toEqual(run.game.ownedWardrobe);
+  expect(server.account.outfitSale).toEqual(run.game.account.outfitSale);
+  expect(outfitRows(server.account.ledger)).toEqual(outfitRows(run.game.account.ledger));
+  const again = run.reloaded();
+  expect(again.open).toEqual([]);
+  expect(again.game.ownedWardrobe).toEqual(run.game.ownedWardrobe);
+  expect(again.game.wardrobe!.outfit).toBe('sage-sweatshirt');
+});
+
+it('35세 옷 길(동기 없음): 웃고 판 뒤 상점에서 같은 옷을 다시 사면 C4는 「둔다」만 남고 옷이 겹치지 않는다', async () => {
+  const run = scenario(35, [], V3, -100_000, { owned: ['sage-sweatshirt', 'burgundy-coach'], wear: 'sage-sweatshirt' });
+  const first = await run.bankrupt() + 1;
+  // 동기 길이 없으면 첫 카드에서 바로 옷을 내놓고, 「평소대로」는 나오지 않는다
+  expect(run.window('three-days-start-35')!.choices).toEqual(['clothes', 'dawn']);
+  await run.choose('three-days-start-35', 'clothes');
+  await run.choose('three-days-clothes1-35', 'seen');
+  // 올린 뒤 다른 옷으로 갈아입어도 파는 옷은 그대로고, 갈아입은 옷은 벗기지 않는다
+  expect(await run.game.commands!.wear({ ...DEFAULT_WARDROBE, outfit: 'burgundy-coach' })).toBe(true);
+  expect(run.text('three-days-clothes2-35')).toContain('역 앞에서 옷을 건넸다');
+  await run.choose('three-days-clothes2-35', 'smile');
+  expect(run.game.ownedWardrobe).toEqual(['burgundy-coach']);
+  expect(run.game.wardrobe!.outfit).toBe('burgundy-coach');
+  expect(run.text('three-days-clothes3-35')).toContain('좋은 옷 싸게 주셔서 고맙습니다');
+  await run.choose('three-days-clothes3-35', 'seen');
+  // 판 옷은 상점에서 다시 살 수 있다(제값)
+  run.at({ day: first + 3, minute: 20 * 60 });
+  const bought = await run.game.commands!.buyWardrobeItem('sage-sweatshirt');
+  expect(bought, `현금 ${run.game.account.cash}`).toMatchObject({ ok: true });
+  expect(run.game.ownedWardrobe).toEqual(['burgundy-coach', 'sage-sweatshirt']);
+  const buyDay = await rebuyAfterRepaying(run, first + 3);
+  expect(run.text('three-days-clothes4-35')).toContain('회사에서 근무복을 주네요');
+  const message = run.window('three-days-clothes4-35')!;
+  expect(message.choices).toEqual(['leave']);
+  // 서버도 상점에서 다시 산 옷을 되사는 입력을 받지 않는다
+  run.at(message.from);
+  await run.game.persist!();
+  const before = run.replay(run.writes().length);
+  expect(() => applyLifeInput(before, { kind: 'bundle', at: message.from, step: 'three-days-clothes4-35', choice: 'buyback' },
+    run.world, 0)).toThrow();
+  const leaveInput = { kind: 'bundle', at: message.from, step: 'three-days-clothes4-35', choice: 'leave' } as const;
+  expect(threeDays(applyLifeInput(run.replay(run.writes().length), leaveInput, run.world, 0).stories).at(-1)).toBe('three-days-return:leave');
+  const left = await run.choose('three-days-clothes4-35', 'leave');
+  expect(left.after).toBe('옷은 그 사람에게 두었다. 쉬는 날에 입으라고 답했다.');
+  expect(run.game.ownedWardrobe).toEqual(['burgundy-coach', 'sage-sweatshirt']);
+  expect(outfitRows(run.game.account.ledger)).toEqual([[first + 1, 'sage-sweatshirt', 12_000]]);
+  expect(threeDays(run.ids())).toEqual([
+    'three-days-start:clothes', 'three-days-day1:seen', 'three-days-day2:smile', 'three-days-day3:seen', 'three-days-return:leave',
+  ]);
+  // 서버도 고른 「되산다」를 받지 않는다
+  const server = run.replay();
+  expect(threeDays(server.stories)).toEqual(threeDays(run.ids()));
+  expect(server.ownedWardrobe).toEqual(['burgundy-coach', 'sage-sweatshirt']);
+  expect(outfitRows(server.account.ledger)).toEqual(outfitRows(run.game.account.ledger));
+  const again = run.reloaded();
+  expect(again.game.ownedWardrobe).toEqual(['burgundy-coach', 'sage-sweatshirt']);
+  expect(again.game.wardrobe!.outfit).toBe('burgundy-coach');
+  expect(buyDay).toBeGreaterThan(first + 3);
+});
+
+it('35세 옷 길: C2를 놓치면 옷과 돈이 그대로고 길이 끝난다. 그 계절에 입을 윗옷이 없으면 옷 길이 열리지 않는다', async () => {
+  const run = scenario(35, [], V3, -100_000, { owned: ['burgundy-coach', 'sage-sweatshirt'], wear: 'sage-sweatshirt' });
+  const first = await run.bankrupt() + 1;
+  await run.choose('three-days-start-35', 'clothes');
+  await run.choose('three-days-clothes1-35', 'seen');
+  await run.miss('three-days-clothes2-35');
+  expect(run.game.ownedWardrobe).toEqual(['burgundy-coach', 'sage-sweatshirt']);
+  expect(run.game.wardrobe!.outfit).toBe('sage-sweatshirt');
+  expect(outfitRows(run.game.account.ledger)).toEqual([]);
+  for (let next = first + 1; next <= first + 4; next++) {
+    run.at({ day: next, minute: TIME.afterClose });
+    expect(run.story(), String(next)).toEqual([]);
+  }
+  await rebuyAfterRepaying(run, first + 4);
+  run.at({ day: run.game.clock.game.day, minute: 22 * 60 });
+  expect(run.story()).toEqual([]);
+  expect(threeDays(run.ids())).toEqual(['three-days-start:clothes', 'three-days-day1:seen', 'three-days-day2:missed']);
+  const server = run.replay();
+  expect(threeDays(server.stories)).toEqual(threeDays(run.ids()));
+  expect(server.ownedWardrobe).toEqual(['burgundy-coach', 'sage-sweatshirt']);
+  // 모자만 있거나 겨울에 얇은 겉옷만 있으면 지금의 두 버튼이다
+  for (const owned of [['beige-cap'], ['burgundy-coach']] as WardrobeShopItemId[][]) {
+    const other = scenario(35, [], V3, -100_000, { owned });
+    await other.bankrupt();
+    expect(other.window('three-days-start-35')!.choices, owned.join()).toEqual(['dawn', 'pass']);
+  }
+});
+
+it('35세 옷 길: 되살 돈이 모자라면 되사지 못하고 옷장과 돈이 그대로다', async () => {
+  const run = scenario(35, [ATTENDED], V3, -100_000, { owned: ['sage-sweatshirt'] });
+  const first = await run.bankrupt() + 1;
+  await run.choose('three-days-start-35', 'self');
+  await run.choose('three-days-self-35', 'clothes');
+  await run.choose('three-days-clothes1-35', 'seen');
+  await run.choose('three-days-clothes2-35', 'honest');
+  await run.choose('three-days-clothes3-35', 'seen');
+  await rebuyAfterRepaying(run, first + 3);
+  const message = run.window('three-days-clothes4-35')!;
+  run.at(message.from);
+  run.game.account.cash = 11_000;
+  expect(await chooseBundleCard(run.game, 'three-days-clothes4-35', 'buyback')).toBeUndefined();
+  expect(run.game.account.cash).toBe(11_000);
+  expect(run.game.ownedWardrobe).toEqual([]);
+  expect(run.window('three-days-clothes4-35')).toBeDefined();
+  await run.choose('three-days-clothes4-35', 'leave');
+  expect(threeDays(run.ids()).at(-1)).toBe('three-days-return:leave');
 });

@@ -8,6 +8,7 @@ import { chooseChapterLife, advanceChapter, chapterStatus, createChapterProgress
   restoreChapterProgress, startArrivedChapter, updatePlayingAccount, type ChapterProgress } from './chapterProgress.ts';
 import { createEventSource } from './events.ts';
 import { newAccount, sync } from './player.ts';
+import { THREE_DAYS_OUTFIT_CARD } from './threeDays.ts';
 import { purchaseWardrobeItem } from './wardrobePurchase.ts';
 import { World } from './world.ts';
 
@@ -72,6 +73,41 @@ describe('옷차림 저장 읽기', () => {
     const [entry] = p.account.ledger.filter(entry => entry.kind === 'wardrobePurchase');
     entry!.amount = -1;
     expect(restoreChapterProgress(progress)).toBeUndefined();
+  });
+
+  it('사흘의 옷 길에서 판 옷과 되산 옷을 장부의 순서로 옷장과 맞춘다', () => {
+    const { p, m } = playingFixture();
+    const item = 'sage-sweatshirt';
+    const card = THREE_DAYS_OUTFIT_CARD;
+    const sell = { day: 0, minute: 19 * 60, kind: 'card' as const, card, wardrobeItem: item, note: '세이지 맨투맨 판매', amount: 12_000 };
+    const rebuy = { ...sell, day: 3, minute: 21 * 60, note: '세이지 맨투맨 되사기', amount: -12_000 };
+    const base = { ...p, age: 35, account: { ...p.account, at: { day: 3, minute: 22 * 60 },
+      outfitSale: { item, value: 12_000, day: 0 } } } as ChapterProgress;
+    const progress = (ledger: unknown[], owned: string[], extra: object = {}) =>
+      ({ ...base, ownedWardrobe: owned, account: { ...base.account, ledger: [...base.account.ledger, ...ledger], ...extra } });
+    // 장을 시작할 때 갖고 있던 옷을 팔면 옷장에서 빠지고, 되사면 돌아온다
+    expect(isChapterProgress(progress([sell], []))).toBe(true);
+    expect(isChapterProgress(progress([sell, rebuy], [item]))).toBe(true);
+    expect(isChapterProgress(progress([sell], [item]))).toBe(false);
+    expect(isChapterProgress(progress([sell, rebuy], []))).toBe(false);
+    // 판 뒤 상점에서 다시 산 옷은 되살 수 없다
+    const [purchase] = (() => {
+      const copy = structuredClone(p.account);
+      purchaseWardrobeItem(copy, m.world, { day: 1, minute: 20 * 60 }, 35, [], item);
+      return copy.ledger.filter(entry => entry.kind === 'wardrobePurchase');
+    })();
+    expect(isChapterProgress(progress([sell, purchase], [item]))).toBe(true);
+    expect(isChapterProgress(progress([sell, purchase, rebuy], [item]))).toBe(false);
+    // 같은 옷을 두 번 팔거나, 판 적 없이 되사거나, 올린 옷이 아닌 옷을 팔 수 없다
+    expect(isChapterProgress(progress([sell, rebuy, { ...sell, day: 3 }], []))).toBe(false);
+    expect(isChapterProgress(progress([rebuy], [item]))).toBe(false);
+    expect(isChapterProgress(progress([sell], [], { outfitSale: undefined }))).toBe(false);
+    // 판 값은 산 값의 절반(천 원 단위)이고 장부 문구가 맞아야 한다
+    expect(isChapterProgress(progress([{ ...sell, amount: 12_500 }], []))).toBe(false);
+    expect(isChapterProgress(progress([{ ...sell, note: '세이지 맨투맨' }], []))).toBe(false);
+    expect(isChapterProgress(progress([sell], [], { outfitSale: { item, value: 13_000, day: 0 } }))).toBe(false);
+    expect(isChapterProgress(progress([sell], [], { outfitSale: { item: 'beige-cap', value: 9_000, day: 0 } }))).toBe(false);
+    expect(isChapterProgress(progress([{ ...sell, wardrobeItem: undefined }], []))).toBe(false);
   });
 
   it.each([

@@ -10,6 +10,7 @@
  */
 import { FIRST_EMPLOYER } from '../data/employment.ts';
 import { THREE_DAYS_CARDS } from '../data/stories/threeDays.ts';
+import { wardrobeOutfitItem, wardrobeResaleValue, wardrobeSeason, type WardrobeOutfitItem, type WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import type { Account } from './account/state.ts';
 import type { Calendar } from './calendar.ts';
 import { employmentStoryWorkplace, isEmployed } from './employment.ts';
@@ -24,11 +25,16 @@ const MIN_DAYS_LEFT = 6;
 export const THREE_DAYS_DAWN_PAY = 70_000;
 export const THREE_DAYS_DAWN_CARD = 'three-days-dawn';
 export const THREE_DAYS_DAWN_NOTE = '새벽 물류 센터 일당';
+/** 옷 길에서 판 것과 되산 것을 남기는 가계부의 카드 이름(`kind: 'card'`, `wardrobeItem`) */
+export const THREE_DAYS_OUTFIT_CARD = 'three-days-outfit';
 /** 신용 때문에 파산한 판을 가리는 기간: 유예가 시작된 날의 이만큼 앞 거래일부터 */
 const CREDIT_LOOKBACK = 20;
 
 type ThreeDaysAccount = Pick<Account, 'startDay'> &
-  Partial<Pick<Account, 'recovery' | 'lifeEventAge' | 'lifeEventDays' | 'ledger' | 'employment' | 'retired'>>;
+  Partial<Pick<Account, 'recovery' | 'lifeEventAge' | 'lifeEventDays' | 'ledger' | 'employment' | 'retired' | 'outfitSale'>> & {
+    /** 옷 상점에서 산 것 중 지금 가진 것(산 순서). 장 진행 기록에 있고 계좌에는 없어서 부르는 쪽이 붙인다 */
+    ownedWardrobe?: readonly WardrobeShopItemId[];
+  };
 
 function firstBankrupt(a: ThreeDaysAccount) {
   const events = a.recovery?.events ?? [];
@@ -65,6 +71,8 @@ export function threeDaysActive(a: ThreeDaysAccount, calendar: Calendar, day: nu
  * - `@three-days:kept` 조정 없이 빚이 그대로 남은 파산
  * - `@three-days:first-job` 지금 첫 직장에 다닌다
  * - `@three-days:jobless` 지금 다니는 직장이 없다
+ * - `@three-days:clothes` 내놓을 옷이 있다(`threeDaysOutfit`)
+ * - `@three-days:outfit-owned` 중고로 올린 옷이 지금 옷장에 있다. 판 뒤 상점에서 다시 산 판도 든다
  */
 export function threeDaysContext(a: ThreeDaysAccount, calendar: Calendar): string[] {
   const start = threeDaysStart(a, calendar);
@@ -83,7 +91,29 @@ export function threeDaysContext(a: ThreeDaysAccount, calendar: Calendar): strin
   const employed = isEmployed({ employment: a.employment, retired: a.retired });
   if (employed && employmentStoryWorkplace({ employment: a.employment }) === FIRST_EMPLOYER.id) context.push('@three-days:first-job');
   if (!employed) context.push('@three-days:jobless');
+  if (threeDaysOutfit(a, calendar)) context.push('@three-days:clothes');
+  if (a.outfitSale && a.ownedWardrobe?.includes(a.outfitSale.item)) context.push('@three-days:outfit-owned');
   return context;
+}
+
+/**
+ * 옷 길에서 내놓는 옷(대본 2편 5절). 올린 뒤에는 올린 옷(`outfitSale`)이고, 올리기 전에는 옷장에서 고른다.
+ * 상점에서 산 윗옷 가운데 첫날의 계절에 입을 만한 것(`seasons`) 중 가장 비싼 것, 값이 같으면 나중에 산 것이다. 없으면 옷 길이 없다.
+ */
+export function threeDaysOutfit(a: ThreeDaysAccount, calendar: Calendar): { item: WardrobeOutfitItem; value: number } | undefined {
+  if (a.outfitSale) {
+    const item = wardrobeOutfitItem(a.outfitSale.item);
+    return item && { item, value: a.outfitSale.value };
+  }
+  const start = threeDaysStart(a, calendar);
+  if (start === undefined) return;
+  const season = wardrobeSeason(Number(calendar.dateOf(start).slice(5, 7)));
+  let best: WardrobeOutfitItem | undefined;
+  for (const id of a.ownedWardrobe ?? []) {
+    const item = wardrobeOutfitItem(id);
+    if (item && (item.seasons as readonly string[]).includes(season) && (!best || item.price >= best.price)) best = item;
+  }
+  return best && { item: best, value: wardrobeResaleValue(best) };
 }
 
 /**

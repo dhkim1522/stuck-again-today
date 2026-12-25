@@ -6,7 +6,8 @@ import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
 import { openChapterMarket } from './chapterMarket.ts';
 import { bundleWindows, type BundleStep } from './lifeStoryBundle.ts';
 import { newAccount } from './player.ts';
-import { threeDaysActive, threeDaysStart } from './threeDays.ts';
+import { threeDaysActive, threeDaysContext, threeDaysOutfit, threeDaysStart } from './threeDays.ts';
+import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 
 const markets = seededLifeMarketsV3('0123456789abcdef0123456789abcdef');
 type Age = (typeof LIFE_AGES)[number];
@@ -129,4 +130,40 @@ it('55세 희망퇴직의 소문과 공고는 사흘이 끝난 다음 거래일�
   const meetingOpen = run.find(undefined, meeting, 'retire-offer-meeting')!;
   expect(run.calendar.dateOf(meetingOpen.from.day)).toBe('2052-03-11');
   for (const day of [bankrupt, late]) expect(run.find(day, meeting, 'retire-offer-meeting')!.from).toEqual(meetingOpen.from);
+});
+
+it('옷 길은 첫날의 계절에 입을 윗옷 중 가장 비싼 옷을 반값(천 원 단위)에 내놓는다. 올린 뒤에는 그 옷이다', () => {
+  const run = setup(55);
+  /** 그 달 10일 이후 첫 거래일 전날에 파산해 첫날이 그 달이 되게 한다 */
+  const inMonth = (month: string) => {
+    const first = run.deadline.day - [...Array(run.deadline.day).keys()].reverse()
+      .find(back => run.calendar.dateOf(run.deadline.day - back) >= `2052-${month}-10`)!;
+    return first - 1;
+  };
+  const owned: WardrobeShopItemId[] = ['teal-short-coat', 'camel-trench', 'cream-striped-knit', 'brick-bucket-hat'];
+  const pick = (month: string, wardrobe = owned) => {
+    const account = { ...run.account(inMonth(month)), ownedWardrobe: wardrobe };
+    expect(run.calendar.dateOf(threeDaysStart(account, run.calendar)!).slice(5, 7), month).toBe(month);
+    const outfit = threeDaysOutfit(account, run.calendar);
+    return outfit && [outfit.item.id, outfit.value];
+  };
+  // 겨울·가을에는 숏코트, 봄에는 얇은 겉옷까지 들어도 트렌치보다 비싼 숏코트는 빠진다
+  expect(pick('01')).toEqual(['teal-short-coat', 49_000]);
+  expect(pick('10')).toEqual(['teal-short-coat', 49_000]);
+  expect(pick('04')).toEqual(['camel-trench', 44_000]);
+  // 여름에는 긴소매·니트·겉옷이 모두 빠지고, 모자만 있는 판처럼 옷 길이 없다
+  expect(pick('07')).toBeUndefined();
+  expect(pick('01', ['brick-bucket-hat'])).toBeUndefined();
+  // 겨울에 얇은 겉옷만 있으면 내놓을 옷이 없고, 안에 입는 니트는 남는다
+  expect(pick('01', ['camel-trench'])).toBeUndefined();
+  expect(pick('01', ['camel-trench', 'cream-striped-knit'])).toEqual(['cream-striped-knit', 17_000]);
+  const winter = { ...run.account(inMonth('01')), ownedWardrobe: owned };
+  expect(threeDaysContext(winter, run.calendar)).toContain('@three-days:clothes');
+  expect(threeDaysContext({ ...winter, ownedWardrobe: ['camel-trench'] }, run.calendar)).not.toContain('@three-days:clothes');
+  // 올린 뒤에는 옷장이 바뀌어도 올린 옷과 값이 그대로다. 그 옷이 옷장에 있을 때만 「되산다」가 숨는다
+  const listed = { ...winter, ownedWardrobe: [] as WardrobeShopItemId[],
+    outfitSale: { item: 'cream-striped-knit' as const, value: 17_000, day: 1 } };
+  expect(threeDaysOutfit(listed, run.calendar)).toMatchObject({ item: { id: 'cream-striped-knit' }, value: 17_000 });
+  expect(threeDaysContext(listed, run.calendar)).not.toContain('@three-days:outfit-owned');
+  expect(threeDaysContext({ ...listed, ownedWardrobe: ['cream-striped-knit'] }, run.calendar)).toContain('@three-days:outfit-owned');
 });

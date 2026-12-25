@@ -30,6 +30,11 @@ export interface BundleAction {
   when?: StoryCond;
   /** 되돌리기 어려운 선택. 누르면 확인 창(`ConfirmationDialog`)을 먼저 띄운다. */
   confirm?: { title: string; text: string; confirm: string; cancel: string };
+  /**
+   * 사흘의 옷 길(대본 2편 5절). list는 고른 옷을 중고로 올리고(돈은 움직이지 않는다), sell은 판 값이 들어오며 옷이 옷장에서 빠지고,
+   * buyback은 같은 값을 내고 옷을 되찾는다. 값은 카드가 아니라 고른 옷에서 정한다(`threeDaysOutfit`).
+   */
+  outfit?: 'list' | 'sell' | 'buyback';
 }
 
 /** 기록에 따라 바뀌는 문장. 맞는 것을 위에서부터 모두 겹친다. */
@@ -73,7 +78,7 @@ export interface BundleCard {
   text: string;
   art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' |
     'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion' | 'commute' | 'blind-date-meet' | 'wedding' | 'queue-shop' |
-    'three-days-warehouse' | 'limited-shoe-box' | 'limited-watch-box';
+    'three-days-warehouse' | 'three-days-handover' | 'limited-shoe-box' | 'limited-watch-box';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];
   excludes?: readonly string[];

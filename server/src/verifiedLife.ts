@@ -24,7 +24,7 @@ import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import { careerWindow, isCareerChoice, missedCareerHandover, recordCareerDecision, resolveCareerChoice } from '../../src/engine/careerStory.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
-import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, storyAutoFacts, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
+import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, outfitWardrobeAfter, storyAutoFacts, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeInput, type LifeStorySet } from '../../src/engine/lifeVerification.ts';
 import { isRomanceFollowUp, isVersionedRomanceChoice } from '../../src/engine/romanceRelationships.ts';
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
@@ -173,13 +173,15 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   const a = run.account;
   const deadline = verifiedLifeDeadline(run);
   const career = () => careerWindow(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar, a);
+  // 사흘의 옷 길은 옷장을 함께 읽는다(클라이언트 lifeStoryBundle.ts storyAccount)
+  const storyAccount = () => ({ ...a, ownedWardrobe: run.ownedWardrobe ?? [] });
   const bundle = (storySet: LifeStorySet = CURRENT_LIFE_STORY_SET, facts = run.stories) =>
-    bundleWindows(a.lifeEventAge!, a, deadline, facts, world.calendar, storySet);
+    bundleWindows(a.lifeEventAge!, storyAccount(), deadline, facts, world.calendar, storySet);
   function recordMissed(at: GameTime) {
     const missed = missedCareerHandover(career(), at);
     if (missed) run.stories.push(missed.id);
     for (const expired of missedBundleWindows(bundle(), at)) run.stories.push(expired.id);
-    for (const fact of storyAutoFacts(a.lifeEventAge!, a, deadline, run.stories, world.calendar, at)) run.stories.push(fact.id);
+    for (const fact of storyAutoFacts(a.lifeEventAge!, storyAccount(), deadline, run.stories, world.calendar, at)) run.stories.push(fact.id);
   }
   if (input.kind === 'start') {
     run.phase = 'playing';
@@ -315,10 +317,12 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       const facts = currentReunion ? run.stories.filter(id => id !== REUNION_RELATIONSHIP_MISSED) : run.stories;
       const window = bundle(storySet, facts).find(item => item.step === input.step);
       const decision = window && resolveBundleChoice(window, input.choice, at, deadline, a);
-      if (!decision || !applyBundleEffect(a, input.step, decision, at)) return reject();
+      const owned = decision && outfitWardrobeAfter(run.ownedWardrobe ?? [], decision);
+      if (!decision || !owned || !applyBundleEffect(a, input.step, decision, at)) return reject();
+      if (decision.outfit && decision.outfit.kind !== 'list') run.ownedWardrobe = owned;
       run.stories = facts;
       // 새 이야기 카드가 열릴 때의 숨은 기록은 고른 기록보다 먼저 남긴다. 고른 뒤에는 그 카드가 닫혀 다시 읽을 수 없다.
-      for (const fact of storyAutoFacts(a.lifeEventAge!, a, deadline, run.stories, world.calendar, at)) run.stories.push(fact.id);
+      for (const fact of storyAutoFacts(a.lifeEventAge!, storyAccount(), deadline, run.stories, world.calendar, at)) run.stories.push(fact.id);
       if (decision.selectionId) run.stories.push(decision.selectionId);
       run.stories.push(decision.id);
       to = decision.to;
@@ -383,7 +387,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   sync(a, world, to);
   // 클라이언트(bundleWeekendDeclineFacts)와 같이, 주말 장소를 고른 그 시각의 창으로 본다.
   if (selectedWeekend && to.day > at.day) {
-    const windows = bundleWindows(a.lifeEventAge!, a, deadline, run.stories, world.calendar, CURRENT_LIFE_STORY_SET, at);
+    const windows = bundleWindows(a.lifeEventAge!, storyAccount(), deadline, run.stories, world.calendar, CURRENT_LIFE_STORY_SET, at);
     run.stories.push(...declinedRomanceWeekends(windows, at).map(result => result.id));
   }
   recordMissed(to);

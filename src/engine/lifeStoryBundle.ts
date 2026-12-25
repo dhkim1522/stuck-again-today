@@ -5,7 +5,7 @@ import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { LEGACY_REUNION_RELATIONSHIP_START, REUNION_RELATIONSHIP } from '../data/romanceStoryCopy.ts';
 import { STORY_CARD_RULES, STORY_CARD_VARIANTS, STORY_CARDS, STORY_DEFERRALS, STORY_HIDDEN_CHOICES, STORY_YIELDS } from '../data/stories/index.ts';
-import { THREE_DAYS_DAWN_FACT, THREE_DAYS_STORY } from '../data/stories/threeDays.ts';
+import { THREE_DAYS_DAWN_FACTS, THREE_DAYS_STORY } from '../data/stories/threeDays.ts';
 import { TIME } from '../data/time.ts';
 import type { LifeFact } from './chapterLife.ts';
 import { addFlow, type Account } from './account/state.ts';
@@ -22,7 +22,10 @@ import { canStartRelationship, isRomanceBundle, isRomanceFollowUp } from './roma
 import { shareholderEligible } from './shareholderStory.ts';
 import { hashKey } from './rng.ts';
 import { isNewStoryMarket, matchesStory } from './storyConditions.ts';
-import { THREE_DAYS_SPAN, threeDaysActive, threeDaysContext, threeDaysRebuy, threeDaysStart } from './threeDays.ts';
+import {
+  THREE_DAYS_OUTFIT_CARD, THREE_DAYS_SPAN, threeDaysActive, threeDaysContext, threeDaysOutfit, threeDaysRebuy, threeDaysStart,
+} from './threeDays.ts';
+import type { WardrobeOutfitItem, WardrobeShopItemId } from '../data/wardrobeShop.ts';
 
 export type BundleStep = keyof typeof BUNDLE_CARDS;
 export type BundleChoice = {
@@ -33,9 +36,14 @@ type BundleCard = (typeof BUNDLE_CARD_LIST)[BundleStep];
 type BundleAction = BundleCard['choices'][string];
 
 type Timing = { from: GameTime; until: GameTime; weekendDate?: string; bookingDate?: string };
-export type BundleWindow = Timing & { step: BundleStep; card: BundleCard; choices: readonly BundleChoice[]; canReserve?: boolean };
+/** 사흘의 옷 길에서 내놓는 옷과 값, 지금 옷장에 있는지(`threeDaysOutfit`) */
+type OutfitOffer = { item: WardrobeOutfitItem; value: number; owned: boolean };
+export type BundleWindow = Timing & {
+  step: BundleStep; card: BundleCard; choices: readonly BundleChoice[]; canReserve?: boolean; outfit?: OutfitOffer;
+};
 export type BundleDecision = {
   id: string; selectionId?: string; minutes: number; to: GameTime; action: BundleAction; cost: number; moves: boolean;
+  outfit?: { kind: NonNullable<BundleAction['outfit']>; item: WardrobeOutfitItem; value: number };
 };
 
 const steps = Object.keys(BUNDLE_CARD_LIST) as BundleStep[];
@@ -221,7 +229,10 @@ export function attendedCoworkerDinner(account: Pick<Account, 'startDay' | 'card
 }
 
 type BundleAccount = Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' | 'ledger' | 'employment' | 'retired'> &
-  Partial<Pick<Account, 'at' | 'recovery' | 'lifeEventAge' | 'lifeEventDays'>>;
+  Partial<Pick<Account, 'at' | 'recovery' | 'lifeEventAge' | 'lifeEventDays' | 'outfitSale'>> & {
+    /** 옷 상점에서 산 것 중 지금 가진 것. 장 진행 기록의 값이라 사흘의 옷 길을 판정할 때 부르는 쪽이 붙인다 */
+    ownedWardrobe?: readonly WardrobeShopItemId[];
+  };
 
 /**
  * 조건 판정에 쓰는 기록. 저장된 기록에 소개팅 관계처럼 여러 기록으로 정해지는 값과,
@@ -332,8 +343,11 @@ function windowsFor(
         !(choice === 'no' && timing.weekendDate && isStoryAppointment(card.story)) &&
         (choice !== 'dating' || canStartRelationship(card.story, ids, blindDateRelationship(ids) === 'dating'));
     });
+    // 사흘의 카드는 본문과 기록에 내놓은 옷 이름(`{옷}`)을 쓴다. 올리기 전에는 옷장에서 고른 옷이다
+    const outfit = card.story === THREE_DAYS_STORY ? threeDaysOutfit(account, calendar) : undefined;
     windows.push({ step, card, ...timing, choices,
-      ...(step === 'shareholder-reservation' && { canReserve: shareholderEligible(account, calendar) }) });
+      ...(step === 'shareholder-reservation' && { canReserve: shareholderEligible(account, calendar) }),
+      ...(outfit && { outfit: { ...outfit, owned: account.ownedWardrobe?.includes(outfit.item.id) ?? false } }) });
   }
   if (!newStories) return windows;
   const hidden = hiddenStoryChoices(windows.filter(window => isStoryStep(window.step)), context, at);
@@ -564,15 +578,42 @@ export function resolveBundleChoice(
   const to = window.weekendDate ? sleep(at) : advance(at, minutes);
   if ((!window.weekendDate && to.day !== at.day) || compareTime(to, deadline) >= 0) return;
   const id = bundleFactId(window.step, choice);
-  const cost = moves ? leaseMoveTerms.cost : action.cost ?? 0;
-  return { id, ...(action.selected && { selectionId: `${bundleFactStep(window.step)}-selection:${choice}` }), minutes, to, action, cost, moves };
+  const offer = window.outfit;
+  // 올리기와 팔기는 옷이 옷장에 있을 때, 되사기는 없을 때만(판 뒤 상점에서 다시 산 판에는 되살 것이 없다)
+  if (action.outfit && (!offer || offer.owned !== (action.outfit !== 'buyback'))) return;
+  const outfit = action.outfit && offer ? { kind: action.outfit, item: offer.item, value: offer.value } : undefined;
+  const cost = moves ? leaseMoveTerms.cost
+    : outfit ? (outfit.kind === 'sell' ? -outfit.value : outfit.kind === 'buyback' ? outfit.value : 0) : action.cost ?? 0;
+  return { id, ...(action.selected && { selectionId: `${bundleFactStep(window.step)}-selection:${choice}` }), minutes, to, action, cost, moves,
+    ...(outfit && { outfit }) };
+}
+
+/**
+ * 옷 길의 선택 뒤 옷장(장 진행 기록의 `ownedWardrobe`). 팔면 빠지고 되사면 끝에 붙는다. 클라이언트와 서버 재생이 같이 쓴다.
+ * 맞지 않는 상태(없는 옷을 팔거나 가진 옷을 되사기)면 없다.
+ */
+export function outfitWardrobeAfter(
+  owned: readonly WardrobeShopItemId[], decision: Pick<BundleDecision, 'outfit'>,
+): readonly WardrobeShopItemId[] | undefined {
+  const outfit = decision.outfit;
+  if (!outfit || outfit.kind === 'list') return owned;
+  const has = owned.includes(outfit.item.id);
+  if (outfit.kind === 'sell') return has ? owned.filter(id => id !== outfit.item.id) : undefined;
+  return has ? undefined : [...owned, outfit.item.id];
 }
 
 /** Applies the same cash and housing rules to the client draft and verified replay. */
 export function applyBundleEffect(account: Account, step: BundleStep, decision: BundleDecision, at: GameTime) {
   if ((decision.cost > 0 && account.cash < decision.cost) || (decision.moves && livesInTwoRoom(account))) return false;
-  if (decision.cost) addFlow(account, { ...at, kind: 'card', card: step, note: decision.action.label, amount: -decision.cost });
-  if (decision.id === THREE_DAYS_DAWN_FACT) account.dawnShift = at.day;
+  const outfit = decision.outfit;
+  if (outfit?.kind === 'list') account.outfitSale = { item: outfit.item.id, value: outfit.value, day: at.day };
+  if (outfit && outfit.kind !== 'list') {
+    addFlow(account, {
+      day: at.day, minute: at.minute, kind: 'card', card: THREE_DAYS_OUTFIT_CARD, wardrobeItem: outfit.item.id,
+      note: `${outfit.item.label} ${outfit.kind === 'sell' ? '판매' : '되사기'}`, amount: -decision.cost,
+    });
+  } else if (decision.cost) addFlow(account, { ...at, kind: 'card', card: step, note: decision.action.label, amount: -decision.cost });
+  if ((THREE_DAYS_DAWN_FACTS as readonly string[]).includes(decision.id)) account.dawnShift = at.day;
   if (decision.id === RETIRE_OFFER_APPLY) noteRetireOfferApplication(account, at);
   if (decision.moves) {
     const pending = account.forks?.find(fork => fork.id === roomMove.id && fork.pending);

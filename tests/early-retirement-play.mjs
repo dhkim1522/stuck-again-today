@@ -146,8 +146,9 @@ try {
       const paid = (await progress()).salary.filter(([date]) => date > state.salary.at(-1)?.[0]);
       assert.deepEqual(paid, [], '5월 뒤 월급이 없다');
       const cuts = await transition(route, 55, 67);
-      // 두 번째 컷(아침 볕이 방 안으로)은 집 창가 그림이고 67세 아침의 정돈한 집과 겹치지 않는다
+      // 두 번째 컷은 노을 지는 창가 그림과 그 문장이고 67세 아침의 창가와 겹치지 않는다
       assert.match(cuts.pictures[1] ?? '', /windowSeat/, cuts.pictures.join('\n'));
+      assert.ok(cuts.includes('저녁이면 창가에 앉아 불이 켜지는 집들을 보았다.'), cuts.join('\n'));
       assert.ok(cuts.includes('쉰다섯 봄에 여덟 달 치를 받고 나왔다. 가을에 회사는 살아났다.'), cuts.join('\n'));
     } else {
       await choose(route, 'retire-offer-decide', '마감 전날 밤', '서랍에 넣는다', 'retire-offer-decide:drawer');

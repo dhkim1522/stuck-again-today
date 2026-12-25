@@ -132,7 +132,15 @@ function scenario(age: Age, facts: readonly LifeFact[] = [], markets = V3, debt 
     const open = window(step)!;
     return bundleCardDetails(game, open.from).find(card => card.id === step)?.text;
   };
-  return { at, bankrupt, choose, game, ids, miss, rebuy, reopen, replay, story, text, window, world };
+  /** 저장을 다시 읽은 판의 기록과, 그 시각에 남은(열렸거나 열릴) 사흘 카드 */
+  function reloaded() {
+    const again = reopen();
+    const facts = bundleFactIds(again.life!.facts);
+    const open = bundleWindows(age, again.account, again.life!.deadline, facts, world.calendar, undefined, again.clock.game)
+      .filter(window => window.card.story === 'three-days');
+    return { game: again, facts, open };
+  }
+  return { at, bankrupt, choose, game, ids, miss, rebuy, reloaded, reopen, replay, story, text, window, world };
 }
 
 const threeDays = (ids: readonly string[]) => ids.filter(id => id.startsWith('three-days-'));
@@ -183,7 +191,10 @@ it('29세 동기 길: 털어놓고 고기를 얻어먹고, 다시 산 날 문자
   // 일반 생활 카드는 검사판과 서버의 일정이 달라 금액은 다르다. 파산과 회복의 날짜가 같으면 사흘도 같은 날 열린다
   const dates = (account: Account) => account.recovery!.events.map(event => [event.kind, event.date]);
   expect(dates(server.account)).toEqual(dates(run.game.account));
-  expect(threeDays(bundleFactIds(run.reopen().life!.facts))).toEqual(threeDays(run.ids()));
+  // D4 직후 저장을 다시 읽어도 같은 카드가 다시 열리지 않고 기록이 겹치지 않는다
+  const again = run.reloaded();
+  expect(threeDays(again.facts)).toEqual(threeDays(run.ids()));
+  expect(again.open).toEqual([]);
 });
 
 it('새벽 일 길: 고른 다음 거래일부터 사흘 아침에 7만 원씩 들고, 놓쳐도 일당은 같다. 서버도 같은 돈을 남긴다', async () => {
@@ -221,6 +232,34 @@ it('새벽 일 길: 고른 다음 거래일부터 사흘 아침에 7만 원씩 �
   expect(threeDays(bundleFactIds(reopened.life!.facts))).toEqual(threeDays(run.ids()));
 });
 
+it('새벽 길 W2 뒤와 W4 직후에 저장을 다시 읽어도 카드와 일당이 겹치지 않는다', async () => {
+  const run = scenario(29);
+  const first = await run.bankrupt() + 1;
+  await run.choose('three-days-start-29', 'dawn');
+  await run.choose('three-days-dawn1-29', 'seen');
+  await run.choose('three-days-dawn2-29', 'pocket');
+  const afterW2 = run.reloaded();
+  expect(threeDays(afterW2.facts)).toEqual(['three-days-start:dawn', 'three-days-day1:seen', 'three-days-day2:pocket']);
+  // 고른 카드는 다시 열리지 않고 다음 날의 W3만 남는다. 다시 읽기 전과 같다
+  expect(afterW2.open.map(window => window.step)).toEqual(['three-days-dawn3-29']);
+  expect(run.story().map(window => window.step)).toEqual(['three-days-dawn3-29']);
+  expect(afterW2.game.account.dawnShift).toBe(first);
+  // 다시 읽은 판을 사흘 뒤까지 진행해도 일당은 세 번이다
+  sync(afterW2.game.account, run.world, { day: first + 5, minute: TIME.afterClose });
+  expect(dawnPay(afterW2.game.account.ledger)).toEqual([[first + 1, 70_000], [first + 2, 70_000], [first + 3, 70_000]]);
+  await run.choose('three-days-dawn3-29', 'seen');
+  let buyDay = first + 3;
+  while (run.game.account.recovery!.phase === 'repaying') run.at({ day: ++buyDay, minute: TIME.afterClose });
+  await run.rebuy(buyDay + 1);
+  await run.choose('three-days-dawn4-29', 'seen');
+  const afterW4 = run.reloaded();
+  expect(threeDays(afterW4.facts)).toEqual(threeDays(run.ids()));
+  expect(new Set(afterW4.facts).size).toBe(afterW4.facts.length);
+  expect(afterW4.open).toEqual([]);
+  expect(dawnPay(afterW4.game.account.ledger)).toEqual(dawnPay(run.game.account.ledger));
+  expect(dawnPay(run.game.account.ledger)).toHaveLength(3);
+});
+
 it('사흘 동안에는 점심 내기를 열지 않고 첫 카드를 놓치면 뒤 카드가 없다', async () => {
   const run = scenario(29);
   const day = await run.bankrupt();
@@ -232,7 +271,19 @@ it('사흘 동안에는 점심 내기를 열지 않고 첫 카드를 놓치면 �
   expect(threeDaysActive(run.game.account, run.world.calendar, first + 4)).toBe(false);
   await run.miss('three-days-start-29');
   expect(threeDays(run.ids())).toEqual(['three-days-start:missed']);
-  run.at({ day: first + 4, minute: TIME.afterClose });
+  for (let next = first; next <= first + 4; next++) {
+    run.at({ day: next, minute: TIME.afterClose });
+    expect(run.story(), String(next)).toEqual([]);
+  }
+  expect(threeDays(run.ids())).toEqual(['three-days-start:missed']);
+  // 다시 산 날과 그 다음 날에도 D4·W4는 열리지 않는다
+  let buyDay = first + 4;
+  while (run.game.account.recovery!.phase === 'repaying') run.at({ day: ++buyDay, minute: TIME.afterClose });
+  await run.rebuy(buyDay + 1);
+  for (const day of [buyDay + 1, buyDay + 2]) {
+    run.at({ day, minute: TIME.afterClose });
+    expect(run.story(), String(day)).toEqual([]);
+  }
   expect(threeDays(run.ids())).toEqual(['three-days-start:missed']);
   expect(threeDays(run.replay().stories)).toEqual(['three-days-start:missed']);
 });
@@ -244,6 +295,20 @@ it('35세 동기와 저녁을 먹지 않은 판은 새벽 일과 평소대로만
   const result = await run.choose('three-days-start-35', 'pass');
   expect(result.after).toBe('평소대로 지내기로 했다.');
   expect(run.story()).toEqual([]);
+  // 사흘 동안과 다시 산 날 뒤에도 뒤 카드가 열리지 않는다
+  const first = run.game.clock.game.day;
+  for (let next = first; next <= first + 4; next++) {
+    run.at({ day: next, minute: TIME.afterClose });
+    expect(run.story(), String(next)).toEqual([]);
+  }
+  let buyDay = first + 4;
+  while (run.game.account.recovery!.phase === 'repaying') run.at({ day: ++buyDay, minute: TIME.afterClose });
+  await run.rebuy(buyDay + 1);
+  for (const day of [buyDay + 1, buyDay + 2]) {
+    run.at({ day, minute: TIME.afterClose });
+    expect(run.story(), String(day)).toEqual([]);
+  }
+  expect(threeDays(run.ids())).toEqual(['three-days-start:pass']);
 });
 
 it('35세 동기 길은 「오랜만에 건 전화」, 셋째 날 저녁의 부탁, 못 간 판의 문장으로 이어진다', async () => {

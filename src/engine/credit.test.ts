@@ -96,6 +96,37 @@ describe('신용 매수', () => {
     expect(debtOf(a)).toBe(0);
     expect(a.cash).toBeCloseTo(before, 6);
   });
+  it('오른 값에 팔면 이자까지 붙은 빌린 돈을 먼저 갚고 나머지가 현금이 된다', () => {
+    const a = leveraged();
+    const loan = debtOf(a);
+    const paid = a.holdings[STOCK]!.avg;
+    // 사흘 넘게 들고 있다가 산 값보다 오른 첫 날 오후에 판다
+    let d = 3;
+    while (world.price(STOCK, at(a, d, 14)) <= paid * 1.02) d++;
+    const t = at(a, d, 14);
+    sync(a, world, t);
+    const debt = debtOf(a);
+    const interest = a.credit!.interest;
+    expect(interest).toBeGreaterThan(0);
+    expect(debt).toBe(loan + interest);
+    const cash = a.cash;
+    const r = sell(a, world, t, STOCK, a.holdings[STOCK]!.qty);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.pnl).toBeGreaterThan(0);
+    expect(r.repaid).toBe(debt);
+    expect(debtOf(a)).toBe(0);
+    expect(a.credit!.short).toBeUndefined();
+    expect(a.cash).toBe(cash + r.amount - debt);
+    expect(a.ledger.filter((e) => e.kind === 'repay').at(-1)).toMatchObject({ day: t.day, minute: t.minute, amount: -debt, debt: -debt });
+    // 누적 수익은 판 손익에서 이자를 뺀 값이고, 갚은 뒤에는 이자가 더 붙지 않는다
+    const ip = investProfit(a, world, t);
+    expect(ip.interest).toBe(interest);
+    expect(ip.amount).toBeCloseTo(ip.realized - interest, 6);
+    sync(a, world, at(a, d + 3, 21));
+    expect(a.credit!.interest).toBe(interest);
+    expect(debtOf(a)).toBe(0);
+  });
   it('현금으로 직접 갚는다 (장이 닫혀도)', () => {
     const a = leveraged();
     const t = at(a, 0, 21);

@@ -86,9 +86,24 @@ try {
     } else if (route === 'dawn') {
       const first = await open(url, 29, { bankrupt: true });
       await choose(route, 'three-days-start-29', '빈 계좌의 아침', '새벽 일을 구한다', 'three-days-start:dawn');
-      await choose(route, 'three-days-dawn1-29', '새벽 다섯 시의 상자', '장갑을 낀다', 'three-days-day1:seen');
-      await choose(route, 'three-days-dawn2-29', '십 분의 쉬는 시간', '종가를 본다', 'three-days-day2:peek', () => checkText('장은 아홉 시에 열려'));
-      await choose(route, 'three-days-dawn3-29', '사흘째의 봉투', '번호를 받는다', 'three-days-day3:seen');
+      // 새벽 일 카드가 열린 동안은 물류 센터(집 밖 거리 그림)다. 카드를 가리고 배경을 따로 캡처한다
+      const atWork = async () => {
+        await checkPlace('물류센터');
+        await checkText('네…');
+        await chrome.eval(`document.querySelector('.scene-event-card[role=dialog]').style.setProperty('visibility', 'hidden')`);
+        await chrome.shot(resolve(shots, 'dawn-place.png'));
+        await chrome.eval(`document.querySelector('.scene-event-card[role=dialog]').style.removeProperty('visibility')`);
+      };
+      await choose(route, 'three-days-dawn1-29', '새벽 다섯 시의 상자', '장갑을 낀다', 'three-days-day1:seen', atWork);
+      // 닫으면 집으로 돌아와 평소처럼 출근한다
+      await checkPlace('집');
+      await poll(() => chrome.eval(`[...document.querySelectorAll('button')].some(b => b.textContent.trim() === '출근하기')`), '출근하기');
+      await chrome.shot(resolve(shots, 'dawn-closed.png'));
+      await choose(route, 'three-days-dawn2-29', '십 분의 쉬는 시간', '종가를 본다', 'three-days-day2:peek', async () => {
+        await checkPlace('물류센터');
+        await checkText('장은 아홉 시에 열려');
+      });
+      await choose(route, 'three-days-dawn3-29', '사흘째의 봉투', '번호를 받는다', 'three-days-day3:seen', () => checkPlace('물류센터'));
       const state = await progress();
       assert.deepEqual(state.dawn, [[first + 1, 70_000], [first + 2, 70_000], [first + 3, 70_000]], '사흘 아침의 일당');
       console.log('  일당', state.dawn);
@@ -253,6 +268,14 @@ async function choose(route, step, title, label, id, check) {
 
 
 
+
+/** 화면 위 장소 글이 그 이름인지 보고, 바뀐 배경 그림이 칠해질 때까지 기다린다. */
+async function checkPlace(place) {
+  await poll(() => chrome.eval(`document.querySelector('.hud .clock')?.innerText.includes(${JSON.stringify(place)})`),
+    `장소 「${place}」`);
+  await sleep(2000);
+  console.log(`  장소 ${place}`);
+}
 
 /** 열린 카드의 본문에 그 글이 있는지 본다. */
 async function checkText(text) {

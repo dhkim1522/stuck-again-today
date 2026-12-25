@@ -67,7 +67,10 @@
 ### 이야기 2 「다시 일어서는 사흘」과 신용 매수
 
 - 사흘의 판정은 [threeDays.ts(엔진)](../../src/engine/threeDays.ts) 한 곳이다. 그 나이에 난 **생애 첫** 재기 사건 `bankrupt`의 다음 거래일이 첫날(d)이고, d~d+3이 진행 중이다. 장 마지막 거래일까지 6거래일이 안 남으면 열지 않는다. 생활 기록을 읽지 않고 계좌(`recovery.events`)만 읽어, 첫 카드를 놓친 판도 같은 기간을 쓴다.
-- **다른 이야기가 사흘을 볼 때는 `threeDaysActive(account, calendar, day)`를 쓴다.** 희망퇴직(이야기 7)의 「소문과 공고 하루 미루기」도 이 함수로 판정하면 된다. 점심 내기(`isLunchScheduled`)가 이미 쓴다.
+- **다른 이야기가 사흘을 볼 때는 `threeDaysActive(account, calendar, day)`를 쓴다.** 점심 내기(`isLunchScheduled`)와 희망퇴직(이야기 7)의 `day` 미루기가 쓴다.
+- 희망퇴직 병합(`codex/v2.1` 3fabb23): `STORY_DEFERRALS`에 `mode: 'day'`와 `then`을 더했다. 소문(`retire-offer-rumor`)과 공고(`retire-offer-notice`)가 사흘 안이거나 앞 카드와 같은 날 이하이면 하루씩 민다(`dayDeferred`, 엔진 [lifeStoryBundle.ts](../../src/engine/lifeStoryBundle.ts)). 면담과 마감은 그대로다. 시험은 [threeDays.test.ts](../../src/engine/threeDays.test.ts) 「55세 희망퇴직의 소문과 공고는…」, [storyDays.test.ts](../../src/engine/storyDays.test.ts) 「사흘이 열린 판」, 55세 희망퇴직 뒤 무직 판의 `@three-days:jobless`는 [earlyRetirement.test.ts(엔진)](../../src/engine/earlyRetirement.test.ts) 「나간 뒤 무직인 판의 사흘」.
+- 새벽 카드 W1~W3은 `place: { label: '물류센터', street: true }`로 HUD 장소가 「물류센터」(시계 장소는 4자까지라 붙여 쓴다), 뒤 배경이 기존 귀갓길 거리다(일터 장면이 없다). 닫으면 집과 「출근하기」로 돌아온다(브라우저 `dawn-place.png`, `dawn-closed.png`).
+- 따옴표 바로 뒤 줄임표로 시작하는 대사는 「네…」처럼 줄임표를 뒤로 보낸다(W1). src/data에는 더 없다.
 - 카드·변형·컷·엔딩·35세 신용 알림은 [threeDays.ts(데이터)](../../src/data/stories/threeDays.ts). 시작일이 날짜가 아니라 계좌로 정해지는 카드는 `DynamicStart`(`{ threeDays: n }`은 첫날에서 n 거래일 뒤, `{ rebuy: n, after }`는 첫날+after부터 처음 매수한 날에서 n 거래일 뒤)다(`dynamicTiming`, 엔진 [lifeStoryBundle.ts](../../src/engine/lifeStoryBundle.ts)). 조건에 쓰는 계좌 기록은 `@three-days:open|credit|kept|first-job|jobless`(`threeDaysContext`).
 - 미루기는 표 `STORY_DEFERRALS`([index.ts](../../src/data/stories/index.ts))와 `deferredTiming`이다. `week`는 첫 카드가 사흘에 걸리면 그 이야기 카드를 같은 요일로 한 주씩, 벗어날 때까지 민다(45세 통장은 10월 카드만, 「돌아온 사람」은 35세 12-06·45세 12-01을 넘기면 없음). `after`는 응모 안내를 사흘 다음 거래일에 열고 기한은 그대로 둔다(0-bible 82행 「이미 열린 카드는 원래 기한대로」).
 - 새벽 일당 70,000원은 T0에서 「새벽 일을 구한다」를 고른 날을 `account.dawnShift`에 적고, 다음 거래일부터 사흘 아침(sync `morning`)에 흐름으로 넣는다(가계부 이름 「새벽 물류 센터 일당」). 카드를 놓쳐도 들어온다. 서버 재생도 같은 sync를 돈다.
@@ -102,6 +105,8 @@
 - 이야기 5 「아버지의 통장」: 카드 여덟 장과 갈래(판 판·둔 판·모르는 판·상자 판), 31,000원, 주말 「가지 않음」 결함 수정, 컷·엔딩, 브라우저 검사 [tests/passbook-story-play.mjs](../../tests/passbook-story-play.mjs)
 - `91ef20b` 검수 지적 수정: 검사 저장의 67세를 은퇴로 두고(`passbook-story-play.mjs`), 서랍 카드에서 HUD 장소가 「집」인지 단언한다.
 - 이야기 2 「다시 일어서는 사흘」: 동기 길·새벽 일 길, 새벽 일당, 다른 이야기 미루기, 점심 내기 막기, 35~55세 신용 매수와 서버 검증, 35세 신용 알림, 브라우저 검사 [tests/three-days-play.mjs](../../tests/three-days-play.mjs)
+- `codex/v2.1` 3fabb23(이야기 7 희망퇴직) 병합과 사흘 연결. 새벽 카드 장소, W1 「네…」, 67세 아침 바로 앞의 집 정리·쉬는 판 컷을 노을 지는 창가(`windowSeat`)와 「저녁이면 창가에 앉아 불이 켜지는 집들을 보았다.」로(`homeBeforeArrival`, [chapterInterludeStory.ts](../../src/ui/chapterInterludeStory.ts)).
+- 시험 보강: 새벽 길 W2 뒤·W4 뒤와 동기 길 D4 뒤 저장 다시 읽기([threeDaysStory.test.ts](../../src/ui/threeDaysStory.test.ts)), 놓친 판·평소대로 판의 뒤 카드 없음(같은 파일), 담보 부족 20:00 예고 → 다음 거래일 08:00 반대매매 알림([pushPlan.test.ts](../../src/ui/pushPlan.test.ts)), 오른 값 매도의 빌린 돈·이자 정산([credit.test.ts](../../src/engine/credit.test.ts)).
 
 ## 확인 방법
 
@@ -132,8 +137,16 @@
 - 점심 내기의 미구현: 「사흘」과 인증방(05-18~05-29)의 쉬는 날, 인증방 뒤 한 번 줄이는 규칙은 해당 편이 들어올 때 `restDays`(엔진 `lunchBet.ts`)에 더한다. 점심 내기 그림(대본 7절)은 이미지 할 일이다. 지금은 `gukbapTalk.jpg`와 컷 `coworker`.
 - 미구현: 20시 뒤에 뜨는 카드에는 자기 전 경고가 없다. 사흘 때문에 한 주 밀린 「돌아온 사람」의 빗속 카드는 비 날짜(`STORY_RAIN_DATES`)가 그대로라 비가 안 오는 날에 뜰 수 있다. 이야기 2의 옷 길은 보류다.
 - 순서: 엔딩 `afterCareer`는 `careerOutcome` 뒤에 밀리고, 「카」 해원 판의 20 컷은 기존 컷에 밀린다.
-- 나머지 두 편(4·7). 희망퇴직(7)은 다른 작업이 맡는다. 이야기 2의 돌아오는 장면(D4·W4)과 컷·엔딩은 단위 테스트로만 봤다. 이야기 5의 67세 엔딩 문장은 단위 테스트로만 봤다(실제 빌드에서 마지막 화면까지 가는 브라우저 검사가 없다).
+- 남은 편은 인증방(4). 희망퇴직 대본 297행(05-01 moved 카드와 산책)은 사흘과 맞출 때 할 일로 남았다. 이야기 2의 돌아오는 장면(D4·W4)과 컷·엔딩은 단위 테스트로만 봤다. 이야기 5의 67세 엔딩 문장은 단위 테스트로만 봤다(실제 빌드에서 마지막 화면까지 가는 브라우저 검사가 없다).
 
 ## 검수 상태
 
 자동 검사와 390·320폭 브라우저 경로(돌아온 사람 셋, 점심 내기 셋)는 통과했다. 아버지의 통장 셋(sell·decline·drawer), 한정판 추첨 넷(win·lose·short·watch), 사흘 다섯(call·dawn·credit·retired·repaid)도 390·320폭에서 통과했다. 이야기 1·3·5는 독립 검수에서 조건부 통과(67세 HUD는 `91ef20b`로 고침). 이야기 2·6의 독립 검수는 아직이다.
+
+### 검수 기록
+
+- 2026-12-25, 기준 `origin/main 5c7b791`, 작업 HEAD `2df08d4`(희망퇴직 병합) 위의 변경(새벽 카드 장소, W1 「네…」, 67세 앞 노을 창가, 시험 보강)
+  - `npx tsc --noEmit` 통과. 전체 `npx vitest run`은 116개 파일 중 113개, 1,330개 중 1,325개 통과였고 실패 다섯은 모두 시간 초과(`chapterMarket` 67세 휴장 둘, `chapterLifePlay` 둘, `lifeCardsV3` 중고 모니터 하나, 부하 평균 30 안팎). 세 파일을 하나씩 다시 돌려 21·19·22개 모두 통과.
+  - `npm run server:test` 13개 파일 129개 통과, 지문 「life-v1·life-v2·life-v3 지문이 모두 같다」, `npm run build:chapters` 통과
+  - 브라우저: `three-days-play` 390·320 다섯 경로 PASS(첫 실행은 장소 「물류 센터」가 시계에서 「물류 센」으로 잘려 실패 → 「물류센터」로 고친 뒤 통과). `early-retirement-play` 390 exit·stay PASS, 320은 첫 실행에서 exit 경로 「5월 1일 07시 출근 없는 아침」을 기다리다 08:05로 넘어가 실패, 같은 파일 재실행은 exit·stay PASS. `limited-draw-play` 390·320 win·lose·short·watch PASS.
+  - 캡처: `out/three-days-ui/<폭>/dawn-place.png`, `dawn-closed.png`, `dawn-three-days-dawn1-29.png`, `out/early-retirement-ui/<폭>/exit-55-67-cut2.png`(노을 창가와 새 문장)

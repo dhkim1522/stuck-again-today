@@ -10,7 +10,7 @@ const { goToSleep, newGame, now, pendingSideJobScene } = await import('./game.ts
 const { firstMarket } = await import('./chapterMarketFiles.ts');
 const { playingSession } = await import('./chapterPlay.ts');
 const { canDriveTonight } = await import('./designatedDriver.ts');
-const { eveningWorkTonight } = await import('./recoveryPlay.ts');
+const { eveningWorkTonight, overtimeOfferOpen } = await import('./recoveryPlay.ts');
 
 const real = 1_850_000_000_000;
 beforeEach(() => { vi.spyOn(Date, 'now').mockReturnValue(real); });
@@ -72,6 +72,17 @@ it('대리운전한 저녁에는 야근을, 야근한 저녁에는 부업을 화
   expect(eveningWorkTonight(game, from.day + 1)).toEqual({ sideJob: false, overtime: true });
   game.account.ledger.push({ day: from.day + 1, minute: from.minute, kind: 'budgetWeek', amount: 0 });
   expect(eveningWorkTonight(game, from.day + 1)).toEqual({ sideJob: false, overtime: true });
+});
+
+it('야근 제안도 대리운전과 같은 23:00에 닫혀 22:59에는 열리고 23:00에는 닫힌다', () => {
+  const { game, from } = session();
+  game.seen.push(`settle:${from.day}`);
+  for (const [minute, open] of [[22 * 60 + 59, true], [23 * 60, false]] as const) {
+    const at = { day: from.day, minute };
+    game.clock.game = at;
+    expect(overtimeOfferOpen(at)).toBe(open);
+    expect(canDriveTonight(game, at)).toBe(open);
+  }
 });
 
 it('첫 금지 저녁·은퇴·장 마감 거래일·23:00에는 열리지 않으며 22:59에는 잡을 수 있다', () => {

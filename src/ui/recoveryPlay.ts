@@ -1,3 +1,4 @@
+import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { TIME } from '../data/time.ts';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -79,6 +80,11 @@ export function eveningWorkTonight(game: Game, day: number) {
     sideJob: game.account.ledger.some(e => e.day === day && (e.kind === 'designatedDrive' || e.kind === 'shopShift')),
     overtime: game.account.employment?.overtimeDay === day,
   };
+}
+
+/** 야근 제안은 부업과 같은 시각에 닫는다: 대리운전 마감(23:00) 전에만, 22:59까지 고를 수 있다. 엔진의 야근 규칙은 그대로다. */
+export function overtimeOfferOpen(at: GameTime): boolean {
+  return at.minute < DESIGNATED_DRIVER.cutoffMinute;
 }
 
 export function sameEveningResult(game: Game, at: GameTime) {

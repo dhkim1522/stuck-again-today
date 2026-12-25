@@ -60,7 +60,7 @@ import { WeekendRace } from './WeekendRace.tsx';
 import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
 import { canDriveTonight } from './designatedDriver.ts';
 import { EveningLife, type EveningAction } from './EveningLife.tsx';
-import { canChooseRecoveryEvening, canReviewRecoveryClose, eveningWorkTonight, recoveryCloseEvent, recoveryMorning, sameEveningResult, unreadBankruptcyClose } from './recoveryPlay.ts';
+import { canChooseRecoveryEvening, canReviewRecoveryClose, eveningWorkTonight, overtimeOfferOpen, recoveryCloseEvent, recoveryMorning, sameEveningResult, unreadBankruptcyClose } from './recoveryPlay.ts';
 import { SideJobCompletion } from './SideJobCompletion.tsx';
 import { SceneClock } from './SceneClock.tsx';
 import { ShiftScene } from './ShiftScene.tsx';
@@ -1523,7 +1523,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const eveningOptions: readonly RecoveryAction[] = retired ? ['shopShift', 'budgetWeek'] : game.account.cash < 0 ? ['budgetWeek'] : [];
   const recoveryActions = freeEvening ? eveningOptions.filter(action =>
     !(action === 'shopShift' && overtimeTonight) && canChooseRecoveryEvening(game, t, action)) : [];
-  const canOvertime = freeEvening && !sideJobTonight && jobView?.canOvertime;
+  const canOvertime = freeEvening && !sideJobTonight && overtimeOfferOpen(t) && jobView?.canOvertime;
   const eveningActions: readonly EveningAction[] = [
     ...(canDrive ? ['designatedDrive' as const] : []),
     ...recoveryActions,

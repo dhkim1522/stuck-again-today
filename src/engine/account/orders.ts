@@ -1,4 +1,6 @@
+import type { Calendar } from '../calendar.ts';
 import { recordRecoveryBuy } from '../recovery.ts';
+import { isNewStoryMarket } from '../storyConditions.ts';
 import { DELISTING_ORDER_BLOCKED } from '../../data/delistingCopy.ts';
 import { TIME } from '../../data/time.ts';
 import { isMarketOpen, type GameTime } from '../clock.ts';
@@ -19,13 +21,24 @@ export type TradeResult = { ok: true; price: number; qty: number; amount: number
 /** 매수에 쓰는 돈: 현금만, 또는 신용(현금을 먼저 쓰고 모자란 만큼 빌린다) */
 export type PayMode = 'cash' | 'credit';
 
-interface TradeRules {
+export interface TradeRules {
   readonly tradeAtPriceLimit: boolean;
   readonly creditPurchase: boolean;
 }
 
 export const LEGACY_TRADE_RULES: TradeRules = { tradeAtPriceLimit: false, creditPurchase: true };
 export const CHAPTER_TRADE_RULES: TradeRules = { tradeAtPriceLimit: true, creditPurchase: false };
+/** 새 이야기 판(life-v3)의 35~55세 장: 가격 한도에서도 사고팔고, 신용으로도 산다 (이야기 2 8절) */
+export const CREDIT_CHAPTER_TRADE_RULES: TradeRules = { tradeAtPriceLimit: true, creditPurchase: true };
+
+/** 신용이 열리는 장의 나이. 29세에는 없고 67세(은퇴 뒤)에는 닫힌다 */
+export const CREDIT_AGES = { from: 35, to: 55 } as const;
+
+/** 장 판의 매매 규칙. life-v1·v2 판과 29·67세는 예전처럼 현금만 */
+export function chapterTradeRules(calendar: Pick<Calendar, 'lifeMarketSeed'> | undefined, age: number | undefined): TradeRules {
+  return isNewStoryMarket(calendar) && age !== undefined &&
+    age >= CREDIT_AGES.from && age <= CREDIT_AGES.to ? CREDIT_CHAPTER_TRADE_RULES : CHAPTER_TRADE_RULES;
+}
 
 /** 화면에 보여 줄 이유 (종목 화면 안내 한 줄) */
 export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {

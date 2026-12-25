@@ -7,12 +7,13 @@ import { TIME } from '../../data/time.ts';
 import { compareTime, type GameTime } from '../clock.ts';
 import { specialDaysOf } from '../conditions.ts';
 import { chargeInterest, marginCall } from './credit.ts';
-import { missCards, restoreMovedStory, scheduledCardStep } from './lifeCards.ts';
+import { missCards, restoreMovedStory, scheduledCardSteps } from './lifeCards.ts';
 import { forkStep, livingCosts } from './milestones.ts';
 import { closeDay } from './settlement.ts';
 import { lunchOfferStep, lunchSettleStep } from '../lunchBet.ts';
 import { LUNCH_BET_RULES } from '../../data/stories/lunchBet.ts';
 import { addFlow, type Account, type GameWorld } from './state.ts';
+import { dawnShiftPays, THREE_DAYS_DAWN_CARD, THREE_DAYS_DAWN_NOTE, THREE_DAYS_DAWN_PAY } from '../threeDays.ts';
 
 /** 지금(to)까지 지나간 일을 차례로 처리한다. 접속하지 않은 날들도 같다. 여러 번 불러도 같은 결과 */
 export function sync(a: Account, world: GameWorld, to: GameTime): void {
@@ -25,7 +26,7 @@ export function sync(a: Account, world: GameWorld, to: GameTime): void {
   for (let day = from.day; day <= to.day; day++) {
     const steps: { minute: number; run: () => void }[] = [
       { minute: MONEY.morningMinute, run: () => morning(a, world, day) },
-      scheduledCardStep(a, world, day),
+      ...scheduledCardSteps(a, world, day),
       { minute: TIME.preOpen, run: () => marginCall(a, world, day) },
       { minute: LUNCH_BET_RULES.offerMinute, run: () => lunchOfferStep(a, world, day) },
       { minute: RETIRE_OFFER_RULES.exitMinute, run: () => retireOfferStep(a, world, day) },
@@ -70,5 +71,7 @@ function morning(a: Account, world: GameWorld, day: number): void {
     addFlow(a, { day, minute: m, kind: 'rent', amount: -life.rent });
     recordInvestmentExpense(a, life.rent, today);
   }
+  // 사흘의 새벽 일당. 카드를 놓쳐도 일은 나갔으므로 들어온다(대본 2편 4절)
+  if (dawnShiftPays(a, day)) addFlow(a, { day, minute: m, kind: 'card', card: THREE_DAYS_DAWN_CARD, note: THREE_DAYS_DAWN_NOTE, amount: THREE_DAYS_DAWN_PAY });
   forkStep(a, world, day, today);
 }

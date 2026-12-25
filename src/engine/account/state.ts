@@ -163,6 +163,8 @@ export interface Account {
   credit?: Credit;
   /** 이야기 1 「점심 내기」: 이 장에 열린 날마다 한 줄 (src/engine/lunchBet.ts). 연 적이 없으면 없음 */
   lunchBets?: import('../lunchBet.ts').LunchBet[];
+  /** 이야기 2 「사흘」에서 새벽 일을 구한 거래일. 다음 거래일부터 사흘 아침에 일당이 든다 (src/engine/threeDays.ts) */
+  dawnShift?: number;
 }
 
 // ───────────────────────── 만들기·저장 ─────────────────────────

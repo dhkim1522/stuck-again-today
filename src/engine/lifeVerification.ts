@@ -25,7 +25,8 @@ export type LifeInput =
   | { kind: 'dailyStop'; at: GameTime; watch: string[]; storySet: 5; legacyReunionMissed?: true }
   | { kind: 'speed'; at: GameTime; speed: number; migration?: never }
   | { kind: 'speed'; at: GameTime; speed: 2; migration: true }
-  | { kind: 'buy' | 'sell'; at: GameTime; stock: string; qty: number }
+  | { kind: 'buy'; at: GameTime; stock: string; qty: number; pay?: 'credit' }
+  | { kind: 'sell'; at: GameTime; stock: string; qty: number }
   | { kind: 'wardrobePurchase'; at: GameTime; item: WardrobeShopItemId }
   | { kind: 'card'; at: GameTime; key: string; pick: 0 | 1 }
   | { kind: 'fork'; at: GameTime; id: string; pick: 'yes' | 'no' }

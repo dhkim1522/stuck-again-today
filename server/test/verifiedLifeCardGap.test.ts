@@ -1,0 +1,64 @@
+// 새 판(life-v3) 생활 카드가 이야기 카드 시각을 피해 옮겨진 날을 서버가 같은 시각으로 재생하는지 본다.
+// 클라이언트는 5분마다 동기화하고 카드가 뜨자마자 고르며, 서버는 고른 시각에만 동기화한다. 규칙은 src/data/money.ts CHAPTER_LIFE_CARD_MINUTES.
+import { describe, expect, it } from 'vitest';
+import { lifeCardById } from '../../src/data/lifeCardCatalog.ts';
+import { HOLIDAYS } from '../../src/data/holidays.ts';
+import { seededLifeMarketsV3 } from '../../src/data/lifeMarkets.ts';
+import { chapterDeadline } from '../../src/engine/chapterLife.ts';
+import { chapterLifeMinute } from '../../src/engine/chapterEvents.ts';
+import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
+import { advance, compareTime, type GameTime } from '../../src/engine/clock.ts';
+import { chooseCard, newAccount, pendingCards, sync } from '../../src/engine/player.ts';
+import { isFirstWeekCard } from '../../src/engine/account/lifeCards.ts';
+import { initializeRecovery } from '../../src/engine/recovery.ts';
+import { Rng } from '../../src/engine/rng.ts';
+import { applyLifeInput, freshLife } from '../src/verifiedLife.ts';
+
+const STEP = 5;
+const EVENING = 18 * 60;
+const later = (x: GameTime, y: GameTime) => compareTime(x, y) < 0 ? y : x;
+
+describe('새 판 생활 카드 시각 옮김 서버 재생', () => {
+  it('29세: 옮겨진 카드를 뜨자마자 골라도 서버가 같은 시각에 같은 카드를 띄운다', { timeout: 120_000 }, () => {
+    const runSeed = '0c0041dfaf99b1a5219fcbe0f21a153e';
+    const market = seededLifeMarketsV3(runSeed)[0]!;
+    const server = openChapterMarket(market).world;
+    let run = applyLifeInput(freshLife(1, undefined, market), { kind: 'start', speed: 1 }, server, 0);
+
+    const { world } = openChapterMarket(market, HOLIDAYS);
+    const a = newAccount(world, market.entryDate);
+    initializeRecovery(a, market, undefined);
+    a.lifeEventAge = 29;
+    const deadline = chapterDeadline(world.calendar, a.startDay);
+    a.lifeEventDays = deadline.day - a.startDay + 1;
+    a.firstDayDinner = a.firstWeekStories = true;
+    expect(run.account.lifeCardLog).toEqual(a.lifeCardLog);
+
+    const movedPicks: string[] = [];
+    let t: GameTime = { day: a.startDay, minute: 7 * 60 };
+    while (compareTime(t, deadline) < 0) {
+      sync(a, world, t);
+      for (const card of pendingCards(a)) {
+        const r = Rng.of('server-card-gap', runSeed, card.key).next();
+        const pick = r < 0.5 ? 0 : 1;
+        expect(chooseCard(a, card.key, pick, t)).toBe(true);
+        run = applyLifeInput(run, { kind: 'card', at: t, key: card.key, pick }, server, 0);
+        expect(run.account.cards.find(c => c.key === card.key)?.choice).toBe(pick);
+        if (!isFirstWeekCard(a, card) && card.minute !== chapterLifeMinute(a.seed, world.calendar.dateOf(card.day))) {
+          movedPicks.push(`${world.calendar.dateOf(card.day)}@${card.minute}`);
+        }
+        t = later(t, advance(t, lifeCardById(card.card)!.choices![pick].minutes ?? 0));
+        sync(a, world, t);
+      }
+      const next = advance(t, STEP);
+      t = next.minute > EVENING ? { day: t.day + 1, minute: 7 * 60 } : next;
+    }
+    sync(a, world, deadline);
+    sync(run.account, server, deadline);
+    const shown = (cards: typeof a.cards) => cards.map(c => [c.key, c.day, c.minute, c.choice ?? null, !!c.missed]);
+    expect(shown(run.account.cards)).toEqual(shown(a.cards));
+    expect(run.account.lifeCardLog).toEqual(a.lifeCardLog);
+    // 이 시드의 29세는 점심 내기(12:10) 날 두 번 생활 카드를 13:10으로 옮기고, 둘 다 고르는 카드다
+    expect(movedPicks).toEqual(['2026-07-31@790', '2026-12-07@790']);
+  });
+});

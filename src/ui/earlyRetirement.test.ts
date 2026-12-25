@@ -297,19 +297,37 @@ describe('나이 전환 컷과 엔딩', () => {
     expect(texts(at55([...exit, RETIRE_OFFER_SLUMP], [history]))).not.toContain('무직이 되었다.');
   });
 
-  it('나간 판의 두 번째 컷은 67세 아침과 다른 정돈한 집의 창가다', () => {
+  it('나간 판의 두 번째 컷은 67세 아침과 다른 노을 지는 창가와 그 문장이다', () => {
     // 일대기가 남기는 퇴사 기록(lifeStoryEnding.ts의 employment-start:)이 있으면 둘째 컷은 집에서 맞는 아침이다.
     const history = fact('employment-start:unemployed:2052-04-30', 'employment-history', 55, '2052-04-30', '희망퇴직했다.');
     const shots = chapterInterludeShots(55, at55([...exit, RETIRE_OFFER_SLUMP], [history]));
     expect(shots.map(shot => shot.still)).toEqual([INTERLUDE_ART.retire.still, INTERLUDE_ART.windowSeat.still, INTERLUDE_ART.retire.still]);
-    expect(shots[1]!.text).toBe('아침 볕이 창가에서 방 안으로 조금씩 옮겨 왔다.');
+    expect(shots[1]!.text).toBe('저녁이면 창가에 앉아 불이 켜지는 집들을 보았다.');
     // 이야기 없이 55세를 무직으로 보낸 판도 같은 그림이 두 번 이어지지 않는다. 35세의 같은 컷은 그대로다.
     const idle = (age: 35 | 55) => {
       const date = `${age === 35 ? 2032 : 2052}-01-02`;
       return [fact(`employment-start:unemployed:${date}`, 'employment-history', age, date)];
     };
-    expect(chapterInterludeShots(55, idle(55))[1]!.still).toBe(INTERLUDE_ART.windowSeat.still);
-    expect(chapterInterludeShots(35, idle(35))[1]!.still).toBe(INTERLUDE_ART.retire.still);
+    expect(chapterInterludeShots(55, idle(55))[1]).toMatchObject({ still: INTERLUDE_ART.windowSeat.still,
+      text: '저녁이면 창가에 앉아 불이 켜지는 집들을 보았다.' });
+    expect(chapterInterludeShots(35, idle(35))[1]).toMatchObject({ still: INTERLUDE_ART.retire.still,
+      text: '아침 볕이 창가에서 방 안으로 조금씩 옮겨 왔다.' });
+  });
+
+  it('67세 아침 바로 앞의 집 정리 컷은 그림만 노을 지는 창가로 바꾼다', () => {
+    const tidy = '은퇴 뒤 아침을 떠올리며 집 안의 자리를 정돈했다.';
+    const lease = fact('lease-retirement:tidy', 'home-lease', 55, '2052-10-22', tidy);
+    const history = fact('employment-start:unemployed:2052-04-30', 'employment-history', 55, '2052-04-30', '희망퇴직했다.');
+    for (const facts of [at55([...exit, RETIRE_OFFER_SLUMP], [lease]), [history, lease],
+      at55(['retire-offer-meeting:missed', RETIRE_OFFER_SLUMP, RETIRE_OFFER_STAY_END], [lease])]) {
+      const shots = chapterInterludeShots(55, facts);
+      expect(shots[1], shots.map(shot => shot.text).join(' / ')).toMatchObject({ text: tidy, still: INTERLUDE_ART.windowSeat.still });
+      expect(shots[2]!.still).toBe(INTERLUDE_ART.retire.still);
+    }
+    // 첫 컷의 집 정리는 아침 창가 그대로다
+    const first = chapterInterludeShots(55, [lease]);
+    expect(first[0]).toMatchObject({ text: tidy, still: INTERLUDE_ART.retire.still });
+    expect(first[1]!.still).not.toBe(INTERLUDE_ART.retire.still);
   });
 
   it('끝까지 남은 판만 남은 판의 컷을 쓴다', () => {

@@ -4,7 +4,7 @@ import type { WardrobePurchase } from '../engine/wardrobePurchase.ts';
 import type { StoreFailure } from './chapterStore.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { RecoveryEvening } from '../engine/recovery.ts';
-import { buy, sell, type CHAPTER_TRADE_RULES, type PayMode, type TradeResult } from '../engine/player.ts';
+import { buy, sell, type PayMode, type TradeResult, type TradeRules } from '../engine/player.ts';
 import { traded } from './calls.ts';
 import type { ChoiceReceipt, Game, LifeDecision } from './game.ts';
 import type { NewsEntry } from './news.ts';
@@ -39,7 +39,7 @@ export interface GameCommands {
   skipToday(expectedDay: number, confirmed: boolean): Promise<SkipTodayResult | undefined>;
 }
 
-export function applyOrder(game: Game, order: TradeOrder, rules: typeof CHAPTER_TRADE_RULES): TradeResult {
+export function applyOrder(game: Game, order: TradeOrder, rules: TradeRules): TradeResult {
   const { stock, side, qty, pay, at, news } = order;
   const result = side === 'buy'
     ? buy(game.account, game.world, at, stock, qty, pay, rules)

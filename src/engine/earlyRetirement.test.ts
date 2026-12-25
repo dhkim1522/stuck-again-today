@@ -17,6 +17,7 @@ import {
   type BundleChoice,
 } from './lifeStoryBundle.ts';
 import { loadAccount, newAccount, pickDailyLine, saveAccount, sync } from './player.ts';
+import { threeDaysContext, threeDaysStart } from './threeDays.ts';
 import type { DailyFlag } from '../data/dailyLines.ts';
 import { essentialBudget } from '../ui/budget.ts';
 
@@ -453,6 +454,32 @@ describe('나간 판의 은퇴 소식', () => {
     expect(running.from.minute).toBe(18 * 60 + 15);
     expect(running.card.text).toBe('어제가 마지막 출근이었다. 지안에게 희망퇴직했다는 이야기를 전할까.');
     expect(running.card.choices.send!.fact).toBe('지안에게 어제 회사를 나왔다고 전했다.');
+  });
+});
+
+describe('나간 뒤 무직인 판의 사흘', () => {
+  it('희망퇴직으로 나간 뒤 파산하면 사흘이 무직 판(@three-days:jobless)으로 열리고 일정은 그대로다', () => {
+    const c = play(REBOUND, EXIT, { until: '05-24' });
+    expect(c.steps.at(-1)).toBe('retire-offer-last-day');
+    expect(employmentMode(c.account)).toBe('unemployed');
+    // 나가고 한 달쯤 뒤(6월 하순)에 파산한다
+    const bankrupt = c.time('05-24').day + 20;
+    const account: Account = { ...c.account, recovery: { phase: 'recovered', remaining: null, adjusted: 0, saved: 0, shifts: 0,
+      firstRebuy: false, events: [
+        { kind: 'grace', age: 55, date: c.calendar.dateOf(bankrupt - 5), minute: 1200, amount: 0 },
+        { kind: 'bankrupt', age: 55, date: c.calendar.dateOf(bankrupt), minute: 1200, amount: 1, before: 2, adjusted: 1, liquidated: 0 },
+      ] } };
+    expect(threeDaysStart(account, c.calendar)).toBe(bankrupt + 1);
+    const context = threeDaysContext(account, c.calendar);
+    expect(context).toContain('@three-days:jobless');
+    expect(context).not.toContain('@three-days:first-job');
+    const at = { day: bankrupt + 1, minute: TIME.wakeMinute };
+    const windows = bundleWindows(55, account, c.deadline, c.ids, c.calendar, undefined, at);
+    const start = windows.find(window => window.step === 'three-days-start-55')!;
+    expect(start.from.day).toBe(bankrupt + 1);
+    // 마지막 출근 뒤의 문자(10-07)는 사흘과 겹치지 않아 제 날짜다
+    const after = windows.find(window => window.step === 'retire-offer-after');
+    expect(after && c.calendar.dateOf(after.from.day).slice(5)).toBe('10-07');
   });
 });
 

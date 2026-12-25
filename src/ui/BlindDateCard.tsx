@@ -4,7 +4,7 @@ import type { LifeStoryCardDetails, LifeStoryChoice } from './lifeStoryCards.ts'
 import { ChoiceDuration } from './ChoiceDuration.tsx';
 import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { LifeChoiceActions } from './LifeChoiceActions.tsx';
-import { choiceWon } from './format.ts';
+import { choiceWon, signedChoiceWon, tone } from './format.ts';
 import { LifeChoiceDialog } from './LifeChoiceDialog.tsx';
 
 export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismiss }: {
@@ -45,10 +45,16 @@ export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismi
     label: action.label,
     disabled: pending || action.disabled || (action.requiredCash > 0 && cash < action.requiredCash),
     onClick: () => action.confirmWalk ? setConfirmWalk(true) : action.confirm ? setAsking(action.choice) : onChoose(action.choice),
-    detail: (action.requiredCash > 0 || action.minutes > 0) ? <>
-      {action.requiredCash ? `${action.cost ? '' : '예정 '}${choiceWon(action.requiredCash)}` : '무료'}
+    // 들어오는 돈(되팔기·용돈)은 생활 카드와 같이 부호와 색으로 읽힌다.
+    ...(action.cost < 0 ? { detailTone: tone(-action.cost), detail: <>
+      {signedChoiceWon(-action.cost)}
       {action.minutes > 0 && <> · <ChoiceDuration minutes={action.minutes} /></>}
-    </> : undefined,
+    </> } : {
+      detail: (action.requiredCash > 0 || action.minutes > 0) ? <>
+        {action.requiredCash ? `${action.cost ? '' : '예정 '}${choiceWon(action.requiredCash)}` : '무료'}
+        {action.minutes > 0 && <> · <ChoiceDuration minutes={action.minutes} /></>}
+      </> : undefined,
+    }),
   }))} />;
 
   return (
@@ -66,7 +72,7 @@ export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismi
       {!confirming && card.status && <p className="t9 txt warn-t">{card.status}</p>}
       {feedback && <p className="t9 txt warn-t" role="alert">{feedback}</p>}
       {art && <img className="life-illustration" src={art} alt="" decoding="async" />}
-      {!confirming && underfunded && <p className="t9 warn-t">{card.id === 'offer'
+      {!confirming && underfunded && <p className="t9 warn-t">{card.shortfall ? card.shortfall : card.id === 'offer'
         ? '소개팅 비용이 부족해요.'
         : card.id === 'lease-contract' ? '이사비가 부족해요.'
         : card.id === 'dinner-later' ? '저녁값이 부족해요. 안부는 전할 수 있어요.'

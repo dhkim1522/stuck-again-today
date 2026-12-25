@@ -13,8 +13,10 @@ import reunionArt from '../assets/events/lifeRomanceReunion.webp';
 import commuteArt from '../assets/events/lifeCommute.jpg';
 import blindDateMeetArt from '../assets/events/lifeBlindDateMeet.jpg';
 import weddingArt from '../assets/events/lifeWedding.webp';
+import queueShopArt from '../assets/events/queueShop.jpg';
 import type { WeekendPlace } from '../data/weekend.ts';
-import { STORY_HIDDEN_TEXT, STORY_RACE_NOTICES, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
+import { isShownFactText, STORY_HIDDEN_TEXT, STORY_RACE_NOTICES, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
+import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import {
   BUNDLE_CARD_LIST, FAMILY_CHECK_IN_MEMORY, FAMILY_VISIT, HOUSEHOLD_FINAL, HOUSEHOLD_FINAL_CARD, NEIGHBOR_BOOKED, householdCopy, neighborBookingCopy,
 } from '../data/lifeStoryBundle.ts';
@@ -39,7 +41,7 @@ const art = {
   'photo-story': photoStoryArt, 'lease-story': leaseStoryArt, 'dinner-story': dinnerStoryArt,
   'shareholder-meeting': shareholderMeetingArt, 'shareholder-cinema': shareholderCinemaArt,
   'romance-running': runningArt, 'romance-reunion': reunionArt,
-  commute: commuteArt, 'blind-date-meet': blindDateMeetArt, wedding: weddingArt,
+  commute: commuteArt, 'blind-date-meet': blindDateMeetArt, wedding: weddingArt, 'queue-shop': queueShopArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();
@@ -109,8 +111,10 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
       : '';
     return {
       id: step, from, priority: card.chained ? 2 : card.appointment ? 1 : 0,
-      title: card.title, text: retireOfferText([detail, card.text, offer].filter(Boolean).join(' '), game.account), art: art[card.art],
+      title: card.title, art: art[card.art],
+      text: storyWords(game, from.day, retireOfferText([detail, card.text, offer].filter(Boolean).join(' '), game.account)),
       ...(card.place && { place: card.place }),
+      ...(card.shortfall && { shortfall: card.shortfall }),
       ...(reservation && {
         details: [
           { label: reservation.dateLabel, value: shareholderTime(shareholderDates.meeting), emphasis: true },
@@ -128,15 +132,32 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
   });
 }
 
+/**
+ * 대사 속 자리 글(이야기 2 「사흘」). `{내일}`은 카드가 열린 날의 다음 거래일이 달력으로 내일일 때만 「내일」,
+ * 주말이나 휴장일이 끼면 요일 이름이다. `{종목}`은 카드가 열린 날 처음 산 종목이다.
+ */
+function storyWords(game: Game, day: number, text: string) {
+  if (!text.includes('{')) return text;
+  const calendar = game.world.calendar;
+  const today = calendar.epochDayOf(day);
+  const next = calendar.epochDayOf(day + 1);
+  const tomorrow = next - today === 1 ? '내일' : `${WEEKDAY_NAMES[weekday(next)]}요일`;
+  const bought = game.account.ledger.find(entry => entry.kind === 'buy' && entry.day === day)?.stock;
+  const stock = game.world.stocks.find(item => item.id === bought)?.name ?? '';
+  return text.replaceAll('{내일}', tomorrow).replaceAll('{종목}', stock);
+}
+
 function bundleAppointment(game: Game, { step, from, card, weekendDate }: BundleWindow) {
   const fromDate = game.world.calendar.dateOf(from.day);
-  return { id: step, date: weekendDate ?? fromDate, title: card.appointmentTitle ?? card.title,
+  return { id: step, date: weekendDate ?? fromDate, title: card.appointmentTitle ?? card.scheduleTitle ?? card.title,
     ...(weekendDate && isStoryAppointment(card.story) ? { availableDate: fromDate } : {}),
     ...(weekendDate ? {} : { minute: from.minute }) };
 }
 
 export function bundleAppointments(game: Game, at: GameTime) {
-  return openWindows(game).filter(w => w.card.appointment && compareTime(at, w.until) < 0).map(w => bundleAppointment(game, w));
+  // 약속은 닫힐 때까지, 발표처럼 기다리는 일정(`scheduleTitle`)은 열리기 전까지 보인다.
+  return openWindows(game).filter(w => w.card.appointment ? compareTime(at, w.until) < 0
+    : w.card.scheduleTitle && compareTime(at, w.from) < 0).map(w => bundleAppointment(game, w));
 }
 
 export function bundleSkipWarning(game: Game, from: GameTime, to: GameTime) {
@@ -227,7 +248,8 @@ export async function chooseBundleCard(game: Game, step: BundleStep, choice: Bun
     }
   }, { kind: 'bundle', at: from, step, choice,
     ...(isVersionedRomanceChoice(step) && { storySet: CURRENT_LIFE_STORY_SET }) });
-  if (accepted) return { from, to, minutes, cash: -decision.cost || 0, after: text,
+  // 숨은 기록(신용 알림처럼 확인만 받는 카드)은 결과 창을 띄우지 않는다
+  if (accepted) return { from, to, minutes, cash: -decision.cost || 0, ...(isShownFactText(text) && { after: text }),
     openInvestment: step === HOUSEHOLD_FINAL_CARD && choice === 'check' };
 }
 

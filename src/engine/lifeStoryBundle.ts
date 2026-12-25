@@ -1,10 +1,11 @@
 import {
-  BUNDLE_CARD_LIST, BUNDLE_CARDS, COWORKER_DINNER_ATTENDED, PERSONAL_LATE_LIFE_CARDS,
+  BUNDLE_CARD_LIST, BUNDLE_CARDS, COWORKER_DINNER_ATTENDED, PERSONAL_LATE_LIFE_CARDS, type DynamicStart, type Start, type StaticStart,
 } from '../data/lifeStoryBundle.ts';
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { LEGACY_REUNION_RELATIONSHIP_START, REUNION_RELATIONSHIP } from '../data/romanceStoryCopy.ts';
-import { STORY_CARD_RULES, STORY_CARD_VARIANTS, STORY_CARDS, STORY_HIDDEN_CHOICES } from '../data/stories/index.ts';
+import { STORY_CARD_RULES, STORY_CARD_VARIANTS, STORY_CARDS, STORY_DEFERRALS, STORY_HIDDEN_CHOICES } from '../data/stories/index.ts';
+import { THREE_DAYS_DAWN_FACT } from '../data/stories/threeDays.ts';
 import { TIME } from '../data/time.ts';
 import type { LifeFact } from './chapterLife.ts';
 import { addFlow, type Account } from './account/state.ts';
@@ -19,7 +20,9 @@ import { CURRENT_LIFE_STORY_SET, type LifeStorySet } from './lifeVerification.ts
 import { proofRoomContext } from './proofRoomStory.ts';
 import { canStartRelationship, isRomanceBundle, isRomanceFollowUp } from './romanceRelationships.ts';
 import { shareholderEligible } from './shareholderStory.ts';
+import { hashKey } from './rng.ts';
 import { isNewStoryMarket, matchesStory } from './storyConditions.ts';
+import { THREE_DAYS_SPAN, threeDaysActive, threeDaysContext, threeDaysRebuy, threeDaysStart } from './threeDays.ts';
 
 export type BundleStep = keyof typeof BUNDLE_CARDS;
 export type BundleChoice = {
@@ -89,7 +92,7 @@ export function bundleFactId(step: BundleStep, outcome: BundleChoice | 'missed')
   return `${bundleFactStep(step)}:${outcome}`;
 }
 
-function bundleStart(start: Exclude<BundleCard['start'], { weekendAfter: string } | { beforeWeekend: string } |
+function bundleStart(start: Exclude<StaticStart, { weekendAfter: string } | { beforeWeekend: string } |
   { afterWeekend: string } | { fixed: string }>, startDay: number, deadline: GameTime, calendar: Calendar): number {
   if ('afterStart' in start) return startDay + start.afterStart;
   if ('beforeDeadline' in start) return Math.max(startDay, deadline.day - start.beforeDeadline);
@@ -115,8 +118,13 @@ function calendarWeekend(calendar: Calendar, startDay: number, date: string) {
   return { from, until: sleep(from), weekendDate: saturday };
 }
 
-function pickTiming(card: BundleCard, startDay: number, deadline: GameTime, calendar: Calendar, start = card.start): Timing {
-  const { minute, days, booking } = card;
+function isDynamicStart(start: Start): start is DynamicStart {
+  return 'threeDays' in start || 'rebuy' in start;
+}
+
+function pickTiming(card: BundleCard, startDay: number, deadline: GameTime, calendar: Calendar, start: StaticStart,
+  booking: string | undefined = card.booking): Timing {
+  const { minute, days } = card;
   if ('fixed' in start) return {
     from: { day: calendar.indexOf(start.fixed), minute },
     until: { day: calendar.indexOf(start.end), minute: card.untilMinute ?? TIME.afterClose },
@@ -143,7 +151,9 @@ function bundleTiming(step: string, card: BundleCard, startDay: number, deadline
   const key = `${step}:${startDay}:${deadline.day}:${deadline.minute}${legacyReunion ? ':legacy' : ''}`;
   const saved = dates.get(key);
   if (saved) return saved;
-  const timing = pickTiming(card, startDay, deadline, calendar, legacyReunion ? LEGACY_REUNION_RELATIONSHIP_START : card.start);
+  const start = legacyReunion ? LEGACY_REUNION_RELATIONSHIP_START : card.start;
+  if (isDynamicStart(start)) throw new Error(`${step}: 계좌로 정하는 시작일은 dynamicTiming으로 계산한다`);
+  const timing = pickTiming(card, startDay, deadline, calendar, start);
   if (compareTime(timing.until, deadline) > 0) timing.until = deadline;
   dates.set(key, timing);
   return timing;
@@ -158,20 +168,28 @@ export function bundleCardDays(age: number, startDay: number, deadline: GameTime
 }
 
 /**
- * 그 나이 묶음 카드가 열릴 수 있는 날(주말 약속 제외). 판의 기록과 상관없이 모든 카드와,
+ * 그 나이 묶음 카드가 열릴 수 있는 날과 시각(주말 약속 제외). 판의 기록과 상관없이 모든 카드와,
  * 새 이야기가 날을 옮기는 변형(`moved`, 희망퇴직하고 나간 판의 05-01)까지 센다. 이야기끼리 같은 날 겹치는지 볼 때 쓴다.
+ * `account`를 주면 그 계좌의 사흘(이야기 2)이 여는 날과, 사흘 때문에 밀린 날(`STORY_DEFERRALS`)로 센다.
  */
 export function bundleCardOpenings(age: number, startDay: number, deadline: GameTime, calendar: Calendar,
-): { step: BundleStep; story: BundleCard['story']; day: number; moved: boolean }[] {
+  account?: BundleAccount,
+): { step: BundleStep; story: BundleCard['story']; day: number; minute: number; moved: boolean }[] {
   return steps.flatMap(step => {
     const card = BUNDLE_CARD_LIST[step];
     if (card.age !== age) return [];
+    // 사흘처럼 계좌로 정하는 카드는 달력만으로 날을 알 수 없어 계좌가 없으면 세지 않는다
+    if (isDynamicStart(card.start)) {
+      const timing = account && dynamicTiming(card, card.start, account, deadline, calendar);
+      return timing ? [{ step, story: card.story, day: timing.from.day, minute: timing.from.minute, moved: false }] : [];
+    }
     const starts = [...card.variants ?? [], ...STORY_CARD_VARIANTS[step] ?? []].filter(variant => variant.start);
     return [undefined, ...starts].flatMap(variant => {
       const moved = variant ? storyStart(step, card, [], variant) : card;
-      const timing = bundleTiming(variant ? `${step}:moved` : step, moved!, startDay, deadline, calendar, false);
-      return timing.weekendDate || timing.from.day < startDay ? []
-        : [{ step, story: card.story, day: timing.from.day, moved: !!variant }];
+      let timing: Timing | null = bundleTiming(variant ? `${step}:moved` : step, moved!, startDay, deadline, calendar, false);
+      if (account && !variant && isStoryStep(step)) timing = deferredTiming(step, card, account, deadline, calendar, timing);
+      return !timing || timing.weekendDate || timing.from.day < startDay ? []
+        : [{ step, story: card.story, day: timing.from.day, minute: timing.from.minute, moved: !!variant }];
     });
   });
 }
@@ -182,11 +200,17 @@ export function attendedCoworkerDinner(account: Pick<Account, 'startDay' | 'card
 }
 
 type BundleAccount = Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' | 'ledger' | 'employment' | 'retired'> &
-  Partial<Pick<Account, 'at'>>;
+  Partial<Pick<Account, 'at' | 'recovery' | 'lifeEventAge' | 'lifeEventDays'>>;
 
-/** 조건 판정에 쓰는 기록. 저장된 기록에 소개팅 관계처럼 여러 기록으로 정해지는 값을 더한다. */
+/**
+ * 조건 판정에 쓰는 기록. 저장된 기록에 소개팅 관계처럼 여러 기록으로 정해지는 값과,
+ * 사흘·희망퇴직처럼 계좌에서 읽는 값(`threeDaysContext`, `retireOfferContext`)을 더한다.
+ */
 function storyContext(ids: readonly string[], age: number, account: BundleAccount, calendar: Calendar): string[] {
-  const context = [...ids, `@blind-date:${blindDateRelationship(ids)}`, ...retireOfferContext(age, account, calendar, ids)];
+  const context = [
+    ...ids, `@blind-date:${blindDateRelationship(ids)}`, ...threeDaysContext(account, calendar),
+    ...retireOfferContext(age, account, calendar, ids),
+  ];
   context.push(...proofRoomContext(age, account, calendar));
   // 45세 4월 카드에서 교제 중이던 판이 관계를 마쳤는지. 그 판에만 「내 집 열쇠」 문장이 나온다(3편 13절).
   if (ids.includes(APRIL_END) && blindDateRelationship(ids.filter(id => id !== APRIL_END)) === 'dating') context.push('@blind-date:april-dating');
@@ -254,14 +278,20 @@ function windowsFor(
         rule !== 'open' && card.excludes?.some(id => ids.includes(id)) || card.dinner && !attendedCoworkerDinner(account) ||
         ids.some(id => id.startsWith(factStep + ':'))) continue;
     // 새 이야기가 기존 카드의 날짜를 옮기는 변형(희망퇴직한 판의 은퇴 소식). 옮긴 카드는 월급날 조건과 개인판 문장을 쓰지 않는다.
-    const moved = newStories ? storyStart(step, card, context) : undefined;
+    const moved = newStories && !isDynamicStart(card.start) ? storyStart(step, card, context) : undefined;
     if (moved) card = moved;
-    let timing = bundleTiming(moved ? `${step}:moved` : step, card, account.startDay, deadline, calendar,
-      step === REUNION_RELATIONSHIP && storySet < 5);
-    if (timing.from.day < account.startDay || compareTime(timing.from, timing.until) >= 0) continue;
+    let timing: Timing | undefined | null;
+    if (isDynamicStart(card.start)) timing = dynamicTiming(card, card.start, account, deadline, calendar);
+    else {
+      timing = bundleTiming(moved ? `${step}:moved` : step, card, account.startDay, deadline, calendar,
+        step === REUNION_RELATIONSHIP && storySet < 5);
+      if (isStory) timing = deferredTiming(step, card, account, deadline, calendar, timing);
+    }
+    if (!timing || timing.from.day < account.startDay || compareTime(timing.from, timing.until) >= 0) continue;
     const salaryDay = !moved && 'payday' in original.start;
-    const hasSalary = !salaryDay || !account.at || account.at.day < timing.from.day ||
-      account.ledger.some(entry => entry.kind === 'salary' && entry.day === timing.from.day);
+    const openDay = timing.from.day;
+    const hasSalary = !salaryDay || !account.at || account.at.day < openDay ||
+      account.ledger.some(entry => entry.kind === 'salary' && entry.day === openDay);
     const workStory = isEmployed(account) && hasSalary;
     if (salaryDay && !workStory && !PERSONAL_LATE_LIFE_CARDS[step]) continue;
     if (age === 55 && !moved && !workStory && PERSONAL_LATE_LIFE_CARDS[step]) {
@@ -290,6 +320,104 @@ function windowsFor(
     : { ...window, choices: window.choices.filter(choice => !hidden.includes(choice)) }) : windows;
 }
 
+/** 계좌로 정하는 시작일(`DynamicStart`)의 창. 사흘이 없거나 아직 다시 사지 않았으면 없다. 캐시하지 않는다 */
+function dynamicTiming(card: BundleCard, start: DynamicStart, account: BundleAccount, deadline: GameTime, calendar: Calendar) {
+  const first = threeDaysStart(account, calendar);
+  if (first === undefined) return;
+  let day = first;
+  if ('threeDays' in start) day += start.threeDays;
+  else {
+    const rebuy = threeDaysRebuy(account, calendar, start.after);
+    if (!rebuy) return;
+    day = rebuy.day + start.rebuy;
+  }
+  const timing: Timing = { from: { day, minute: card.minute }, until: { day: day + card.days, minute: card.untilMinute ?? TIME.afterClose } };
+  if (compareTime(timing.until, deadline) > 0) timing.until = deadline;
+  return timing;
+}
+
+function startDate(start: StaticStart): string | undefined {
+  return 'date' in start ? start.date : 'weekendAfter' in start ? start.weekendAfter
+    : 'beforeWeekend' in start ? start.beforeWeekend : 'afterWeekend' in start ? start.afterWeekend : undefined;
+}
+
+function shiftDate(calendar: Calendar, startDay: number, date: string, days: number) {
+  const year = calendar.dateOf(startDay).slice(0, 4);
+  return epochDayToDate(dateToEpochDay(`${year}-${date}`) + days).slice(5);
+}
+
+function shiftStart(start: StaticStart, calendar: Calendar, startDay: number, days: number): StaticStart {
+  const shift = (date: string) => shiftDate(calendar, startDay, date, days);
+  if ('date' in start) return { date: shift(start.date) };
+  if ('weekendAfter' in start) return { weekendAfter: shift(start.weekendAfter) };
+  if ('beforeWeekend' in start) return { beforeWeekend: shift(start.beforeWeekend) };
+  if ('afterWeekend' in start) return { afterWeekend: shift(start.afterWeekend) };
+  return start;
+}
+
+/**
+ * 사흘과 겹친 새 이야기의 창(`STORY_DEFERRALS`). 첫 카드가 사흘 동안 열릴 판에만 옮긴다.
+ * 그대로면 `timing`, 그 생애에 열지 않으면 `null`을 돌려준다. 이미 열린 카드(첫날 앞)는 원래 기한대로 둔다.
+ */
+function deferredTiming(step: BundleStep, card: BundleCard, account: BundleAccount, deadline: GameTime, calendar: Calendar,
+  timing: Timing): Timing | null {
+  const rule = STORY_DEFERRALS.find(item => item.story === card.story && item.age === card.age);
+  if (!rule || 'fixed' in card.start || isDynamicStart(card.start)) return timing;
+  if (rule.mode === 'day') return dayDeferred(step, rule, account, deadline, calendar, timing);
+  const first = threeDaysStart(account, calendar);
+  if (first === undefined) return timing;
+  const last = first + THREE_DAYS_SPAN - 1;
+  const triggerStep = rule.trigger as BundleStep;
+  const trigger = BUNDLE_CARD_LIST[triggerStep];
+  const original = bundleTiming(triggerStep, trigger, account.startDay, deadline, calendar, false);
+  if (original.from.day < first || original.from.day > last) return timing;
+  if (rule.mode === 'after') {
+    if (step !== triggerStep) return timing;
+    const from = { day: last + 1, minute: card.minute };
+    return compareTime(from, timing.until) < 0 ? { ...timing, from } : null;
+  }
+  const triggerStart = trigger.start as StaticStart;
+  const triggerDate = startDate(triggerStart)!;
+  const date = startDate(card.start);
+  if (!date || date < triggerDate || (rule.through !== undefined && date > rule.through)) return timing;
+  // 요일을 지켜 한 주씩 민다. 사흘은 네 거래일이라 많아야 두 주면 넘는다
+  let days = 7;
+  while (pickTiming(trigger, account.startDay, deadline, calendar, shiftStart(triggerStart, calendar, account.startDay, days)).from.day <= last) {
+    days += 7;
+    if (days > 28) return null;
+  }
+  if (rule.latest !== undefined && shiftDate(calendar, account.startDay, triggerDate, days) > rule.latest) return null;
+  const booking = card.booking && shiftDate(calendar, account.startDay, card.booking, days);
+  const moved = pickTiming(card, account.startDay, deadline, calendar, shiftStart(card.start, calendar, account.startDay, days), booking);
+  if (compareTime(moved.until, deadline) > 0) moved.until = deadline;
+  return moved;
+}
+
+/**
+ * `day` 사흘 동안 열릴 카드를 사흘이 끝날 때까지 하루씩 민다. 열린 시각과 머무는 시간은 그대로다.
+ * `then`의 카드는 앞 카드가 밀려 같은 날이나 그 뒤가 되면 앞 카드 다음 날로 함께 민다.
+ */
+function dayDeferred(step: BundleStep, rule: (typeof STORY_DEFERRALS)[number], account: BundleAccount, deadline: GameTime,
+  calendar: Calendar, timing: Timing): Timing | null {
+  const chain = [rule.trigger, ...rule.then ?? []] as BundleStep[];
+  const index = chain.indexOf(step);
+  if (index < 0) return timing;
+  let previous: number | undefined;
+  let shift = 0;
+  for (const item of chain.slice(0, index + 1)) {
+    const opens = bundleTiming(item, BUNDLE_CARD_LIST[item], account.startDay, deadline, calendar, false).from.day;
+    let day = opens;
+    while (threeDaysActive(account, calendar, day) || (previous !== undefined && day <= previous)) day++;
+    previous = day;
+    shift = day - opens;
+  }
+  if (!shift) return timing;
+  const from = { day: timing.from.day + shift, minute: timing.from.minute };
+  const until = { day: timing.until.day + shift, minute: timing.until.minute };
+  if (compareTime(from, deadline) >= 0) return null;
+  return { ...timing, from, until: compareTime(until, deadline) > 0 ? deadline : until };
+}
+
 /** 이야기 도중 다른 카드에서 숨길 선택지. 그 이야기의 카드가 하나라도 아직 닫히지 않았을 때만 숨긴다. */
 function hiddenStoryChoices(story: readonly BundleWindow[], context: readonly string[], at: GameTime | undefined): string[] {
   return STORY_HIDDEN_CHOICES.filter(rule => matchesStory(rule.when, context) &&
@@ -298,6 +426,11 @@ function hiddenStoryChoices(story: readonly BundleWindow[], context: readonly st
 }
 
 export type StoryAutoFact = { id: string; text: string; day: number; window: BundleWindow };
+
+/** 표시(`marks`)의 `chance`에 쓰는 값. 판 시드와 기록 앞부분만으로 정해 0 이상 1 미만을 돌려준다. */
+export function storyRoll(calendar: Pick<Calendar, 'lifeMarketSeed'>, prefix: string): number {
+  return hashKey(calendar.lifeMarketSeed ?? '', 'story-mark', prefix) / 2 ** 32;
+}
 
 /**
  * 새 이야기 카드가 시각만으로 남기는 기록: 창이 열릴 때의 숨은 값(`marks`)과 기한이 지난 카드의 `:missed`.
@@ -315,14 +448,18 @@ export function storyAutoFacts(
     const next: StoryAutoFact[] = [];
     for (const window of windowsFor(age, account, deadline, known, calendar, CURRENT_LIFE_STORY_SET, true, at)) {
       if (!isStoryStep(window.step)) continue;
+      let marked = false;
       if (compareTime(at, window.from) >= 0) {
         for (const mark of window.card.marks ?? []) {
           const prefix = mark.fact.slice(0, mark.fact.indexOf(':') + 1);
           if (known.some(id => id.startsWith(prefix)) || next.some(fact => fact.id.startsWith(prefix))) continue;
-          if (matchesStory(mark.when, context)) next.push({ id: mark.fact, text: '', day: window.from.day, window });
+          if (!matchesStory(mark.when, context) || mark.chance !== undefined && storyRoll(calendar, prefix) >= mark.chance) continue;
+          next.push({ id: mark.fact, text: '', day: window.from.day, window });
+          marked = true;
         }
       }
-      if (compareTime(at, window.until) >= 0) {
+      // 방금 남긴 표시가 이 카드를 닫을 수 있다(추첨에서 떨어진 판의 결제 카드). 놓침은 다음 바퀴에 다시 본다.
+      if (!marked && compareTime(at, window.until) >= 0) {
         next.push({ id: bundleFactId(window.step, 'missed'), text: window.card.missed ?? '', day: window.until.day, window });
       }
     }
@@ -382,6 +519,7 @@ export function resolveBundleChoice(
 export function applyBundleEffect(account: Account, step: BundleStep, decision: BundleDecision, at: GameTime) {
   if ((decision.cost > 0 && account.cash < decision.cost) || (decision.moves && livesInTwoRoom(account))) return false;
   if (decision.cost) addFlow(account, { ...at, kind: 'card', card: step, note: decision.action.label, amount: -decision.cost });
+  if (decision.id === THREE_DAYS_DAWN_FACT) account.dawnShift = at.day;
   if (decision.id === RETIRE_OFFER_APPLY) noteRetireOfferApplication(account, at);
   if (decision.moves) {
     const pending = account.forks?.find(fork => fork.id === roomMove.id && fork.pending);

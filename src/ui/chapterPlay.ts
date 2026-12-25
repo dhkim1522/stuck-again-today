@@ -16,7 +16,7 @@ import { SIDE_JOBS } from '../data/sideJobs.ts';
 import { TIME } from '../data/time.ts';
 import { WEEKEND_PLACES } from '../data/weekend.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
-import { CHAPTER_TRADE_RULES, realizedFromLedger, sync } from '../engine/player.ts';
+import { chapterTradeRules, realizedFromLedger, sync } from '../engine/player.ts';
 import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, createChapterProgress, dayRecord,
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
@@ -299,8 +299,10 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       }, receipt => receipt.ok ? { kind: 'wardrobePurchase', at: receipt.at, item: receipt.item.id } : undefined);
       return bought ?? { ok: false, reason: stopped ?? 'unavailable' };
     },
-    trade: order => commitCommand(draft => applyOrder(draft, order, CHAPTER_TRADE_RULES),
-      () => ({ kind: order.side, at: order.at, stock: order.stock, qty: order.qty }),
+    trade: order => commitCommand(draft => applyOrder(draft, order, chapterTradeRules(draft.world.calendar, current.age)),
+      // 신용으로 빌린 매수만 신용으로 남긴다. 현금으로 충분했던 신용 주문은 현금 매수와 같다
+      result => ({ kind: order.side, at: order.at, stock: order.stock, qty: order.qty,
+        ...(order.side === 'buy' && result.ok && result.loan && { pay: 'credit' as const }) }),
       result => result.ok ? shareholderTradeFacts(game, order.at, order.stock, result.qty, order.side) : []),
     async race(expectedDay, choice) {
       const result = await commitCommand(draft => applyRaceWeekend(draft, expectedDay, choice),

@@ -31,6 +31,8 @@ export interface LifeStoryCardDetails {
   art?: string;
   /** 열려 있는 동안 화면 위 장소 글과 배경 (src/data/lifeStoryBundle.ts의 StoryPlace) */
   place?: StoryPlace;
+  /** 돈이 드는 버튼이 막혔을 때의 문장. 없으면 카드마다 정한 기존 문장을 쓴다. */
+  shortfall?: string;
   actions: readonly {
     choice: LifeStoryChoice;
     label: string;

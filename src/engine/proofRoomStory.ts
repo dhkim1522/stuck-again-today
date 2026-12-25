@@ -5,13 +5,14 @@
 import { FIRST_EMPLOYER } from '../data/employment.ts';
 import type { ProofRoomEvent } from '../data/lifeMarkets.ts';
 import { PROOF_ROOM_RULES } from '../data/lifeV3/proofRoom.ts';
-import { PROOF_ROOM_DIP_CONTEXT } from '../data/stories/proofRoom.ts';
+import { PROOF_ROOM_DIP_CONTEXT, THREE_DAYS_ACTIVE } from '../data/stories/proofRoom.ts';
 import type { Account } from './account/state.ts';
 import type { Calendar } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
 import { currentEmployer } from './employment.ts';
 import { chapterProofRoom } from './proofRoomEvents.ts';
 import { isNewStoryMarket } from './storyConditions.ts';
+import { threeDaysActive } from './threeDays.ts';
 
 const at = (hour: number, minute: number) => hour * 60 + minute;
 /** 초대 카드(P1)가 열리는 때 */
@@ -33,7 +34,8 @@ export function proofRoomOf(calendar: Pick<Calendar, 'lifeMarketSeed'>): ProofRo
   return rooms.get(seed);
 }
 
-type RoomAccount = Pick<Account, 'holdings' | 'ledger' | 'employment' | 'retired'>;
+type RoomAccount = Pick<Account, 'startDay' | 'holdings' | 'ledger' | 'employment' | 'retired'> &
+  Partial<Pick<Account, 'recovery' | 'lifeEventAge' | 'lifeEventDays'>>;
 
 /**
  * 05-26 10:45에 뽑힌 종목을 들고 있었는지. 지금 보유에서 그 뒤의 매매를 되돌려 센다(같은 분의 매매는 그 뒤로 본다).
@@ -71,7 +73,13 @@ export function proofRoomContext(age: number, account: RoomAccount, calendar: Ca
   return [`@proof-room:${room.kind}`, `@proof-room-stock:${room.stock}`,
     ...(currentEmployer(account)?.id === FIRST_EMPLOYER.id ? ['@first-job'] : []),
     `@proof-room-held:${heldAtExit(account, calendar, room.stock)}`,
-    ...(boughtAfterExit(account, calendar, room.stock) ? [PROOF_ROOM_DIP_CONTEXT] : [])];
+    ...(boughtAfterExit(account, calendar, room.stock) ? [PROOF_ROOM_DIP_CONTEXT] : []),
+    ...(inviteDuringThreeDays(account, calendar) ? [THREE_DAYS_ACTIVE] : [])];
+}
+
+/** 초대 날(05-18)에 사흘(이야기 2)이 진행 중인지. 그 판에는 초대가 열리지 않는다(0편 5절) */
+function inviteDuringThreeDays(account: Parameters<typeof threeDaysActive>[0], calendar: Calendar): boolean {
+  return threeDaysActive(account, calendar, calendar.indexOf(INVITE.date));
 }
 
 /** 그 시각에 다니던 직장. 다음 날 발효를 기다리는 이직·퇴사도 그 시각이 지났으면 센다. */
@@ -84,14 +92,18 @@ function employerAt(account: Pick<Account, 'employment' | 'retired'>, age: numbe
 }
 
 /**
- * 초대 카드가 뜬(뜨는) 판의 05-18~05-29에는 점심 내기를 열지 않는다. 초대를 거절하거나 놓친 판도 같다(0편 5절).
- * 사흘(이야기 2)이 진행 중이라 초대가 열리지 않는 판은 여기서도 빼야 한다. 사흘이 들어오면 초대 카드의 `THREE_DAYS_ACTIVE`(`src/data/stories/proofRoom.ts`)와 같은 판정을 여기에 더한다.
+ * 초대 카드가 뜬(뜨는) 판의 05-18~05-29인지. 그 사이에는 점심 내기를 열지 않고(0편 5절) 소재가 겹치는 생활 카드
+ * (`PROOF_ROOM_QUIET_CARDS`)를 뽑지 않는다. 초대를 거절하거나 놓친 판도 같다.
+ * 초대 날에 사흘(이야기 2)이 진행 중이라 초대가 열리지 않는 판은 쉬지 않는다(초대 카드의 `THREE_DAYS_ACTIVE`와 같은 판정).
  */
 export function proofRoomPausesLunch(
-  account: Pick<Account, 'employment' | 'retired' | 'lifeEventAge'>, calendar: Calendar, day: number,
+  account: Pick<Account, 'startDay' | 'employment' | 'retired' | 'lifeEventAge'> &
+    Partial<Pick<Account, 'recovery' | 'lifeEventDays'>>,
+  calendar: Calendar, day: number,
 ): boolean {
   if (account.lifeEventAge !== 29 || !proofRoomOf(calendar)) return false;
   const invite = calendar.indexOf(INVITE.date);
   if (day < invite || day > calendar.indexOf(LUNCH_PAUSE_UNTIL)) return false;
+  if (inviteDuringThreeDays(account, calendar)) return false;
   return employerAt(account, 29, { day: invite, minute: INVITE.minute })?.id === FIRST_EMPLOYER.id;
 }

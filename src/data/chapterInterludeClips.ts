@@ -349,7 +349,10 @@ export const INTERLUDE_CHAPTERS: Record<InterludeAge, InterludeChapter> = {
 export const EMPLOYMENT_INTERLUDE = {
   ordinary: { art: 'alley', text: '골목의 가게들이 하나둘 불을 밝혔다.' },
   home: { art: 'retire', text: '아침 볕이 창가에서 방 안으로 조금씩 옮겨 왔다.' },
-  /** 다음 컷(55→67의 아침)이 같은 창가 그림이면 같은 문장을 정돈한 집의 창가로 보인다. */
-  homeBeforeArrival: 'windowSeat',
+  /**
+   * 다음 컷(55→67의 아침)이 같은 아침 창가 그림이면 노을 지는 창가 그림과 그에 맞는 문장으로 바꾼다.
+   * 아침 컷 바로 앞의 다른 컷(집 정리 등)도 같은 그림이면 그림만 이것으로 바꾼다.
+   */
+  homeBeforeArrival: { art: 'windowSeat', text: '저녁이면 창가에 앉아 불이 켜지는 집들을 보았다.' },
   arrival: '출근 알람 없이 아침을 맞았다.',
 } as const;

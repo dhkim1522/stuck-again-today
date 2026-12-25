@@ -9,7 +9,9 @@ import { LIFE_CARDS, type LifeCard } from '../../data/lifeCards.ts';
 import { LEGACY_CARD_RANGES, LIFE_CARDS_V3, type LifeCardFollow } from '../../data/lifeCardsV3.ts';
 import type { GameTime } from '../clock.ts';
 import { specialDaysOf } from '../conditions.ts';
+import { PROOF_ROOM_QUIET_CARDS } from '../../data/stories/proofRoom.ts';
 import { isEmployed } from '../employment.ts';
+import { proofRoomPausesLunch } from '../proofRoomStory.ts';
 import { Rng } from '../rng.ts';
 import { cardMatches } from './cardMatches.ts';
 import { boughtCar, lifeCardLog, type LifeCardLog } from './lifeCardLog.ts';
@@ -113,7 +115,9 @@ function allowed(entry: PoolEntry, a: Account, log: LifeCardLog, day: number, em
 function eligibleEntries(a: Account, world: GameWorld, t: GameTime, log: LifeCardLog): PoolEntry[] {
   const cond = conditionsFor(a, world, t);
   const employed = isEmployed(a);
-  return POOL.filter(e => allowed(e, a, log, t.day, employed) && cardMatches(e.card, cond));
+  // 인증방 초대가 뜬 판의 05-18~05-29에는 같은 소재의 카드를 쉰다(이야기 4)
+  const quiet = proofRoomPausesLunch(a, world.calendar, t.day) ? PROOF_ROOM_QUIET_CARDS : [];
+  return POOL.filter(e => !quiet.includes(e.card.id) && allowed(e, a, log, t.day, employed) && cardMatches(e.card, cond));
 }
 
 /** 오늘 뽑힐 수 있는 카드 (시험과 측정용) */

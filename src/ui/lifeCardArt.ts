@@ -3,7 +3,7 @@
 
 import type { PlaceId, SeasonId } from '../data/conditions.ts';
 import type { LifeCard } from '../data/lifeCards.ts';
-import type { LifeCardV3 } from '../data/lifeCardsV3.ts';
+import { LEGACY_CARD_RANGES, type LifeCardV3 } from '../data/lifeCardsV3.ts';
 import { lifeIllustrations, timedIllustrations } from '../data/lifeIllustrations.ts';
 import { financeSceneAt } from './phoneArt.ts';
 import { eventImageUrl } from './watercolor.ts';
@@ -24,10 +24,14 @@ export interface LifeCardMoment {
   place: PlaceId;
   minute: number;
   season: SeasonId;
+  /** 새 판(life-v3)에서 연 카드. 기존 카드 가운데 새 판에서만 그림을 바꾼 것(LEGACY_CARD_RANGES의 art)은 그 그림이다 */
+  newStory?: boolean;
 }
 
+const NEW_STORY_ART = new Map(LEGACY_CARD_RANGES.flatMap(range => range.art ? [[range.id, range.art] as const] : []));
+
 export function lifeCardArt(card: LifeCard, at?: LifeCardMoment): LifeCardArt | undefined {
-  const borrowed = lifeIllustrations[card.id] ?? (card as LifeCardV3).art;
+  const borrowed = (at?.newStory ? NEW_STORY_ART.get(card.id) : undefined) ?? lifeIllustrations[card.id] ?? (card as LifeCardV3).art;
   const own = ownArt[`../assets/events/cards/${card.id}.webp`];
   // 카드마다 그린 그림의 설명은 그 그림을 그린 기준인 draw다. 빌려 쓰는 장면의 설명은 그 장면 것이다
   const alt = (card as LifeCardV3).draw ?? borrowed?.alt;

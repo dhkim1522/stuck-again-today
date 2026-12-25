@@ -149,13 +149,11 @@ describe('집·골목·차 안의 하늘', () => {
     expect(at(h(7, 10), 'winter', 'rain', 'home').scene).toBe('wakeMorningRain');
     expect(at(h(7, 10), 'spring', 'snow', 'home').scene).toBe('wakeMorningSnow');
     expect(at(h(7, 10), 'spring', 'clear', 'home').row).toBeUndefined();
-    // 겨울 사무실은 아침·낮·저물녘·책상 아래 폰 모두 H7. 아침·저물녘 빛은 원화가 와도 남고, 겨울 빛은 원화가 오면 빠진다
-    for (const minute of [h(9), h(12), h(13, 40), h(15, 50), h(17)]) {
-      for (const weather of WEATHERS) {
-        const office = at(minute, 'winter', weather, 'office');
-        expect(office.row, `${minute} ${weather} ${office.scene}`).toBe('H7-1');
-        expect(office.asset).toBe(now(office.scene));
-      }
+    // 겨울의 맑은 사무실은 아침·낮·책상 아래 폰 모두 H7. 아침 빛은 원화가 와도 남고, 겨울 빛은 원화가 오면 빠진다(흐림·비·눈·노을·밤은 아래 W1~W6)
+    for (const minute of [h(9), h(12), h(13, 40), h(15, 50), h(16, 40)]) {
+      const office = at(minute, 'winter', 'clear', 'office');
+      expect(office.row, `${minute} ${office.scene}`).toBe('H7-1');
+      expect(office.asset).toBe(now(office.scene));
     }
     expect(at(h(13, 40), 'winter', 'clear', 'office').scene).toBe('deskSneakWinter');
     expect(at(h(13, 40), 'spring', 'clear', 'office').scene).toBe('deskSneak');
@@ -170,6 +168,76 @@ describe('집·골목·차 안의 하늘', () => {
     expect(sceneTint('homeDuskWinter', 'homeDusk')).toBeUndefined();
   });
 
+
+  it('날씨별 사무실(W1~W6): 흐림·비·눈인 날은 하루 내내 흐린 창이고, 아침·저물녘 햇빛은 맑은 날 노을 표 시각에만 덧입힌다', () => {
+    const OFFICE_DAY: Record<string, string> = { 'W1-1': 'cloudy', 'W2-1': 'rain', 'W3-1': 'cloudy snow', 'W4-1': 'rain' };
+    const SUN_TINTS = new Set([sceneTint('morningOffice', 'dayOffice'), sceneTint('duskOffice', 'dayOffice')]);
+    for (const season of SEASONS) {
+      for (const weather of WEATHERS) {
+        if (weather === 'snow' && season !== 'winter') continue;
+        // 은행잎 철(ginkgo)의 가을 줄도 날씨 줄을 이기지 못한다
+        for (const special of season === 'autumn' ? [[], ['ginkgo']] : [[]]) {
+          for (let minute = h(8); minute < h(18); minute += 5) {
+            const rule = pickScene({ ...cond(minute, season, weather, 'office'), special })!;
+            const row = skyArtFor(rule.scene)?.original;
+            const asset = pixelDesignAsset(rule.scene)!;
+            const where = `${season} ${weather} ${special.join('')} ${minute} ${rule.scene}`;
+            const sky = skyAt(season, weather, minute);
+            if (rule.scene === 'officeStall') continue;
+            expect(asset, where).toBeDefined();
+            if (sky === 'night') {
+              // 사무실이 밤인 때는 겨울 노을이 끝난 뒤(17:40~18:00)뿐이다. 날씨를 가리지 않고 W6
+              expect(season, where).toBe('winter');
+              expect(row, where).toBe('W6-1');
+            } else if (sky === 'dusk') {
+              expect(rule.scene, where).toMatch(/^duskOffice/);
+              if (season === 'winter') expect(row, where).toBe('W5-1');
+            } else if (weather !== 'clear') {
+              // 흐림·비·눈: 맑은 창(계절 판·은행잎 판·H7)이 아니라 날씨 판이고, 햇빛 색을 얹지 않는다
+              expect(OFFICE_DAY[row ?? ''] ?? '', where).toContain(weather);
+              expect(row === 'W3-1' || row === 'W4-1', where).toBe(season === 'winter');
+              expect(SUN_TINTS.has(sceneTint(rule.scene, asset)), where).toBe(false);
+            } else {
+              expect(row && OFFICE_DAY[row], where).toBeFalsy();
+              expect(rule.scene, where).not.toMatch(/^duskOffice/);
+            }
+          }
+        }
+      }
+    }
+    // 저물녘 빛은 노을 표 시각이다: 봄·가을 17:50부터, 겨울 16:50~17:40, 여름은 사무실에 노을이 없다
+    const scene = (minute: number, season: SeasonId, weather: WeatherId = 'clear') => pickScene(cond(minute, season, weather, 'office'))!.scene;
+    expect(scene(h(16, 40), 'spring')).toBe('dayOfficeSpring');
+    expect(scene(DUSK.spring[0], 'spring')).toBe('duskOfficeSpring');
+    expect(scene(h(17, 55), 'summer')).toBe('dayOfficeSummer');
+    expect(scene(DUSK.winter[0], 'winter')).toBe('duskOfficeWinter');
+    expect(scene(DUSK.winter[1], 'winter')).toBe('nightOfficeWinter');
+    expect(scene(DUSK.winter[1], 'winter', 'rain')).toBe('nightOfficeRainWinter');
+    expect(scene(DUSK.winter[1], 'winter', 'snow')).toBe('nightOfficeSnowWinter');
+    // 아침 빛은 08:00~11:00로 어느 계절이나 해 뜬 뒤다(SUNRISE 05:00, 겨울 07:30)
+    for (const season of SEASONS) expect(SUNRISE[season]).toBeLessThanOrEqual(h(8));
+    expect(scene(h(9), 'spring', 'cloudy')).toBe('dayOfficeCloudy');
+    expect(scene(h(9), 'winter', 'snow')).toBe('dayOfficeSnow');
+    // 책상 아래 폰도 같은 날씨 판이다. 화장실 칸은 날씨와 상관없이 그대로 나온다
+    expect(scene(h(13, 40), 'summer', 'rain')).toBe('deskSneakRain');
+    expect(scene(h(15, 50), 'autumn', 'cloudy')).toBe('deskSneakCloudy');
+    expect(scene(h(13, 40), 'winter', 'rain')).toBe('deskSneakRainWinter');
+    expect(skyArtFor('deskSneakSnow')?.original).toBe('W3-1');
+    for (const weather of WEATHERS) expect(scene(h(14, 15), 'winter', weather), weather).toBe('officeStall');
+    expect(scene(h(14, 15), 'spring', 'rain')).toBe('officeStall');
+    // 비 판은 빗줄기가 그려진 원화라 비를 덧그리지 않는다(원화가 오기 전 지금 사무실에는 창 안에 덧그린다). 노을·밤 판이 오면 저물녘 빛을 빼고, 오기 전에는 지금 빛이다
+    expect(sceneTint('duskOfficeWinter', 'duskOfficeWinter')).toBeUndefined();
+    expect(sceneTint('nightOfficeWinter', 'nightOfficeWinter')).toBeUndefined();
+    expect(sceneTint('nightOfficeWinter', 'dayOffice')).toBe(sceneTint('duskOffice', 'dayOffice'));
+    expect(sceneTint('dayOfficeCloudyWinter', 'dayOffice')).toBe(sceneTint('dayOfficeWinter', 'dayOffice'));
+    expect(sceneTint('dayOfficeCloudyWinter', 'dayOfficeCloudyWinter')).toBeUndefined();
+    // 원화가 없으면 겨울 판은 H7, 그것도 없으면 지금 사무실로 물러난다
+    for (const asset of ['dayOfficeCloudy', 'dayOfficeRain', 'dayOfficeCloudyWinter', 'dayOfficeRainWinter', 'duskOfficeWinter', 'nightOfficeWinter']) {
+      const row = SKY_ART.find(item => item.asset === asset)!;
+      expect(pixelDesignAsset(asset), asset).toBe(fs.existsSync(path.join(SCENE_DIR, `${asset}.png`)) ? asset : pixelDesignAsset(row.fallback));
+    }
+    expect(pixelDesignAsset('dayOffice')).toBe('dayOffice');
+  });
   it('원화가 없으면 같은 하늘에 가까운 그림으로 물러나고, 겨울밤 차는 맑은 밤 차, 흐린 낮 차는 맑은 낮 차다', () => {
     const only = (...names: string[]) => (asset: string) => names.includes(asset);
     expect(resolveSkyAsset('carNightWinter', only('carNight', 'nightClearCar'))).toBe('carNight');

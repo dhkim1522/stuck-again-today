@@ -541,12 +541,28 @@
 | H4 | 투룸, H3과 같은 때 | `homeDuskTwo`와 같은 방. 창밖만 겨울 | `homeDuskTwo.png`, `homeDayWinterTwo.png` | H3과 같다 | `scenes/homeDuskWinterTwo.png` |
 | H5 | 원룸, 겨울 07:00~07:30 이불 속(해 뜨기 전). 맑음·흐림·눈 | `wakeMorning`과 같은 이불 속 구도. 창은 아직 어두운 남색 새벽, 방에 든 햇살 없이 휴대폰이나 작은 불빛 정도 | `wakeMorning.png`, `homeNight.png`(밤빛) | 창으로 드는 햇살과 바닥의 빛 무늬, 초록 잎 | `scenes/wakeMorningWinter.png` |
 | H6 | 투룸, H5와 같은 때 | `wakeMorningTwo`와 같은 방. 새벽빛만 다르다 | `wakeMorningTwo.png` | H5와 같다 | `scenes/wakeMorningWinterTwo.png` |
-| H7 | 겨울 사무실(08:00~18:00). 아침·저물녘 빛은 게임이 덧입힌다 | `dayOffice`와 같은 책상과 창. 창밖 나무만 잎 없는 겨울, 낮게 드는 옅은 햇빛 | `dayOffice.png` | 초록 잎, 쌓인 눈, 노을, 주가 그래프 | `scenes/dayOfficeWinter.png` |
+| H7 | 겨울 맑은 날 사무실(08:00~16:50). 아침 빛은 게임이 덧입힌다. 흐림·비·눈·노을·밤은 W3~W6 | `dayOffice`와 같은 책상과 창. 창밖 나무만 잎 없는 겨울, 낮게 드는 옅은 햇빛 | `dayOffice.png` | 초록 잎, 쌓인 눈, 노을, 주가 그래프 | `scenes/dayOfficeWinter.png` |
 | O1 | 월말 표 카드 다섯 장(`career-month-end` 등)을 사무실 낮(해 뜬 뒤~17:30)에 열 때 | 사무실 책상 위의 출력한 표 몇 장과 계산기, 형광펜. H7·N2와 같은 책상 | `lifeBills.jpg`(물건), `lifeMessagesOffice.webp`(책상) | 켜진 스탠드, 야경, 읽히는 숫자와 글자 | `events/lifeSheetsOffice.webp` |
 | O2 | 명세서 그림 카드(야근 수당, 상여, 연말정산 환급 등)를 사무실 낮에 열 때 | 사무실 책상 위의 급여 봉투와 접힌 명세서. O1과 같은 책상 | `lifeFinance.jpg`(물건), `lifeMessagesOffice.webp` | 지폐, 켜진 스탠드, 야경, 숫자와 글자 | `events/lifeFinanceOffice.webp` |
 | O3 | 같은 카드를 집에서 해 뜬 뒤~노을 전에 열 때 | 낮빛이 드는 집 책상 위의 봉투와 명세서. 꺼진 스탠드 | `lifeFinance.jpg`, `lifeBillsMorningWarm.webp`(집 낮 책상) | 지폐, 켜진 스탠드, 야경, 숫자와 글자 | `events/lifeFinanceMorning.webp` |
 
-- **연결 (자리 준비, 2026-12-26).** H1~H7은 [skyArt.ts](../../../src/ui/skyArt.ts) `SKY_ART`에 `pending: true`, `winter: true`로 넣었다. 파일이 없으면 지금 그림(`homeNight`·`homeDusk`·`wakeMorning`·`dayOffice`와 각 투룸 판)에 지금 빛이 나온다. 겨울 비 오는 아침은 D3(`wakeMorningRain`)을 그대로 쓰고, 파산 뒤 다시 산 아침 같은 이야기 장면은 바꾸지 않는다. 책상 아래로 보는 폰(13:30~13:50, 15:40~16:00)도 겨울이면 H7이다. O1은 [phoneArt.ts](../../../src/ui/phoneArt.ts)에서 월말 표 카드에만 쓰고, 진짜 고지서 카드는 사무실에서 열려도 지금 그림이다. O2·O3는 [lifeCardArt.ts](../../../src/ui/lifeCardArt.ts)가 카드를 연 때와 곳으로 고르고, 대체 글은 [lifeIllustrations.ts](../../../src/data/lifeIllustrations.ts) `timedIllustrations`에 있다. 변환은 원본을 `art-inbox/cards2/`에 두고 `npm run art:v21 -- H1-1 H2-1 H3-1 H4-1 H5-1 H6-1 H7-1 O1-1 O2-1 O3-1`이다. 이야기 카드의 H1-1·H2-1(통장 상자)과 이름이 같으니 `art-inbox/` 바로 아래에 두지 않는다.
+- **연결 (자리 준비, 2026-12-26).** H1~H7은 [skyArt.ts](../../../src/ui/skyArt.ts) `SKY_ART`에 `pending: true`, `winter: true`로 넣었다. 파일이 없으면 지금 그림(`homeNight`·`homeDusk`·`wakeMorning`·`dayOffice`와 각 투룸 판)에 지금 빛이 나온다. 겨울 비 오는 아침은 D3(`wakeMorningRain`)을 그대로 쓰고, 파산 뒤 다시 산 아침 같은 이야기 장면은 바꾸지 않는다. 책상 아래로 보는 폰(13:30~13:50, 15:40~16:00)도 겨울 맑은 날이면 H7이다. O1은 [phoneArt.ts](../../../src/ui/phoneArt.ts)에서 월말 표 카드에만 쓰고, 진짜 고지서 카드는 사무실에서 열려도 지금 그림이다. O2·O3는 [lifeCardArt.ts](../../../src/ui/lifeCardArt.ts)가 카드를 연 때와 곳으로 고르고, 대체 글은 [lifeIllustrations.ts](../../../src/data/lifeIllustrations.ts) `timedIllustrations`에 있다. 변환은 원본을 `art-inbox/cards2/`에 두고 `npm run art:v21 -- H1-1 H2-1 H3-1 H4-1 H5-1 H6-1 H7-1 O1-1 O2-1 O3-1`이다. 이야기 카드의 H1-1·H2-1(통장 상자)과 이름이 같으니 `art-inbox/` 바로 아래에 두지 않는다.
+
+## 날씨별 사무실 6장 (2026-12-26)
+
+사무실은 하루에 가장 오래 보는 화면인데, 비 오는 날에도 창밖이 맑다. 흐림·비·눈인 날과 겨울의 노을·노을 뒤를 따로 그린다. 기준 그림 `dayOffice.png`를 참조로 넣고 책상, 모니터, 창 세 칸의 자리를 그대로 둔다. 하늘과 창밖 나무, 방에 드는 빛만 바꾼다. 흐림·비·눈인 날에는 게임이 아침·저물녘 햇빛을 덧입히지 않는다. 겨울 판은 원화에 겨울을 그리므로 게임이 겨울 푸른 빛을 덧입히지 않는다.
+
+| 번호 | 쓰는 때 | 구도와 한눈에 보여야 할 것 | 기준 그림 | 넣지 않을 것 | 만들 파일 |
+|---|---|---|---|---|---|
+| W1 | 봄·여름·가을의 흐린 날(08:00~18:00). 책상 아래로 보는 폰 포함 | `dayOffice`와 같은 책상과 창. 창밖은 낮게 깔린 회색 구름, 초록 나무는 채도를 낮춘다. 방은 그늘 없이 고르게 어둑하다 | `dayOffice.png` | 햇빛 줄기와 바닥의 빛 무늬, 파란 하늘, 비, 꽃잎·은행잎, 주가 그래프 | `scenes/dayOfficeCloudy.png` |
+| W2 | 봄·여름·가을의 비 오는 날(08:00~18:00) | W1과 같은 구도. 창밖에 빗줄기와 유리에 맺힌 물방울을 그린다. 게임은 이 판에 비를 덧그리지 않는다 | `dayOffice.png`, `dayAlleyRain.png`(비의 결) | 햇빛, 파란 하늘, 번개, 우산 든 사람 | `scenes/dayOfficeRain.png` |
+| W3 | 겨울 흐린 날과 눈 오는 날(08:00~17:40) | `dayOffice`와 같은 구도. 창밖 나무는 잎 없는 겨울 가지, 흐린 회백색 하늘. 눈은 게임이 창 안에 덧그리니 내리는 눈은 그리지 않는다 | `dayOffice.png`, H7 `dayOfficeWinter.png`(있으면) | 초록 잎, 햇빛 줄기, 내리는 눈·비, 노을 | `scenes/dayOfficeCloudyWinter.png` |
+| W4 | 겨울 비 오는 날(08:00~17:40) | W3의 겨울 창밖에 빗줄기와 유리의 물방울. 게임은 비를 덧그리지 않는다 | `dayOffice.png`, `dayAlleyRainWinter.png`(비의 결) | 초록 잎, 햇빛, 쌓인 눈, 노을 | `scenes/dayOfficeRainWinter.png` |
+| W5 | 겨울 맑은 날 노을(16:50~17:40, 노을 표 `DUSK.winter`) | H7과 같은 겨울 창밖에 낮게 깔린 주황 노을. 방에 길게 드는 붉은빛 | `dayOffice.png`, `duskAlleyWinter.png`(겨울 노을빛) | 초록 잎, 켜진 형광등의 밤빛, 별 | `scenes/duskOfficeWinter.png` |
+| W6 | 겨울에 노을이 끝난 뒤 18:00까지(17:40~18:00). 맑음·흐림·비·눈 모두 | `dayOffice`와 같은 구도. 창밖은 어두운 남색 저녁과 맞은편 건물의 불 켜진 창 몇 개. 방은 천장 형광등 빛 | `dayOffice.png`, `homeNight.png`(밤빛) | 초록 잎, 노을, 햇빛, 내리는 비·눈 | `scenes/nightOfficeWinter.png` |
+
+- **쓰는 때의 근거.** 사무실은 08:00~18:00이고 야근은 시간을 건너뛰어 사무실이 밤에 나오지 않는다. 밤의 사무실은 겨울 노을이 끝난 뒤 20분뿐이라 W6은 겨울 창밖으로 그리고 다른 계절에는 쓰지 않는다. 봄·가을 노을(17:50~)은 지금 저물녘 빛을 그대로 쓰고, 여름은 사무실 시간에 노을이 없다. 아침 빛(08:00~11:00)은 어느 계절이나 해 뜬 뒤라 그대로다.
+- **연결 (자리 준비, 2026-12-26).** W1~W6은 [skyArt.ts](../../../src/ui/skyArt.ts) `SKY_ART`에 `pending: true`로 넣었다(겨울 판은 `winter: true`). 장면 규칙은 [scenes.ts](../../../src/data/scenes.ts)의 사무실 날씨 줄(조건 2개)이 계절 줄·은행잎 줄(조건 1개)을 이긴다. W2·W4는 [sceneRedesign.ts](../../../src/ui/sceneRedesign.ts) `RAIN_DRAWN`에 있다. 파일이 없으면 봄·여름·가을 판은 지금 `dayOffice`, 겨울 판은 H7, 그것도 없으면 `dayOffice`가 나오고 비·눈은 창 안에 덧그린다. 변환은 원본을 `art-inbox/cards2/`에 두고 `npm run art:v21 -- W1-1 W2-1 W3-1 W4-1 W5-1 W6-1`이다. 넣은 뒤 그 줄의 `pending`을 지운다.
 
 ## 생활 카드 70장
 

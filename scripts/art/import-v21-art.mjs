@@ -54,6 +54,9 @@ export const JOBS = [
   sky('H1-1', 'homeNightWinter', 'home'), sky('H2-1', 'homeNightWinterTwo', 'home'), sky('H3-1', 'homeDuskWinter', 'home'),
   sky('H4-1', 'homeDuskWinterTwo', 'home'), sky('H5-1', 'wakeMorningWinter', 'home'), sky('H6-1', 'wakeMorningWinterTwo', 'home'),
   sky('H7-1', 'dayOfficeWinter', 'home'),
+  // 받는 중인 날씨별 사무실(skyArt.ts의 pending 줄): 흐림 W1, 비 W2, 겨울 흐림·눈 W3, 겨울 비 W4, 겨울 노을 W5, 겨울 노을 끝 뒤의 밤 W6
+  sky('W1-1', 'dayOfficeCloudy', 'home'), sky('W2-1', 'dayOfficeRain', 'home'), sky('W3-1', 'dayOfficeCloudyWinter', 'home'),
+  sky('W4-1', 'dayOfficeRainWinter', 'home'), sky('W5-1', 'duskOfficeWinter', 'home'), sky('W6-1', 'nightOfficeWinter', 'home'),
   // 받는 중인 사무실 책상 월말 표(O1), 명세서의 사무실 낮(O2)·집의 낮(O3). 파일이 없으면 지금 그림이 나온다(src/ui/phoneArt.ts)
   redo(card('O1-1', 'lifeSheetsOffice', 'phone')), redo(card('O2-1', 'lifeFinanceOffice', 'phone')), redo(card('O3-1', 'lifeFinanceMorning', 'phone')),
   // 겨울 아침 휴대폰(N1-3), 고지서 아침 책상(N3-4 봄·여름·가을, N3-5 겨울). 백지였던 N3-2(lifeBillsMorning)는 쓰지 않지만 지우지 않는다

@@ -543,7 +543,7 @@ const FROM_35: LifeCardV3[] = [
     ages: [35, 45, 55],
     tone: 'money',
     once: 'life',
-    art: PAPERS,
+    art: MESSAGES,
   },
   {
     id: 'envelope-round',
@@ -628,7 +628,7 @@ const FROM_45: LifeCardV3[] = [
     tone: 'money',
     once: 'life',
     follows: { card: 'travel-fund', choice: 0, span: 'later' },
-    art: PAPERS,
+    art: MESSAGES,
   },
   {
     id: 'travel-photo',
@@ -1645,6 +1645,8 @@ export interface LegacyCardRange {
   employedOnly?: true;
   /** 앞 카드에서 고른 판에만 뜬다. 판정은 새 카드의 follows와 같다 */
   follows?: LifeCardFollow;
+  /** 새 판에서만 바꿔 쓰는 그림. 기존 판(v1·v2)은 lifeIllustrations.ts의 그림 그대로다 */
+  art?: { scene: string; alt: string };
   /** 범위를 이렇게 잡은 이유 */
   why: string;
 }
@@ -1662,7 +1664,8 @@ export const LEGACY_CARD_RANGES: LegacyCardRange[] = [
   { id: 'beef', ages: EVERY_AGE, cooldown: 85, why: '기분 카드. 간격 10이면 한 해 스무 번도 뜬다' },
   { id: 'gas-bill', ages: EVERY_AGE, cooldown: 85, why: '겨울 석 달에 한 번이면 충분하다' },
   { id: 'electric-bill', ages: EVERY_AGE, cooldown: 85, why: '여름 석 달에 한 번이면 충분하다' },
-  { id: 'subscriptions', ages: EVERY_AGE, cooldown: 85, why: '간격만 늘린다' },
+  // 구독료는 휴대폰에 뜬 결제 알림으로 안다. 새 판에서만 고지서 대신 휴대폰 화면을 쓴다
+  { id: 'subscriptions', ages: EVERY_AGE, cooldown: 85, art: MESSAGES, why: '간격만 늘린다' },
   { id: 'umbrella', ages: EVERY_AGE, cooldown: 85, why: '간격만 늘린다' },
   { id: 'lotto', ages: EVERY_AGE, cooldown: 123, why: '5등도 자주 되면 운이 아니다. 한 해 두 번까지' },
   { id: 'boss-birthday', ages: [29, 35, 45], why: '재직 카드. 55세에는 내가 부장 나이다' },

@@ -43,7 +43,7 @@ describe('사무실에서 여는 월말 표·명세서 그림 (원화가 들어�
 
   it('명세서 그림 카드는 사무실 낮(해 뜬 뒤~17:30)에 사무실 책상(O2), 집에서 해 뜬 뒤~노을 전에 낮 책상(O3)이고 설명도 그 그림 것이다', () => {
     const finance = [...LIFE_CARDS, ...LIFE_CARDS_V3].filter(card => (lifeIllustrations[card.id] ?? (card as { art?: { scene: string } }).art)?.scene === 'lifeFinance');
-    expect(finance.map(card => card.id).sort()).toEqual(['annual-leave-pay', 'bonus', 'insurance-refund', 'overtime-pay', 'tax-refund', 'travel-fund-back']);
+    expect(finance.map(card => card.id).sort()).toEqual(['annual-leave-pay', 'bonus', 'overtime-pay', 'tax-refund']);
     for (const card of finance) {
       const now = lifeCardArt(card);
       expect(lifeCardArt(card, { place: 'office', minute: h(14), season: 'winter' }), card.id).toEqual({ url: '/art/lifeFinanceOffice.webp', alt: timedIllustrations.lifeFinanceOffice });

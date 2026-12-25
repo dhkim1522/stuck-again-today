@@ -1,4 +1,4 @@
-// 골목·차 안·겨울 방·겨울 사무실과 하늘에 맞춘 특별 장면의 하늘 판 원화 (2.1 그림 L3~L11, V1~V11, D13·D14, H1~H7, A1-5·A1-6, S1-1,
+// 골목·차 안·겨울 방·날씨별 사무실과 하늘에 맞춘 특별 장면의 하늘 판 원화 (2.1 그림 L3~L11, V1~V11, D13·D14, H1~H7, W1~W6, A1-5·A1-6, S1-1,
 // 설명서 docs/game-2.0/revamp/6-art-briefs.md, 연결 기록 docs/art/v2-1/sky-alley-car.md).
 // 장면 이름(src/data/scenes.ts의 dayAlley·duskAlley·night… 와 차 안의 …Car)을 앞에서부터 처음 맞는 줄의 원화에 잇는다.
 // 원화 파일이 없으면 fallback(같은 하늘에 가까운 그림)으로 물러난다. 이 표는 그림을 불러오지 않아 검사(test:assets)도 읽는다.
@@ -70,8 +70,17 @@ export const SKY_ART: readonly SkyArt[] = [
   { scenes: /^homeDuskWinter/, asset: 'homeDuskWinter', original: 'H3-1', winter: true, fallback: 'homeDusk', pending: true },
   { scenes: /^wakeMorning(?:Winter|SnowWinter).*Two$/, asset: 'wakeMorningWinterTwo', original: 'H6-1', winter: true, fallback: 'wakeMorningTwo', pending: true },
   { scenes: /^wakeMorning(?:Winter|SnowWinter)/, asset: 'wakeMorningWinter', original: 'H5-1', winter: true, fallback: 'wakeMorning', pending: true },
-  // 겨울 낮 사무실(H7): 겨울의 아침·낮·저물녘 사무실, 눈 오는 날, 책상 아래로 보는 폰(deskSneakWinter). 아침·저물녘 빛은 그대로 덧입힌다
-  { scenes: /^(?:(?:day|morning|dusk)Office(?:Winter|Snow)|deskSneakWinter)/, asset: 'dayOfficeWinter', original: 'H7-1', winter: true, fallback: 'dayOffice', pending: true },
+  // 날씨별 사무실(W1~W6)과 책상 아래로 보는 폰(deskSneak…)은 같은 책상, 같은 창이다. 흐림(W1)·비(W2)는 봄·여름·가을,
+  // 겨울은 흐림·눈(W3, 눈은 창 안에 덧그린다)·비(W4)·맑은 노을(W5)·노을 끝 뒤 18:00까지의 밤(W6). 비 판은 빗줄기가 그려졌다(sceneRedesign의 RAIN_DRAWN).
+  // 겨울 판이 없으면 겨울 낮 사무실(H7)로, 그것도 없으면 지금 사무실로 물러난다. 노을·밤 판이 없는 동안은 지금처럼 저물녘 빛을 덧입힌다
+  { scenes: /^(?:dayOffice|deskSneak)(?:CloudyWinter|Snow)/, asset: 'dayOfficeCloudyWinter', original: 'W3-1', winter: true, fallback: 'dayOfficeWinter', pending: true },
+  { scenes: /^(?:dayOffice|deskSneak)RainWinter/, asset: 'dayOfficeRainWinter', original: 'W4-1', winter: true, fallback: 'dayOfficeWinter', pending: true },
+  { scenes: /^(?:dayOffice|deskSneak)Cloudy/, asset: 'dayOfficeCloudy', original: 'W1-1', fallback: 'dayOffice', pending: true },
+  { scenes: /^(?:dayOffice|deskSneak)Rain/, asset: 'dayOfficeRain', original: 'W2-1', fallback: 'dayOffice', pending: true },
+  { scenes: /^duskOfficeWinter/, asset: 'duskOfficeWinter', original: 'W5-1', winter: true, fallback: 'dayOfficeWinter', pending: true },
+  { scenes: /^nightOffice/, asset: 'nightOfficeWinter', original: 'W6-1', winter: true, fallback: 'dayOfficeWinter', pending: true },
+  // 겨울 낮 사무실(H7): 겨울의 맑은 아침·낮 사무실과 책상 아래로 보는 폰(deskSneakWinter). 아침 빛은 그대로 덧입힌다
+  { scenes: /^(?:(?:day|morning)OfficeWinter|deskSneakWinter)/, asset: 'dayOfficeWinter', original: 'H7-1', winter: true, fallback: 'dayOffice', pending: true },
   // 겨울의 흐림·비·눈 낮 방 (원룸 D13, 투룸 D14)
   { scenes: /^homeDay(?:CloudyWinter|RainWinter|Snow).*Two$/, asset: 'homeDayCloudyWinterTwo', original: 'D14-1', winter: true, fallback: 'homeDayCloudyTwo' },
   { scenes: /^homeDay(?:CloudyWinter|RainWinter|Snow)/, asset: 'homeDayCloudyWinter', original: 'D13-1', winter: true, fallback: 'homeDayCloudy' },

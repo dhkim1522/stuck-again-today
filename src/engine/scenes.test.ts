@@ -35,7 +35,9 @@ describe('장면 고르기', () => {
     expect(pickScene(cond(7 * 60 + 40))?.scene).toBe('morningSubway');
     expect(pickScene(cond(9 * 60))?.scene).toBe('morningOffice');
     expect(pickScene(cond(13 * 60))?.scene).toBe('dayOffice');
-    expect(pickScene(cond(17 * 60))?.scene).toBe('duskOffice');
+    // 사무실 저물녘 빛은 노을 표(가을 17:50~)의 맑은 노을 시각이다
+    expect(pickScene(cond(17 * 60))?.scene).toBe('dayOffice');
+    expect(pickScene(cond(17 * 60 + 55))?.scene).toBe('duskOffice');
     expect(pickScene(cond(14 * 60 + 15))?.scene).toBe('officeStall');
     // 가을 퇴근길: 노을(17:50~18:40)에는 노을 골목, 18:50 편의점 뒤는 밤 골목. 비는 노을이 끝날 때까지 낮 골목이다
     expect(pickScene(cond(18 * 60 + 30))?.scene).toBe('duskAlley');

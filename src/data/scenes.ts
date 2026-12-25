@@ -227,32 +227,47 @@ export const SCENES: SceneRule[] = [
   { scene: 'morningSubwayAutumn', place: 'commute', label: '출근길', special: ['ginkgo'], focus: -306 },
   // 회사: 책상(아침·한낮·노을로 빛이 바뀐다), 가끔 화장실 칸
   { scene: 'dayOffice', place: 'office', focus: -556 },
-  { scene: 'officeStall', place: 'office', label: '화장실', minutes: [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]], focus: -306 },
+  // 화장실 칸은 날씨와 상관없는 칸 안이라 날씨를 모두 적어 둔다(조건 두 개). 그래서 같은 점수인 날씨별 사무실 줄보다 위에 있는 이 줄이 이긴다
+  { scene: 'officeStall', place: 'office', label: '화장실', minutes: [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]], weather: ['clear', 'cloudy', 'rain', 'snow'], focus: -306 },
   { scene: 'deskSneak', place: 'office', minutes: [[h(13, 30), h(13, 50)], [h(15, 40), h(16)]], focus: -400 },   // 1인칭: 책상 아래로 몰래 보는 폰
-  { scene: 'morningOffice', place: 'office', minutes: [[h(8), h(11)]], focus: -556 },
-  { scene: 'duskOffice', place: 'office', minutes: [[h(16, 30), h(18)]], focus: -556 },
-  // 눈 오는 날의 회사: 창밖만 바뀐다(화장실 칸·책상 아래 컷은 그대로)
-  { scene: 'dayOfficeSnow', place: 'office', weather: ['snow'], focus: -556 },
-  { scene: 'morningOfficeSnow', place: 'office', minutes: [[h(8), h(11)]], weather: ['snow'], focus: -556 },
-  { scene: 'duskOfficeSnow', place: 'office', minutes: [[h(16, 30), h(18)]], weather: ['snow'], focus: -556 },
-  // 겨울의 회사 (2026-11-15): 의자에 건 흰 롱패딩과 초록 목도리, 유리 아랫단의 김 서림(눈 오는 날도 같다). 눈 줄이 위에 있어 눈 오는 날은 눈 판이 이긴다
+  // 아침·저물녘 빛은 맑은 날의 햇빛이다. 흐림·비·눈인 날은 아래 날씨별 사무실이 하루 내내 나온다.
+  // 저물녘은 노을 표(DUSK)의 맑은 노을 시각(sky)에만이다: 봄·가을 17:50~18:00, 겨울 16:50~17:40. 여름 노을(18:40~)은 퇴근 뒤라 사무실에 없다
+  { scene: 'morningOffice', place: 'office', minutes: [[h(8), h(11)]], weather: ['clear'], focus: -556 },
+  { scene: 'duskOffice', place: 'office', minutes: [[h(16, 30), h(18)]], sky: ['dusk'], focus: -556 },
+  // 겨울의 사무실 (2026-11-15): 의자에 건 흰 롱패딩과 초록 목도리, 유리 아랫단의 김 서림. 2.1 원화는 맑은 낮(H7)과 노을(W5)이다
   { scene: 'dayOfficeWinter', place: 'office', season: ['winter'], focus: -556 },
-  { scene: 'morningOfficeWinter', place: 'office', minutes: [[h(8), h(11)]], season: ['winter'], focus: -556 },
-  { scene: 'duskOfficeWinter', place: 'office', minutes: [[h(16, 30), h(18)]], season: ['winter'], focus: -556 },
+  { scene: 'morningOfficeWinter', place: 'office', minutes: [[h(8), h(11)]], season: ['winter'], weather: ['clear'], focus: -556 },
+  { scene: 'duskOfficeWinter', place: 'office', minutes: [[h(16, 30), h(18)]], season: ['winter'], sky: ['dusk'], focus: -556 },
   // 책상 아래로 보는 폰도 사무실 책상 원화라 겨울에는 겨울 사무실(2.1 그림 H7)이다
   { scene: 'deskSneakWinter', place: 'office', minutes: [[h(13, 30), h(13, 50)], [h(15, 40), h(16)]], season: ['winter'], focus: -400 },
   // 봄의 회사 (2026-11-15): 창밖 건물 사이 길가의 벚나무 셋과 유리 앞을 지나는 꽃잎, 달력은 4월. 방 안은 그대로
   { scene: 'dayOfficeSpring', place: 'office', season: ['spring'], focus: -556 },
-  { scene: 'morningOfficeSpring', place: 'office', minutes: [[h(8), h(11)]], season: ['spring'], focus: -556 },
-  { scene: 'duskOfficeSpring', place: 'office', minutes: [[h(16, 30), h(18)]], season: ['spring'], focus: -556 },
-  // 맑은 여름의 회사 (2026-11-16): 한낮 창밖은 짙은 하늘에 높이 솟은 소나기구름, 유리에 붙은 매미, 책상에 아이스커피와 작은 선풍기, 반팔 티. 달력은 8월. 아침·노을은 제 하늘 그대로
+  { scene: 'morningOfficeSpring', place: 'office', minutes: [[h(8), h(11)]], season: ['spring'], weather: ['clear'], focus: -556 },
+  { scene: 'duskOfficeSpring', place: 'office', minutes: [[h(16, 30), h(18)]], season: ['spring'], sky: ['dusk'], focus: -556 },
+  // 맑은 여름의 사무실 (2026-11-16): 한낮 창밖은 짙은 하늘에 높이 솟은 소나기구름, 유리에 붙은 매미, 책상에 아이스커피와 작은 선풍기, 반팔 티. 달력은 8월
   { scene: 'dayOfficeSummer', place: 'office', season: ['summer'], focus: -556 },
-  { scene: 'morningOfficeSummer', place: 'office', minutes: [[h(8), h(11)]], season: ['summer'], focus: -556 },
-  { scene: 'duskOfficeSummer', place: 'office', minutes: [[h(16, 30), h(18)]], season: ['summer'], focus: -556 },
+  { scene: 'morningOfficeSummer', place: 'office', minutes: [[h(8), h(11)]], season: ['summer'], weather: ['clear'], focus: -556 },
   // 가을의 회사 (2026-11-16, 특별일 ginkgo): 봄 벚나무 자리의 길가 가로수 셋이 노란 은행나무, 유리 앞으로 팔랑이며 떨어지는 은행잎. 달력은 10월. 방 안은 그대로
   { scene: 'dayOfficeAutumn', place: 'office', special: ['ginkgo'], focus: -556 },
-  { scene: 'morningOfficeAutumn', place: 'office', minutes: [[h(8), h(11)]], special: ['ginkgo'], focus: -556 },
-  { scene: 'duskOfficeAutumn', place: 'office', minutes: [[h(16, 30), h(18)]], special: ['ginkgo'], focus: -556 },
+  { scene: 'morningOfficeAutumn', place: 'office', minutes: [[h(8), h(11)]], special: ['ginkgo'], weather: ['clear'], focus: -556 },
+  { scene: 'duskOfficeAutumn', place: 'office', minutes: [[h(16, 30), h(18)]], special: ['ginkgo'], sky: ['dusk'], focus: -556 },
+  // 날씨별 사무실 (2.1 그림 W1~W4, src/ui/skyArt.ts): 흐림·비·눈인 날은 하루 내내 흐린 창이다. 계절 줄(조건 하나)과 은행잎 줄보다 조건이 많아(계절과 날씨) 이긴다.
+  // 비 판(W2·W4)은 빗줄기가 그려진 원화다. 눈은 겨울 흐린 판(W3) 창 안에 덧그린다(이름의 Snow). 원화가 오기 전에는 지금 사무실에 비·눈을 덧그린다
+  { scene: 'dayOfficeCloudy', place: 'office', season: WARM, weather: ['cloudy'], focus: -556 },
+  { scene: 'dayOfficeRain', place: 'office', season: WARM, weather: ['rain'], focus: -556 },
+  { scene: 'dayOfficeCloudyWinter', place: 'office', season: ['winter'], weather: ['cloudy'], focus: -556 },
+  { scene: 'dayOfficeRainWinter', place: 'office', season: ['winter'], weather: ['rain'], focus: -556 },
+  { scene: 'dayOfficeSnow', place: 'office', season: ['winter'], weather: ['snow'], focus: -556 },
+  { scene: 'deskSneakCloudy', place: 'office', minutes: [[h(13, 30), h(13, 50)], [h(15, 40), h(16)]], season: WARM, weather: ['cloudy'], focus: -400 },
+  { scene: 'deskSneakRain', place: 'office', minutes: [[h(13, 30), h(13, 50)], [h(15, 40), h(16)]], season: WARM, weather: ['rain'], focus: -400 },
+  { scene: 'deskSneakCloudyWinter', place: 'office', minutes: [[h(13, 30), h(13, 50)], [h(15, 40), h(16)]], season: ['winter'], weather: ['cloudy'], focus: -400 },
+  { scene: 'deskSneakRainWinter', place: 'office', minutes: [[h(13, 30), h(13, 50)], [h(15, 40), h(16)]], season: ['winter'], weather: ['rain'], focus: -400 },
+  { scene: 'deskSneakSnow', place: 'office', minutes: [[h(13, 30), h(13, 50)], [h(15, 40), h(16)]], season: ['winter'], weather: ['snow'], focus: -400 },
+  // 겨울 노을이 끝난 뒤(17:40) 18:00 퇴근까지는 바깥이 밤이다(W6). 날씨를 가리지 않고, 비·눈은 창 안에 덧그린다.
+  // 봄·여름·가을의 사무실은 18:00 전에 밤이 되지 않는다(야근은 시간을 건너뛰어 사무실 장면이 나오지 않는다)
+  { scene: 'nightOfficeWinter', place: 'office', minutes: [[DUSK.winter[1], h(18)]], season: ['winter'], weather: ['clear', 'cloudy'], focus: -556 },
+  { scene: 'nightOfficeRainWinter', place: 'office', minutes: [[DUSK.winter[1], h(18)]], season: ['winter'], weather: ['rain'], focus: -556 },
+  { scene: 'nightOfficeSnowWinter', place: 'office', minutes: [[DUSK.winter[1], h(18)]], season: ['winter'], weather: ['snow'], focus: -556 },
   // 퇴근길: 편의점 앞. 맑은 저녁이 기본이고 비 오는 날은 우산. 물린 날은 삼각김밥 하나
   // 1인칭 편의점 계산대 (2026-11-15, docs/pixel/scene-store-counter.js): 퇴근길에 들른 편의점, 점원이 삼각김밥을 찍는 동안 폰으로 종가를 본다. 15분(결산 카드가 그날 저녁 장면으로 삼는 18:30은 피했다).
   // 물린 날은 삼각김밥 하나(…Bad), 겨울은 흰 패딩 소매(…Winter). 가게 안이라 날씨 판은 없다(비 오는 봄·겨울 밤처럼 조건이 둘인 거리 판과 같은 점수라 위에 둔다). 차를 산 사람도 같은 컷

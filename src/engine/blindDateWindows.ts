@@ -20,6 +20,8 @@ export const FIRST = { cost: 18_000, minutes: 120 };
 export const TEA = { cost: 12_000, minutes: 60 };
 export const WALK = { cost: 0, minutes: 60 };
 const EVENING = 18 * 60;
+/** 새 판(life-v3) 55세 「같이 동네 한 바퀴」: 저녁을 먹고 걷는다. 60분을 걸어도 결산(20:00) 전에 끝난다(#50) */
+export const RETIREMENT_WALK_EVENING = 19 * 60;
 
 const STEPS = [
   'offer', 'weekend', 'contact', 'tea', 'continue', 'weekend-walk', 'connection',
@@ -101,6 +103,26 @@ export function weekendAfter(calendar: Calendar, first: number): Dates {
         weekendDate: epochDayToDate(saturday) };
     }
   }
+}
+
+/** 장의 마지막 월급날(55세 은퇴 소식 카드가 열리는 날). 없으면 start보다 작다 */
+function lastPayday(calendar: Calendar, start: number, deadline: GameTime): number {
+  let payday = deadline.day;
+  while (payday >= start && !specialDaysOf(calendar, payday, start).includes('payday')) payday--;
+  return payday;
+}
+
+/**
+ * 새 판(life-v3) 55세 「같이 동네 한 바퀴」가 열릴 수 있는 저녁(#50). 판의 기록과 상관없이 재직·희망퇴직 두 갈래와 하루 미룬 날을 모두 센다.
+ * 생활 카드가 이 시각의 앞뒤를 피할 때 쓴다(account/lifeCards.ts calendarOpenings).
+ */
+export function retirementWalkOpenings(age: number, start: number, deadline: GameTime, calendar: Calendar): GameTime[] {
+  if (age !== 55 || !isNewStoryMarket(calendar)) return [];
+  const payday = lastPayday(calendar, start, deadline);
+  if (payday < start) return [];
+  const exitedDay = playerStart(calendar, `${calendar.dateOf(start).slice(0, 4)}-${RETIRE_OFFER_DATE.walkDate}`).day;
+  return [...new Set([payday + 2, payday + 3, exitedDay, exitedDay + 1])].filter(day => day <= deadline.day)
+    .map(day => ({ day, minute: RETIREMENT_WALK_EVENING }));
 }
 
 function nextTradingWindow(window: Dates): Dates {
@@ -278,17 +300,19 @@ export function blindDateWindows(
     if (has('housing', 'view')) add('housing-follow-up', { from, until }, ['quote', 'defer']);
   }
   if (age === 55 && (relationship === 'dating' || relationship === 'occasional' || has('april', 'end'))) {
-    let payday = deadline.day;
-    while (payday >= start && !specialDaysOf(calendar, payday, start).includes('payday')) payday--;
-    // 희망퇴직하고 나간 판은 마지막 출근 다음 날 아침에 소식을 전하고, 산책은 그 주 금요일 오전이다(이야기 7).
+    const payday = lastPayday(calendar, start, deadline);
+    // 희망퇴직하고 나간 판은 마지막 출근 다음 날 아침에 소식을 전하고, 산책은 그 주 금요일이다(이야기 7). 새 판은 저녁(#50).
     const exited = !!account && isNewStoryMarket(calendar) && !!retireOfferRecord(account).exit && relationship !== 'ended';
     if (payday >= start) {
       const personal = !exited && !!account && (!isEmployed(account) || (account.at.day >= payday &&
         !account.ledger.some(entry => entry.kind === 'salary' && entry.day === payday)));
       const first = exited ? playerStart(calendar, `${year}-${RETIRE_OFFER_DATE.start}`).day : payday;
       const walkDay = exited ? playerStart(calendar, `${year}-${RETIRE_OFFER_DATE.walkDate}`).day : payday + 2;
-      const walk = { from: { day: walkDay, minute: TIME.regularOpen }, until: { day: walkDay, minute: 12 * 60 } };
-      const dates = { from: { day: first, minute: MONEY.morningMinute }, until: walk.from };
+      // 새 판은 아직 회사에 다니는 사람도 걸을 수 있게 같은 날 저녁으로 옮긴다(#50). 은퇴 소식 카드의 마감은 그대로 그날 아침이다
+      const walk = isNewStoryMarket(calendar)
+        ? { from: { day: walkDay, minute: RETIREMENT_WALK_EVENING }, until: { day: walkDay, minute: TIME.afterClose } }
+        : { from: { day: walkDay, minute: TIME.regularOpen }, until: { day: walkDay, minute: 12 * 60 } };
+      const dates = { from: { day: first, minute: MONEY.morningMinute }, until: { day: walkDay, minute: TIME.regularOpen } };
       const housingMemory = has('housing-follow-up', 'quote') ? 'quote' : has('housing-follow-up', 'defer') ? 'defer'
         : has('april', 'yes') && has('housing', 'apart') ? 'apart' : undefined;
       if (relationship === 'ended') {

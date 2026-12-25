@@ -3,7 +3,7 @@ import { COWORKER_DINNER_FOLLOW_UP, COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE, 
 import { LIFE_CARD_DAILY_CHANCE, LIFE_CARD_MINUTES } from '../../data/money.ts';
 import { TIME } from '../../data/time.ts';
 import { LUNCH_BET_RULES } from '../../data/stories/lunchBet.ts';
-import { blindDateWindows } from '../blindDateWindows.ts';
+import { blindDateWindows, retirementWalkOpenings } from '../blindDateWindows.ts';
 import type { Calendar } from '../calendar.ts';
 import { CAREER_HANDOVER_ACCEPTED, careerWindow } from '../careerStory.ts';
 import { chapterLifeBlock, chapterLifeDay, chapterLifeMinute, chapterLifeMinutesV3, lifeMinuteClear } from '../chapterEvents.ts';
@@ -257,7 +257,7 @@ const fixedOpenings = new WeakMap<Calendar, Map<string, Map<number, number[]>>>(
 
 /**
  * 새 판: 달력만으로 정해지는 이야기 카드가 열리는 날과 시각. 묶음 카드는 변형까지, 연애·직장 이야기는 판의 기록이 없을 때의 창과
- * 55세 인수인계(17:00)를 센다. 생활 카드는 판의 기록을 받지 않으므로 기록에 따라 갈리는 카드는 모두 세는 상위 집합이다.
+ * 55세 인수인계(17:00)와 새 판 55세 저녁 산책(19:00, 기록과 상관없이 열릴 수 있는 날 모두)을 센다. 생활 카드는 판의 기록을 받지 않으므로 기록에 따라 갈리는 카드는 모두 세는 상위 집합이다.
  */
 function calendarOpenings(age: number, startDay: number, deadline: GameTime, calendar: Calendar): Map<number, number[]> {
   let cache = fixedOpenings.get(calendar);
@@ -269,6 +269,7 @@ function calendarOpenings(age: number, startDay: number, deadline: GameTime, cal
   const add = (at: GameTime) => days.set(at.day, [...days.get(at.day) ?? [], at.minute]);
   for (const opening of bundleCardOpenings(age, startDay, deadline, calendar)) add(opening);
   for (const w of blindDateWindows(age, startDay, deadline, [], calendar)) if (!w.weekendDate) add(w.from);
+  for (const at of retirementWalkOpenings(age, startDay, deadline, calendar)) add(at);
   const careers = [careerWindow(age, startDay, deadline, [], calendar),
     age === 55 ? careerWindow(age, startDay, deadline, [CAREER_HANDOVER_ACCEPTED], calendar) : undefined];
   for (const w of careers) if (w) add(w.from);

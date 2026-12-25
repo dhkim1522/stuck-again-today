@@ -5,7 +5,7 @@ import { seededLifeMarketsV3 } from '../../data/lifeMarkets.ts';
 import { LIFE_CARD_TENURE_DAYS, LIFE_CARDS_V3 } from '../../data/lifeCardsV3.ts';
 import { FIRST_EMPLOYER } from '../../data/employment.ts';
 import { REUNION_DATING_FACTS, RUNNING_DATING_FACTS, RUNNING_ENDED } from '../../data/romanceStoryCopy.ts';
-import { blindDateFactId, blindDateRelationship } from '../blindDateWindows.ts';
+import { blindDateFactId, blindDateRelationship, retirementWalkOpenings } from '../blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from '../chapterLife.ts';
 import { openChapterMarket } from '../chapterMarket.ts';
 import { datingNow, RETURNED_AGAIN, RETURNED_PARTNER_ENDED } from '../datingNow.ts';
@@ -551,6 +551,14 @@ describe('한 해에 고르게 뽑기(#50)', () => {
     for (const seed of [SEED, 'fedcba9876543210fedcba9876543210']) {
       const run = runLifeCards(seededLifeMarketsV3(seed), seed, { forkYes: 0.5, dating: () => true });
       for (const r of run) {
+        // 55세 저녁 산책(19:00)이 열릴 수 있는 날에는 그 앞뒤 60분에 생활 카드를 띄우지 않는다(#50)
+        const walks = retirementWalkOpenings(r.age, r.startDay, chapterDeadline(r.world.calendar, r.startDay), r.world.calendar);
+        expect(walks.length > 0, `${seed} ${r.age}세 산책`).toBe(r.age === 55);
+        for (const walk of walks) {
+          for (const c of r.account.cards.filter(c => c.day === walk.day)) {
+            expect(Math.abs(c.minute - walk.minute), `${seed} ${c.card} ${r.world.calendar.dateOf(c.day)}`).toBeGreaterThanOrEqual(60);
+          }
+        }
         const days = r.account.lifeCardLog!.here.filter(e => pool.has(e.card)).map(e => e.day - r.startDay);
         let gap = 0;
         let prev = -1;

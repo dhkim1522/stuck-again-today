@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RecordedWorld } from '../../server/src/lifeMarket.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarkets, seededLifeMarkets } from '../data/lifeMarkets.ts';
+import { lifeMarkets, seededLifeMarkets, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { shareholderDates } from '../data/shareholderStory.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar, dateToEpochDay, weekday } from './calendar.ts';
@@ -414,5 +414,35 @@ describe('blind date schedules in seeded games', () => {
       .find(w => w.step === 'contact')!;
     expect(contact.from).toEqual({ day: book.until.day, minute: TIME.preOpen });
     expect(calendar.epochDayOf(contact.until.day)).toBeGreaterThan(calendar.epochDayOf(contact.from.day));
+  });
+});
+
+describe('55세 「같이 동네 한 바퀴」의 때(#50)', () => {
+  const ids = ['blind-date-weekend-yes', 'blind-date-relationship-dating', 'blind-date-retirement-walk'];
+  function walkOf(markets: ReturnType<typeof seededLifeMarkets>) {
+    const market = markets[LIFE_AGES.indexOf(55)]!;
+    const calendar = chapterMarketCalendar(market);
+    const start = calendar.indexOf(market.entryDate);
+    const deadline = chapterDeadline(calendar, start);
+    const walk = blindDateWindows(55, start, deadline, ids, calendar).find(w => w.step === 'retirement-walk')!;
+    const retirement = blindDateWindows(55, start, deadline, ids.slice(0, -1), calendar).find(w => w.step === 'retirement')!;
+    return { walk, retirement, deadline };
+  }
+
+  it('새 판은 같은 날 저녁 19시에 열려 60분을 걸어도 결산 전에 끝난다', () => {
+    const { walk, retirement, deadline } = walkOf(seededLifeMarketsV3(runSeed(3)));
+    expect(walk.from.minute).toBe(19 * 60);
+    expect(walk.until).toEqual({ day: walk.from.day, minute: TIME.afterClose });
+    expect(retirement.until).toEqual({ day: walk.from.day, minute: TIME.regularOpen });
+    const decision = resolveBlindDateChoice(walk, 'walk', walk.from, deadline, 0)!;
+    expect(decision).toMatchObject({ kind: 'activity', minutes: 60 });
+    expect(decision.to).toEqual({ day: walk.from.day, minute: TIME.afterClose });
+  });
+
+  it('기존 판은 그대로 평일 오전에 걷는다', () => {
+    const { walk, retirement } = walkOf(seededLifeMarkets(runSeed(3)));
+    expect(walk.from.minute).toBe(TIME.regularOpen);
+    expect(walk.until.minute).toBe(12 * 60);
+    expect(retirement.until).toEqual(walk.from);
   });
 });

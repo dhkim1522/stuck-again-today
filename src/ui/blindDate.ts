@@ -1,6 +1,6 @@
 import {
   BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_RELATIONSHIP_LATE_TEXT, BLIND_DATE_RELATIONSHIP_RECALL, BLIND_DATE_RETIREMENT_COPY, BLIND_DATE_RETIREMENT_MEMORIES, BLIND_DATE_PERSONAL_COPY,
-  BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
+  BLIND_DATE_RETIREMENT_WALK_EVENING_TEXT, BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
   type BlindDateCardId,
 } from '../data/blindDateCards.ts';
 import parkArt from '../assets/weekend/park.png';
@@ -93,9 +93,12 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
         : walks ? copy.text : retirementCopy.messageText,
     };
   }
-  if (step === 'retirement-walk' && (window.exited || window.personal)) {
+  if (step === 'retirement-walk') {
+    // 새 판은 같은 날 저녁에 걷는다(#50)
+    const text = isNewStoryMarket(game.world.calendar) ? BLIND_DATE_RETIREMENT_WALK_EVENING_TEXT : copy.text;
+    if (!window.exited && !window.personal) return { ...copy, text };
     const walked = window.exited ? RETIRE_OFFER_DATE.walk : BLIND_DATE_PERSONAL_COPY.walk;
-    return { ...copy, actions: copy.actions.map(action => action.choice === 'walk'
+    return { ...copy, text, actions: copy.actions.map(action => action.choice === 'walk'
       ? { ...action, fact: walked, after: walked } : action) };
   }
   if (step === 'retirement-reflection') {

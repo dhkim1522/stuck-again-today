@@ -477,9 +477,28 @@ describe('나간 뒤 무직인 판의 사흘', () => {
     const windows = bundleWindows(55, account, c.deadline, c.ids, c.calendar, undefined, at);
     const start = windows.find(window => window.step === 'three-days-start-55')!;
     expect(start.from.day).toBe(bankrupt + 1);
+    // 출근 알람이 없는 판의 첫 문장(후보 6). 조정한 판이라 빚은 절반이다
+    expect(start.card.text).toBe('계좌가 정리됐다. 빚은 절반이 됐고 당분간 주식은 살 수 없다. 지우지 않은 알람이 일곱 시에 울렸다.');
     // 마지막 출근 뒤의 문자(10-07)는 사흘과 겹치지 않아 제 날짜다
     const after = windows.find(window => window.step === 'retire-offer-after');
     expect(after && c.calendar.dateOf(after.from.day).slice(5)).toBe('10-07');
+  });
+});
+
+describe('무직 판 사흘 첫 카드의 알람', () => {
+  it('반대매매로 시작한 무직 판은 시각 없이 「지우지 않은 알람이 울렸다.」로 끝나고, 조정이 없으면 빚이 그대로다', () => {
+    const c = play(REBOUND, EXIT, { until: '05-24' });
+    const bankrupt = c.time('05-24').day + 20;
+    const account: Account = { ...c.account,
+      ledger: [...c.account.ledger, { day: bankrupt - 8, minute: 600, kind: 'sell', stock: 'x', qty: 1, price: 1, amount: 1, forced: true } as Account['ledger'][number]],
+      recovery: { phase: 'recovered', remaining: null, adjusted: 0, saved: 0, shifts: 0, firstRebuy: false, events: [
+        { kind: 'grace', age: 55, date: c.calendar.dateOf(bankrupt - 5), minute: 1200, amount: 0 },
+        { kind: 'bankrupt', age: 55, date: c.calendar.dateOf(bankrupt), minute: 1200, amount: 1, before: 2, adjusted: 0, liquidated: 0 },
+      ] } };
+    expect(threeDaysContext(account, c.calendar)).toEqual(expect.arrayContaining(['@three-days:credit', '@three-days:kept', '@three-days:jobless']));
+    const windows = bundleWindows(55, account, c.deadline, c.ids, c.calendar, undefined, { day: bankrupt + 1, minute: TIME.wakeMinute });
+    expect(windows.find(window => window.step === 'three-days-start-55')!.card.text)
+      .toBe('반대매매 문자로 시작한 일이 끝났다. 빚은 그대로 남았고 당분간 주식은 살 수 없다. 지우지 않은 알람이 울렸다.');
   });
 });
 

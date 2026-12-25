@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { BLIND_DATE_CARDS, BLIND_DATE_RELATIONSHIP_RECALL, BLIND_DATE_RETIREMENT_MEMORIES } from '../data/blindDateCards.ts';
+import { BLIND_DATE_CARDS, BLIND_DATE_RELATIONSHIP_LATE_TEXT, BLIND_DATE_RELATIONSHIP_RECALL, BLIND_DATE_RETIREMENT_MEMORIES } from '../data/blindDateCards.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { lifeMarkets, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { TIME } from '../data/time.ts';
-import { blindDateWindows } from '../engine/blindDateWindows.ts';
+import { blindDateFactId, blindDateMissedWindows, blindDateWindows, daysSinceReceived, RELATIONSHIP_REPLY_DAYS } from '../engine/blindDateWindows.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { createChapterProgress } from '../engine/chapterProgress.ts';
@@ -267,7 +267,10 @@ it.each([true, false])('45세 종료 뒤 실제 견적 기록이 %s이면 55세�
   await expect(chooseBlindDateCard(game, 'retirement-reflection', true)).resolves.toBeUndefined();
 });
 
-function relationshipCard(market: (typeof lifeMarkets)[number], month?: string) {
+const RELATIONSHIP_IDS = ['blind-date-weekend-yes', 'blind-date-reconnect-walk', 'blind-date-reunion-walk',
+  'blind-date-reunion-follow-up-weekend', 'blind-date-reunion-weekend-walk'];
+
+function relationshipCard(market: (typeof lifeMarkets)[number], month?: string, afterDays?: number) {
   const { world } = openChapterMarket(market, HOLIDAYS);
   const game = newGame('봄', market.entryDate, world);
   const ids = ['blind-date-weekend-yes', 'blind-date-reconnect-walk', 'blind-date-reunion-walk',
@@ -280,13 +283,15 @@ function relationshipCard(market: (typeof lifeMarkets)[number], month?: string) 
   if (!window) return;
   let day = window.from.day;
   while (month && !world.calendar.dateOf(day).startsWith(month)) day++;
+  while (afterDays !== undefined && daysSinceReceived(world.calendar, window.from.day, day) < afterDays) day++;
+  if (afterDays !== undefined && day >= window.until.day) return { game, window, day, date: world.calendar.dateOf(day), open: false };
   expect(day).toBeLessThan(window.until.day);
   const t = { day, minute: window.from.minute };
   game.account.at = { day, minute: TIME.wakeMinute - 1 };
   game.account.livingPaidThrough = world.calendar.epochDayOf(day) - 1;
   sync(game.account, world, t);
   game.clock = { ...game.clock, game: t, real: Date.now() };
-  return { game, date: world.calendar.dateOf(day) };
+  return { game, window, day, date: world.calendar.dateOf(day), open: true };
 }
 
 // 새 판은 35세 재회 만남이 열 판에 한 판쯤 빠지므로 산책까지 이어지는 첫 시드를 쓴다
@@ -298,14 +303,17 @@ function newStoryRelationshipMarket() {
 }
 
 it.each([
-  ['예전 판', lifeMarkets[1]!, BLIND_DATE_CARDS.relationship.text],
-  ['새 판', newStoryRelationshipMarket(), BLIND_DATE_CARDS.relationship.text],
-] as const)('35세 「앞으로도 만날까요」는 %s에서 월요일 아침에 온 메시지로 읽히고 겨울에만 눈 내린 산책길을 보인다', (_, market, text) => {
+  ['예전 판', lifeMarkets[1]!, BLIND_DATE_CARDS.relationship.text, '2032-04'],
+  // 새 판은 42일이 지나면 닫히므로 받은 지 15일 넘은 3월의 카드로 본다(답장을 미룬 문장)
+  ['새 판', newStoryRelationshipMarket(), BLIND_DATE_RELATIONSHIP_LATE_TEXT, '2032-03'],
+] as const)('35세 「앞으로도 만날까요」는 %s에서 월요일 아침에 온 메시지로 읽히고 겨울에만 눈 내린 산책길을 보인다', (_, market, laterText, laterMonth) => {
+  const text = BLIND_DATE_CARDS.relationship.text;
   const winter = relationshipCard(market)!;
   expect(winter.date).toMatch(/^2032-0[12]-/);
   expect(blindDateCardDetails(winter.game, now(winter.game))).toMatchObject({ id: 'relationship', text, art: BLIND_DATE_RELATIONSHIP_RECALL.art });
-  const spring = relationshipCard(market, '2032-04')!;
-  expect(blindDateCardDetails(spring.game, now(spring.game))).toMatchObject({ id: 'relationship', text, art: BLIND_DATE_CARDS.relationship.art });
+  const spring = relationshipCard(market, laterMonth, RELATIONSHIP_REPLY_DAYS.late)!;
+  expect(spring.open).toBe(true);
+  expect(blindDateCardDetails(spring.game, now(spring.game))).toMatchObject({ id: 'relationship', text: laterText, art: BLIND_DATE_CARDS.relationship.art });
   expect(blindDateCardDetails(spring.game, now(spring.game))?.actions.map(action => action.fact))
     .toEqual(BLIND_DATE_CARDS.relationship.actions.map(action => action.fact));
 });
@@ -325,4 +333,36 @@ it.each([
   expect(card?.from.minute).toBe(TIME.preOpen);
   expect(new Date(`${world.calendar.dateOf(card!.from.day)}T00:00:00Z`).getUTCDay()).toBe(1);
   expect(BLIND_DATE_CARDS[step].text).toMatch(/^주말에 같이 걸은 사람(에게 메시지가 왔다|의 메시지다)\. “[^”]+요[.?]”$/);
+});
+
+it('새 판의 「앞으로도 만날까요」는 받은 지 14일까지 처음 문장, 15~42일에 답장을 미룬 문장을 보이고 그 뒤 닫혀 장 끝의 미응답과 같이 남는다', () => {
+  const market = newStoryRelationshipMarket();
+  const at = (days: number) => relationshipCard(market, undefined, days)!;
+  const text = (days: number) => { const card = at(days); return card.open ? blindDateCardDetails(card.game, now(card.game))?.text : undefined; };
+  const daysOf = (days: number) => { const card = at(days); return daysSinceReceived(card.game.world.calendar, card.window.from.day, card.day); };
+  // 각 날수 이상인 첫 거래일에서 본다. 주말·휴장일이면 그다음 거래일이다.
+  expect(text(0)).toBe(BLIND_DATE_CARDS.relationship.text);
+  const lastEarly = (() => { let d = RELATIONSHIP_REPLY_DAYS.late - 1; while (daysOf(d) >= RELATIONSHIP_REPLY_DAYS.late) d--; return d; })();
+  expect(text(lastEarly)).toBe(BLIND_DATE_CARDS.relationship.text);
+  expect(text(RELATIONSHIP_REPLY_DAYS.late)).toBe(BLIND_DATE_RELATIONSHIP_LATE_TEXT);
+  const lastLate = (() => { let d = RELATIONSHIP_REPLY_DAYS.last; while (daysOf(d) > RELATIONSHIP_REPLY_DAYS.last) d--; return d; })();
+  expect(text(lastLate)).toBe(BLIND_DATE_RELATIONSHIP_LATE_TEXT);
+  const closed = at(RELATIONSHIP_REPLY_DAYS.last + 1);
+  expect(closed.open).toBe(false);
+  expect(blindDateCardDetails(closed.game, { day: closed.day, minute: TIME.preOpen })?.id).not.toBe('relationship');
+  // 닫힌 창은 장을 마칠 때 답하지 않은 판과 같은 기록(missed)으로 남는다. 서버도 같은 창 함수를 쓴다.
+  const { calendar } = closed.game.world;
+  const deadline = closed.game.life!.deadline;
+  const windows = blindDateWindows(35, closed.game.account.startDay, deadline, RELATIONSHIP_IDS, calendar, closed.game.account);
+  expect(blindDateMissedWindows(windows, deadline).map(w => blindDateFactId(w.step, 'missed'))).toContain('blind-date-relationship-missed');
+  expect(closed.window.until.minute).toBe(TIME.wakeMinute);
+});
+
+it('예전 판의 「앞으로도 만날까요」는 그대로 판 끝까지 남는다', () => {
+  const market = lifeMarkets[1]!;
+  const { world } = openChapterMarket(market, HOLIDAYS);
+  const game = newGame('예전 판', market.entryDate, world);
+  const deadline = { day: game.account.startDay + 400, minute: TIME.afterClose };
+  const window = blindDateWindows(35, game.account.startDay, deadline, RELATIONSHIP_IDS, world.calendar).find(w => w.step === 'relationship');
+  expect(window?.until).toEqual(deadline);
 });

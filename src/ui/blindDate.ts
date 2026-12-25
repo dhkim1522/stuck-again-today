@@ -1,5 +1,5 @@
 import {
-  BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_RELATIONSHIP_RECALL, BLIND_DATE_RETIREMENT_COPY, BLIND_DATE_RETIREMENT_MEMORIES, BLIND_DATE_PERSONAL_COPY,
+  BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_RELATIONSHIP_LATE_TEXT, BLIND_DATE_RELATIONSHIP_RECALL, BLIND_DATE_RETIREMENT_COPY, BLIND_DATE_RETIREMENT_MEMORIES, BLIND_DATE_PERSONAL_COPY,
   BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
   type BlindDateCardId,
 } from '../data/blindDateCards.ts';
@@ -11,7 +11,7 @@ import { compareTime, type GameTime } from '../engine/clock.ts';
 import { seasonOf } from '../engine/conditions.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import {
-  blindDateFactId, blindDateMissedWindows, blindDateWindows, resolveBlindDateChoice,
+  blindDateFactId, blindDateMissedWindows, blindDateWindows, daysSinceReceived, RELATIONSHIP_REPLY_DAYS, resolveBlindDateChoice,
   type BlindDateChoice, type BlindDateDecision, type BlindDateStep, type BlindDateWindow,
 } from '../engine/blindDateWindows.ts';
 import { sync } from '../engine/player.ts';
@@ -113,10 +113,13 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
   }
   if (step === 'housing' && !window.options.includes('view')) return BLIND_DATE_SOLO_HOUSING;
   if (step === 'relationship') {
-    // 카드는 주말 다음 날부터 판 끝까지 남는다. 눈 내린 산책길은 보는 날이 겨울일 때만 쓴다
+    // 카드는 주말 다음 날부터 남는다(새 판은 받은 지 42일까지, 15일째부터 답장을 미룬 문장). 눈 내린 산책길은 보는 날이 겨울일 때만 쓴다
     const recall = BLIND_DATE_RELATIONSHIP_RECALL;
-    const winter = seasonOf(game.world.calendar.dateOf(now(game).day)) === recall.season;
-    return { ...copy, ...(winter ? { art: recall.art } : {}) };
+    const today = now(game).day;
+    const winter = seasonOf(game.world.calendar.dateOf(today)) === recall.season;
+    const late = isNewStoryMarket(game.world.calendar) &&
+      daysSinceReceived(game.world.calendar, window.from.day, today) >= RELATIONSHIP_REPLY_DAYS.late;
+    return { ...copy, ...(winter ? { art: recall.art } : {}), ...(late ? { text: BLIND_DATE_RELATIONSHIP_LATE_TEXT } : {}) };
   }
   // 교제 중이던 판이 4월에 관계를 마치면 3편 「돌아온 사람」의 열쇠를 남긴다(life-v3 판만).
   if (step === 'april' && window.options.includes(true) && isNewStoryMarket(game.world.calendar)) {

@@ -197,7 +197,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   },
   relationship: {
     title: '앞으로도 만날까요',
-    // 산책한 주말 다음 월요일 08:05에 뜨고 답하기 전까지 판 끝까지 남는다. 모든 판이 이 메시지 글을 쓴다
+    // 산책한 주말 다음 월요일 08:05에 뜬다. 예전 판은 답하기 전까지 판 끝까지, 새 판(life-v3)은 받은 지 42일까지 남는다
     text: '주말에 같이 걸은 사람의 메시지다. “산책 때 하려던 말이 있어요. 우리 앞으로도 만날까요?”',
     art: messageArt,
     actions: [{ choice: 'dating', label: '교제하기', fact: '서로 교제하기로 했다.' }, occasional, end],
@@ -286,6 +286,9 @@ export const BLIND_DATE_RELATIONSHIP_RECALL = {
   art: questionArt,
   season: 'winter',
 } as const;
+
+/** 새 판에서 받은 지 15일이 지나도 답하지 않은 「앞으로도 만날까요」의 문장 (닫히는 날은 blindDateWindows.ts RELATIONSHIP_REPLY_DAYS) */
+export const BLIND_DATE_RELATIONSHIP_LATE_TEXT = '답장을 미룬 사이 메시지가 한참 아래로 내려갔다. “우리 앞으로도 만날까요?”';
 
 export const BLIND_DATE_SOLO_HOUSING: StoryCard = {
   title: '앞으로 지낼 집',

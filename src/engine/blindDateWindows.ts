@@ -127,6 +127,24 @@ const MISSED: Record<Exclude<BlindDateStep, 'closing'>, string> = {
   'closing-visit': '폐점 전에 가기로 한 약속을 지키지 못했다.',
 };
 
+/**
+ * 35세 「앞으로도 만날까요」의 답장 기한 (life-v3 판만). 받은 날을 0일로 세어 14일까지는 처음 문장,
+ * 15일부터 42일까지는 답장을 미룬 문장을 보이고, 42일이 지나면 닫힌다. 닫힌 뒤는 장 끝까지 답하지 않은 판과 같다.
+ */
+export const RELATIONSHIP_REPLY_DAYS = { late: 15, last: 42 } as const;
+
+/** 받은 날로부터 지난 날수 (달력 기준) */
+export function daysSinceReceived(calendar: Calendar, received: number, day: number): number {
+  return calendar.epochDayOf(day) - calendar.epochDayOf(received);
+}
+
+/** 답장 기한이 끝나는 때: 42일째 날을 넘긴 첫 거래일 아침 */
+function replyClosesAt(calendar: Calendar, received: number): GameTime {
+  let day = received + 1;
+  while (daysSinceReceived(calendar, received, day) <= RELATIONSHIP_REPLY_DAYS.last) day++;
+  return { day, minute: TIME.wakeMinute };
+}
+
 export function blindDateWindows(
   age: number, start: number, deadline: GameTime, ids: readonly string[], calendar?: Calendar, account?: Account,
   storyAt: GameTime | undefined = account?.at,
@@ -214,8 +232,8 @@ export function blindDateWindows(
       if (has('reunion-follow-up', 'weekend')) {
         promised('reunion-weekend', nextWeekend, ['walk', 'reschedule', false]);
         const end = has('reunion-weekend', 'reschedule') ? weekendAfter(calendar, nextWeekend.until.day).until : nextWeekend.until;
-        if (has('reunion-weekend', 'walk')) add('relationship', { from: { day: end.day, minute: TIME.preOpen }, until: deadline },
-          ['dating', 'occasional', 'end']);
+        if (has('reunion-weekend', 'walk')) add('relationship', { from: { day: end.day, minute: TIME.preOpen },
+          until: isNewStoryMarket(calendar) ? replyClosesAt(calendar, end.day) : deadline }, ['dating', 'occasional', 'end']);
       }
     }
   }

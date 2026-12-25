@@ -65,7 +65,8 @@ describe('생활 카드 시각 표', () => {
     ['weekday-lunch', at(13, 30), false, true],
     ['weekday-lunch', at(12, 20), true, false],
     ['two-servings', at(19, 20), true, true],
-    ['gas-bill', at(14), true, true],
+    ['subscriptions', at(14), true, true],
+    ['gas-bill', at(14), true, false],
     ['meetup', at(13, 10), true, false],
     ['meetup', at(13, 10), false, false],
     ['meetup', at(18, 20), true, true],
@@ -78,6 +79,15 @@ const runs = new Map<string, CardRunAge[]>();
 const runOf = (seed: string) => runs.get(seed) ?? runs.set(seed, runLifeCards(seededLifeMarketsV3(seed), seed)).get(seed)!;
 const fixedCard = (run: CardRunAge, card: { card: string; day: number; key: string }) =>
   isFirstWeekCard(run.account, card as never) || (card.card === COWORKER_DINNER_ID && card.day === run.startDay);
+
+describe('종이 고지서 카드는 집에서 본다', () => {
+  it.each(['gas-bill', 'electric-bill'])('%s: 재직 판은 근무 중에 뜨지 않고 아침·저녁 집에서 뜬다', id => {
+    expect(LIFE_CARD_TIMES[id]?.time).toBe('home');
+    for (const minute of [at(9), at(12, 30), at(15), at(18, 20)]) expect(lifeCardTimeFits(id, minute, true), String(minute)).toBe(false);
+    for (const minute of [at(7, 10), at(19, 30), at(21)]) expect(lifeCardTimeFits(id, minute, true), String(minute)).toBe(true);
+    expect(lifeCardTimeFits(id, at(15), false)).toBe(true);
+  });
+});
 
 describe('새 판 생활 카드는 글에 맞는 때에 뜬다', () => {
   let waited = 0;

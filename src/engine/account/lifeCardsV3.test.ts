@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { HOLIDAYS } from '../../data/holidays.ts';
 import { seededLifeMarketsV3 } from '../../data/lifeMarkets.ts';
-import { LIFE_CARDS_V3 } from '../../data/lifeCardsV3.ts';
+import { LIFE_CARD_TENURE_DAYS, LIFE_CARDS_V3 } from '../../data/lifeCardsV3.ts';
+import { FIRST_EMPLOYER } from '../../data/employment.ts';
 import { REUNION_DATING_FACTS, RUNNING_DATING_FACTS, RUNNING_ENDED } from '../../data/romanceStoryCopy.ts';
 import { blindDateFactId, blindDateRelationship } from '../blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from '../chapterLife.ts';
@@ -12,7 +13,7 @@ import { newAccount, sync, type Account, type GameWorld } from '../player.ts';
 import { canStartRelationship } from '../romanceRelationships.ts';
 import { carryLifeCardLog, type LifeCardLog } from './lifeCardLog.ts';
 import { chooseCard } from './lifeCards.ts';
-import { drawNewStoryCard, followUpLeadDays, MAX_SHOWS_PER_AGE, newStoryCandidates, newStoryPool } from './lifeCardsV3Draw.ts';
+import { drawNewStoryCard, followUpLeadDays, joinedDayThisAge, MAX_SHOWS_PER_AGE, newStoryCandidates, newStoryPool } from './lifeCardsV3Draw.ts';
 import { runLifeCards } from '../../tools/lifeCardRun.ts';
 
 const SEED = '0123456789abcdef0123456789abcdef';
@@ -334,7 +335,93 @@ describe('지금 사귀는 중', () => {
   });
 });
 
+describe('근속 한 달 카드(1회차 재주행 가5)', () => {
+  const MONTH_CARDS = ['overtime-pay', 'tip', 'bonus', 'tax-refund'];
+  it('명세서·성과급·「지난번에도」 카드는 근속 한 달 조건이 있다', () => {
+    const pool = new Map(newStoryPool().map(e => [e.card.id, e]));
+    for (const id of MONTH_CARDS) expect(pool.get(id)?.tenure, id).toBe('month');
+  });
+
+  /** 그 카드가 후보에 드는 첫날과 입사한 날 사이의 달력 날 */
+  const firstGap = (a: Account, world: GameWorld, last: number, id: string, joined: number) => {
+    const days = daysOf(a, world, last, id, joined);
+    return days.length ? world.calendar.epochDayOf(days[0]!) - world.calendar.epochDayOf(joined) : undefined;
+  };
+
+  it('29세 첫 직장은 장의 첫날이 입사한 날이고, 야근 수당은 30일 뒤부터 뜬다', () => {
+    const { a, world, last } = setup(29);
+    expect(joinedDayThisAge(a)).toBe(a.startDay);
+    const gap = firstGap(a, world, last, 'overtime-pay', a.startDay)!;
+    expect(gap).toBeGreaterThanOrEqual(LIFE_CARD_TENURE_DAYS);
+    expect(gap).toBeLessThan(LIFE_CARD_TENURE_DAYS + 5);
+  });
+
+  it('나이 중간에 옮긴 직장은 옮긴 날부터 30일을 센다. 앞 나이부터 다닌 직장은 바로 뜬다', () => {
+    const before = setup(35);
+    expect(joinedDayThisAge(before.a)).toBeUndefined();
+    expect(daysOf(before.a, before.world, before.last, 'overtime-pay', before.a.startDay, before.a.startDay + 2).length).toBeGreaterThan(0);
+    const { a, world, last } = setup(35);
+    const joined = a.startDay + 40;
+    a.employment = { version: 1, applications: [], completedTradingDays: 0, history: [
+      { mode: 'unemployed', age: 35, at: { day: a.startDay + 20, minute: 600 }, date: world.calendar.dateOf(a.startDay + 20) },
+      { mode: 'employed', employer: { ...FIRST_EMPLOYER, id: 'next-office' }, age: 35, at: { day: joined, minute: 600 },
+        date: world.calendar.dateOf(joined) },
+    ] } as unknown as Account['employment'];
+    expect(joinedDayThisAge(a)).toBe(joined);
+    expect(firstGap(a, world, last, 'overtime-pay', joined)).toBeGreaterThanOrEqual(LIFE_CARD_TENURE_DAYS);
+    // 근속 조건이 없는 재직 카드는 옮긴 날부터 뜬다
+    expect(daysOf(a, world, last, 'wrong-chat', joined, joined + 2).length).toBeGreaterThan(0);
+  });
+});
+
+describe('안 나온 카드부터, 한 나이에 한 번(1회차 재주행 가4)', () => {
+  it('앞선 나이에 본 카드는 오늘 뽑을 수 있는 안 본 카드가 있으면 뽑히지 않는다', () => {
+    const { a, world, last } = setup(45);
+    let checked = 0;
+    for (let day = a.startDay + 3; day <= last && checked < 20; day += 7) {
+      const t = { day, minute: MORNING };
+      a.lifeCardLog = { seen: [], picked: [], here: [] };
+      const all = newStoryCandidates(a, world, t);
+      // 그날만의 카드가 있는 날은 그 카드가 먼저다
+      if (all.length < 2 || all.some(c => c.always)) continue;
+      // 하나만 빼고 모두 본 카드로 둔다: 남은 한 장이 뽑힌다
+      const keep = all[checked % all.length]!;
+      a.lifeCardLog = { seen: all.filter(c => c !== keep).map(c => c.id), picked: [], here: [] };
+      expect(drawNewStoryCard(a, world, t)?.id, world.calendar.dateOf(day)).toBe(keep.id);
+      // 모두 봤으면 본 카드에서 다시 뽑는다
+      a.lifeCardLog = { seen: all.map(c => c.id), picked: [], here: [] };
+      expect(all.map(c => c.id)).toContain(drawNewStoryCard(a, world, t)?.id);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+
+  it('그날만의 카드(명절·연말·환급)가 아니면 한 나이에 한 번이다', () => {
+    const { a, world, last } = setup(45);
+    a.lifeCardLog!.here.push({ card: 'chicken', day: a.startDay });
+    expect(daysOf(a, world, last, 'chicken')).toEqual([]);
+    const festival = setup(29);
+    const days = daysOf(festival.a, festival.world, festival.last, 'festival');
+    expect(days.length).toBeGreaterThan(0);
+    festival.a.lifeCardLog!.here.push({ card: 'festival', day: days[0]! });
+    expect(daysOf(festival.a, festival.world, festival.last, 'festival', days[0]! + 100).length).toBeGreaterThan(0);
+  });
+});
+
 describe('새 판 한 인생', () => {
+  it('한 인생에서 같은 카드는 그날만의 카드가 아니면 한 나이에 한 번이다', () => {
+    const pool = new Map(newStoryPool().map(e => [e.card.id, e]));
+    for (const seed of ['fedcba9876543210fedcba9876543210', SEED]) {
+      const run = runLifeCards(seededLifeMarketsV3(seed), seed, { forkYes: 0.5, dating: () => true });
+      for (const r of run) {
+        const counts = new Map<string, number>();
+        for (const e of r.account.lifeCardLog!.here) counts.set(e.card, (counts.get(e.card) ?? 0) + 1);
+        for (const [id, n] of counts) if (pool.get(id) && !pool.get(id)!.card.always)
+          expect(n, `${seed} ${r.age}세 ${id}`).toBe(1);
+      }
+    }
+  });
+
   it('한 나이에 같은 카드는 세 번 이하, 한 번 카드는 규칙대로 뜬다', () => {
     const once = new Map(newStoryPool().filter(e => e.once).map(e => [e.card.id, e.once!]));
     for (const seed of ['fedcba9876543210fedcba9876543210']) {

@@ -37,6 +37,8 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   phone: { time: 'commute', why: '"퇴근길 지하철에서 졸다가". 저녁 후보 시각(18:20)이 퇴근길이다' },
   kickboard: { time: 'out', why: '공유 킥보드를 타다 넘어졌다. 근무 중에는 타지 않는다' },
   chicken: { time: 'home', why: '"치킨을 시켰다". 집에서 시켜 먹는다' },
+  'gas-bill': { time: 'home', why: '종이 고지서 그림(밤의 집 책상). 집에서 우편함의 고지서를 본다' },
+  'electric-bill': { time: 'home', why: '종이 고지서 그림(밤의 집 책상). 집에서 우편함의 고지서를 본다' },
   beef: { time: 'meal', why: '"소고기를 사 먹었다". 밖에서 먹는 끼니' },
   umbrella: { time: 'out', why: '"지금 손에는 없다". 비 오는 길에서 산다' },
   'boss-birthday': { time: 'office', why: '"팀에서 선물 값을 모은다". 사무실의 봉투' },

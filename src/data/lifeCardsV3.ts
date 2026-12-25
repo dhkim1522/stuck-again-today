@@ -37,6 +37,11 @@ export interface LifeCardFollow {
   maxDays?: number;
 }
 
+export type LifeCardTenure = 'sinceChapterStart' | 'month';
+
+/** tenure 'month'의 날 수. 입사한 날부터 센 달력 날 */
+export const LIFE_CARD_TENURE_DAYS = 30;
+
 export interface LifeCardV3 extends LifeCard {
   /** 이 카드가 뜰 수 있는 나이 */
   ages: readonly LifeAge[];
@@ -47,8 +52,11 @@ export interface LifeCardV3 extends LifeCard {
   car?: 'yes' | 'no' | 'before';
   /** 지금 만나는 사람이 있는 판에서만 뜬다 */
   partner?: 'dating';
-  /** 이 나이를 시작할 때부터 다닌 직장에서만 뜬다 */
-  tenure?: 'sinceChapterStart';
+  /**
+   * sinceChapterStart: 이 나이를 시작할 때부터 다닌 직장에서만 뜬다.
+   * month: 지금 직장에 들어온 지 30일(달력 날) 넘은 판에만 뜬다. 명세서·성과급처럼 한 달은 다녀야 말이 되는 카드(1회차 재주행 가5)
+   */
+  tenure?: LifeCardTenure;
   follows?: LifeCardFollow;
   /** 지금 있는 수채화 가운데 그대로 빌려 쓸 수 있는 장면. 없으면 pic의 도트 그림을 쓴다 */
   art?: { scene: string; alt: string };
@@ -280,6 +288,7 @@ const FROM_29: LifeCardV3[] = [
   {
     id: 'overtime-pay',
     employedOnly: true,
+    tenure: 'month',
     pic: 'coins',
     title: '야근 수당이 들어왔다',
     text: '세 번 한 줄 알았는데 명세서에는 일곱 번이다. 기억보다 열심히 살았다.',
@@ -1646,6 +1655,8 @@ export interface LegacyCardRange {
   employedOnly?: true;
   /** 앞 카드에서 고른 판에만 뜬다. 판정은 새 카드의 follows와 같다 */
   follows?: LifeCardFollow;
+  /** 새 카드의 tenure와 같다 */
+  tenure?: LifeCardTenure;
   /** 새 판에서만 읽는 설명과 두 선택지의 결과. 이름·돈·조건·id는 기존 카드 그대로다. 찾기는 lifeCardCatalog.ts */
   copy?: { text: string; after: readonly [string, string] };
   /** 범위를 이렇게 잡은 이유 */
@@ -1662,11 +1673,11 @@ export const LEGACY_CARD_RANGES: LegacyCardRange[] = [
     } },
   { id: 'meetup', ages: EVERY_AGE, cooldown: 85, why: '친구 모임은 어느 나이에나 있다. 간격만 늘린다' },
   { id: 'festival', ages: [29, 35, 45, 55], why: '부모님께 용돈을 드리는 글. 67세에는 부모님이 나오지 않는다' },
-  { id: 'tip', ages: [29, 35, 45, 55], cooldown: 85, why: '재직 카드. 간격만 늘린다' },
+  { id: 'tip', ages: [29, 35, 45, 55], cooldown: 85, tenure: 'month', why: '재직 카드. 간격만 늘린다. "지난번에도"라고 할 만큼은 다닌 판에만' },
   { id: 'phone', ages: [29, 35, 45, 55], once: 'chapter', car: 'no', employedOnly: true, why: '"퇴근길 지하철". 다니는 회사가 있고 차가 없는 판에만 맞는다. 액정은 한 해에 한 번만 깨진다' },
   { id: 'kickboard', ages: [29, 35], once: 'chapter', why: '공유 킥보드를 타는 나이. 넘어진 해에 또 넘어지지 않는다' },
-  { id: 'bonus', ages: [29, 35, 45, 55], why: '재직 카드. 조건 그대로' },
-  { id: 'tax-refund', ages: [29, 35, 45, 55], why: '재직 카드. 조건 그대로' },
+  { id: 'bonus', ages: [29, 35, 45, 55], tenure: 'month', why: '재직 카드. 성과급은 한 달은 다닌 판에만' },
+  { id: 'tax-refund', ages: [29, 35, 45, 55], tenure: 'month', why: '재직 카드. 환급은 한 달은 다닌 판에만' },
   { id: 'chicken', ages: EVERY_AGE, cooldown: 85, why: '기분 카드. 간격 10이면 한 해 스무 번도 뜬다' },
   { id: 'beef', ages: EVERY_AGE, cooldown: 85, why: '기분 카드. 간격 10이면 한 해 스무 번도 뜬다' },
   { id: 'gas-bill', ages: EVERY_AGE, cooldown: 85, why: '겨울 석 달에 한 번이면 충분하다' },

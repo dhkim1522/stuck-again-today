@@ -40,6 +40,8 @@
 | `--ui-touch` | `max(44px, var(--touch-size, 44px))` | `:root, #stage` | [console-ui.css](../../src/ui/console-ui.css) |
 | `--ui-title-size` | `max(52px, var(--ui-touch))` | `:root, #stage` | [console-ui.css](../../src/ui/console-ui.css) |
 | `--ui-tab-size` | `max(48px, var(--ui-touch))` | `:root, #stage` | [console-ui.css](../../src/ui/console-ui.css) |
+| `--ui-action-size` | `max(52px, var(--ui-touch))` | `:root, #stage` | [console-ui.css](../../src/ui/console-ui.css) |
+| `--ui-scene-action-size` | `max(56px, var(--ui-touch))` | `:root, #stage` | [console-ui.css](../../src/ui/console-ui.css) |
 | `--badge-scale` | `var(--reading-scale, 1)` | `.ui-status-badge` | [console-ui.css](../../src/ui/console-ui.css) |
 | `--stock-row-primary` | `19px` | `.ui-action[data-tone="stock-row"]` | [console-ui.css](../../src/ui/console-ui.css) |
 | `--stock-row-meta` | `16px` | `.ui-action[data-tone="stock-row"]` | [console-ui.css](../../src/ui/console-ui.css) |

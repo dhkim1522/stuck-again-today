@@ -65,7 +65,7 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
   const activity = sum.weekendPlace ? WEEKEND_PLACES[sum.weekendPlace] : undefined;
   const winner = RACE_HORSES.find(horse => horse.number === sum.race?.order[0]);
   const picked = RACE_HORSES.find(horse => horse.number === sum.race?.choice.horse);
-  const dateAndTime = (at: GameTime) => `${dateLabel(backDate(at, game.world))}요일 ${formatMinute(at.minute)}`;
+  const dateAndTime = (at: GameTime) => `${dateLabel(backDate(at, game.world))} ${formatMinute(at.minute)}`;
   return (
     <div className={`view back${devFlags.includes('still') ? ' still' : ''}`} inert={covered} onKeyDown={(e) => {
       if (!article) keepTabInside(e.currentTarget, e.nativeEvent);

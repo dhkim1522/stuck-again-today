@@ -38,7 +38,7 @@ export function CardPreview({ game, rec, from, onClose }: { game: Game; rec: Day
         <PanelHeader title="결산 카드 미리보기" icon="image" closeLabel="결산 카드 닫기" onClose={close} />
         <div className="console-dialog-content">
           <div className="top">
-            <span className="t9 sub">{dateLabel(rec.date)}요일</span>
+            <span className="t9 sub">{dateLabel(rec.date)}</span>
           </div>
           <canvas ref={ref} className="pvc" width={CARD_W} height={CARD_H} role="img" aria-label={cardAlt(data)} />
           <ActionRow className="ic">

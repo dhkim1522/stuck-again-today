@@ -82,8 +82,7 @@ function householdDetails(game: Game, at: GameTime, step: BundleStep) {
 }
 
 function shareholderTime({ date, minute }: { date: string; minute: number }) {
-  const day = dateLabel(date).replace(/ (\S+)$/, '($1)');
-  return `${day} ${formatMinute(minute)}`;
+  return `${dateLabel(date)} ${formatMinute(minute)}`;
 }
 
 function shareholderBasis(game: Game) {
@@ -101,7 +100,7 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
       : step === 'shareholder-earnings' || step === 'shareholder-comparison' ? shareholderBasis(game) : '';
     const meetingDate = step === 'neighbor-contact' && neighborMeetingDate(game);
     const reservation = step === 'shareholder-reservation' ? shareholderCopy.reservation : undefined;
-    const offer = bookingDate ? `약속 날짜는 ${dateLabel(bookingDate)}요일이에요.`
+    const offer = bookingDate ? `약속 날짜는 ${dateLabel(bookingDate)}이에요.`
       : meetingDate ? neighborBookingCopy.offer(meetingDate) : step === 'lease-contract' && !livesInTwoRoom(game.account)
       ? `이사비 ${amount(leaseMoveTerms.cost)}. 이사 후 월세·관리비 ${amount(livingCosts(game.account).rent + leaseMoveTerms.rentIncrease)}.`
       : '';

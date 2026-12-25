@@ -94,7 +94,7 @@ it('29세 지안과 두 번 달리고 산책한 실제 기록에만 교제와 �
   const offer = run.window('running-offer')!;
   expect(game.world.calendar.dateOf(offer.from.day)).toBe('2026-07-13');
   run.at(offer.from);
-  expect(bundleCardDetails(game, offer.from).find(card => card.id === offer.step)?.text).toContain('7월 18일 토요일');
+  expect(bundleCardDetails(game, offer.from).find(card => card.id === offer.step)?.text).toContain('7월 18일(토)');
   expect(await run.choose('running-offer', 'yes')).toMatchObject({ cash: 0, minutes: 0 });
   const meeting = run.window('running-first-run')!;
   expect(run.window('running-second-offer')).toBeUndefined();

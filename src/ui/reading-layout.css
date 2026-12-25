@@ -114,7 +114,6 @@
 }
 #stage[data-chapter-edition] :is(.nw .news-actions, .life-choice-dialog > .btns, .settle-modal .settle-btns) .ui-action {
   min-width: 0;
-  min-height: var(--reading-touch);
   height: auto;
   padding: 6px 4px 8px;
   font-size: var(--reading-item);
@@ -263,7 +262,6 @@
   overflow-wrap: anywhere;
 }
 #stage[data-chapter-edition] .sheet > .trade-order > .acts .act {
-  min-height: var(--reading-touch);
   height: auto;
   padding-block: 8px;
   font-size: var(--reading-body);

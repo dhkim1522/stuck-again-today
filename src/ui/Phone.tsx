@@ -165,6 +165,8 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
   const sheet = useRef<HTMLDivElement>(null);
   const grip = useRef<HTMLButtonElement>(null);
   useDragClose(grip, sheet, 'sheet', () => setOpen(false), undefined, open && !leaving && !covered);
+  // 다시 열 때 신용 갚기 입력이 남아 있지 않게 한다.
+  useEffect(() => { if (!open) setRepay(false); }, [open]);
 
   const sheetClass = `sheet${open ? ' open' : ' px-top'}${chapterEdition ? ' chapter-phone' : ''}${leaving ? ' phone-leaving' : ''}${covered ? ' phone-covered' : ''}`;
   const peek = <StockPeek amount={chapterEdition ? stocks : total} today={today} onOpen={() => setOpen(true)} />;

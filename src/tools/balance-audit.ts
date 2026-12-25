@@ -1,4 +1,6 @@
 // npx tsx src/tools/balance-audit.ts [결정 시드 수] [출력 경로] [결정 시드 접두사]
+import { carryLifeCardLog } from '../engine/account/lifeCardLog.ts';
+import { datingNow } from '../engine/datingNow.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -136,7 +138,7 @@ function openAuditMarket(settings: ChapterMarket) {
   return opened;
 }
 
-function accountFor(market: ChapterMarket, world: GameWorld, age: number, cash: number, before?: Account) {
+function accountFor(market: ChapterMarket, world: GameWorld, age: number, cash: number, before?: Account, storyIds: readonly string[] = []) {
   const account = newAccount(world, market.entryDate);
   account.cash = account.base = cash;
   account.lifeEventAge = age;
@@ -145,6 +147,7 @@ function accountFor(market: ChapterMarket, world: GameWorld, age: number, cash: 
     account.retired = age === 67;
     account.watch = [...before.watch];
     account.forks = before.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: account.startDay }));
+    carryLifeCardLog(before, account, world.calendar, datingNow(storyIds));
   } else {
     account.firstDayDinner = account.firstWeekStories = true;
   }
@@ -405,7 +408,7 @@ function finishChapter(run: Run, market: ReturnType<typeof openChapterMarket>, d
 function enterAge(run: Run, market: ChapterMarket, opened: ReturnType<typeof openChapterMarket>, age: number) {
   const before = run.progress;
   const arrival = chooseChapterLife(before, { id: 'years-pass', cost: 0 }, cash => ({
-    ...opened, account: accountFor(market, opened.world, age, cash, before.account), market, age, target: 0,
+    ...opened, account: accountFor(market, opened.world, age, cash, before.account, run.stories.ids), market, age, target: 0,
   }));
   if (!arrival.ok) throw new Error(`Arrival failed at ${age} for ${before.runId} ${arrival.reason}`);
   const started = startArrivedChapter(arrival.next);

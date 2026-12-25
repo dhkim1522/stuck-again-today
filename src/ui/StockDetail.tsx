@@ -147,9 +147,9 @@ export function StockDetail({
     onOrderStock(id);
     return () => onOrderStock(null);
   }, [id, onOrderStock, order]);
-  // 뒤로 가기: 체결 화면·주문 화면 → 종목 화면 (backstep.ts)
+  // 뒤로 가기: 체결 화면·주문 화면 → 종목 화면 (backstep.ts). 저장 중에는 닫기를 보류한다.
   useBackStep(!!order, 3, () => {
-    if (placingOrder.current) return;
+    if (placingOrder.current) return false;
     setDone(null);
     setOrder(null);
   });
@@ -238,7 +238,7 @@ export function StockDetail({
               {!chapterEdition && <span className="t9 sub">{closeLabel || '현재가'}</span>}
             </div>
             {!q.delisted && <span className={`${chapterEdition ? 'stock-chart-quote-line' : 't11'} ${tone(d / base)}`}>
-              <span>{signedWon(d)} ({chapterEdition ? pct(d / base) : plainPct(d / base)})</span>
+              <span>{signedWon(d)} ({plainPct(d / base)})</span>
               <span className="t9 sub">{data ? data.label + ' 등락' : '전일 정규장 종가 대비'}</span>
               {q.limit && (chapterEdition || range === 'd') && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
             </span>}

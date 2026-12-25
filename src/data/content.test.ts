@@ -6,6 +6,7 @@ import { SPECIAL_DAYS, WEATHER, SEASONS, ACCOUNT_MOOD } from './conditions.ts';
 import { DAILY_LINES } from './dailyLines.ts';
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
+import { LIFE_CARDS_V3 } from './lifeCardsV3.ts';
 import { LIFE_MARKET_SERIES_EVENTS } from './lifeMarketSeriesEvents.ts';
 import { lifeIllustrations } from './lifeIllustrations.ts';
 import { FIRST_DAY, GUIDE, OPENING } from './guide.ts';
@@ -58,13 +59,25 @@ describe('생활 카드', () => {
     }
   });
   it('확인만 하는 카드이거나 고르는 카드다', () => {
-    for (const c of LIFE_CARDS) {
+    for (const c of [...LIFE_CARDS, ...LIFE_CARDS_V3]) {
       const plain = c.label != null && c.cash != null;
       expect(plain !== (c.choices != null), c.id).toBe(true);
     }
   });
+  it('새 판 카드는 빌려 쓸 수채화나 그릴 그림 한 줄이 있고, 수채화는 실제 파일과 대체 설명이 있다', () => {
+    for (const card of LIFE_CARDS_V3) {
+      expect(card.art || card.draw?.trim(), card.id).toBeTruthy();
+      if (!card.art) continue;
+      expect(card.art.alt.trim(), card.id).toBeTruthy();
+      expect(eventImageUrl(card.art.scene), `${card.id}: ${card.art.scene}`).toBeTruthy();
+    }
+  });
+  it('새 판 카드 이름표는 기존 카드와도 겹치지 않는다', () => {
+    const ids = [...LIFE_CARDS, ...LIFE_CARDS_V3].map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
   it('글이 카드에 들어간다', () => {
-    for (const c of LIFE_CARDS) {
+    for (const c of [...LIFE_CARDS, ...LIFE_CARDS_V3]) {
       expect(width(c.title), c.title).toBeLessThanOrEqual(22);
       expect(width(c.text), c.text).toBeLessThanOrEqual(50);
       for (const ch of c.choices ?? []) {
@@ -74,7 +87,7 @@ describe('생활 카드', () => {
     }
   });
   it('조건에 쓴 이름이 실제로 있다', () => {
-    for (const c of LIFE_CARDS) {
+    for (const c of [...LIFE_CARDS, ...LIFE_CARDS_V3]) {
       for (const s of c.when?.special ?? []) expect(specials.has(s), `${c.id}: ${s}`).toBe(true);
       for (const w of c.when?.weather ?? []) expect(weathers.has(w), `${c.id}: ${w}`).toBe(true);
       for (const s of c.when?.season ?? []) expect(seasons.has(s), `${c.id}: ${s}`).toBe(true);

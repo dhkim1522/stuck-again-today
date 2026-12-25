@@ -5,7 +5,7 @@ import type { NewsItem } from '../../engine/events.ts';
 import { chapterDelisting } from '../../engine/delisting.ts';
 import { pinPath } from '../../engine/proofRoomEvents.ts';
 import { chapterFingerprint, fingerprintRunSeed } from '../../tools/market-fingerprint.ts';
-import { EVENTS, type EventStage, type EventTemplate } from '../events.ts';
+import { EVENTS, PUMP_EVENT, type EventStage, type EventTemplate } from '../events.ts';
 import { lifeMarketSeriesEvents, proofRoomEvent, proofRoomEventOf, seededLifeMarketsV3 } from '../lifeMarkets.ts';
 import { HOLIDAYS } from '../holidays.ts';
 import { TIME } from '../time.ts';
@@ -13,7 +13,7 @@ import { PEOPLE } from '../people.ts';
 import { STOCKS } from '../stocks.ts';
 import { LIFE_V3_CLUES, LIFE_V3_COPY, PROOF_ROOM_COPY, PROOF_ROOM_SUPPLIER } from './copy.ts';
 import { PROOF_ROOM_ID, PROOF_ROOM_RULES } from './proofRoom.ts';
-import { LIFE_V3_EVENT_SETS, LIFE_V3_EVENTS, LIFE_V3_ONLY_EVENTS, LIFE_V3_YEARS, buildLifeV3Events, lifeV3EventsFor, lifeV3Structure, lifeV3YearOf } from './rules.ts';
+import { LIFE_V3_EVENT_SETS, LIFE_V3_EVENTS, LIFE_V3_ONLY_EVENTS, LIFE_V3_REST, LIFE_V3_REST_STAGES, LIFE_V3_SCHEDULED, LIFE_V3_YEARS, buildLifeV3Events, lifeV3EventsFor, lifeV3Structure, lifeV3YearOf, rewritesRumor } from './rules.ts';
 
 const ALL = LIFE_V3_EVENTS;
 const setsById = LIFE_V3_EVENT_SETS.map(set => new Map(set.map(tpl => [tpl.id, tpl])));
@@ -59,6 +59,27 @@ describe('life-v3 소문의 순서', () => {
     }
   });
 
+  it('큰 발표 뒤 이어질지 꺾일지는 다음 기사가 나와야 안다', () => {
+    let checked = 0;
+    for (const sets of setsById) for (const tpl of sets.values()) {
+      const s = tpl.stages;
+      if (!s['v3-big']) continue;
+      checked++;
+      expect(s['v3-big'].next!.map(n => n.to).sort(), tpl.id).toEqual(['v3-fade', 'v3-run']);
+      expect(s['v3-run']!.next!.map(n => n.to).sort(), tpl.id).toEqual(['v3-break', 'v3-run2']);
+      // 꺾이는 기사는 이어지는 기사와 같은 꼬리표로 같은 날짜 폭에 나오고, 그 기사에서 이야기가 끝난다
+      for (const [go, stop] of [['v3-run', 'v3-fade'], ['v3-run2', 'v3-break']] as const) {
+        expect(s[stop]!.tag, `${tpl.id}:${stop}`).toBe(s[go]!.tag);
+        expect(s[stop]!.after, `${tpl.id}:${stop}`).toEqual(s[go]!.after);
+        expect(sign(s[stop]!), `${tpl.id}:${stop}`).toBe(-1);
+        expect(s[stop]!.next, `${tpl.id}:${stop}`).toBeUndefined();
+      }
+      // 큰 발표와 첫 후속 보도에는 단서 글이 없다
+      expect(s['v3-big'].clues ?? s['v3-run']!.clues, tpl.id).toBeUndefined();
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+
   it('기존 사건과 이름이 같은 단계는 끝나는지 여부가 같다', () => {
     for (const sets of setsById) for (const tpl of EVENTS) {
       const v3 = sets.get(tpl.id)!;
@@ -102,7 +123,7 @@ describe('life-v3 소문의 순서', () => {
 
   it('바로 들통나는 헛소문과 바로 확인되는 소문이 실제로 나오고, 그날(밤 11시 넘은 소문은 다음 거래일) 답이 난다', () => {
     const stages = new Set(SAMPLE.flatMap(s => s.news.map(n => n.stage)));
-    for (const stage of ['v3-cut', 'v3-doubt', 'v3-late', 'v3-snap', 'v3-big', 'v3-run', 'v3-run2', 'v3-top', 'v3-bad-cut', 'v3-bad-true'])
+    for (const stage of ['v3-cut', 'v3-doubt', 'v3-late', 'v3-snap', 'v3-big', 'v3-run', 'v3-run2', 'v3-top', 'v3-fade', 'v3-break', 'v3-bad-cut', 'v3-bad-true'])
       expect(stages.has(stage), stage).toBe(true);
     let sameDay = 0;
     for (const { news, world } of SAMPLE) for (const item of news.filter(n => n.stage === 'v3-cut' || n.stage === 'v3-snap')) {
@@ -144,6 +165,54 @@ describe('life-v3 시세', () => {
     const [chapter] = seededLifeMarketsV3(fingerprintRunSeed(0));
     expect(chapter!.seed.startsWith('life-v3:')).toBe(true);
     expect(chapter!.dataVersion.startsWith('life-v3-')).toBe(true);
+  });
+});
+
+describe('예정된 일', () => {
+  it('회사가 알린 일정에는 v3 결말과 단서 글이 붙지 않고 원래 성공·실패 결말을 쓴다', () => {
+    expect(LIFE_V3_SCHEDULED.size).toBe(9);
+    for (const set of LIFE_V3_EVENT_SETS) for (const id of LIFE_V3_SCHEDULED) {
+      const tpl = set.find(x => x.id === id)!, base = EVENTS.find(x => x.id === id)!;
+      expect(rewritesRumor(base), id).toBe(false);
+      expect(Object.keys(tpl.stages), id).toEqual(Object.keys(base.stages));
+      for (const [name, stage] of Object.entries(tpl.stages)) {
+        expect(stage.clues, id + ':' + name).toBeUndefined();
+        expect(stage.next, id + ':' + name).toEqual(base.stages[name]!.next);
+        expect([stage.title, stage.body], id + ':' + name).toEqual([base.stages[name]!.title, base.stages[name]!.body]);
+      }
+    }
+    const seen = SAMPLE.flatMap(({ news }) => news.filter(item => LIFE_V3_SCHEDULED.has(item.template)));
+    expect(seen.length).toBeGreaterThan(20);
+    expect(seen.filter(item => item.stage.startsWith('v3-')).map(item => item.template + ':' + item.stage)).toEqual([]);
+  });
+});
+
+describe('꺾인 종목 쉬기', () => {
+  it('v3에서만 꺾이는 단계와 며칠 하한가가 이어지는 단계에 쉬는 날이 있다', () => {
+    for (const tpl of EVENTS) for (const stage of Object.values(tpl.stages)) expect(stage.rest, tpl.id).toBeUndefined();
+    for (const set of LIFE_V3_EVENT_SETS) for (const tpl of set) for (const [name, stage] of Object.entries(tpl.stages)) {
+      const want = (LIFE_V3_REST as Record<string, number>)[name] ?? LIFE_V3_REST_STAGES[tpl.id + ':' + name];
+      expect(stage.rest, tpl.id + ':' + name).toBe(want);
+    }
+  });
+
+  it('실제 판에서 쉬는 동안 그 종목에 새 기업 이야기가 시작되지 않는다', () => {
+    let rests = 0;
+    for (const { world, news } of SAMPLE) {
+      const at = (item: NewsItem) => world.calendar.indexOf(item.date) * 2000 + item.minute;
+      const starts = new Map<string, NewsItem>();
+      // 세력 소식은 그날 실제로 오른 시세를 보고 엔진이 붙이는 설명이라(값을 움직이지 않는다) 쉬는 날에도 붙는다
+      for (const item of news) if (item.story && item.template !== PUMP_EVENT.id && !starts.has(item.story)) starts.set(item.story, item);
+      for (const item of news) {
+        const rest = item.stock && ((LIFE_V3_REST as Record<string, number>)[item.stage] ?? LIFE_V3_REST_STAGES[item.template + ':' + item.stage]);
+        if (!rest) continue;
+        rests++;
+        const until = (world.calendar.indexOf(item.date) + rest) * 2000;
+        const crowd = [...starts.values()].filter(x => x.stock === item.stock && x.layer === 'company' && x.story !== item.story && at(x) > at(item) && at(x) < until);
+        expect(crowd.map(x => `${item.date} ${item.template}:${item.stage} → ${x.date} ${x.template}`), item.stock).toEqual([]);
+      }
+    }
+    expect(rests).toBeGreaterThan(50);
   });
 });
 
@@ -288,10 +357,10 @@ describe('수익 인증방', () => {
         expect(days[dayOf('2026-05-27')]!.stocks[event.stock]!.prices[9 * 60 - TIME.preOpen]! / close(dayOf('2026-05-27') - 1) - 1, label('잠적 다음 시가')).toBeLessThan(-0.03);
       } else {
         expect(change('2026-05-19', 10 * 60 + 30), label('계약설 오름세')).toBeGreaterThan(0);
-        // 「나흘 만에 내려」: 앞의 사흘은 올랐고, 15:00에는 전날 종가보다 낮다
+        // 「사흘 오르고 연휴 앞에 내려」: 앞의 사흘은 올랐고, 15:00에는 전날 종가보다 낮다
         const wait = dayOf('2026-05-22');
         for (let day = wait - 3; day < wait; day++) expect(close(day), label(`${world.calendar.dateOf(day)} 오름`)).toBeGreaterThan(close(day - 1));
-        expect(change('2026-05-22', 15 * 60), label('나흘 만에 내려')).toBeLessThan(0);
+        expect(change('2026-05-22', 15 * 60), label('사흘 오르고 내려')).toBeLessThan(0);
         // 계약 공시(10:30) 다음 분부터 오른 값이 보인다
         expect(change('2026-05-26', 10 * 60 + 31) - change('2026-05-26', 10 * 60 + 30), label('계약 공시')).toBeGreaterThan(0.04);
         expect(change('2026-05-26', 10 * 60 + 31), label('계약 공시')).toBeGreaterThan(0);

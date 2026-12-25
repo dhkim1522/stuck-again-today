@@ -3,11 +3,10 @@ import {
 } from '../data/scheduledCompanyNews.ts';
 import { SHAREHOLDER_TEMPLATE } from '../data/shareholderStory.ts';
 import { TIME } from '../data/time.ts';
-import { dateToEpochDay, weekday, WEEKDAY_NAMES } from '../engine/calendar.ts';
 import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
 import type { Account, GameWorld, Holding } from '../engine/player.ts';
 import { matchesShareholderMarket } from '../engine/shareholderStory.ts';
-import { calendarDateTime, gameCalendarDate } from './format.ts';
+import { calendarDateTime, dateLabel, gameCalendarDate } from './format.ts';
 import { sourceDayNews } from './marketNews.ts';
 import type { NewsEntry } from './news.ts';
 
@@ -21,9 +20,7 @@ export function publicationTime({ item }: NewsEntry): PublicationTime {
 }
 
 export function publicationLabel({ date, minute }: PublicationTime): string {
-  const [, month, day] = date.split('-').map(Number);
-  const dayName = WEEKDAY_NAMES[weekday(dateToEpochDay(date))];
-  return `${month}월 ${day}일(${dayName}) ${formatMinute(minute)}`;
+  return `${dateLabel(date)} ${formatMinute(minute)}`;
 }
 
 export function publicationDateTime({ date, minute }: PublicationTime): string {

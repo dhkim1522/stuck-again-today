@@ -31,7 +31,7 @@ const settingsTab = '.chapter-more [role="tab"][id$="-settings-tab"]';
 const menuClose = '.chapter-more [aria-label="메뉴 닫기"]';
 const marker = '.announcement-marker:not([hidden])';
 const lifeCard = '.modal[aria-label^="생활:"]';
-const closeArticle = () => press(`${article} .news-actions button:last-child`);
+const closeArticle = () => press(`${article} .news-actions button:not(.news-related)`);
 const textAt = (selector) => `document.querySelector(${JSON.stringify(selector)})?.textContent`;
 const has = (selector, text) => `${textAt(selector)}?.includes(${JSON.stringify(text)})`;
 const exists = selector => `!!document.querySelector(${JSON.stringify(selector)})`;
@@ -285,14 +285,14 @@ async function checkArticle(name, width, buy, prices) {
       width: bounds.width, textWidth: text.getBoundingClientRect().width,
       resultBottom: result.getBoundingClientRect().bottom, bodyBottom: content.getBoundingClientRect().bottom,
       resultBeforeBody: result.nextElementSibling?.classList.contains('txt'),
-      buttons: [...actions.querySelectorAll('button')].map(button => button.getBoundingClientRect().height),
+      buttons: [...actions.querySelectorAll('button')].map(button => button.offsetHeight),
       actionsBottom: actions.getBoundingClientRect().bottom,
     };
   })()`, '결과 기사와 수채화 디코딩');
   assert.ok(layout.resultBeforeBody && layout.resultBottom <= layout.bodyBottom, '본문 길이와 관계없이 손익이 첫 화면에 보임');
   assert.ok(Math.abs(layout.width - layout.textWidth) < 1, '원래 본문 너비');
   assert.ok(Math.abs(layout.ratio - layout.imageRatio) < 0.02, '원본 비율');
-  assert.ok(layout.buttons.every(height => height >= 44) && layout.actionsBottom < (width === 320 ? 568 : 844), '닫기와 관련 종목 조작 영역');
+  assert.ok(layout.buttons.every(height => height >= 52) && layout.actionsBottom < (width === 320 ? 568 : 844), `닫기와 관련 종목 조작 영역(디자인 높이 52): ${layout.buttons}`);
   assert.equal(Buffer.compare(Buffer.from(await (await fetch(layout.src)).arrayBuffer()), await readFile('src/assets/events/earningsMiss.png')), 0, '원본 그림 파일 일치');
   await browser.shot(resolve(shots, `${name}-${width}.png`));
   await browser.eval(`document.querySelector('${article} .cut').scrollIntoView({ block: 'end' })`);
@@ -324,15 +324,29 @@ try {
   browser = await launch({ port: await availablePort(), width: 390, height: 844 });
   await browser.goto(app.resolvedUrls.local[0] + 'fixture');
   const scenarios = await browser.eval(`(async () => {
-    const { beginChapter } = await import('/src/ui/chapterPlay.ts');
-    const { loadChapter } = await import('/src/ui/chapterStore.ts');
+    const { loadChapter, saveChapter } = await import('/src/ui/chapterStore.ts');
+    const { newGame, playState } = await import('/src/ui/game.ts');
+    const { recoveryLifeMarkets } = await import('/src/data/lifeMarkets.ts');
+    const { openChapterMarket } = await import('/src/engine/chapterMarket.ts');
+    const { createChapterProgress } = await import('/src/engine/chapterProgress.ts');
+    const { HOLIDAYS } = await import('/src/data/holidays.ts');
+    const { TIME } = await import('/src/data/time.ts');
     const { chooseCard, sync } = await import('/src/engine/player.ts');
     const { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE, FIRST_WEEK_STORIES } = await import('/src/data/lifeCards.ts');
-    const started = await beginChapter('장중 발표 검수', null, reason => { throw new Error(reason); }, true);
-    if (!started.ok) throw new Error(started.reason);
+    // 47b0151부터 바로 시작(beginChapter의 true)은 판마다 시장을 새로 뽑는다.
+    // 이 검사는 배달이요 1월 14일 소문과 1월 16일 발표가 고정된 예전 회복판 시장을 같은 방식으로 연다.
+    const market = recoveryLifeMarkets[0];
+    const { world } = openChapterMarket(market, HOLIDAYS);
+    const game = newGame('장중 발표 검수', market.entryDate, world);
+    game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
+    game.account.firstDayDinner = game.account.firstWeekStories = true;
+    game.account.lifeEventAge = 29;
+    const fresh = { ...createChapterProgress(crypto.randomUUID(), { market, target: 0, age: 29 }, game.account),
+      facts: [], play: playState(game) };
+    const saved = await saveChapter(null, fresh, false);
+    if (!saved.ok) throw new Error(saved.reason);
     const stored = await loadChapter();
     if (!stored.ok || stored.progress.phase !== 'playing') throw new Error('게임 저장을 만들지 못했어요.');
-    const world = started.session.game.world;
     function at(date, minute) {
       const day = world.calendar.indexOf(date);
       const time = { day, minute };

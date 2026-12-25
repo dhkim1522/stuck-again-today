@@ -1,0 +1,102 @@
+diff --git a/docs/design-system/actions.json b/docs/design-system/actions.json
+index 2615467..0d31846 100644
+--- a/docs/design-system/actions.json
++++ b/docs/design-system/actions.json
+@@ -15,7 +15,7 @@
+     "id": "stock-detail", "title": "종목 상세", "component": "StockDetail", "source": "StockDetail.tsx",
+     "routes": {"내 주식": "Phone.tsx", "종목": "Phone.tsx", "기사 관련 종목": "Phone.tsx"},
+     "states": ["기본", "보유", "미보유", "주문"],
+-    "differences": ["연결된 기사", "원래 탭과 목록 위치"]
++    "differences": ["연결된 기사", "원래 탭과 목록 위치", "주문·상환·완료에서도 시트 높이와 앱 머리(X·손잡이)를 유지하고 실제 키보드가 올라온 동안에만 머리를 접는다", "주문을 저장하는 동안에는 X·손잡이·뒤로 가기로 닫지 않는다"]
+   },
+   {
+     "id": "article", "title": "기사 읽기", "component": "EventModal", "source": "EventModal.tsx",
+diff --git a/src/ui/Phone.tsx b/src/ui/Phone.tsx
+index 49a3471..f96d607 100644
+--- a/src/ui/Phone.tsx
++++ b/src/ui/Phone.tsx
+@@ -164,7 +164,10 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
+   // 열린 폰은 맨 윗줄(손잡이)을 잡고 아래로 끌어 닫는다
+   const sheet = useRef<HTMLDivElement>(null);
+   const grip = useRef<HTMLButtonElement>(null);
+-  useDragClose(grip, sheet, 'sheet', () => setOpen(false), undefined, open && !leaving && !covered);
++  // 주문 화면에서도 머리줄 X와 손잡이로 폰을 닫는다. 주문을 저장하는 동안은 닫지 않는다.
++  // 닫으면 종목 화면과 함께 주문 입력이 사라져 주문이 생기지 않는다.
++  const closeSheet = () => { if (!placingOrder.current) setOpen(false); };
++  useDragClose(grip, sheet, 'sheet', closeSheet, undefined, open && !leaving && !covered);
+   // 다시 열 때 신용 갚기 입력이 남아 있지 않게 한다.
+   useEffect(() => { if (!open) setRepay(false); }, [open]);
+ 
+@@ -175,9 +178,9 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
+     <Panel framed={open} className={sheetClass} ref={sheet} inert={open && leaving}>
+       {/* 맨 윗줄(48px)은 앱 이름·손잡이 전용. 아래 내용과 겹치지 않는다 */}
+       {open && (
+-        <PanelHeader className="portfolio-header" title="주식" icon="chart" closeLabel="주식 닫기" onClose={() => setOpen(false)} />
++        <PanelHeader className="portfolio-header" title="주식" icon="chart" closeLabel="주식 닫기" onClose={closeSheet} />
+       )}
+-      <button type="button" className="grip" ref={grip} aria-label={open ? '주식 접기' : '주식 열기'} onClick={() => setOpen(!open)}>
++      <button type="button" className="grip" ref={grip} aria-label={open ? '주식 접기' : '주식 열기'} onClick={() => (open ? closeSheet() : setOpen(true))}>
+         <i />
+       </button>
+       {alert}
+diff --git a/src/ui/broker-trade.css b/src/ui/broker-trade.css
+index 4a18bb4..cc4c541 100644
+--- a/src/ui/broker-trade.css
++++ b/src/ui/broker-trade.css
+@@ -39,32 +39,21 @@
+ .stock-announcement-article { margin: 0 16px 8px; }
+ .stock-detail > .acts .act { border-radius: var(--ui-radius); }
+ 
+-/* 주문과 상환에서 앱 머리와 거래 머리를 하나로 쓴다. 위쪽 알림 자리는 화면이 바뀌어도 고정이다. */
+-#stage .phone-area:has(> .sheet.open > :is(.trade-order, .trade-repay, .trade-done)) {
+-  --trade-alert-top: 90px;
+-  --trade-top: calc(var(--trade-alert-top) + var(--ui-touch) + 4px);
+-}
+-#stage .phone-area:has(> .sheet.open > :is(.trade-order, .trade-repay, .trade-done)):has(> .alert) {
+-  position: static;
+-  display: contents;
+-  pointer-events: auto;
+-}
++/* 주문·상환·완료에서도 시트의 자리와 앱 머리(제목, 닫기)를 종목 상세와 같게 둔다. */
+ #stage .phone-area:has(> .sheet.open > :is(.trade-order, .trade-repay, .trade-done)) > .sheet {
+-  --phone-top: var(--trade-top);
+   position: absolute;
+   inset: var(--phone-top) 0 0;
+   min-height: 0;
+ }
+-#stage .phone-area:has(> .sheet.open > :is(.trade-order, .trade-repay, .trade-done)) > .alert {
+-  position: absolute;
+-  inset: var(--trade-alert-top) 16px auto;
+-  margin: 0;
+-  height: var(--ui-touch);
++/* 실제 키보드로 짧아진 화면에서만 앱 머리를 접고 주문을 위로 올린다. */
++#stage[data-keyboard-panel="order"] .phone-area:has(> .sheet.open > .trade-order) {
++  --trade-alert-top: 90px;
++  --trade-top: calc(var(--trade-alert-top) + var(--ui-touch) + 4px);
+ }
+-.sheet.open:has(> :is(.trade-order, .trade-repay, .trade-done)) > :is(.portfolio-header, .grip) {
++[data-keyboard-panel="order"] .sheet.open:has(> .trade-order) > :is(.portfolio-header, .grip) {
+   display: none;
+ }
+-.sheet > :is(.trade-order, .trade-repay, .trade-done) { inset: 0; }
++[data-keyboard-panel="order"] .sheet > .trade-order { inset: 0; }
+ #stage .sheet > :is(.trade-order, .trade-repay) { overflow: hidden; }
+ #stage .sheet > :is(.trade-order, .trade-repay) > .bar,
+ #stage .sheet > :is(.trade-order, .trade-repay) > .bar .ic {
+diff --git a/src/ui/style.css b/src/ui/style.css
+index 3ca082d..8515d79 100644
+--- a/src/ui/style.css
++++ b/src/ui/style.css
+@@ -325,11 +325,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
+   overflow-wrap: anywhere;
+ }
+ .alert[data-placement="phone"] { pointer-events: none; }
+-.alert[data-placement="phone"]:has(~ :is(.trade-order, .trade-repay, .trade-done)) {
+-  inset: calc(var(--trade-alert-top) - var(--phone-top)) 16px auto;
+-  height: var(--ui-touch);
+-}
+-#stage[data-chapter-edition] .alert[data-placement="phone"]:not(:has(~ :is(.trade-order, .trade-repay, .trade-done))) {
++#stage[data-chapter-edition] .alert[data-placement="phone"] {
+   /* 제목과 닫기 사이에서 손잡이 표식 한 줄 아래의 여백을 쓴다. */
+   --phone-alert-height: calc(var(--phone-grip) - 16px);
+   --alert-title-size: min(var(--reading-caption), calc(var(--phone-alert-height) / 2.44));

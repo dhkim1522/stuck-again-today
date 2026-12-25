@@ -5,8 +5,8 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DELISTING_LEDGER_LABEL } from '../data/delistingCopy.ts';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
-import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT, LIFE_CARDS } from '../data/lifeCards.ts';
-import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
+import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
 import { chapterEdition } from '../edition.ts';
@@ -19,8 +19,7 @@ import { dateLabel, newsTag, pct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { nearbyRent, teaResultAtClose } from './lifeContinuity.ts';
 import { daySells, stockOf } from './market.ts';
-import { recentNews } from './news.ts';
-import { detailedNewsAffectsStock } from './newsImpact.ts';
+import { settlementNews } from './settlementNews.ts';
 import { useLeave } from './motion.ts';
 import { drawStatementIcon } from './shareCard.ts';
 import { scheduledAnnouncements } from './scheduledCompanyNews.ts';
@@ -31,6 +30,12 @@ import { TIME } from '../data/time.ts';
 import { RecoverySettlement, recoverySettlementNotice } from './RecoverySettlement.tsx';
 import { ActionButton, ActionRow, Panel, PanelHeader, StatusBadge } from './UiChrome.tsx';
 import './lifeContinuity.css';
+
+/** 고르지 않고 확인만 하는 생활 카드 */
+const confirmOnlyCard = (id: string | undefined) => {
+  const card = id === undefined ? undefined : lifeCardById(id);
+  return !!card && !card.choices;
+};
 
 /** 공유 카드와 같은 결산 영수증 */
 function StatementIcon({ bad }: { bad: boolean }) {
@@ -52,8 +57,6 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
   onReview?: () => Promise<'dismiss' | 'showResult' | 'retry'>;
   onClose: () => void;
 }) {
-  const ed = dateToEpochDay(rec.date);
-  const [, m, d] = rec.date.split('-').map(Number);
   const held = new Set(rec.holdings.map((h) => h.stock));
   const livingResult = chapterEdition ? teaResultAtClose(game, rec.day) : undefined;
   const rent = livingResult ? nearbyRent(game, rec.day) : undefined;
@@ -64,20 +67,12 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
   // 오늘 있었던 일: 신용 이자, 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
   const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string; cost?: number; costMinute?: number }[] = [];
   if (rec.credit?.interest) events.push({ tag: '신용', kind: 'credit', text: `이자 -${won(rec.credit.interest)}원` });
-  for (const g of rec.day === t.day ? recentNews(t, 1, game.world) : []) {
-    if (g.date !== rec.date) continue;
-    for (const e of g.items) {
-      const { impact } = e.item;
-      const relevant = impact
-        ? impact.market || [...held].some(id => detailedNewsAffectsStock(impact, stockOf(id)))
-        : (e.item.stock && held.has(e.item.stock)) || e.item.layer === 'macro';
-      if (e.item.headline || relevant) {
-        events.push({ tag: e.item.tag, kind: e.item.tag === '소문' ? 'rumor' : 'off', text: e.item.title });
-      }
-    }
-  }
   // 첫날 아침(게임을 시작한 07:00)에 빠진 월세 등은 시작 전 일이라 줄에 넣지 않는다 (처음 보는 현금이 이미 그 뒤의 돈)
   const isFirstDay = rec.day === game.account.startDay;
+  // 기사: 오늘 것과, 지난 결산 뒤 밤사이·쉬는 날 나온 가진 종목 기사 (settlementNews.ts)
+  for (const item of rec.day === t.day ? settlementNews(game.world, t, rec.date, held, !isFirstDay) : []) {
+    events.push({ tag: item.tag, kind: item.tag === '소문' ? 'rumor' : 'off', text: item.title });
+  }
   const todayLedger = game.account.ledger.filter(e => e.day === rec.day);
   let livingExpenses = 0;
   let includesClosedDays = false;
@@ -85,7 +80,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
     if (e.minute > TIME.afterClose) continue;
     // 20시 정각에는 자동 카드부터 결산하고, 플레이어가 누른 선택은 결산 뒤에 처리한다.
     if (chapterEdition && e.minute === TIME.afterClose &&
-        e.kind !== 'salary' && !(e.kind === 'card' && LIFE_CARDS.some(card => card.id === e.card && !card.choices))) continue;
+        e.kind !== 'salary' && !(e.kind === 'card' && confirmOnlyCard(e.card))) continue;
     const wardrobePurchase = chapterEdition && e.kind === 'wardrobePurchase';
     if (isFirstDay && e.minute <= MONEY.morningMinute && !wardrobePurchase) continue;
     if (e.kind === 'salary') {
@@ -112,7 +107,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
       });
       continue;
     }
-    const card = LIFE_CARDS.find((x) => x.id === c.card);
+    const card = lifeCardById(c.card);
     if (card) events.push({ tag: '생활', kind: 'life', text: card.title.replaceAll('{stock}', c.stock ? stockOf(c.stock).name : '') });
   }
 
@@ -221,7 +216,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
           role={chapterEdition ? 'region' : undefined} aria-labelledby={chapterEdition ? titleId : undefined}>
           <div className="top">
             <span className="t9 sub">
-              {m}월 {d}일 {WEEKDAY_NAMES[weekday(ed)]}요일 · {chapterEdition && `${formatMinute(TIME.afterClose)} `}장 마감
+              {dateLabel(rec.date)} · {chapterEdition && `${formatMinute(TIME.afterClose)} `}장 마감
             </span>
           </div>
           {displayedNotice && <RecoverySettlement notice={displayedNotice} />}

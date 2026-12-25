@@ -1,7 +1,7 @@
 import { CAREER_ACHIEVEMENT, type CareerContribution, type CareerScoutReward } from '../data/achievements.ts';
 import { EMPLOYMENT_OPENINGS, EMPLOYMENT_RULES, FIRST_EMPLOYER, SCOUT_EMPLOYERS,
   type Employer, type EmployerContract } from '../data/employment.ts';
-import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { SPECIAL_DAYS } from '../data/conditions.ts';
 import { TIME } from '../data/time.ts';
 import type { Account, GameWorld } from './account/state.ts';
@@ -209,7 +209,7 @@ class EmploymentRun {
           startingRealized: this.account.realized ?? 0, livingExpenses: 0 };
       } else delete state.investment;
       for (const card of this.account.cards) {
-        if (card.pending && LIFE_CARDS.some(definition => definition.id === card.card && definition.employedOnly)) {
+        if (card.pending && lifeCardById(card.card)?.employedOnly) {
           card.pending = false;
           card.missed = true;
         }

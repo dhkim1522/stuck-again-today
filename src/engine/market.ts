@@ -35,7 +35,14 @@ export type Impulse =
   | { kind: 'mood'; scope: 'sector'; sector: string; size: number }
   | { kind: 'mood'; scope: 'stock'; stock: string; size: number }
   /** 선반영 목표를 정한다. 같은 key의 소문은 하나로 묶인다. level 0 = 풀림(발표·헛소문 판명) */
-  | { kind: 'anticipate'; stock: string; key: string; level: number };
+  | { kind: 'anticipate'; stock: string; key: string; level: number }
+  /**
+   * 정해 둔 시세 (life-v3 인증방). 이 분의 체결가를 전날 종가 대비 change로 맞춘다. 맞추려고 더한 값은
+   * 다음 맞춤까지 그대로 남고, 그사이 다른 겹은 평소대로 흔들린다
+   */
+  | { kind: 'pin'; stock: string; change: number }
+  /** 그날 아침 이 종목에 새 세력이 붙지 않는다. 이미 붙은 세력은 그대로 간다 */
+  | { kind: 'quiet'; stock: string };
 
 /** minute: 그날 몇 시 몇 분에 일어나는가. 08:00 이전이면 개장 직전에 반영돼 시초가가 튄다 */
 export type ScheduledImpulse = Impulse & { minute: number };
@@ -73,6 +80,10 @@ export interface StockState {
   base: number;
   /** 마지막 체결가 */
   last: number;
+  /** 정해 둔 시세를 맞추려고 더한 값 (로그). life-v3 인증방 종목만 있다 */
+  pin?: number;
+  /** 다음 기록 걸음에서 맞출 전날 종가 대비 변화 */
+  pinTo?: number;
 }
 
 export interface MarketState {
@@ -272,7 +283,9 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
     const s = state.stocks[def.id]!;
     const base = CHARACTERS[def.character];
     const ch = balance ? { ...base, ...balance.characters[def.character] } : base;
-    pumpDayStart(s.pump, ch, Rng.of(seed, 'pump', def.id, day));
+    const quiet = ctx.impulses.some(imp => imp.kind === 'quiet' && imp.stock === def.id);
+    // 난수는 붙든 안 붙든 같은 수만큼 쓴다
+    pumpDayStart(s.pump, quiet ? { ...ch, pumpChance: 0 } : ch, Rng.of(seed, 'pump', def.id, day));
     const { upper, lower } = priceLimits(s.base, M.priceLimit);
     per.push({
       def,
@@ -370,7 +383,7 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
       }
 
       if (idx < 0 || !record) continue; // 밤사이 걸음은 기록하지 않음
-      const latent =
+      let latent =
         s.value +
         ch.marketBeta * state.marketMood +
         ch.sectorBeta * state.sectorMood[def.sector]! +
@@ -378,6 +391,11 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
         antic +
         pp.level +
         s.ripple;
+      if (s.pinTo !== undefined) {
+        s.pin = Math.log(s.base * (1 + s.pinTo)) - latent;
+        delete s.pinTo;
+      }
+      if (s.pin !== undefined) latent += s.pin;
       const raw = Math.exp(latent);
       if (seeded) p.anchorRaw = raw;
       const o = p.out;
@@ -506,6 +524,13 @@ export function applyImpulse(state: MarketState, imp: Impulse): void {
       }
       return;
     }
+    case 'pin': {
+      const s = state.stocks[imp.stock];
+      if (s) s.pinTo = imp.change;
+      return;
+    }
+    case 'quiet':
+      return;
     case 'anticipate': {
       const s = state.stocks[imp.stock];
       if (!s) return;

@@ -119,11 +119,33 @@ function fill(text: string, stock: StockDef | undefined, person: string): string
   return text.replaceAll('{stock}', stock?.name ?? '').replaceAll('{person}', person);
 }
 
+/** 날짜에 맞는 나이별 판. since가 날짜 이하인 것 가운데 가장 늦은 것 */
+function eraAt<T extends { since: string }>(eras: readonly T[] | undefined, date: string | undefined): T | undefined {
+  return date ? eras?.filter(e => e.since <= date).sort((a, b) => a.since < b.since ? 1 : -1)[0] : undefined;
+}
+
 /** 이 이야기의 이 단계 글. 이야기마다 번호 하나(60으로 나눠지는 수라 글 2~6벌이 고르게 나온다)를 정해 글 수로 나눈 나머지 */
-export function stageText(seed: string, storyId: string, stage: EventStage): { title: string; body: string } {
-  const all = [{ title: stage.title, body: stage.body }, ...(stage.versions ?? [])];
+export function stageText(seed: string, storyId: string, stage: EventStage, date?: string): { title: string; body: string } {
+  const era = eraAt(stage.eras, date);
+  const all = era && era.versions.length ? era.versions : [{ title: stage.title, body: stage.body }, ...(stage.versions ?? [])];
   if (all.length === 1) return all[0]!;
   return all[Rng.of(seed, 'text', storyId).int(0, 59) % all.length]!;
+}
+
+/**
+ * life-v3 단서 글. 맞는 쪽 글은 rate만큼만 쓰고, 나머지는 다른 갈래의 글을 써서 정답표가 되지 않게 한다.
+ * 묶음에 나이별 글이 있으면 기사 날짜에 맞는 글에서 고른다. 뽑는 횟수는 같아서 묶음과 노출 여부는 날짜와 상관없다
+ */
+export function clueLine(seed: string, storyId: string, stage: EventStage, nextKey: string | null, date?: string): string | undefined {
+  const sets = stage.clues?.sets.filter(set => set.lines.length);
+  if (!sets?.length) return;
+  const rng = Rng.of(seed, 'clue', storyId);
+  if (!rng.chance(stage.clues!.show)) return;
+  const right = sets.find(set => nextKey !== null && set.to.includes(nextKey));
+  const others = sets.filter(set => set !== right);
+  const set = right && (rng.chance(stage.clues!.rate) || !others.length) ? right : others.length ? rng.pick(others) : right!;
+  const era = eraAt(set.eras, date);
+  return rng.pick(era && era.lines.length ? era.lines : set.lines);
 }
 
 /** 다음 단계 후보 중 이날 열려 있는 것. 아직 안 열린 후보(since)의 확률은 나머지가 비율대로 나눠 가진다 */
@@ -177,6 +199,9 @@ export function createEventSource(
       if (stage.tradingMinute !== undefined &&
           (key === tpl.start || (stage.after?.[0] ?? 1) < 1 || !isTradingMinute(stage.tradingMinute))) {
         throw new RangeError(`Invalid trading minute for event stage: ${tpl.id}.${key}`);
+      }
+      if (stage.sameDay && (stage.after?.[0] !== 0 || stage.after[1] !== 0 || stage.sameDay[0] < 1 || stage.sameDay[1] < stage.sameDay[0])) {
+        throw new RangeError(`Invalid same-day delay for event stage: ${tpl.id}.${key}`);
       }
     }
   }
@@ -274,33 +299,13 @@ export function createEventSource(
             if (!sectors.includes(sector)) sectors.push(sector);
           }
         }
-        const person = Rng.of(ctx.seed, 'person', story.id).pick(PEOPLE);
-        const text = stageText(ctx.seed, story.id, stage);
-        news.push({
-          id: `${story.id}:${story.stage}`,
-          story: story.id,
-          template: tpl.id,
-          layer: tpl.layer,
-          stage: story.stage,
-          tag: stage.tag,
-          title: fill(text.title, target, person),
-          body: fill(text.body, target, person),
-          date,
-          minute: timing === 'barClose' ? publicationMinute(newsMinute, date, ctx.date, out) : newsMinute,
-          ...((stage.headline || openingHeadline) && { headline: true as const }),
-          stock,
-          sectors,
-          direction: Math.sign(dir),
-          ...(affected && { impact: affected }),
-        });
-
-        story.lastTag = stage.tag;
-        // 다음 단계 정하기
+        // 다음 단계 정하기. 단서 문장이 실제 갈래를 알아야 하므로 기사보다 먼저 굴린다 (굴림은 기사와 무관하다)
         const rng = Rng.of(ctx.seed, 'story', story.id, story.step);
         const roll = rng.next();
         let acc = 0;
         let nextKey: string | null = null;
-        const branches = openNext(stage, date);
+        // 장 첫날 예약한 소문은 그날 바로 결말이 나지 않는다 (life-v3)
+        const branches = openNext(scheduledStart && stage.fixedNext ? { ...stage, next: stage.fixedNext } : stage, date);
         const outlook = target && sectorOutlook ? sectorOutlook(ctx.day, target.sector) : 0;
         const odds = outlook && branches.length > 1 ? branches.map(n => {
           const outcome = tpl.stages[n.to]!;
@@ -315,6 +320,34 @@ export function createEventSource(
             break;
           }
         }
+
+        const person = Rng.of(ctx.seed, 'person', story.id).pick(PEOPLE);
+        const text = stage.eras ? stageText(ctx.seed, story.id, stage, date) : stageText(ctx.seed, story.id, stage);
+        const clue = stage.clues && clueLine(ctx.seed, story.id, stage, nextKey, date);
+        news.push({
+          id: `${story.id}:${story.stage}`,
+          story: story.id,
+          template: tpl.id,
+          layer: tpl.layer,
+          stage: story.stage,
+          tag: stage.tag,
+          title: fill(text.title, target, person),
+          body: fill(clue ?? text.body, target, person),
+          date,
+          minute: timing === 'barClose' ? publicationMinute(newsMinute, date, ctx.date, out) : newsMinute,
+          ...((stage.headline || openingHeadline) && { headline: true as const }),
+          stock,
+          sectors,
+          direction: Math.sign(dir),
+          ...(affected && { impact: affected }),
+        });
+
+        // 꺾인 종목은 되돌림이 끝날 때까지 새 기업 이야기를 받지 않는다 (life-v3의 rest. 다른 판에는 없어 그대로다)
+        if (stage.rest && story.stock) {
+          const key = `${story.stock}|*`;
+          state.cooldown[key] = Math.max(state.cooldown[key] ?? 0, ctx.day + stage.rest);
+        }
+        story.lastTag = stage.tag;
         if (!nextKey || !tpl.stages[nextKey]) return null;
         const next = tpl.stages[nextKey]!;
         if (next.closedDay) {
@@ -330,7 +363,7 @@ export function createEventSource(
         let minute = next.tradingMinute ?? pickMinute(rng);
         if (delay === 0 && !stage.closedDay) {
           if (nowMinute > 23 * 60) delay = 1;
-          else minute = pickMinute(rng, nowMinute);
+          else minute = next.sameDay ? Math.min(25 * 60, nowMinute + rng.int(...next.sameDay)) : pickMinute(rng, nowMinute);
         }
         story.stage = nextKey;
         story.step += 1;
@@ -361,7 +394,7 @@ export function createEventSource(
                 t.solo && busy.some((s) => groupOf(s.template) === (t.group ?? t.id))
                   ? []
                   : ctx.stocks.filter((s) => !holders.has(s.id) && !reservedForDelisting?.(ctx.day, s.id) &&
-                    !(`${s.id}|${t.group ?? t.id}` in state.cooldown) && fitsPick(t, s));
+                    !(`${s.id}|${t.group ?? t.id}` in state.cooldown) && !(`${s.id}|*` in state.cooldown) && fitsPick(t, s));
               // 맞는 종목이 모두 쉬는 중이면 그날 소식을 버리지 않고 다른 이벤트를 다시 뽑는다 (8번까지).
               // 다시 뽑은 이벤트도 그 이벤트의 조건으로 고른 종목에만 붙는다(tpl과 eligible이 늘 함께 바뀐다)
               let eligible = eligibleFor(tpl);
@@ -492,7 +525,7 @@ export function createEventSource(
         if (!st) continue;
         const minute = TIME.preOpen + at + 1 + Rng.of(ctx.seed, 'pump-news', s.id, ctx.date).int(3, 25);
         const person = Rng.of(ctx.seed, 'person', storyId).pick(PEOPLE);
-        const text = stageText(ctx.seed, storyId, st);
+        const text = st.eras ? stageText(ctx.seed, storyId, st, ctx.date) : stageText(ctx.seed, storyId, st);
         out.push({
           id: `${storyId}:${stage}`,
           story: storyId,

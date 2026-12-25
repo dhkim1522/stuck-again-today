@@ -5,7 +5,7 @@ import { TIME } from '../../../src/data/time.ts';
 import { openChapterMarket } from '../../../src/engine/chapterMarket.ts';
 import { compareTime } from '../../../src/engine/clock.ts';
 import type { ChapterMarket } from '../../../src/engine/chapterProgress.ts';
-import { CURRENT_LIFE_MARKET_GENERATOR, LIFE_RULESET, type LifeInput } from '../../../src/engine/lifeVerification.ts';
+import { LIFE_RULESET, type LifeInput } from '../../../src/engine/lifeVerification.ts';
 import { sync } from '../../../src/engine/player.ts';
 import { requireMember, userOf } from '../auth.ts';
 import { hex, randomBytes, newToken, tokenHash } from '../crypto.ts';
@@ -174,7 +174,7 @@ export function registerVerifiedLives(on: RegisterRoute) {
     const state = freshLife(1, undefined, markets[0]!);
     state.runSeed = runSeed;
     // Seeded v1 runs were issued without a generator field. Keep their format.
-    if (marketGenerator === CURRENT_LIFE_MARKET_GENERATOR) state.marketGenerator = marketGenerator;
+    if (marketGenerator && marketGenerator !== 'seeded-v1') state.marketGenerator = marketGenerator;
     await c.db.prepare('INSERT INTO verified_lives(id,token_hash,ruleset,markets,state,created_at) VALUES(?,?,?,?,?,?)')
       .bind(runId, await tokenHash(token), LIFE_RULESET, manifest, JSON.stringify(state), c.now).run();
     return json({ runId, token, ruleset: LIFE_RULESET, runSeed, marketGenerator: state.marketGenerator }, 201);

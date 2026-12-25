@@ -48,6 +48,8 @@ let errorStatus = 0;
 /** 지금 경로에서 본 카드·기사·시세를 뜬 순서대로 */
 let timeline = [];
 let route;
+/** 이 경로에서 모든 카드 문장을 한 번 재 보았는지 */
+let sweptRoute;
 try {
   await access(resolve(build, 'index.html'));
   source = await createServer({
@@ -280,12 +282,67 @@ async function choose(step, title, label, id, check) {
     scroll: ['.scene-event-content'],
   });
   await check?.();
+  await checkLineStarts();
   const body = await chrome.eval(`document.querySelector("${card}")?.innerText`);
   assert.ok(!/\{|\}/.test(body), `${title} 본문에 채우지 않은 자리가 없다: ${body}`);
   await chrome.shot(resolve(shots, `${route}-${step.replace('proof-room-', '')}.png`));
   await tap(label, options);
   await poll(async () => (await progress()).ids.includes(id), id);
   console.log('  selected', id);
+}
+
+/**
+ * 따옴표·문장부호 바로 뒤의 한글(‘점심은국밥’만의 「만」 같은 조사)이 줄 첫머리에 혼자 떨어지지 않는지 본다.
+ * 지금 열린 카드의 제목·본문을 재고, 경로마다 한 번은 이 이야기의 모든 카드·변형 문장을 네 종목 이름으로 채워
+ * 같은 카드의 제목·본문 자리에 복제한 요소로 잰다(복제는 재고 바로 지운다).
+ */
+async function checkLineStarts() {
+  let texts = [];
+  if (sweptRoute !== route) {
+    sweptRoute = route;
+    const { PROOF_ROOM_CARDS } = await source.ssrLoadModule('/src/data/stories/proofRoom.ts');
+    const { fillProofRoomStock } = await source.ssrLoadModule('/src/ui/proofRoomText.ts');
+    const strings = [];
+    const walk = (value, key) => {
+      if (typeof value === 'string') { if (['title', 'text', 'missed', 'fact', 'label'].includes(key)) strings.push([key, value]); return; }
+      if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) walk(v, Array.isArray(value) ? key : k);
+    };
+    walk(PROOF_ROOM_CARDS);
+    const stocks = ['gabot-ind', 'gabang-nara', 'geongangjeup-nara', 'battery-recycle'];
+    texts = [...new Map(strings.flatMap(([key, text]) => stocks.map(stock => {
+      const filled = fillProofRoomStock(text, stock);
+      return [`${key}|${filled}`, { title: key === 'title', text: filled }];
+    }))).values()];
+  }
+  const bad = await chrome.eval(`(() => {
+    const root = document.querySelector(${JSON.stringify(card)});
+    const tail = /[^\\s가-힣]/, head = /[가-힣]/;
+    const broken = el => {
+      const node = [...el.childNodes].find(child => child.nodeType === 3);
+      if (!node) return [];
+      const text = node.nodeValue, range = document.createRange(), out = [];
+      const rect = (from, to) => { range.setStart(node, from); range.setEnd(node, to); const rects = range.getClientRects(); return rects[rects.length - 1]; };
+      for (let i = 1; i < text.length; i++) {
+        if (!tail.test(text[i - 1]) || !head.test(text[i])) continue;
+        const a = rect(i - 1, i), b = rect(i, i + 1);
+        if (a && b && b.top > a.top + a.height / 2) out.push(text.slice(Math.max(0, i - 8), i + 6));
+      }
+      return out;
+    };
+    const out = [];
+    for (const el of root.querySelectorAll('h1, p.txt')) out.push(...broken(el));
+    for (const item of ${JSON.stringify(texts)}) {
+      const base = root.querySelector(item.title ? 'h1' : 'p.txt');
+      const clone = base.cloneNode(false);
+      clone.textContent = item.text;
+      clone.style.visibility = 'hidden';
+      base.after(clone);
+      out.push(...broken(clone));
+      clone.remove();
+    }
+    return out;
+  })()`);
+  assert.deepEqual(bad, [], `문장부호 뒤 글자가 줄 첫머리로 떨어진다(${width}px): ${bad.join(' / ')}`);
 }
 
 /** 열린 카드의 본문에 그 글이 있는지 본다. */

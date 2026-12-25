@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
+import { LUNCH_BET_CARD, LUNCH_BET_COPY } from '../data/stories/lunchBet.ts';
 import { PROOF_ROOM_STORY } from '../data/stories/proofRoom.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
@@ -11,6 +12,7 @@ import type { GameTime } from '../engine/clock.ts';
 import { bundleFactIds, bundleWindows, type BundleChoice, type BundleStep } from '../engine/lifeStoryBundle.ts';
 import type { Account, GameWorld } from '../engine/account/state.ts';
 import type { LifeInput } from '../engine/lifeVerification.ts';
+import { isLunchScheduled, lunchBetOn, type LunchBet } from '../engine/lunchBet.ts';
 import { sync } from '../engine/player.ts';
 import { josa } from './format.ts';
 
@@ -19,6 +21,7 @@ const { playingSession } = await import('./chapterPlay.ts');
 const { newGame, playState } = await import('./game.ts');
 const { bundleCardDetails, chooseBundleCard } = await import('./lifeStoryBundle.ts');
 const { chapterInterludeShots } = await import('./chapterInterludeStory.ts');
+const { chooseLifeStoryCard, lifeStoryCardCandidates } = await import('./lifeStoryCards.ts');
 
 // 서버 재생 모듈은 워커 전용 타입(http.ts)을 끌어와 화면 쪽 tsc에 넣을 수 없다. 쓰는 두 함수만 좁은 모양으로 받는다.
 interface ServerRun { account: Account; stories: string[] }
@@ -107,7 +110,29 @@ function scenario(room: Room) {
     applyLifeInput(run, { kind: 'speed', at: game.clock.game, speed: 2 }, world, 0);
     return run;
   }
-  return { at, buy, card, choose, game, ids, miss, reopen, replay, window, world };
+  /** 6월부터의 점심 내기 날 */
+  const lunchesFromJune = () => {
+    const out: number[] = [];
+    for (let day = world.calendar.indexOf('2026-06-01'); day <= game.life!.deadline.day; day++) {
+      if (isLunchScheduled(game.account, world, day)) out.push(day);
+    }
+    return out;
+  };
+  /** 12:20에 그날 제안을 열어 끼고 첫 종목을 낸 뒤 20:00 결산을 넘긴다. 제안 본문과 그날 기록을 돌려준다 */
+  async function lunch(day: number) {
+    const time = { day, minute: 12 * 60 + 20 };
+    at(time);
+    const lunchCard = () => lifeStoryCardCandidates(game, game.clock.game).find(details => details.id.startsWith('lunch-bet-'));
+    const offer = lunchCard();
+    expect(offer?.id, world.calendar.dateOf(day)).toBe('lunch-bet-offer');
+    await chooseLifeStoryCard(game, offer!.id, 'lunch-join');
+    await chooseLifeStoryCard(game, lunchCard()!.id, 'lunch-pick-0');
+    expect(problems).not.toHaveBeenCalled();
+    const text = offer!.text;
+    at({ day, minute: TIME.afterClose + 5 });
+    return { offer: text, bet: structuredClone(lunchBetOn(game.account, day)!) };
+  }
+  return { at, buy, card, choose, game, ids, lunch, lunchesFromJune, miss, reopen, replay, window, world };
 }
 
 const proof = (ids: readonly string[]) => ids.filter(id => id.startsWith('proof-room-'));
@@ -192,3 +217,50 @@ it('방에 들어간 뒤 이어 하기를 해도 남은 카드가 같은 시각�
   expect(before.map(([step]) => step)).toEqual(['proof-room-notice', 'proof-room-stay', 'proof-room-coworker', 'proof-room-news']);
   expect(open(run.reopen())).toEqual(before);
 });
+
+/** 점심 내기 「인증방 뒤 한 번」(대본 1편 3절 L1). 05-27 점심의 동료를 본 사기 방의 판만 6월 첫 내기에 쓴다. */
+const change = (world: GameWorld, id: string, day: number) =>
+  world.price(id, { day, minute: 12 * 60 + 10 }) / world.day(day).stocks[id]!.base - 1;
+const lunchRoutes = [
+  ['scam:gabot-ind', 'stay', true], ['scam:gabang-nara', 'stay', true], ['scam:battery-recycle', 'report', true],
+  ['scam:geongangjeup-nara', 'decline', true], ['plain:gabang-nara', 'stay', false], ['scam:gabot-ind', 'missed', false],
+] as const;
+for (const [room, route, used] of lunchRoutes) {
+  it(`${room} ${route}: 6월 첫 내기에 ${used ? '「인증방 뒤 한 번」을 쓰고 동료가 내린 종목을 고른다' : '평소 줄을 쓴다'}. 다음 내기는 평소대로이고 서버 재생도 같다`, async () => {
+    const run = scenario(room);
+    if (route === 'decline') await run.choose('proof-room-invite', 'decline');
+    else {
+      await run.choose('proof-room-invite', 'join');
+      await run.choose('proof-room-look', 'seen');
+      await run.choose('proof-room-notice', 'seen');
+      await run.choose('proof-room-stay', route === 'report' ? 'report' : 'stay');
+      if (route !== 'report') {
+        await run.choose('proof-room-friday', 'seen');
+        await run.choose('proof-room-exit', 'seen');
+      }
+    }
+    if (route === 'missed') await run.miss('proof-room-coworker');
+    else await run.choose('proof-room-coworker', 'seen');
+    // 시험 세션은 날을 건너뛰어 그 앞의 내기를 열지 않는다. 6월 첫 내기와 그다음 내기만 본다.
+    const [first, second] = run.lunchesFromJune();
+    expect(run.world.calendar.dateOf(first!).slice(5, 7)).toBe('06');
+    const opened = await run.lunch(first!);
+    expect(opened.offer === LUNCH_BET_COPY.offer.mood.proofRoom).toBe(used);
+    expect(opened.bet.mood === 'proofRoom').toBe(used);
+    expect(change(run.world, opened.bet.pick!.up, first!) < 0).toBe(used);
+    const next = await run.lunch(second!);
+    expect(next.offer).not.toBe(LUNCH_BET_COPY.offer.mood.proofRoom);
+    expect(next.bet.mood).not.toBe('proofRoom');
+    expect(change(run.world, next.bet.pick!.up, second!)).toBeGreaterThan(0);
+    await run.game.persist!();
+    const server = run.replay();
+    // 시험 세션은 앞선 내기를 열지 않아 돌려 쓰는 본문 줄(line)만 서버와 다를 수 있다. 줄은 고르기와 결과에 쓰이지 않는다.
+    const kept = ({ line: _, ...bet }: LunchBet) => bet;
+    expect([first, second].map(day => kept(lunchBetOn(server.account, day!)!))).toEqual(run.game.account.lunchBets!.map(kept));
+    expect(run.game.account.lunchBets!.every(bet => bet.result)).toBe(true);
+    // 시험 세션은 건너뛴 날의 월급·생활비가 없어 잔고는 견주지 않는다. 내기 날의 커피값만 같아야 한다.
+    const coffee = (account: Account) => account.ledger.filter(entry => entry.card === LUNCH_BET_CARD && [first, second].includes(entry.day))
+      .map(entry => [entry.day, entry.amount]);
+    expect(coffee(server.account)).toEqual(coffee(run.game.account));
+  });
+}

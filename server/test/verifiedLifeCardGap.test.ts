@@ -58,7 +58,8 @@ describe('새 판 생활 카드 시각 옮김 서버 재생', () => {
     const shown = (cards: typeof a.cards) => cards.map(c => [c.key, c.day, c.minute, c.choice ?? null, !!c.missed]);
     expect(shown(run.account.cards)).toEqual(shown(a.cards));
     expect(run.account.lifeCardLog).toEqual(a.lifeCardLog);
-    // 이 시드의 29세는 점심 내기(12:10) 날 두 번 생활 카드를 13:10으로 옮기고, 둘 다 고르는 카드다
-    expect(movedPicks).toEqual(['2026-07-31@790', '2026-12-07@790']);
+    // 이 시드의 29세는 근무 중(11:01)에 뽑힌 「바질 화분」(마트 계산대 옆)을 점심 12:20으로 옮기고(src/data/lifeCardTimes.ts),
+    // 점심 내기(12:10) 날의 생활 카드를 13:10으로 옮긴다. 둘 다 고르는 카드다
+    expect(movedPicks).toEqual(['2026-06-09@740', '2026-07-31@790']);
   });
 });

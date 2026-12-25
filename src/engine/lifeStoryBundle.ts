@@ -272,6 +272,7 @@ function storyCard(
     ...(variant.title !== undefined && { title: variant.title }),
     ...(variant.text !== undefined && { text: variant.text }),
     ...(variant.missed !== undefined && { missed: variant.missed }),
+    ...(variant.warning !== undefined && { warning: variant.warning }),
     ...(variant.art !== undefined && { art: variant.art }),
     ...(variant.place !== undefined && { place: variant.place }),
     ...(variant.nextDay !== undefined && { nextDay: { ...next.nextDay, ...variant.nextDay } }),

@@ -76,7 +76,7 @@ try {
     if (route === 'call') {
       const first = await open(url, 29, { bankrupt: true });
       await choose(route, 'three-days-start-29', '빈 계좌의 아침', '동기에게 말한다', 'three-days-start:call',
-        () => checkText('빚은 절반이 됐고'));
+        () => checkText('남은 빚은 절반을 덜어 냈고'));
       await choose(route, 'three-days-call1-29', '동기의 대답', '알겠다고 한다', 'three-days-day1:seen', async () => {
         const text = await chrome.eval(`document.querySelector('.scene-event-card[role=dialog]')?.innerText`);
         assert.ok(!text.includes('{'), '답장에 자리표시가 남지 않는다: ' + text);

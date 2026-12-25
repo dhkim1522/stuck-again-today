@@ -1,0 +1,53 @@
+/**
+ * 1회차 검수 글 고침(대본 `docs/game-2.0/revamp/stories/9-copy-fixes.md`) 중 예전 판(life-v1·v2)과 함께 쓰는 카드의 새 판 글.
+ * 원래 카드의 글은 그대로 두고 life-v3 판에만 겹친다(`STORY_CARD_VARIANTS`, `STORY_CLIP_TEXTS`). 기록 ID는 바꾸지 않는다.
+ *
+ * - 나1 45세 「집을 알아본 뒤」: 카드 글은 `src/data/blindDateCards.ts`(`BLIND_DATE_HOUSING_FOLLOW_UP_V3`), 여기는 그 기록이 고르는 컷이다.
+ * - 나2 「가족」을 누나로: 45세 병원, 55세 다시 온 연락, 67세 내 진료 일정과 그 컷.
+ */
+import type { StoryVariant } from '../lifeStoryBundle.ts';
+
+/** 언제나 맞는 조건. 이 파일의 변형은 모두 life-v3 판 전체에 쓴다(`STORY_CARD_VARIANTS`는 새 판에서만 읽는다) */
+const ALWAYS = { all: [] } as const;
+
+export const COPY_FIX_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = {
+  'family-hospital-visit': [{
+    when: ALWAYS,
+    warning: '오늘 누나의 병원에 같이 갈 수 있어요.',
+    text: '누나의 문자다. “오늘 수면 내시경인데 같이 가기로 한 친구가 못 온대. 보호자가 있어야 한다는데, 올 수 있어?”',
+    choices: {
+      accompany: { selected: '누나의 병원 일정에 함께 가기로 했다.', fact: '누나와 병원에 다녀왔다.' },
+      share: { label: '전화로 정한다', selected: '누나와 전화로 누가 갈지 정하기로 했다.', fact: '누나와 통화해 병원에 함께 갈 사람을 정했다.' },
+    },
+  }],
+  'family-check-in': [{
+    when: ALWAYS,
+    text: '휴대폰에 누나의 이름이 뜬다. 이번에는 어떻게 지내는지 묻는 연락이다.',
+    choices: {
+      reply: { fact: '다시 온 연락에 누나와 안부를 나눴다.' },
+      read: { fact: '누나가 보낸 안부를 읽어 뒀다.' },
+    },
+  }],
+  'family-own-appointment': [{
+    when: ALWAYS,
+    choices: { ask: { label: '누나에게 부탁한다', fact: '내 진료 일정에 맞춰 누나에게 도움을 부탁했다.' } },
+  }],
+};
+
+/** 55세 「다시 온 연락」 본문 앞에 붙는 회상(새 판). 예전 판은 `FAMILY_CHECK_IN_MEMORY` */
+export const FAMILY_CHECK_IN_MEMORY_V3 = {
+  visit: '십 년 전, 함께 병원에 다녀왔다.',
+  share: '십 년 전, 누가 병원에 갈지 통화로 정했다.',
+};
+
+/** 위 변형과 새 판 소개팅 글이 남긴 기록 → 나이 전환 컷 */
+export const COPY_FIX_CLIP_TEXTS: Readonly<Record<string, string>> = {
+  '견적을 끝까지 봤다. 살림을 못 줄여 각자 집을 갱신하기로 했다.': '함께 살 집의 견적을 봤다. 살림은 못 줄였고 각자 집을 갱신했다.',
+  '집 결정을 미뤘다. 갱신 서류는 각자 집 것으로 한 장씩 썼다.': '함께 살 집은 미뤘다. 갱신 서류는 각자 집 것으로 썼다.',
+  // 놓친 판의 기록 글은 `src/engine/blindDateWindows.ts`가 정한다. 그 글이 새 판에서 이 문장이 되면 컷도 같은 문장이다
+  '함께 살 집은 정하지 못했다. 계약은 각자 집으로 이어졌다.': '함께 살 집은 정하지 못했다. 계약은 각자 집으로 이어졌다.',
+  '누나와 병원에 다녀왔다.': '마흔다섯에 누나와 병원에 다녀왔다.',
+  '누나와 통화해 병원에 함께 갈 사람을 정했다.': '누나와 통화해 병원에 함께 갈 사람을 정했다.',
+  '다시 온 연락에 누나와 안부를 나눴다.': '다시 온 연락에 누나와 안부를 나눴다.',
+  '누나가 보낸 안부를 읽어 뒀다.': '누나가 보낸 안부를 읽어 뒀다.',
+};

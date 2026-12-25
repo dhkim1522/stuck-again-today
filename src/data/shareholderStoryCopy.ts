@@ -10,6 +10,11 @@ export const shareholderStoryCopy = {
     dateLabel: '주총 일시',
     conditionLabel: '참석 조건',
     ineligible: '참석 조건 미충족',
+    /** life-v3에서 예약할 수 없는 판의 제목과 본문(대본 9 나5). 「참석 조건 미충족」 줄이 이유를 보여 준다 */
+    closed: {
+      title: '영화공장 주총 소식',
+      text: '잠정 집계에서 영화공장 할인 상영 관객이 늘었다. 주주총회 날짜도 나왔다. 공개 자료는 누구에게나 열려 있다.',
+    },
     choices: { reserve: '주총 참석 예약', skip: '넘기기' },
     reserved: '주총 참석을 예약했다.',
     skipped: '이번 주총은 예약하지 않았다.',

@@ -168,7 +168,7 @@ it('29세 동기 길: 털어놓고 고기를 얻어먹고, 다시 산 날 문자
   expect(start.from).toEqual({ day: first, minute: 7 * 60 + 30 });
   // 29세 같은 직장이면 동기에게 말할 수 있고, 「평소대로」는 나오지 않는다
   expect(start.choices).toEqual(['call', 'dawn']);
-  expect(run.text('three-days-start-29')).toContain('빚은 절반이 됐고');
+  expect(run.text('three-days-start-29')).toContain('남은 빚은 절반을 덜어 냈고');
   await run.choose('three-days-start-29', 'call');
   const reply = run.text('three-days-call1-29')!;
   expect(reply).not.toContain('{내일}');
@@ -379,10 +379,10 @@ it('신용 때문에 파산한 판과 빚이 그대로 남은 판은 첫 카드 
   expect(threeDaysContext(account, run.world.calendar)).not.toContain('@three-days:credit');
   account.ledger.push({ day: graceDay, minute: 8 * 60, kind: 'sell', stock: 's1', qty: 1, price: 1, amount: 1, forced: true });
   expect(threeDaysContext(account, run.world.calendar)).toContain('@three-days:credit');
-  expect(run.text('three-days-start-29')).toMatch(/^반대매매 문자로 시작한 일이 끝났다\. 빚은 절반이 됐고/);
+  expect(run.text('three-days-start-29')).toMatch(/^반대매매 문자로 시작한 일이 파산으로 끝났다\. 남은 빚은 절반을 덜어 냈고/);
   const bankrupt = account.recovery!.events.find(event => event.kind === 'bankrupt')!;
   bankrupt.adjusted = 0;
-  expect(run.text('three-days-start-29')).toContain('빚은 그대로 남았고');
+  expect(run.text('three-days-start-29')).toContain('빚은 덜지 못한 채 남았고');
   // 유예가 시작되기 20거래일보다 앞선 반대매매는 이번 파산의 시작이 아니다
   account.ledger.at(-1)!.day = graceDay - 21;
   expect(threeDaysContext(account, run.world.calendar)).not.toContain('@three-days:credit');

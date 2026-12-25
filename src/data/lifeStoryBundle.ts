@@ -69,8 +69,10 @@ export interface StoryVariant {
   place?: StoryPlace;
   /** 바뀐 본문의 다음 날 판. 카드의 다음 날 판 위에 겹친다. */
   nextDay?: StoryNextDay;
+  /** 바뀐 본문에 맞는 건너뛰기 알림(`BundleCard.warning`) */
+  warning?: string;
   hide?: readonly string[];
-  choices?: Readonly<Record<string, { label?: string; fact?: string }>>;
+  choices?: Readonly<Record<string, { label?: string; fact?: string; selected?: string }>>;
   /** 카드가 열리는 날을 옮긴다. 맞는 변형 중 마지막 것을 쓴다. 옮긴 카드는 월급날 조건과 개인판 문장을 쓰지 않는다. */
   start?: Start;
   minute?: number;

@@ -50,11 +50,11 @@ const friend = (age: Age): StoryCond =>
   age === 29 ? { any: ['@three-days:first-job', 'coworker-dinner:attended'] } : 'coworker-dinner:attended';
 
 /** 사흘 첫 카드의 본문. 직장이 없는 판은 출근 알람 대신 지우지 않은 알람이 울린다(빈 계좌의 아침) */
-const startText = (head: string, debt: string, alarm: string) => `${head} 빚은 ${debt} 당분간 주식은 살 수 없다. ${alarm}`;
-const SETTLED = '계좌가 정리됐다.';
-const CREDIT_END = '반대매매 문자로 시작한 일이 끝났다.';
-const HALVED = '절반이 됐고';
-const KEPT = '그대로 남았고';
+const startText = (head: string, debt: string, alarm: string) => `${head} ${debt} 당분간 주식은 살 수 없다. ${alarm}`;
+const SETTLED = '파산 절차가 끝났다.';
+const CREDIT_END = '반대매매 문자로 시작한 일이 파산으로 끝났다.';
+const HALVED = '남은 빚은 절반을 덜어 냈고';
+const KEPT = '빚은 덜지 못한 채 남았고';
 const ALARM = '알람은 평소처럼 일곱 시에 울렸다.';
 const ALARM_UNTIMED = '알람은 평소처럼 울렸다.';
 const JOBLESS_ALARM = '지우지 않은 알람이 일곱 시에 울렸다.';

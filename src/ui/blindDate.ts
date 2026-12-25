@@ -1,6 +1,6 @@
 import {
   BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_RELATIONSHIP_LATE_TEXT, BLIND_DATE_RELATIONSHIP_RECALL, BLIND_DATE_RETIREMENT_COPY, BLIND_DATE_RETIREMENT_MEMORIES, BLIND_DATE_PERSONAL_COPY,
-  BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
+  BLIND_DATE_HOUSING_FOLLOW_UP_V3, BLIND_DATE_RETIREMENT_MEMORIES_V3, BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
   type BlindDateCardId,
 } from '../data/blindDateCards.ts';
 import parkArt from '../assets/weekend/park.png';
@@ -55,6 +55,11 @@ export function blindDateCard(game: Game, t: GameTime): BlindDateCard | undefine
   return cardWindow(game, t)?.step;
 }
 
+/** 45세 집 갈래의 55세 회상. life-v3 판은 각자 집을 갱신한 글(대본 9 나1) */
+function housingMemories(game: Game) {
+  return isNewStoryMarket(game.world.calendar) ? BLIND_DATE_RETIREMENT_MEMORIES_V3 : BLIND_DATE_RETIREMENT_MEMORIES;
+}
+
 function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
   const copy = BLIND_DATE_CARDS[step];
   if (step === 'closing-visit' && window.plan && window.plan !== 'together') {
@@ -85,7 +90,7 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
     }
     const walks = window.options.includes('walk');
     const retirementCopy = BLIND_DATE_RETIREMENT_COPY;
-    const memory = window.housingMemory && BLIND_DATE_RETIREMENT_MEMORIES[window.housingMemory].contact;
+    const memory = window.housingMemory && housingMemories(game)[window.housingMemory].contact;
     return {
       ...copy, title: walks ? copy.title : retirementCopy.messageTitle,
       text: memory ? `${memory} ${walks ? retirementCopy.walkAfterMemory : retirementCopy.messageAfterMemory}`
@@ -102,7 +107,7 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
       const { text, fact } = BLIND_DATE_PERSONAL_COPY.reflection;
       return { ...copy, text, actions: [{ ...copy.actions[0]!, fact, after: fact }] };
     }
-    const memory = window.housingMemory && BLIND_DATE_RETIREMENT_MEMORIES[window.housingMemory];
+    const memory = window.housingMemory && housingMemories(game)[window.housingMemory];
     const action = copy.actions[0]!;
     const text = memory ? `${BLIND_DATE_RETIREMENT_COPY.reflectionOpening} ${memory.reflection}` : copy.text;
     const fact = memory?.fact ?? action.fact;
@@ -112,6 +117,11 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
     return { ...copy, text: '예전에 만났던 사람에게 안부가 왔다. 앞으로도 어떻게 지내고 싶은지 서로 묻는다.' };
   }
   if (step === 'housing' && !window.options.includes('view')) return BLIND_DATE_SOLO_HOUSING;
+  if (step === 'housing-follow-up' && isNewStoryMarket(game.world.calendar)) {
+    const v3 = BLIND_DATE_HOUSING_FOLLOW_UP_V3;
+    return { ...copy, text: v3.text, actions: copy.actions.map(action =>
+      action.choice === 'quote' || action.choice === 'defer' ? { ...action, ...v3.actions[action.choice] } : action) };
+  }
   if (step === 'relationship') {
     // 카드는 주말 다음 날부터 남는다(새 판은 받은 지 42일까지, 15일째부터 답장을 미룬 문장). 눈 내린 산책길은 보는 날이 겨울일 때만 쓴다
     const recall = BLIND_DATE_RELATIONSHIP_RECALL;

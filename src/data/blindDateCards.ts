@@ -69,6 +69,33 @@ export const BLIND_DATE_RETIREMENT_MEMORIES = {
   },
 } satisfies Record<BlindDateHousingMemory, { contact: string; reflection: string; fact: string }>;
 
+/**
+ * life-v3 판의 45세 「집을 알아본 뒤」와 55세 회상(대본 9 나1). 견적을 본 두 사람은 각자 한 집 살림을 줄이지 못해
+ * 각자 집을 갱신한다. 기록 키(quote·defer)는 그대로이고 글만 바꾼다. 예전 판은 위의 글 그대로다.
+ */
+const HOUSING_QUOTE_V3 = '견적을 끝까지 봤다. 살림을 못 줄여 각자 집을 갱신하기로 했다.';
+const HOUSING_DEFERRED_V3 = '집 결정을 미뤘다. 갱신 서류는 각자 집 것으로 한 장씩 썼다.';
+export const BLIND_DATE_HOUSING_FOLLOW_UP_V3 = {
+  text: '찾아본 집은 보증금 2,000만 원에 월세 85만 원이다. 이 사람이 방을 센다. “둘이 살기엔 넉넉한데, 살림 둘은 안 들어가겠어요.”',
+  actions: {
+    quote: { label: '견적을 끝까지 본다', fact: HOUSING_QUOTE_V3, after: HOUSING_QUOTE_V3 },
+    defer: { label: '지금은 보류한다', fact: HOUSING_DEFERRED_V3, after: HOUSING_DEFERRED_V3 },
+  },
+} as const;
+export const BLIND_DATE_RETIREMENT_MEMORIES_V3 = {
+  ...BLIND_DATE_RETIREMENT_MEMORIES,
+  quote: {
+    contact: '살림을 못 줄여 각자 집을 갱신했던 해의 얘기가 나왔다.',
+    reflection: '견적만 보고 각자 집을 갱신했던 해가 떠오른다.',
+    fact: '견적만 보고 각자 집을 갱신했던 해를 잠시 돌아봤다.',
+  },
+  defer: {
+    contact: '집 얘기를 미루고 각자 갱신 서류를 썼던 때가 떠올랐다.',
+    reflection: '집 결정을 미루고 각자 갱신 서류를 쓰던 날이 떠오른다.',
+    fact: '집 결정을 미루고 각자 갱신 서류를 쓰던 날을 돌아봤다.',
+  },
+} satisfies Record<BlindDateHousingMemory, { contact: string; reflection: string; fact: string }>;
+
 export const BLIND_DATE_PERSONAL_COPY = {
   retirement: {
     title: '오랜만의 안부',

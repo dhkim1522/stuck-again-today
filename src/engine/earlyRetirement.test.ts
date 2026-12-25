@@ -478,7 +478,7 @@ describe('나간 뒤 무직인 판의 사흘', () => {
     const start = windows.find(window => window.step === 'three-days-start-55')!;
     expect(start.from.day).toBe(bankrupt + 1);
     // 출근 알람이 없는 판의 첫 문장(후보 6). 조정한 판이라 빚은 절반이다
-    expect(start.card.text).toBe('계좌가 정리됐다. 빚은 절반이 됐고 당분간 주식은 살 수 없다. 지우지 않은 알람이 일곱 시에 울렸다.');
+    expect(start.card.text).toBe('파산 절차가 끝났다. 남은 빚은 절반을 덜어 냈고 당분간 주식은 살 수 없다. 지우지 않은 알람이 일곱 시에 울렸다.');
     // 마지막 출근 뒤의 문자(10-07)는 사흘과 겹치지 않아 제 날짜다
     const after = windows.find(window => window.step === 'retire-offer-after');
     expect(after && c.calendar.dateOf(after.from.day).slice(5)).toBe('10-07');
@@ -498,7 +498,7 @@ describe('무직 판 사흘 첫 카드의 알람', () => {
     expect(threeDaysContext(account, c.calendar)).toEqual(expect.arrayContaining(['@three-days:credit', '@three-days:kept', '@three-days:jobless']));
     const windows = bundleWindows(55, account, c.deadline, c.ids, c.calendar, undefined, { day: bankrupt + 1, minute: TIME.wakeMinute });
     expect(windows.find(window => window.step === 'three-days-start-55')!.card.text)
-      .toBe('반대매매 문자로 시작한 일이 끝났다. 빚은 그대로 남았고 당분간 주식은 살 수 없다. 지우지 않은 알람이 울렸다.');
+      .toBe('반대매매 문자로 시작한 일이 파산으로 끝났다. 빚은 덜지 못한 채 남았고 당분간 주식은 살 수 없다. 지우지 않은 알람이 울렸다.');
   });
 });
 

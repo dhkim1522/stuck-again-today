@@ -40,6 +40,7 @@ import {
   THREE_DAYS_CARD_VARIANTS, THREE_DAYS_CARDS, THREE_DAYS_CLIP_TEXTS, THREE_DAYS_CLIPS, THREE_DAYS_ENDINGS,
 } from './threeDays.ts';
 import { PROOF_ROOM_CARDS, PROOF_ROOM_CLIPS } from './proofRoom.ts';
+import { COPY_FIX_CARD_VARIANTS, COPY_FIX_CLIP_TEXTS } from './copyFixes.ts';
 
 export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'limited-draw' | 'three-days' | 'retire-offer' | 'proof-room';
 
@@ -50,7 +51,7 @@ export const STORY_CARDS = {
 
 /** 새 이야기가 기존 묶음 카드(연애·생활)의 문장을 바꾸는 변형. life-v3 판에서만 카드의 `variants` 뒤에 더한다. */
 export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = mergeVariants(
-  RETURNED_CARD_VARIANTS, THREE_DAYS_CARD_VARIANTS, EARLY_RETIREMENT_CARD_VARIANTS,
+  RETURNED_CARD_VARIANTS, THREE_DAYS_CARD_VARIANTS, EARLY_RETIREMENT_CARD_VARIANTS, COPY_FIX_CARD_VARIANTS,
 );
 
 function mergeVariants(...sets: readonly Readonly<Record<string, readonly StoryVariant[]>>[]) {
@@ -64,7 +65,7 @@ function mergeVariants(...sets: readonly Readonly<Record<string, readonly StoryV
  * 변형 문장은 life-v3 판에서만 기록되므로 예전 판의 컷은 그대로다.
  */
 export const STORY_CLIP_TEXTS: Readonly<Record<string, string>> = {
-  ...RETURNED_CLIP_TEXTS, ...THREE_DAYS_CLIP_TEXTS, ...EARLY_RETIREMENT_CLIP_TEXTS,
+  ...RETURNED_CLIP_TEXTS, ...THREE_DAYS_CLIP_TEXTS, ...EARLY_RETIREMENT_CLIP_TEXTS, ...COPY_FIX_CLIP_TEXTS,
 };
 
 /**

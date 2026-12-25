@@ -124,6 +124,11 @@ export const EARLY_RETIREMENT_CARDS = {
     when: { all: [RETIRE_OFFER.eligible, 'retire-offer-meeting:take'] },
     title: '마감 전날 밤',
     text: '신청서가 책상에 있다. 쓰면 여덟 달 치 {위로금}이 한 번에 들어온다. 남으면 같은 돈을 달마다 받는다. 마감은 내일 여섯 시다.',
+    // 전날 밤에 못 보고 마감 날 아침·회사에서 처음 여는 판. 밤 책상 그림 대신 휴대폰 그림을 쓴다.
+    nextDay: {
+      title: '마감 날', art: 'messages',
+      text: '신청서는 아직 빈칸이다. 쓰면 여덟 달 치 {위로금}이 한 번에 들어온다. 남으면 같은 돈을 달마다 받는다. 마감은 오늘 여섯 시다.',
+    },
     missed: '희망퇴직 신청 마감이 지나갔다.',
     choices: {
       apply: {

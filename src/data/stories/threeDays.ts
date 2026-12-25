@@ -113,7 +113,7 @@ function call1(age: Age) {
 function call2(age: Age) {
   const choice = (label: string, fact: string) => ({ label, fact, kind: 'activity', minutes: 90 }) as const;
   return {
-    ...on(age, 1, 18 * 60 + 30), factStep: 'three-days-day2', art: 'dinner-story', when: CALL, place: { label: '고깃집' },
+    ...on(age, 1, 18 * 60 + 30), factStep: 'three-days-day2', art: 'dinner-story', when: CALL, place: { label: '고깃집', street: true },
     title: '동기가 사는 고기',
     text: age === 29
       ? '입사 첫날 내가 안 간 그 고깃집이다. “나도 작년에 반 토막 났어. 우리 엄마는 아직 적금인 줄 알아. 다시 할 거야?”'

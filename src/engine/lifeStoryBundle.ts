@@ -274,6 +274,7 @@ function storyCard(
     ...(variant.missed !== undefined && { missed: variant.missed }),
     ...(variant.art !== undefined && { art: variant.art }),
     ...(variant.place !== undefined && { place: variant.place }),
+    ...(variant.nextDay !== undefined && { nextDay: { ...next.nextDay, ...variant.nextDay } }),
   }), { ...card, choices });
   return { card: merged, hidden: variants.flatMap(variant => variant.hide ?? []) };
 }

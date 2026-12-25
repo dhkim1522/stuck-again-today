@@ -256,6 +256,47 @@ describe('세션과 서버 재생', () => {
   });
 });
 
+describe('마감 날에 처음 여는 신청서', () => {
+  // 창은 03-19 21:00부터 다음 거래일 18:00까지다. 전날 밤에 못 본 판이 마감 날 아침에 카드를 연다.
+  it('전날 밤에는 「마감 전날 밤」, 자정을 넘기면(열어 둔 채·다음 날 아침·새로고침 뒤) 「마감 날」 글과 휴대폰 그림이며 기록은 같다', async () => {
+    const run = scenario(REBOUND);
+    await run.choose('retire-offer-rumor', 'seen');
+    await run.choose('retire-offer-notice', 'seen');
+    await run.choose('retire-offer-meeting', 'take');
+    const decide = run.window('retire-offer-decide')!;
+    expect(run.world.calendar.dateOf(decide.from.day)).toBe(`${run.year}-03-19`);
+    const card = (game: typeof run.game, t: GameTime) => bundleCardDetails(game, t).find(item => item.id === 'retire-offer-decide')!;
+    for (const t of [decide.from, { day: decide.from.day, minute: 23 * 60 + 59 }]) {
+      run.at(t);
+      expect(card(run.game, t)).toMatchObject({ title: '마감 전날 밤' });
+      expect(card(run.game, t).text).toMatch(/마감은 내일 여섯 시다\.$/);
+      expect(card(run.game, t).art).toContain('retireOfferNight');
+    }
+    // 열어 둔 채 자정을 넘긴 03-20 00:30. 거래일은 같지만 날짜는 마감 날이다
+    const midnight = { day: decide.from.day, minute: 24 * 60 + 30 };
+    run.at(midnight);
+    expect(card(run.game, midnight)).toMatchObject({ title: '마감 날' });
+    expect(card(run.game, midnight).text).toMatch(/마감은 오늘 여섯 시다\.$/);
+    // 마감 날 07:36 출근길
+    const morning = { day: decide.from.day + 1, minute: 7 * 60 + 36 };
+    expect(run.world.calendar.dateOf(morning.day)).toBe(`${run.year}-03-20`);
+    run.at(morning);
+    for (const game of [run.game, run.reopen()]) {
+      const seen = card(game, morning);
+      expect(seen.title).toBe('마감 날');
+      expect(seen.text).toMatch(/^신청서는 아직 빈칸이다\. .*마감은 오늘 여섯 시다\.$/);
+      expect(seen.text).not.toMatch(/내일|밤|\{위로금\}/);
+      expect(seen.art).toContain('lifeMessages');
+      expect(seen.actions.map(action => action.label)).toEqual(['신청한다', '서랍에 넣는다']);
+    }
+    expect(await chooseBundleCard(run.game, 'retire-offer-decide', 'drawer')).toBeDefined();
+    expect(run.game.life!.facts.find(item => item.id === 'retire-offer-decide:drawer')?.text)
+      .toBe('희망퇴직 신청서를 서랍에 넣고 회사에 남기로 했다.');
+    run.at(run.time('03-21', TIME.afterClose));
+    expect(story(run.replay().stories)).toEqual(story(run.ids()));
+  });
+});
+
 describe('소개팅 상대 카드', () => {
   const dating = [fact('blind-date-weekend-yes', 'blind-date', 45, '2042-01-24'), fact('blind-date-relationship-dating', 'blind-date', 45, '2042-01-31')];
   it('나간 판은 마지막 출근 다음 날 아침에 나간 판의 문장으로 뜬다', async () => {

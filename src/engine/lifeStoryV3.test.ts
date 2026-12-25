@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { INTERLUDE_ART } from '../data/chapterInterludeClips.ts';
 import { recoveryLifeMarkets, seededLifeMarkets, seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
-import { STORY_CARDS, STORY_CLEAR_DATES, STORY_CLIPS, STORY_RAIN_DATES } from '../data/stories/index.ts';
+import { STORY_CARD_VARIANTS, STORY_CARDS, STORY_CLEAR_DATES, STORY_CLIPS, STORY_RAIN_DATES } from '../data/stories/index.ts';
 import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
 import { openChapterMarket } from './chapterMarket.ts';
 import { WeatherBook } from './conditions.ts';
+import type { BundleCard } from '../data/lifeStoryBundle.ts';
 import { bundleWindows, isStoryStep } from './lifeStoryBundle.ts';
 import { newAccount } from './player.ts';
 import { isNewStoryMarket, matchesStory } from './storyConditions.ts';
@@ -56,6 +57,20 @@ describe('공통 바탕', () => {
       });
     }
     expect(Object.keys(STORY_CARDS).every(isStoryStep)).toBe(true);
+  });
+
+  it('다음 날 판 글이 있는 카드는 본문을 바꾸는 변형마다 다음 날 판 글도 따로 둔다', () => {
+    const cards = STORY_CARDS as Readonly<Record<string, BundleCard>>;
+    const missing = Object.entries(cards).flatMap(([step, card]) => card.nextDay?.text === undefined ? [] : [
+      ...[...card.variants ?? [], ...STORY_CARD_VARIANTS[step] ?? []]
+        .filter(variant => variant.text !== undefined && variant.nextDay?.text === undefined).map(() => step),
+    ]);
+    expect(missing).toEqual([]);
+    for (const [step, card] of Object.entries(cards)) {
+      if (!card.nextDay) continue;
+      expect(card.nextDay.text ?? card.nextDay.title ?? card.nextDay.art ?? card.nextDay.place, step).toBeDefined();
+      expect(card.nextDay.text ?? '', step).not.toMatch(/내일|어젯밤/);
+    }
   });
 
   it('비로 정해 둔 날과 맑음으로 정해 둔 날은 겹치지 않는다', () => {

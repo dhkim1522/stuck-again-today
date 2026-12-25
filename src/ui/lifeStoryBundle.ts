@@ -128,7 +128,10 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
   const life = game.life;
   if (!life) return [];
   return openWindows(game, undefined, at).filter(window => !window.weekendDate && bundleActive(window, at)).map(window => {
-    const { card, from, step, bookingDate } = window;
+    const { from, step, bookingDate } = window;
+    // 다음 날(자정을 넘긴 첫날 밤 포함)에 보는 카드는 그날에 맞는 글과 그림을 쓴다. 선택지와 기록은 그대로다.
+    const nextDay = at.day > from.day || at.minute >= 24 * 60;
+    const card = nextDay && window.card.nextDay ? { ...window.card, ...window.card.nextDay } : window.card;
     const detail = card.story === 'household' ? householdDetails(game, at, step)
       : step === 'family-check-in' ? FAMILY_CHECK_IN_MEMORY[life.facts.some(fact => fact.id === FAMILY_VISIT) ? 'visit' : 'share']
       : step === 'shareholder-earnings' || step === 'shareholder-comparison' ? shareholderBasis(game) : '';

@@ -175,6 +175,31 @@ it('당첨 판은 결제하고 뜯지 않고 되팔면 웃돈이 들어오고, �
   expect(draw(bundleFactIds(run.reopen().life!.facts))).toEqual(draw(run.ids()));
 });
 
+it('결제 알림을 그날 못 보고 자정을 넘기거나 다음 날 아침에 열면 「오늘 23시까지」로 읽히고, 결제 기록과 서버 재생은 같다', async () => {
+  const run = scenario(35, WIN35_UP);
+  await run.choose('draw-35-entry', 'apply');
+  const buy = run.window('draw-35-buy')!;
+  const title = () => bundleCardDetails(run.game, run.game.clock.game).find(card => card.id === 'draw-35-buy')?.title;
+  run.at({ day: buy.from.day, minute: 23 * 60 + 30 });
+  expect(title()).toBe('오후 세 시의 알림');
+  run.at({ day: buy.from.day, minute: 25 * 60 });
+  await run.game.persist!();
+  expect(title()).toBe('다시 온 알림');
+  const morning = { day: buy.from.day + 1, minute: 7 * 60 + 36 };
+  run.at(morning);
+  await run.game.persist!();
+  for (const game of [run.game, run.reopen()]) {
+    const card = bundleCardDetails(game, morning).find(card => card.id === 'draw-35-buy')!;
+    expect(card.title).toBe('다시 온 알림');
+    expect(card.text).toContain('259,000원을 오늘 23시까지');
+    expect(card.text).not.toContain('내일');
+    expect(card.actions.find(action => action.choice === 'buy')).toMatchObject({ cost: 259_000 });
+  }
+  expect(await chooseBundleCard(run.game, 'draw-35-buy', 'buy')).toBeDefined();
+  expect(run.game.life!.facts.find(item => item.id === 'draw-35-buy:buy')?.text).toBe('당첨된 구름밟기 0호를 259,000원에 결제했다.');
+  expect(drawSet(run.replay().stories)).toEqual(drawSet(run.ids()));
+});
+
 it('당첨을 신은 판에서 시세가 내리면 재발매 문장이 나오고 엔딩에 닳은 신발이 남는다', async () => {
   const run = scenario(35, WIN35_DOWN);
   await run.choose('draw-35-entry', 'apply');

@@ -6,7 +6,9 @@
 // retired: 67세 매수 화면의 신용 탭이 막히고 「은퇴 뒤에는 신용으로 살 수 없어요.」가 보인다.
 // repaid: 지난 장 마감에 신용을 갚은 45세 아침 결산에 「장을 마치며 신용 N원을 갚았어요.」가 보인다.
 // outfit: 35세 1월, 동기와 저녁을 먹었고 세이지 맨투맨을 입은 판 → 혼자 해 본다 → 옷을 내놓는다(코치 재킷·모자는 빠진다) →
-//   문의({모레}·{내일}) → 역 앞에서 주식이라고 한다(기본 옷으로 돌아감) → 새로고침 → 면접 날의 문자 → 다시 산 날 되산다 → 새로고침.
+//   문의({모레}·{내일}) → 역 앞에서 주식이라고 한다(기본 옷으로 돌아감) → 새로고침 → 면접 날의 문자 → 다시 산 날 되산다 → 새로고침
+//   → 내 모습에서 되산 옷을 다시 입는다 → 새로고침.
+// outfit-broke: outfit과 같지만 다시 산 날 현금을 다 써 주식을 산다 → 「되살 돈이 부족해요.」와 막힌 「되산다」 → 그 사람에게 둔다.
 // outfit-smile: 35세, 동기 길이 없는 판 → 옷을 내놓는다 → 그냥 웃는다 → 근무복 문자 → 그 사람에게 둔다.
 // outfit-missed: 35세, 옷을 올리고 역 앞 약속을 놓친다 → 옷과 입은 옷이 그대로, 뒤 카드가 없다.
 // STORY_WIDTH=320이면 320×568, 기본은 390×844다.
@@ -19,7 +21,7 @@ import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 
-const ROUTES = ['call', 'dawn', 'credit', 'retired', 'repaid', 'outfit', 'outfit-smile', 'outfit-missed'];
+const ROUTES = ['call', 'dawn', 'credit', 'retired', 'repaid', 'outfit', 'outfit-smile', 'outfit-missed', 'outfit-broke'];
 const requested = process.argv.slice(2).length ? process.argv.slice(2) : ROUTES;
 assert.ok(requested.every(route => ROUTES.includes(route)), '검수 경로는 ' + ROUTES.join(', ') + ' 중에서 골라야 한다.');
 const configuredPort = process.env.STORY_CDP_PORT;
@@ -199,7 +201,8 @@ async function open(url, age, { bankrupt = false, attended = false, owned, wear 
 /** 옷 길(대본 5절). 실제 저장(IndexedDB의 쓰기 검사)을 거쳐 옷장과 입은 옷, 장부를 확인한다 */
 async function outfitRoute(url, route) {
   const sage = 'sage-sweatshirt';
-  const friendly = route === 'outfit';
+  const broke = route === 'outfit-broke';
+  const friendly = route === 'outfit' || broke;
   const first = await open(url, 35, { bankrupt: true, attended: friendly,
     owned: friendly ? ['burgundy-coach', sage, 'beige-cap'] : [sage], wear: friendly ? sage : undefined });
   const start = 'three-days-start-35';
@@ -253,9 +256,23 @@ async function outfitRoute(url, route) {
   assert.deepEqual(state.owned, friendly ? ['burgundy-coach', 'beige-cap'] : [], '새로고침 뒤에도 판 상태');
   await choose(route, 'three-days-clothes3-35', '면접 날의 문자', '잘됐다고 답한다', 'three-days-day3:seen',
     () => checkText(honest ? '주식도 잘되시길요' : '좋은 옷 싸게 주셔서 고맙습니다'));
-  const bought = await rebuyStock(first + 3);
+  const bought = await rebuyStock(first + 3, broke);
   const message = await arrive('three-days-clothes4-35');
   assert.deepEqual(message.from, { day: bought, minute: 21 * 60 }, '되살지 묻는 메시지는 다시 산 날 21:00');
+  if (broke) {
+    assert.ok((await progress()).cash < 12_000, '현금이 판 값보다 적다 ' + (await progress()).cash);
+    await choose(route, 'three-days-clothes4-35', '안 읽은 메시지', '그 사람에게 둔다', 'three-days-return:leave', async () => {
+      await checkText('되살 돈이 부족해요.');
+      await checkButtons(['되산다', '그 사람에게 둔다']);
+      const disabled = await chrome.eval(`[...document.querySelectorAll('.scene-event-card[role=dialog] ${options} button')].map(b => b.disabled)`);
+      assert.deepEqual(disabled, [true, false], '돈이 모자라면 「되산다」만 막힌다');
+    });
+    state = await progress();
+    assert.deepEqual(state.owned, ['burgundy-coach', 'beige-cap'], '되사지 못하면 옷이 돌아오지 않는다');
+    assert.equal(state.rows.length, 1, '판 돈 한 줄만 남는다');
+    await chrome.shot(resolve(shots, `${route}-after.png`));
+    return;
+  }
   await choose(route, 'three-days-clothes4-35', '안 읽은 메시지', friendly ? '되산다' : '그 사람에게 둔다',
     friendly ? 'three-days-return:buyback' : 'three-days-return:leave', async () => {
       await checkText(honest ? '주식 때문에 파신다고 했죠' : '회사에서 근무복을 주네요');
@@ -268,6 +285,26 @@ async function outfitRoute(url, route) {
     await chrome.shot(resolve(shots, `${route}-after.png`));
     await reopen();
     assert.deepEqual((await progress()).owned, ['burgundy-coach', 'beige-cap', sage], '새로고침 뒤에도 되산 옷');
+    // 되산 옷은 내 모습에서 다시 입을 수 있고 새로고침 뒤에도 입은 채다
+    await dismissIntervening(true);
+    await tapFirst('.chapter-more-button[aria-label="메뉴"]');
+    await tap('내 정보', '.chapter-more-tabs');
+    await tapFirst('.character-info-wardrobe');
+    await tapFirst('[data-wardrobe-slot="outfit"]');
+    // 옷 목록 아래쪽에 있어 보이게 굴린 뒤 누른다
+    await chrome.eval(`(() => {
+      const list = document.querySelector('.character-wardrobe-items');
+      const item = list.querySelector('[data-wardrobe-item="${sage}"]');
+      list.scrollTop += item.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    })()`);
+    await sleep(300);
+    await tapFirst(`[data-wardrobe-item="${sage}"]`);
+    await poll(async () => (await progress()).wardrobe?.outfit === sage, '되산 옷을 다시 입음');
+    await poll(() => chrome.eval(`document.querySelector('[data-wardrobe-item="${sage}"]')?.getAttribute('aria-pressed') === 'true'`), '입은 옷 표시');
+    await sleep(400);
+    await chrome.shot(resolve(shots, `${route}-wear-again.png`));
+    await reopen();
+    assert.equal((await progress()).wardrobe?.outfit, sage, '새로고침 뒤에도 되산 옷을 입고 있다');
   } else {
     assert.deepEqual(state.owned, [], '그 사람에게 두면 옷이 없다');
     assert.equal(state.rows.length, 1);
@@ -276,7 +313,7 @@ async function outfitRoute(url, route) {
 }
 
 /** 재기의 갚는 기간이 끝날 때까지 하루씩 넘기고 다음 거래일 장중에 한 주를 현금으로 산다. 산 거래일을 돌려준다 */
-async function rebuyStock(from) {
+async function rebuyStock(from, all = false) {
   // 저장된 시계는 화면보다 늦게 쓰이므로 넘긴 날은 이 함수가 센다
   let day = from;
   await jump(day, 16 * 60);
@@ -292,9 +329,15 @@ async function rebuyStock(from) {
   await jump(buyDay, 10 * 60);
   await sleep(600);
   await enterOrder();
-  await tapFirst('.trade-quantity input');
-  await chrome.send('Input.insertText', { text: '1' });
-  await tap('1주 매수', `${order} .acts`);
+  if (all) {
+    // 현금을 다 써 산다. 되살 돈이 모자란 판을 만든다
+    await tap('최대', `${order} .pct`);
+    await tap('주 매수', `${order} .acts`);
+  } else {
+    await tapFirst('.trade-quantity input');
+    await chrome.send('Input.insertText', { text: '1' });
+    await tap('1주 매수', `${order} .acts`);
+  }
   await poll(async () => (await progress()).buys.length === 1, '다시 산 주식');
   await tap('확인', '.trade-done .acts');
   await tap('주식 닫기', '.sheet.open');
@@ -528,7 +571,7 @@ async function readProgress() {
     dawn: progress.account.ledger.filter(e => e.kind === 'card' && e.card === 'three-days-dawn').map(e => [e.day, e.amount]),
     rows: progress.account.ledger.filter(e => e.kind === 'card' && e.card === 'three-days-outfit').map(e => [e.day, e.wardrobeItem, e.amount, e.note]),
     owned: progress.ownedWardrobe ?? [], wardrobe: progress.wardrobe, outfitSale: progress.account.outfitSale,
-    recovery: progress.account.recovery?.phase,
+    recovery: progress.account.recovery?.phase, cash: progress.account.cash,
     buys: progress.account.ledger.filter(e => e.kind === 'buy').map(e => e.amount),
     borrowed: progress.account.ledger.filter(e => e.kind === 'borrow').map(e => e.debt ?? 0),
     windows: bundleWindows(progress.age, progress.account, deadline, ids, calendar)

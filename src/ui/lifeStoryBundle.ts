@@ -15,7 +15,8 @@ import blindDateMeetArt from '../assets/events/lifeBlindDateMeet.jpg';
 import weddingArt from '../assets/events/lifeWedding.webp';
 import queueShopArt from '../assets/events/queueShop.jpg';
 import type { WeekendPlace } from '../data/weekend.ts';
-import { STORY_HIDDEN_TEXT, STORY_RACE_NOTICES, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
+import { isShownFactText, STORY_HIDDEN_TEXT, STORY_RACE_NOTICES, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
+import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import {
   BUNDLE_CARD_LIST, FAMILY_CHECK_IN_MEMORY, FAMILY_VISIT, HOUSEHOLD_FINAL, HOUSEHOLD_FINAL_CARD, NEIGHBOR_BOOKED, householdCopy, neighborBookingCopy,
 } from '../data/lifeStoryBundle.ts';
@@ -107,7 +108,7 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
       : '';
     return {
       id: step, from, priority: card.chained ? 2 : card.appointment ? 1 : 0,
-      title: card.title, text: [detail, card.text, offer].filter(Boolean).join(' '), art: art[card.art],
+      title: card.title, text: storyWords(game, from.day, [detail, card.text, offer].filter(Boolean).join(' ')), art: art[card.art],
       ...(card.place && { place: card.place }),
       ...(card.shortfall && { shortfall: card.shortfall }),
       ...(reservation && {
@@ -123,6 +124,21 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
       }),
     };
   });
+}
+
+/**
+ * 대사 속 자리 글(이야기 2 「사흘」). `{내일}`은 카드가 열린 날의 다음 거래일이 달력으로 내일일 때만 「내일」,
+ * 주말이나 휴장일이 끼면 요일 이름이다. `{종목}`은 카드가 열린 날 처음 산 종목이다.
+ */
+function storyWords(game: Game, day: number, text: string) {
+  if (!text.includes('{')) return text;
+  const calendar = game.world.calendar;
+  const today = calendar.epochDayOf(day);
+  const next = calendar.epochDayOf(day + 1);
+  const tomorrow = next - today === 1 ? '내일' : `${WEEKDAY_NAMES[weekday(next)]}요일`;
+  const bought = game.account.ledger.find(entry => entry.kind === 'buy' && entry.day === day)?.stock;
+  const stock = game.world.stocks.find(item => item.id === bought)?.name ?? '';
+  return text.replaceAll('{내일}', tomorrow).replaceAll('{종목}', stock);
 }
 
 function bundleAppointment(game: Game, { step, from, card, weekendDate }: BundleWindow) {
@@ -226,7 +242,8 @@ export async function chooseBundleCard(game: Game, step: BundleStep, choice: Bun
     }
   }, { kind: 'bundle', at: from, step, choice,
     ...(isVersionedRomanceChoice(step) && { storySet: CURRENT_LIFE_STORY_SET }) });
-  if (accepted) return { from, to, minutes, cash: -decision.cost || 0, after: text,
+  // 숨은 기록(신용 알림처럼 확인만 받는 카드)은 결과 창을 띄우지 않는다
+  if (accepted) return { from, to, minutes, cash: -decision.cost || 0, ...(isShownFactText(text) && { after: text }),
     openInvestment: step === HOUSEHOLD_FINAL_CARD && choice === 'check' };
 }
 

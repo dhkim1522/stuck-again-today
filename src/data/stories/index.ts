@@ -29,19 +29,30 @@ import {
 } from './returned.ts';
 import { PASSBOOK_CARDS, PASSBOOK_CLIPS, PASSBOOK_ENDINGS } from './passbook.ts';
 import { LIMITED_DRAW_CARDS, LIMITED_DRAW_CLIPS, LIMITED_DRAW_ENDINGS } from './limitedDraw.ts';
+import {
+  THREE_DAYS_CARD_VARIANTS, THREE_DAYS_CARDS, THREE_DAYS_CLIP_TEXTS, THREE_DAYS_CLIPS, THREE_DAYS_ENDINGS,
+} from './threeDays.ts';
 
-export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'limited-draw';
+export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'limited-draw' | 'three-days';
 
-export const STORY_CARDS = { ...RETURNED_CARDS, ...PASSBOOK_CARDS, ...LIMITED_DRAW_CARDS } as const;
+export const STORY_CARDS = { ...RETURNED_CARDS, ...PASSBOOK_CARDS, ...LIMITED_DRAW_CARDS, ...THREE_DAYS_CARDS } as const;
 
 /** 새 이야기가 기존 묶음 카드(연애·생활)의 문장을 바꾸는 변형. life-v3 판에서만 카드의 `variants` 뒤에 더한다. */
-export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = { ...RETURNED_CARD_VARIANTS };
+export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = mergeVariants(
+  RETURNED_CARD_VARIANTS, THREE_DAYS_CARD_VARIANTS,
+);
+
+function mergeVariants(...sets: readonly Readonly<Record<string, readonly StoryVariant[]>>[]) {
+  const merged: Record<string, StoryVariant[]> = {};
+  for (const set of sets) for (const [step, variants] of Object.entries(set)) (merged[step] ??= []).push(...variants);
+  return merged;
+}
 
 /**
  * 위 변형이 남긴 기록 문장 → 그 기록이 고른 나이 전환 컷의 문장.
  * 변형 문장은 life-v3 판에서만 기록되므로 예전 판의 컷은 그대로다.
  */
-export const STORY_CLIP_TEXTS: Readonly<Record<string, string>> = { ...RETURNED_CLIP_TEXTS };
+export const STORY_CLIP_TEXTS: Readonly<Record<string, string>> = { ...RETURNED_CLIP_TEXTS, ...THREE_DAYS_CLIP_TEXTS };
 
 /**
  * 화면에 내지 않는 기록(카드가 열릴 때의 숨은 값, 놓침 문장이 없는 카드의 놓침)에 저장하는 문장.
@@ -90,7 +101,9 @@ export interface StoryClip {
    */
   art: string;
 }
-export const STORY_CLIPS: readonly StoryClip[] = [...RETURNED_CLIPS, ...LUNCH_BET_CLIPS, ...PASSBOOK_CLIPS, ...LIMITED_DRAW_CLIPS];
+export const STORY_CLIPS: readonly StoryClip[] = [
+  ...RETURNED_CLIPS, ...LUNCH_BET_CLIPS, ...PASSBOOK_CLIPS, ...LIMITED_DRAW_CLIPS, ...THREE_DAYS_CLIPS,
+];
 
 /**
  * 엔딩 한 문장. `afterCafe`는 소개팅 카페 문장 뒤(대본 0편 9절의 3·4번), `afterCareer`는 55세 인계 뒤(6~8번)다.
@@ -102,10 +115,23 @@ export interface StoryEnding {
   when: StoryCond;
   text: string;
 }
-export const STORY_ENDINGS: readonly StoryEnding[] = [...PASSBOOK_ENDINGS, ...RETURNED_ENDINGS, ...LIMITED_DRAW_ENDINGS];
+export const STORY_ENDINGS: readonly StoryEnding[] = [
+  ...PASSBOOK_ENDINGS, ...RETURNED_ENDINGS, ...THREE_DAYS_ENDINGS, ...LIMITED_DRAW_ENDINGS,
+];
 
 /**
- * 이야기끼리 겹칠 때 뒤 편을 미루는 규칙(대본 0편 5절)의 자리. 아직 미루는 편이 없다.
- * 미룰 편이 생기면 `pickTiming`의 새 이야기 카드에서 이 목록을 읽어 시작일을 옮긴다.
+ * 사흘(이야기 2, `src/engine/threeDays.ts`)과 겹친 이야기를 뒤로 미루는 규칙(대본 0편 5절).
+ * `trigger` 카드가 사흘 동안(첫날부터 넷째 날까지) 열릴 판에만 옮기고, 이미 열린 카드는 그대로 둔다.
+ * - `week` 요일을 지켜 한 주씩, trigger가 사흘 뒤에 열릴 때까지 민다. 같은 이야기·나이에서 trigger 날짜부터
+ *   `through`까지의 날짜 카드를 같은 날수만큼 함께 민다. 민 trigger 날짜가 `latest`를 넘으면 그 생애에는 열지 않는다.
+ * - `after` trigger 카드만 사흘이 끝난 다음 거래일 같은 시각으로 미룬다. 마감은 그대로라 마감이 먼저면 열지 않는다.
  */
-export const STORY_DEFERRALS: readonly { story: StoryId; while: StoryCond; until: string }[] = [];
+export const STORY_DEFERRALS: readonly {
+  story: StoryId; age: number; trigger: string; mode: 'week' | 'after'; through?: string; latest?: string;
+}[] = [
+  { story: 'passbook', age: 45, trigger: 'passbook-call', mode: 'week', through: '10-31' },
+  { story: 'returned', age: 35, trigger: 'returned-board', mode: 'week', latest: '12-06' },
+  { story: 'returned', age: 45, trigger: 'returned-cafe', mode: 'week', latest: '12-01' },
+  { story: 'limited-draw', age: 35, trigger: 'draw-35-entry', mode: 'after' },
+  { story: 'limited-draw', age: 45, trigger: 'draw-45-entry', mode: 'after' },
+];

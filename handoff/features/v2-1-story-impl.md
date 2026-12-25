@@ -5,7 +5,7 @@
 2.1 대본(`docs/game-2.0/revamp/stories/`)의 일곱 편을 life-v3 시장으로 새로 시작한 판에 붙인다. 예전 판(life-v1·v2)은 카드·날씨·컷·엔딩·시장 지문이 그대로다.
 
 - 브랜치 `codex/v2.1-story-impl`, 작업 폴더 `stuck-again-v21-story-impl`. 정책 기준 `origin/main 5c7b791`. 대본 최종본은 병합 커밋 `8b89b91`로 받았다.
-- 이번 범위: 공통 바탕, 이야기 3 「돌아온 사람」(대본 [3-returned.md](../../docs/game-2.0/revamp/stories/3-returned.md)), 이야기 1 「점심 내기」(대본 [1-lunch-bet.md](../../docs/game-2.0/revamp/stories/1-lunch-bet.md)), 이야기 5 「아버지의 통장」(대본 [5-passbook.md](../../docs/game-2.0/revamp/stories/5-passbook.md)), 이야기 6 「한정판 추첨」(대본 [6-limited-draw.md](../../docs/game-2.0/revamp/stories/6-limited-draw.md)).
+- 이번 범위: 공통 바탕, 이야기 3 「돌아온 사람」(대본 [3-returned.md](../../docs/game-2.0/revamp/stories/3-returned.md)), 이야기 1 「점심 내기」(대본 [1-lunch-bet.md](../../docs/game-2.0/revamp/stories/1-lunch-bet.md)), 이야기 5 「아버지의 통장」(대본 [5-passbook.md](../../docs/game-2.0/revamp/stories/5-passbook.md)), 이야기 6 「한정판 추첨」(대본 [6-limited-draw.md](../../docs/game-2.0/revamp/stories/6-limited-draw.md)), 이야기 2 「다시 일어서는 사흘」과 35~55세 신용 매수(대본 [2-three-days.md](../../docs/game-2.0/revamp/stories/2-three-days.md)).
 - 「지금 사귀는 중」 판정은 다른 작업(`codex/v2.1-life-cards`)이 만든다. 이 브랜치는 그 판정을 쓰지 않는다.
 
 ## 확정된 결정
@@ -50,7 +50,7 @@
 - 고친 결함: 새 이야기의 주말 약속은 잠든 뒤 시각으로 보면 이미 놓침으로 닫혀 「가지 않음」이 남지 않았다(「돌아온 사람」 결혼식도 같았다). 클라이언트 `bundleWeekendDeclineFacts`와 서버 `verifiedLife.ts`가 주말 장소를 고른 그 시각의 창으로 본다. 연애 이야기 주말(이야기 카드가 아님)과 예전 판은 바뀌지 않는다.
 - 그림은 기존 것: 통장·상자·서랍 카드와 주말 장소는 `bills`, 전화·문자는 `messages`, 전환 컷은 `ledger`. 대본 7절의 새 그림은 이미지 할 일이다.
 - 67세 명절 카드 닫기는 생활 카드 쪽(`codex/v2.1`의 `LEGACY_CARD_RANGES`, festival 29·35·45·55세)에서 이미 된다. 병합 뒤 테스트로 고정한다.
-- 대본 4절 「사흘 미루기」는 「사흘」이 아직 없어 넣지 않았다.
+- 대본 4절 「사흘 미루기」는 이야기 2와 함께 넣었다(아래 이야기 2).
 
 ### 이야기 6 「한정판 추첨」
 
@@ -62,7 +62,22 @@
 - 되판 돈(`cost` 음수)은 카드 흐름이라 투자 손익(`investProfit`)에 섞이지 않는다. 공통 부품 [BlindDateCard.tsx](../../src/ui/BlindDateCard.tsx)를 넓혀 들어오는 돈은 금액 줄에 「+52만 원」을 오른 값 색(`tone`)으로 보인다. 이 때문에 통장 「답장을 보낸다」에도 「+31,000원」이 보인다. 버튼 이름에서는 값을 뺐다(「산다」「되판다」, 금액 줄과 겹치지 않게).
 - 발표 예정은 카드의 `scheduleTitle`로 메뉴 일정 탭에 뜬다(「구름밟기 0호 추첨 발표」 08-12 15:00). 약속이 아니라서 시계를 멈추지 않고 발표 시각이 되면 내려간다(`bundleAppointments`, 화면 [lifeStoryBundle.ts](../../src/ui/lifeStoryBundle.ts)).
 - 그림은 기존 것: 응모 카드 `queue-shop`(`queueShop.jpg`), 나머지는 `messages`. 전환 컷은 골목(`alley`).
-- 미구현: 대본 5절 「사흘 중에는 응모 안내를 하루씩 민다」는 이야기 2와 함께 넣는다. 놓침 알림은 따로 띄우지 않고 일대기 한 줄만 남긴다(대본 고침).
+- 놓침 알림은 따로 띄우지 않고 일대기 한 줄만 남긴다(대본 고침). 사흘과 겹치는 응모는 아래 이야기 2를 본다.
+
+### 이야기 2 「다시 일어서는 사흘」과 신용 매수
+
+- 사흘의 판정은 [threeDays.ts(엔진)](../../src/engine/threeDays.ts) 한 곳이다. 그 나이에 난 **생애 첫** 재기 사건 `bankrupt`의 다음 거래일이 첫날(d)이고, d~d+3이 진행 중이다. 장 마지막 거래일까지 6거래일이 안 남으면 열지 않는다. 생활 기록을 읽지 않고 계좌(`recovery.events`)만 읽어, 첫 카드를 놓친 판도 같은 기간을 쓴다.
+- **다른 이야기가 사흘을 볼 때는 `threeDaysActive(account, calendar, day)`를 쓴다.** 희망퇴직(이야기 7)의 「소문과 공고 하루 미루기」도 이 함수로 판정하면 된다. 점심 내기(`isLunchScheduled`)가 이미 쓴다.
+- 카드·변형·컷·엔딩·35세 신용 알림은 [threeDays.ts(데이터)](../../src/data/stories/threeDays.ts). 시작일이 날짜가 아니라 계좌로 정해지는 카드는 `DynamicStart`(`{ threeDays: n }`은 첫날에서 n 거래일 뒤, `{ rebuy: n, after }`는 첫날+after부터 처음 매수한 날에서 n 거래일 뒤)다(`dynamicTiming`, 엔진 [lifeStoryBundle.ts](../../src/engine/lifeStoryBundle.ts)). 조건에 쓰는 계좌 기록은 `@three-days:open|credit|kept|first-job|jobless`(`threeDaysContext`).
+- 미루기는 표 `STORY_DEFERRALS`([index.ts](../../src/data/stories/index.ts))와 `deferredTiming`이다. `week`는 첫 카드가 사흘에 걸리면 그 이야기 카드를 같은 요일로 한 주씩, 벗어날 때까지 민다(45세 통장은 10월 카드만, 「돌아온 사람」은 35세 12-06·45세 12-01을 넘기면 없음). `after`는 응모 안내를 사흘 다음 거래일에 열고 기한은 그대로 둔다(0-bible 82행 「이미 열린 카드는 원래 기한대로」).
+- 새벽 일당 70,000원은 T0에서 「새벽 일을 구한다」를 고른 날을 `account.dawnShift`에 적고, 다음 거래일부터 사흘 아침(sync `morning`)에 흐름으로 넣는다(가계부 이름 「새벽 물류 센터 일당」). 카드를 놓쳐도 들어온다. 서버 재생도 같은 sync를 돈다.
+- 「{내일}」은 달력상 다음 날이 아니면 요일 이름, 「{종목}」은 그날 처음 산 종목 이름이다(`storyWords`, 화면 [lifeStoryBundle.ts](../../src/ui/lifeStoryBundle.ts)).
+- 신용 매수: `chapterTradeRules(calendar, age)`([orders.ts](../../src/engine/account/orders.ts))가 life-v3 판의 35~55세에만 신용을 연다. 29세에는 탭이 없고, 67세에는 탭이 막히고 「은퇴 뒤에는 신용으로 살 수 없어요.」가 뜬다. 주문 화면은 기존 [StockDetail.tsx](../../src/ui/StockDetail.tsx)의 신용 탭을 그대로 쓰고 위험 한 줄만 「연 8% 이자 · 지금보다 N% 내리면 내일 아침 강제 매도돼요.」로 바꿨다. 하락률은 담보 비율 식에 맞춰 남는 현금을 넣어 계산한다(대본 8절도 고쳤다). 장 마지막 날 결산에는 「장을 마치며 신용 N원을 갚았어요.」(`MorningSummary`, [ChapterInterlude.tsx](../../src/ui/ChapterInterlude.tsx)).
+- 서버는 `LifeInput` buy의 `pay: 'credit'`만 받는다. 재생에서 실제로 빌렸는지(`trade.loan`)와 입력이 다르면 거절한다. life-v1·v2와 29·67세는 신용 입력을 거절한다(`server/src/verifiedLife.ts`, [verifiedLifeCredit.test.ts](../../server/test/verifiedLifeCredit.test.ts)).
+- 보류: 옷 길(대본 5절)과 「혼자 해 본다」·T0b. 옷을 옷장에서 빼고 되사는 저장이 옷 상점과 함께 바뀌어야 해서 뺐다(대본에 보류로 적었다). 그래서 T0의 버튼은 「동기에게 말한다/전화한다 · 새벽 일을 구한다」 또는 「새벽 일을 구한다 · 평소대로 지낸다」 둘 중 하나다.
+- 대본과 다르게 정한 것(대본을 고쳤다): D1은 T0에 늦게 답하면 30분 뒤가 아니라 바로 뜨고, 「22:30 뒤 놓침」은 없다. D4는 「셋째 날부터 처음 산 날」, W4는 「넷째 날부터 처음 산 날의 다음 거래일」이다.
+- 인증방 초대(이야기 4)는 아직 카드가 없어 막는 자리만 문서에 있다. 인증방을 넣을 때 `threeDaysActive`로 막는다(시장 쪽 `proofRoomEvents.ts`와 지문은 건드리지 않는다).
+- 「빚은 그대로 남았고」(`@three-days:kept`)는 생애 첫 파산에만 사흘이 열려 거의 나오지 않는다.
 
 ## 편을 하나 더하는 방법
 
@@ -85,6 +100,8 @@
 - 이야기 1 「점심 내기」: 일정·고르기·결산·커피값·서버 재생·장 끝 기록과 컷, 브라우저 검사 [tests/lunch-bet-play.mjs](../../tests/lunch-bet-play.mjs)
 - 이야기 6 「한정판 추첨」: 카드 열두 장, 시드 당첨·뒷시세, 발표 예정 일정, 들어오는 돈 표시, 컷·엔딩, 브라우저 검사 [tests/limited-draw-play.mjs](../../tests/limited-draw-play.mjs)
 - 이야기 5 「아버지의 통장」: 카드 여덟 장과 갈래(판 판·둔 판·모르는 판·상자 판), 31,000원, 주말 「가지 않음」 결함 수정, 컷·엔딩, 브라우저 검사 [tests/passbook-story-play.mjs](../../tests/passbook-story-play.mjs)
+- `91ef20b` 검수 지적 수정: 검사 저장의 67세를 은퇴로 두고(`passbook-story-play.mjs`), 서랍 카드에서 HUD 장소가 「집」인지 단언한다.
+- 이야기 2 「다시 일어서는 사흘」: 동기 길·새벽 일 길, 새벽 일당, 다른 이야기 미루기, 점심 내기 막기, 35~55세 신용 매수와 서버 검증, 35세 신용 알림, 브라우저 검사 [tests/three-days-play.mjs](../../tests/three-days-play.mjs)
 
 ## 확인 방법
 
@@ -99,6 +116,10 @@
 - `node tests/limited-draw-play.mjs [win|lose|short|watch]`
   - `win`: 35세 응모 → 메뉴 일정의 발표 예정 → 당첨 → 결제(−259,000원) → 이어하기 → 되판다(+52만 원, 색) → 뒷시세 → 45세 전환 컷. `lose`: 낙첨 알림 → 웃돈 매물을 산다 → 뒷시세. `short`: 현금 10만 원으로 시작해 결제 버튼이 막히고 「결제할 돈이 부족해요.」를 본 뒤 포기. `watch`: 35세 낙첨 기록을 심은 45세 판, 「그때 떨어지고도」 본문 → 당첨 → 손목에 찬다 → 55세 전환 컷.
   - 캡처는 `out/limited-draw-ui/<폭>/`. 테스트는 [limitedDrawStory.test.ts](../../src/ui/limitedDrawStory.test.ts)(화면·서버 재생·시드), [limitedDrawClips.test.ts](../../src/ui/limitedDrawClips.test.ts)(컷·엔딩).
+- `node tests/three-days-play.mjs [call|dawn|credit|retired|repaid]`
+  - `call`: 29세 파산 저장 → 빈 계좌의 아침 → 동기의 대답 → 고깃집(입사 첫날 안 먹은 판 본문) → 새로고침 → 셋째 날 점심 동기의 부탁. `dawn`: 새벽 일 → 새벽 카드 셋, 일당 70,000원 세 번. `credit`: 35세 신용 알림 → 신용 탭 최대 → 위험 한 줄 → 매수 → 장부의 빌린 돈. `retired`: 67세 신용 탭 막힘과 문구, HUD 「집」. `repaid`: 지난 장 마감에 신용을 갚은 45세 아침 결산의 상환 한 줄.
+  - 캡처는 `out/three-days-ui/<폭>/`. 테스트는 [threeDaysStory.test.ts](../../src/ui/threeDaysStory.test.ts)(화면·서버 재생·돌아오는 장면·변형), [threeDays.test.ts](../../src/engine/threeDays.test.ts)(미루기), [verifiedLifeCredit.test.ts](../../server/test/verifiedLifeCredit.test.ts)(서버 신용).
+  - 검사판과 서버 재생은 일반 생활 카드 일정이 달라 금액이 다르다. 재기 사건은 종류와 날짜만, 새벽 판은 일당 흐름만 비교한다.
 - `node tests/lunch-bet-play.mjs [join|pass|cut]`
   - `join`: 29세 첫 회(01-22). 제안 → 고르기 → 14:00 순위 → 20:00 결과, 커피값 흐름. `pass`: 35세 첫 회에서 빠지면 결과 카드가 없다. `cut`: 29세 장 끝에 세 번 한 기록을 심고 나이 전환 컷과 일대기 한 줄을 본다.
   - 캡처는 `out/lunch-bet-ui/<폭>/`. 점심 전에 11:50으로 한 번 가서 사무실 그림을 다 그린 뒤 12:14로 간다(바로 뛰면 카드 뒤가 빈 화면으로 찍힌다).
@@ -109,10 +130,10 @@
 - 알려 둔 일: 「아」의 컷(20)은 6월의 정리 컷과 짝으로 나와 두 컷 모두 메시지 그림이다. 짝 컷은 바꾸지 않기로 했다.
 - 식당·카페 카드의 뒤 배경은 방 그대로다(맞는 기존 장면이 없다). 기본 아침 그림은 맑은 아침 한 장이라 비 오는 아침은 창 유리의 빗줄기와 흐린 빛으로만 보인다. 겨울 비 아침 규칙은 없다.
 - 점심 내기의 미구현: 「사흘」과 인증방(05-18~05-29)의 쉬는 날, 인증방 뒤 한 번 줄이는 규칙은 해당 편이 들어올 때 `restDays`(엔진 `lunchBet.ts`)에 더한다. 점심 내기 그림(대본 7절)은 이미지 할 일이다. 지금은 `gukbapTalk.jpg`와 컷 `coworker`.
-- 미구현: 이야기 2 「바닥에서 사흘」과 겹치는 날은 자리만 있다. 20시 뒤에 뜨는 카드에는 자기 전 경고가 없다.
+- 미구현: 20시 뒤에 뜨는 카드에는 자기 전 경고가 없다. 사흘 때문에 한 주 밀린 「돌아온 사람」의 빗속 카드는 비 날짜(`STORY_RAIN_DATES`)가 그대로라 비가 안 오는 날에 뜰 수 있다. 이야기 2의 옷 길은 보류다.
 - 순서: 엔딩 `afterCareer`는 `careerOutcome` 뒤에 밀리고, 「카」 해원 판의 20 컷은 기존 컷에 밀린다.
-- 나머지 세 편(2·4·7). 이야기 5의 67세 엔딩 문장은 단위 테스트로만 봤다(실제 빌드에서 마지막 화면까지 가는 브라우저 검사가 없다).
+- 나머지 두 편(4·7). 희망퇴직(7)은 다른 작업이 맡는다. 이야기 2의 돌아오는 장면(D4·W4)과 컷·엔딩은 단위 테스트로만 봤다. 이야기 5의 67세 엔딩 문장은 단위 테스트로만 봤다(실제 빌드에서 마지막 화면까지 가는 브라우저 검사가 없다).
 
 ## 검수 상태
 
-자동 검사와 390·320폭 브라우저 경로(돌아온 사람 셋, 점심 내기 셋)는 통과했다. 아버지의 통장 셋(sell·decline·drawer), 한정판 추첨 넷(win·lose·short·watch)도 390·320폭에서 통과했다. 독립 검수(tester)는 아직이다.
+자동 검사와 390·320폭 브라우저 경로(돌아온 사람 셋, 점심 내기 셋)는 통과했다. 아버지의 통장 셋(sell·decline·drawer), 한정판 추첨 넷(win·lose·short·watch), 사흘 다섯(call·dawn·credit·retired·repaid)도 390·320폭에서 통과했다. 이야기 1·3·5는 독립 검수에서 조건부 통과(67세 HUD는 `91ef20b`로 고침). 이야기 2·6의 독립 검수는 아직이다.

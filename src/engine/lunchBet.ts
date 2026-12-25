@@ -20,6 +20,7 @@ import { employmentStoryWorkplace, isEmployed } from './employment.ts';
 import { bundleCardDays } from './lifeStoryBundle.ts';
 import { Rng } from './rng.ts';
 import { isNewStoryMarket } from './storyConditions.ts';
+import { threeDaysActive } from './threeDays.ts';
 
 /** 시계가 멈추는 자리와 화면 카드의 ID */
 export const LUNCH_OFFER_STOP = 'lunch-bet-offer';
@@ -111,6 +112,8 @@ export function isLunchScheduled(a: Account, world: GameWorld, day: number): boo
   const age = a.lifeEventAge;
   const end = lastDay(a);
   if (!isNewStoryMarket(world.calendar) || !isAge(age) || end === undefined || !isEmployed(a)) return false;
+  // 사흘이 진행 중인 날에는 열지 않는다. 일정은 그대로 두고 그날만 건너뛴다
+  if (threeDaysActive(a, world.calendar, day)) return false;
   return lunchSchedule(a.seed, employmentStoryWorkplace(a), age, firstDay(a, world.calendar, age), a.startDay, end,
     world.calendar).includes(day);
 }

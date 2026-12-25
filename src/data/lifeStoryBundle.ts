@@ -6,8 +6,15 @@ import type { WeekendPlace } from './weekend.ts';
 import type { StoryCond } from '../engine/storyConditions.ts';
 import { STORY_CARDS, type StoryId } from './stories/index.ts';
 
-export type Start = { afterStart: number } | { date: string } | { payday: 'first' | 'last' } | { beforeDeadline: number } |
+export type StaticStart = { afterStart: number } | { date: string } | { payday: 'first' | 'last' } | { beforeDeadline: number } |
   { weekendAfter: string } | { beforeWeekend: string } | { afterWeekend: string } | { fixed: string; end: string };
+/**
+ * 계좌에 따라 정해지는 시작일(이야기 2 「사흘」, `src/engine/threeDays.ts`). 판의 기록이 아니라 그때의 계좌로 정한다.
+ * - `threeDays` 사흘 첫날에서 n 거래일 뒤
+ * - `rebuy` 첫날에서 `after` 거래일 뒤부터 처음 주식을 산 날에서 n 거래일 뒤
+ */
+export type DynamicStart = { threeDays: number } | { rebuy: number; after: number };
+export type Start = StaticStart | DynamicStart;
 type ResultKind = 'choice' | 'activity' | 'result';
 
 export interface BundleAction {

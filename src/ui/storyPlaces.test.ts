@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
-import { BLIND_DATE_STORY_PLACES, HOME_STORY_CARDS } from '../data/storyPlaces.ts';
+import { LIFE_CARD_TIMES } from '../data/lifeCardTimes.ts';
+import { BLIND_DATE_STORY_PLACES, HOME_STORY_CARDS, LIFE_CARD_HOME_TIME_PLACES } from '../data/storyPlaces.ts';
 import { TIME } from '../data/time.ts';
 import { LIFE_AGES } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
@@ -18,7 +19,7 @@ vi.stubGlobal('location', { hash: '' });
 const { playingSession } = await import('./chapterPlay.ts');
 const { newGame } = await import('./game.ts');
 const { chooseBundleCard } = await import('./lifeStoryBundle.ts');
-const { lifeStoryCardCandidates, nextLifeStoryMinute, storyCardAwayFromHome } = await import('./lifeStoryCards.ts');
+const { lifeCardPlace, lifeStoryCardCandidates, nextLifeStoryMinute, storyCardAwayFromHome } = await import('./lifeStoryCards.ts');
 
 interface ServerRun { account: Account; stories: string[] }
 const serverPath = '../../server/src/verifiedLife.ts';
@@ -125,5 +126,42 @@ describe('집 안의 저녁 카드는 집에 닿은 뒤에 보인다(가6)', () 
     for (const id of HOME_STORY_CARDS) expect(BUNDLE_CARDS[id as keyof typeof BUNDLE_CARDS], id).toBeDefined();
     expect(BLIND_DATE_STORY_PLACES['retirement-walk']).toEqual({ label: '동네', street: true });
     for (const place of Object.values(BLIND_DATE_STORY_PLACES)) expect(fittedPlace(place.label)).toBeTruthy();
+  });
+});
+
+describe('생활 카드의 자리는 카드의 때를 따른다(#47 남은 문제)', () => {
+  const street = { label: '동네', street: true };
+  it('재직하지 않는 판: 밖·끼니·저녁 약속·늦은 점심·지하철 카드는 「동네」 골목, 집 카드는 「집」', () => {
+    const { game } = scenario(seededLifeMarketsV3(SEED));
+    game.account.retired = true;
+    for (const id of ['umbrella', 'beef', 'meetup', 'weekday-lunch', 'seat-offer', 'senior-gate']) {
+      expect(lifeCardPlace(game, id, 'home'), id).toEqual(street);
+    }
+    expect(lifeCardPlace(game, 'chicken', 'home')).toEqual({ label: '집' });
+    // 때가 적히지 않은 카드(문자·입금처럼 어디서 받아도 되는 소식)는 시간표 그대로
+    expect(lifeCardPlace(game, 'bonus', 'home')).toBeUndefined();
+  });
+
+  it('재직 판: 19:00 뒤 집 시간의 바깥 카드만 「동네」. 회사·점심·퇴근길은 시간표의 장소 그대로', () => {
+    const { game } = scenario(seededLifeMarketsV3(SEED));
+    expect(lifeCardPlace(game, 'meetup', 'home')).toEqual(street);
+    expect(lifeCardPlace(game, 'umbrella', 'home')).toEqual(street);
+    for (const place of ['office', 'commuteHome', 'commute']) {
+      for (const id of ['umbrella', 'beef', 'meetup', 'friend-moving', 'tip']) expect(lifeCardPlace(game, id, place), `${id} ${place}`).toBeUndefined();
+    }
+  });
+
+  it('예전 판(life-v2)은 카드가 열려도 시간표 그대로', () => {
+    const { game } = scenario(seededLifeMarketsV2(SEED));
+    game.account.retired = true;
+    expect(lifeCardPlace(game, 'umbrella', 'home')).toBeUndefined();
+  });
+
+  it('표의 갈래는 있는 때이고 이름은 시계 옆 칸에 들어간다', () => {
+    const times = new Set(Object.values(LIFE_CARD_TIMES).map(entry => entry.time));
+    for (const [time, places] of Object.entries(LIFE_CARD_HOME_TIME_PLACES)) {
+      expect(times.has(time as never), time).toBe(true);
+      for (const place of [places!.employed, places!.jobless]) if (place) expect(fittedPlace(place.label)).toBeTruthy();
+    }
   });
 });

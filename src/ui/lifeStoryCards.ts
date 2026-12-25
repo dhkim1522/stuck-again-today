@@ -1,6 +1,7 @@
 import type { StoryPlace } from '../data/lifeStoryBundle.ts';
 import { PLACES } from '../data/conditions.ts';
-import { HOME_STORY_CARDS } from '../data/storyPlaces.ts';
+import { LIFE_CARD_TIMES } from '../data/lifeCardTimes.ts';
+import { HOME_STORY_CARDS, LIFE_CARD_HOME_TIME_PLACES } from '../data/storyPlaces.ts';
 import { isCareerChoice, isCareerStep, type CareerChoice, type CareerStep } from '../engine/careerStory.ts';
 import { isBlindDateOption, type BlindDateChoice } from '../engine/blindDateWindows.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
@@ -79,6 +80,17 @@ const HOME_FROM = PLACES.at(-1)!.from;
 export function storyCardAwayFromHome(game: Game, id: string, at: GameTime): boolean {
   return HOME_STORY_CARDS.includes(id) && isNewStoryMarket(game.world.calendar) && isEmployed(game.account) &&
     placeAt(at.minute).id !== 'home' && at.minute < HOME_FROM;
+}
+
+/**
+ * 열린 생활 카드가 벌어지는 자리(이야기 카드의 place와 같은 모양). 시간표가 「집」인 때에 밖에서 벌어지는 카드는 「동네」 골목,
+ * 집 갈래는 「집」. 그 밖(재직 판의 회사·점심·출퇴근길)과 예전 판은 undefined로 시간표의 장소를 그대로 쓴다.
+ */
+export function lifeCardPlace(game: Game, cardId: string, schedulePlace: string): StoryPlace | undefined {
+  if (schedulePlace !== 'home' || !isNewStoryMarket(game.world.calendar)) return undefined;
+  const time = LIFE_CARD_TIMES[cardId]?.time;
+  const places = time && LIFE_CARD_HOME_TIME_PLACES[time];
+  return places ? (isEmployed(game.account) ? places.employed : places.jobless) : undefined;
 }
 
 export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCardDetails[] {

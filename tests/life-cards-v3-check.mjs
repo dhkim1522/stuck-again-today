@@ -27,6 +27,9 @@ const byId = new Map([...LIFE_CARDS, ...LIFE_CARDS_V3].map(card => [card.id, car
 // 기존 카드는 빌려 쓰는 수채화 장면(lifeIllustrations), 새 카드는 art가 있으면 수채화다 (lifeCardArt.ts)
 const artOf = card => lifeIllustrations[card.id] ?? card.art;
 const v3At = (age, art) => LIFE_CARDS_V3.filter(card => card.ages.includes(age) && !!artOf(card) === art).map(card => card.id);
+const { LIFE_CARD_TIMES } = await tsImport('../src/data/lifeCardTimes.ts', import.meta.url);
+// 일하지 않는 판(67세)에 집 시간으로 열리는 바깥 카드는 시계 옆이 「동네」, 집 카드는 「집」이다(src/data/storyPlaces.ts LIFE_CARD_HOME_TIME_PLACES)
+const v3Times = (age, times) => LIFE_CARDS_V3.filter(card => card.ages.includes(age) && times.includes(LIFE_CARD_TIMES[card.id]?.time)).map(card => card.id);
 
 // 그림 종류마다 한 장. front가 있으면 그 카드를 고른 뒤 뜨는 뒤 카드를 연다.
 const CASES = [
@@ -38,6 +41,8 @@ const CASES = [
     { name: `age${age}-watercolor`, age, pick: v3At(age, true) },
     { name: `age${age}-dot`, age, pick: v3At(age, false) },
   ]),
+  { name: 'age67-street', age: 67, pick: v3Times(67, ['out', 'meal', 'dinner', 'idleLunch', 'commute']), place: '동네' },
+  { name: 'age67-home', age: 67, pick: v3Times(67, ['home']), place: '집' },
   // 기존 판 저장: 기존 카드가 지금처럼 뜨고, 새 판 기록(lifeCardLog)은 생기지 않는다
   { name: 'v2-resume', version: 'v2', pick: ['tip', 'meetup', 'subscriptions', 'umbrella', 'wedding'] },
 ].filter(test => !process.env.LIFE_CASES || process.env.LIFE_CASES.split(',').includes(test.name));
@@ -86,6 +91,11 @@ try {
     } else {
       assert.equal(await page.eval(exists(modal + ' img.life-illustration')), false, `${card.id} 수채화 없음`);
       assert.equal(await page.eval(exists(modal + ' canvas.pic')), true, `${card.id} 도트 그림`);
+    }
+    if (test.place) {
+      // 시계 옆 글은 그림 틀마다 고쳐 쓴다(움직임 줄임에서는 1초마다)
+      assert.equal(await page.eval(`${query('#scene')}?.getAttribute('aria-label')`), `${test.place} 장면`, `${card.id} 장면 이름`);
+      await waitFor(`${query('.hud .clock')}?.innerText.split('\\n').includes(${JSON.stringify(test.place)})`, `${card.id} 시계 옆 장소 ${test.place}`);
     }
     await shot(test.name);
     if (card.choices) {

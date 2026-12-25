@@ -10,6 +10,8 @@ import { chargeInterest, marginCall } from './credit.ts';
 import { missCards, restoreMovedStory, scheduledCardStep } from './lifeCards.ts';
 import { forkStep, livingCosts } from './milestones.ts';
 import { closeDay } from './settlement.ts';
+import { lunchOfferStep, lunchSettleStep } from '../lunchBet.ts';
+import { LUNCH_BET_RULES } from '../../data/stories/lunchBet.ts';
 import { addFlow, type Account, type GameWorld } from './state.ts';
 
 /** 지금(to)까지 지나간 일을 차례로 처리한다. 접속하지 않은 날들도 같다. 여러 번 불러도 같은 결과 */
@@ -25,8 +27,10 @@ export function sync(a: Account, world: GameWorld, to: GameTime): void {
       { minute: MONEY.morningMinute, run: () => morning(a, world, day) },
       scheduledCardStep(a, world, day),
       { minute: TIME.preOpen, run: () => marginCall(a, world, day) },
+      { minute: LUNCH_BET_RULES.offerMinute, run: () => lunchOfferStep(a, world, day) },
       { minute: RETIRE_OFFER_RULES.exitMinute, run: () => retireOfferStep(a, world, day) },
       { minute: TIME.afterClose, run: () => {
+        lunchSettleStep(a, world, day);
         const amount = closingEmploymentSalary(a, world.calendar, day);
         if (amount) addFlow(a, { ...a.at, kind: 'salary', amount });
         closeDay(a, world, day);

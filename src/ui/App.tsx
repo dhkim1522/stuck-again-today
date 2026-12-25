@@ -1512,9 +1512,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     return tail && PXScenes[`${n}${tail}`] ? `${n}${tail}` : n;
   };
   const homeScene = (n: string) => variantScene(n, 'home');
-  const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
+  // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 그날 날씨의 퇴근길 거리(차 안 판은 쓰지 않는다)
+  const storyPlace = storyOpen ? openedStory?.place : undefined;
+  const streetRule = storyPlace?.street ? pickScene({ ...cond, place: 'commuteHome' }) : undefined;
+  const sceneName = streetRule?.scene ?? variantScene(rule?.scene ?? 'homeNight', cond.place);
   const employer = cond.place === 'office' ? currentEmployer(game.account) : undefined;
-  const place = employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName;
+  const place = storyPlace?.label ?? (employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName);
   const canSleep = !anim && !open && !note && !settings && !fw && !chapterPanel && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
   const freeEvening = canSleep && !!game.commands && !sceneBusy && !storyOpen && !nextStory && !nextLife &&
     !activeGuide && !coaching && !pendingSideJobScene(game);

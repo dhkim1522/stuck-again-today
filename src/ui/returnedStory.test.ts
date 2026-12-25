@@ -16,7 +16,7 @@ import { sync } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { playingSession } = await import('./chapterPlay.ts');
-const { newGame, playState } = await import('./game.ts');
+const { goToSleep, newGame, playState } = await import('./game.ts');
 const { bundleCardDetails, bundleWeekendOptions, chooseBundleCard, chooseBundleWeekend, romanceRaceNotices } = await import('./lifeStoryBundle.ts');
 
 // 서버 재생 모듈은 워커 전용 타입(http.ts)을 끌어와 화면 쪽 tsc에 넣을 수 없다. 쓰는 두 함수만 좁은 모양으로 받는다.
@@ -103,7 +103,12 @@ function scenario(age: Age, facts: readonly LifeFact[]) {
     applyLifeInput(run, { kind: 'speed', at: game.clock.game, speed: 2 }, world, 0);
     return run;
   }
-  return { at, choose, game, ids, miss, reopen, replay, window, writes, world };
+  /** 그 카드가 열린 때의 화면 위 장소 */
+  function placeOf(step: BundleStep) {
+    const open = window(step)!;
+    return bundleCardDetails(game, open.from).find(card => card.id === step)?.place;
+  }
+  return { at, choose, game, ids, miss, placeOf, reopen, replay, window, writes, world };
 }
 
 const jian = [fact(RUNNING_DATING, RUNNING_STORY, 29, '2026-08-10'), fact(RUNNING_ENDED, RUNNING_STORY, 35, '2032-06-03')];
@@ -127,9 +132,13 @@ it('「다」 해원과 헤어지고 지안에게 돌아간 판은 서버 재생
   expect(bundleCardDetails(reopened, tell.from).find(card => card.id === 'returned-tell')).toMatchObject({ title: '해원과의 통화' });
   await run.choose('returned-tell', 'tell');
   await run.choose('returned-second', 'go');
+  expect(run.placeOf('returned-rain-ex')).toEqual({ label: '공원', street: true });
   await run.choose('returned-rain-ex', 'hold');
+  expect(run.placeOf('returned-confess')).toEqual({ label: '식당' });
   await run.choose('returned-confess', 'break');
+  expect(run.placeOf('returned-answer')).toEqual({ label: '식당' });
   await run.choose('returned-answer', 'seen');
+  expect(run.placeOf('returned-again')).toBeUndefined();
   await run.choose('returned-again', 'go');
   const ids = returned(run.ids());
   expect(ids).toEqual(['returned-board:seen', RETURNED_PARTNER_HAEWON, 'returned-contact:reply', 'returned-tell:tell',
@@ -146,7 +155,9 @@ it('「파」 소개팅 상대 판에서 답하지 않고 넘긴 카드도 서�
   await run.choose('returned-board', 'seen');
   await run.choose('returned-contact', 'reply');
   await run.choose('returned-tell', 'hide');
+  expect(run.placeOf('returned-seen')).toEqual({ label: '카페' });
   await run.miss('returned-seen');
+  expect(run.placeOf('returned-rain-partner')).toEqual({ label: '공원', street: true });
   await run.miss('returned-rain-partner');
   const after = run.window('returned-after')!;
   run.at(after.from);
@@ -176,6 +187,21 @@ it('45세 결혼식에 다녀오면 축의금이 빠지고 서버 재생도 같�
   expect(cardFlows(run.game.account.ledger)).toEqual([['returned-wedding', -50_000]]);
   expect(cardFlows(server.account.ledger)).toEqual(cardFlows(run.game.account.ledger));
   expect(before - run.game.account.cash).toBeGreaterThanOrEqual(50_000);
+});
+
+it('결혼식 주말에 집에서 쉬면 「가지 않음」이 남고 서버 재생도 같다', async () => {
+  const previous = [...haewon, ...['returned-board:seen', RETURNED_PARTNER_HAEWON, 'returned-contact:reply', 'returned-tell:tell',
+    'returned-second:go', 'returned-rain-ex:let', 'returned-after:seen'].map(id => fact(id, RETURNED_STORY, 35, '2032-11-15'))];
+  const run = scenario(45, previous);
+  await run.choose('returned-wedding-invite', 'go');
+  const wedding = run.window('returned-wedding')!;
+  run.at(wedding.from);
+  expect(goToSleep(run.game, { day: wedding.from.day, weekendPlace: 'home', weekendAppointment: true })).toEqual(wedding.from);
+  await run.game.persist!();
+  expect(run.game.life!.facts.find(item => item.id === 'returned-wedding:no')?.text).toBe('달리기 모임 사람의 결혼식에 가지 않았다.');
+  expect(run.ids()).not.toContain('returned-wedding:missed');
+  expect(returned(run.replay().stories)).toEqual(returned(run.ids()));
+  expect(cardFlows(run.game.account.ledger)).toEqual([]);
 });
 
 it('경마 화면은 결혼식 약속에 「결혼식」, 다른 만남에 「만남」이라고 알린다', () => {

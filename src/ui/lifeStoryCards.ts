@@ -1,6 +1,8 @@
+import type { StoryPlace } from '../data/lifeStoryBundle.ts';
 import { isCareerChoice, isCareerStep, type CareerChoice, type CareerStep } from '../engine/careerStory.ts';
 import { isBlindDateOption, type BlindDateChoice } from '../engine/blindDateWindows.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
+import { LUNCH_MID_STOP } from '../engine/lunchBet.ts';
 import { isBundleChoice, isBundleStep, type BundleChoice, type BundleStep } from '../engine/lifeStoryBundle.ts';
 import {
   blindDateCardDetails, blindDateUrgent, chooseBlindDateCard, nextBlindDateMinute, type BlindDateCard,
@@ -9,9 +11,12 @@ import { careerCardDetails, careerUrgent, chooseCareerCard, nextCareerMinute } f
 import { chooseEmploymentCard, employmentCards, type EmploymentCardId, type EmploymentCardChoice } from './employmentPlay.ts';
 import type { Game } from './game.ts';
 import { bundleCardDetails, chooseBundleCard, nextBundleMinute } from './lifeStoryBundle.ts';
+import {
+  chooseLunchCard, isLunchCard, isLunchCardChoice, lunchCardDetails, nextLunchMinute, type LunchCardChoice, type LunchCardId,
+} from './lunchBet.ts';
 
-export type LifeStoryCardId = BlindDateCard | CareerStep | BundleStep | EmploymentCardId;
-export type LifeStoryChoice = BlindDateChoice | CareerChoice | BundleChoice | EmploymentCardChoice;
+export type LifeStoryCardId = BlindDateCard | CareerStep | BundleStep | EmploymentCardId | LunchCardId;
+export type LifeStoryChoice = BlindDateChoice | CareerChoice | BundleChoice | EmploymentCardChoice | LunchCardChoice;
 
 export interface LifeStoryCardDetails {
   id: LifeStoryCardId;
@@ -24,6 +29,8 @@ export interface LifeStoryCardDetails {
   notice?: boolean;
   answerBy?: GameTime;
   art?: string;
+  /** 열려 있는 동안 화면 위 장소 글과 배경 (src/data/lifeStoryBundle.ts의 StoryPlace) */
+  place?: StoryPlace;
   actions: readonly {
     choice: LifeStoryChoice;
     label: string;
@@ -61,8 +68,11 @@ export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCard
   const cards = bundleCardDetails(game, at);
   if (career) cards.push({ ...career, priority: careerUrgent(game, at) ? 1 : 0 });
   if (blindDate) cards.push({ ...blindDate, priority: blindDateUrgent(game, at) ? 1 : 0 });
-  return [...cards, ...employmentCards(game, at)].filter(card => card.actions.length > 0 || card.notice)
-    .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareTime(b.from, a.from));
+  const others = [...cards, ...employmentCards(game, at)].filter(card => card.actions.length > 0 || card.notice);
+  // 점심 내기의 두 시 순위는 다른 이야기가 열려 있으면 건너뛴다(대본 1-lunch-bet.md 4절)
+  const lunch = lunchCardDetails(game, at);
+  if (lunch && !(lunch.id === LUNCH_MID_STOP && others.length)) others.push(lunch);
+  return others.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareTime(b.from, a.from));
 }
 
 function isEmploymentCard(id: LifeStoryCardId): id is EmploymentCardId {
@@ -70,7 +80,9 @@ function isEmploymentCard(id: LifeStoryCardId): id is EmploymentCardId {
 }
 
 export function chooseLifeStoryCard(game: Game, id: LifeStoryCardId, choice: LifeStoryChoice) {
-  if (isEmploymentCard(id)) {
+  if (isLunchCard(id)) {
+    if (isLunchCardChoice(choice)) return chooseLunchCard(game, id, choice);
+  } else if (isEmploymentCard(id)) {
     if (choice === 'employment-interview' || choice === 'employment-accept' || choice === 'employment-decline') {
       return chooseEmploymentCard(game, id, choice);
     }
@@ -84,7 +96,7 @@ export function chooseLifeStoryCard(game: Game, id: LifeStoryCardId, choice: Lif
 }
 
 export function nextLifeStoryMinute(game: Game, at: GameTime) {
-  const minutes = [nextCareerMinute(game, at), nextBlindDateMinute(game, at), nextBundleMinute(game, at)]
+  const minutes = [nextCareerMinute(game, at), nextBlindDateMinute(game, at), nextBundleMinute(game, at), nextLunchMinute(game, at)]
     .filter(minute => minute !== undefined);
   if (minutes.length) return Math.min(...minutes);
 }

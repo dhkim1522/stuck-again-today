@@ -44,6 +44,10 @@ const at = (age: number, date: string, minute: number, days: number, untilMinute
 const evening = 18 * 60 + 40;
 const late = 23 * 60;
 const hour = { kind: 'activity', minutes: 60 } as const;
+// 집 밖에서 벌어지는 저녁 카드의 장소 글. 공원은 그날 비 오는 퇴근길 거리를 배경으로 쓰고, 식당·카페는 맞는 장면이 없어 글만 바꾼다
+const PARK_PLACE = { label: '공원', street: true } as const;
+const DINNER_PLACE = { label: '식당' } as const;
+const CAFE_PLACE = { label: '카페' } as const;
 
 /** 기존 연애 이야기의 `weekend()`와 같은 틀. 평일 청첩장에서 가겠다고 한 판의 주말 화면에만 장소가 나온다. */
 function wedding(age: number, date: string, place: WeekendPlace, declined: string, missed: string) {
@@ -151,7 +155,7 @@ export const RETURNED_CARDS = {
     title: '식탁 위의 알림',
     text: '해원과 저녁을 먹는데 식탁 위 휴대폰이 켜진다. ‘지안: 금요일 저녁 공원 입구에서 우산 줄게’ 해원이 묻는다. “지안이 누구야?”',
     variants: [{
-      when: BLIND, title: '탁자 위의 알림', art: 'messages',
+      when: BLIND, title: '탁자 위의 알림', art: 'messages', place: CAFE_PLACE,
       text: '그 카페에서 차를 마시는데 탁자 위 휴대폰이 켜진다. ‘지안: 금요일 저녁 공원 입구에서 우산 줄게’ “지안이 누구예요?”',
       choices: {
         truth: { fact: '지안이 여섯 해를 만난 사람이라고 말했다. 이 사람은 다녀오라고 했다.' },
@@ -165,7 +169,7 @@ export const RETURNED_CARDS = {
   },
   // R4a
   'returned-rain-ex': {
-    ...at(35, '11-12', 19 * 60 + 30, 0, late), art: 'commute',
+    ...at(35, '11-12', 19 * 60 + 30, 0, late), art: 'commute', place: PARK_PLACE,
     when: { any: ['returned-second:go', 'returned-seen:truth'] },
     title: '비 오는 공원 입구',
     text: '비가 온다. 공원 입구에 지안이 내 우산을 쓰고 서 있다. “이거 돌려주면 진짜 끝이네. 끝낸 건 넌데 이상하다.”',
@@ -176,13 +180,13 @@ export const RETURNED_CARDS = {
       { when: PARTNER, choices: { hold: { fact: '지안을 붙잡았다. 지안은 먼저 말하고 오라며 우산을 도로 쓰고 갔다.' } } },
     ],
     choices: {
-      hold: { label: '지안을 붙잡는다', fact: '우산은 지안에게 두고 왔다. 비가 오면 받으러 가기로 했다.', ...hour },
+      hold: { label: '지안을 붙잡는다', fact: '지안에게 가지 말라고 했다. 우산은 지안에게 두고, 비가 오면 받으러 가기로 했다.', ...hour },
       let: { label: '지안을 보낸다', fact: '우산을 받았다. 지안은 모자를 쓰고 빗속을 뛰어갔다.', ...hour },
     },
   },
   // R4b
   'returned-rain-partner': {
-    ...at(35, '11-12', 19 * 60 + 30, 0, late), art: 'commute',
+    ...at(35, '11-12', 19 * 60 + 30, 0, late), art: 'commute', place: PARK_PLACE,
     when: { any: ['returned-seen:lie', 'returned-seen:missed'] },
     title: '길 건너 정류장',
     text: '빗속에서 지안에게 우산을 받고 돌아서니 길 건너 정류장에 해원이 서 있다. “금요일, 공원 입구. 네 휴대폰에 떠 있었잖아.”',
@@ -214,13 +218,13 @@ export const RETURNED_CARDS = {
   },
   // R4d
   'returned-confess': {
-    ...at(35, '11-15', 19 * 60 + 30, 0, late), art: 'dinner-story',
+    ...at(35, '11-15', 19 * 60 + 30, 0, late), art: 'dinner-story', place: DINNER_PLACE,
     when: { all: [PARTNER, 'returned-rain-ex:hold'] },
     title: '해원과 마주 앉은 저녁',
     text: '전화로 할 말이 아니라서 저녁에 해원을 만났다. 해원이 내 빈손을 본다. “금요일에 전화 안 받더라. 우산은?”',
     missed: '월요일 저녁 약속에 나가지 못했다.',
     variants: [{
-      when: BLIND, title: '그 카페의 월요일', art: 'messages',
+      when: BLIND, title: '그 카페의 월요일', art: 'messages', place: CAFE_PLACE,
       text: '전화로 할 말이 아니라서 저녁에 그 카페로 갔다. 이 사람이 내 빈손을 본다. “금요일에 전화를 안 받으셨어요. 우산은요?”',
       choices: {
         break: { fact: '이 사람에게 지안을 붙잡았다고, 헤어지자고 말했다. 지안에게는 말하고 왔다고 보냈다.' },
@@ -234,13 +238,13 @@ export const RETURNED_CARDS = {
   },
   // R4e
   'returned-answer': {
-    ...at(35, '11-15', 19 * 60 + 30, 0, late), art: 'dinner-story', chained: true,
+    ...at(35, '11-15', 19 * 60 + 30, 0, late), art: 'dinner-story', place: DINNER_PLACE, chained: true,
     when: { any: [RETURNED_BREAK, 'returned-confess:stay'] },
     title: '내려놓은 젓가락',
     text: '해원이 젓가락을 놓는다. “헤어지자고?” 한참 말이 없다. “다른 도시 일자리, 아직 대답 안 했어. 간다고 할게.” 먼저 일어선다.',
     variants: [
       {
-        when: BLIND, title: '식은 찻잔', art: 'messages',
+        when: BLIND, title: '식은 찻잔', art: 'messages', place: CAFE_PLACE,
         text: '이 사람은 찻잔을 든 채 멈춘다. “지금 헤어지자고 하신 거예요?” 잔을 놓는다. “저는 잠깐 들른 사람이었네요.” 찻값을 내고 나간다.',
         choices: { seen: { fact: '이 사람은 자기 찻값을 내고 먼저 카페를 나갔다.' } },
       },
@@ -250,7 +254,7 @@ export const RETURNED_CARDS = {
         choices: { seen: { fact: '해원은 연락은 자기가 하겠다며 먼저 일어났다.' } },
       },
       {
-        when: { all: [BLIND, 'returned-confess:stay'] },
+        when: { all: [BLIND, 'returned-confess:stay'] }, place: CAFE_PLACE,
         text: '이 사람은 찻잔을 든 채 멈춘다. “붙잡으셨다고요. 그러고 여기 오셨고요.” 잔을 놓는다. “시간을 주세요. 제가 연락할게요.” 일어선다.',
         choices: { seen: { fact: '이 사람은 생각할 시간을 달라며 먼저 카페를 나갔다.' } },
       },
@@ -324,7 +328,7 @@ export const RETURNED_CARDS = {
   },
   // R5c
   'returned-again': {
-    ...at(35, '11-26', evening, 0, late), art: 'commute',
+    ...at(35, '11-26', evening, 0, late), art: 'messages',
     when: { any: [RETURNED_BREAK, { all: [NONE, 'returned-rain-ex:hold'] }] },
     title: '열하루 만의 답',
     text: '지안에게 말하고 왔다고 보낸 지 열하루째다. 오늘 답이 왔다. “일곱 시 반, 공원 입구. 우산은 내가 들고 갈게.”',
@@ -448,7 +452,7 @@ export const RETURNED_CARDS = {
   },
   // S4
   'returned-rain-ex-45': {
-    ...at(45, '11-14', 19 * 60 + 30, 0, late), art: 'blind-date-meet', factStep: 'returned-rain-ex',
+    ...at(45, '11-14', 19 * 60 + 30, 0, late), art: 'blind-date-meet', place: CAFE_PLACE, factStep: 'returned-rain-ex',
     when: { all: [CAFE, 'returned-second:go'] },
     title: '탁자 위의 열쇠',
     text: '그 사람이 탁자에 열쇠를 올려놓는다. “혼자 계약서에 도장을 찍었어요. 옆자리가 비어서 이상하더라고요.”',

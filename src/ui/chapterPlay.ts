@@ -21,10 +21,12 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { validRaceResult } from '../engine/weekendRace.ts';
+import { applyLunchChoice } from '../engine/lunchBet.ts';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { hourlyJobReceipt } from '../engine/hourlyJobReceipt.ts';
 import { canStartHourlyJob, completeHourlyJob } from '../engine/hourlySideJob.ts';
 import { settleSeen } from './popups.ts';
+import { lunchChapterFacts } from './lunchBet.ts';
 import { applyRaceWeekend } from './weekendRace.ts';
 import { applyDesignatedDrive } from './designatedDriver.ts';
 import { blindDateFinalFacts, declinedWeekendFact } from './blindDate.ts';
@@ -308,6 +310,15 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         });
       return result?.race;
     },
+    async lunch(expectedDay, choice) {
+      const result = await commitCommand(draft => {
+        const at = now(draft);
+        if (at.day !== expectedDay || !draft.life) return;
+        sync(draft.account, draft.world, at);
+        return { ok: applyLunchChoice(draft.account, draft.world, at, choice), at };
+      }, receipt => ({ kind: 'lunch', at: receipt.at, choice }));
+      return !!result?.ok;
+    },
     async beginSideJob(kind, expectedDay) {
       const result = await commitCommand(draft => {
         const at = now(draft);
@@ -528,6 +539,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       }
       if (next.facts && next.phase === 'choice') {
         next.facts.push(...employmentHistoryFacts(next.account, market.world.calendar, next.chapter, next.age, next.settlement.date));
+        next.facts.push(...lunchChapterFacts(snapshot.account, next.chapter, next.age, next.settlement.date));
         if (next.age === 55) {
           // 희망퇴직 없이 그 직장에서 55세 장을 마친 판의 숨은 기록. 55세 끝의 컷이 남은 판의 문장을 고른다(이야기 7).
           if (retireOfferStayedToEnd(next.account, market.world.calendar, next.facts.map(fact => fact.id))) {

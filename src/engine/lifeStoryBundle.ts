@@ -16,6 +16,7 @@ import { specialDaysOf } from './conditions.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeStorySet } from './lifeVerification.ts';
 import { canStartRelationship, isRomanceBundle, isRomanceFollowUp } from './romanceRelationships.ts';
 import { shareholderEligible } from './shareholderStory.ts';
+import { hashKey } from './rng.ts';
 import { isNewStoryMarket, matchesStory } from './storyConditions.ts';
 
 export type BundleStep = keyof typeof BUNDLE_CARDS;
@@ -258,6 +259,11 @@ function hiddenStoryChoices(story: readonly BundleWindow[], context: readonly st
 
 export type StoryAutoFact = { id: string; text: string; day: number; window: BundleWindow };
 
+/** 표시(`marks`)의 `chance`에 쓰는 값. 판 시드와 기록 앞부분만으로 정해 0 이상 1 미만을 돌려준다. */
+export function storyRoll(calendar: Pick<Calendar, 'lifeMarketSeed'>, prefix: string): number {
+  return hashKey(calendar.lifeMarketSeed ?? '', 'story-mark', prefix) / 2 ** 32;
+}
+
 /**
  * 새 이야기 카드가 시각만으로 남기는 기록: 창이 열릴 때의 숨은 값(`marks`)과 기한이 지난 카드의 `:missed`.
  * 클라이언트와 서버 재생이 같은 시각으로 부르면 같은 목록을 돌려준다. 이미 있는 기록은 다시 만들지 않는다.
@@ -274,14 +280,18 @@ export function storyAutoFacts(
     const next: StoryAutoFact[] = [];
     for (const window of windowsFor(age, account, deadline, known, calendar, CURRENT_LIFE_STORY_SET, true, at)) {
       if (!isStoryStep(window.step)) continue;
+      let marked = false;
       if (compareTime(at, window.from) >= 0) {
         for (const mark of window.card.marks ?? []) {
           const prefix = mark.fact.slice(0, mark.fact.indexOf(':') + 1);
           if (known.some(id => id.startsWith(prefix)) || next.some(fact => fact.id.startsWith(prefix))) continue;
-          if (matchesStory(mark.when, context)) next.push({ id: mark.fact, text: '', day: window.from.day, window });
+          if (!matchesStory(mark.when, context) || mark.chance !== undefined && storyRoll(calendar, prefix) >= mark.chance) continue;
+          next.push({ id: mark.fact, text: '', day: window.from.day, window });
+          marked = true;
         }
       }
-      if (compareTime(at, window.until) >= 0) {
+      // 방금 남긴 표시가 이 카드를 닫을 수 있다(추첨에서 떨어진 판의 결제 카드). 놓침은 다음 바퀴에 다시 본다.
+      if (!marked && compareTime(at, window.until) >= 0) {
         next.push({ id: bundleFactId(window.step, 'missed'), text: window.card.missed ?? '', day: window.until.day, window });
       }
     }

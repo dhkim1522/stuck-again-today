@@ -58,7 +58,7 @@ export interface BundleCard {
   title: string;
   text: string;
   art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' |
-    'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion' | 'commute' | 'blind-date-meet' | 'wedding';
+    'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion' | 'commute' | 'blind-date-meet' | 'wedding' | 'queue-shop';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];
   excludes?: readonly string[];
@@ -72,8 +72,16 @@ export interface BundleCard {
   /** 아래는 새 이야기(life-v3) 카드에서만 읽는다. */
   when?: StoryCond;
   variants?: readonly StoryVariant[];
-  /** 창이 열릴 때 남기는 숨은 기록. 같은 앞부분(`:` 앞)이 없을 때 처음 맞는 것 하나만 남긴다. */
-  marks?: readonly { fact: string; when?: StoryCond }[];
+  /**
+   * 창이 열릴 때 남기는 숨은 기록. 같은 앞부분(`:` 앞)이 없을 때 처음 맞는 것 하나만 남긴다.
+   * `chance`가 있으면 판 시드와 앞부분으로 한 번 굴린 값(0 이상 1 미만)이 그보다 작을 때만 맞는다.
+   * 같은 앞부분의 표시는 모두 같은 값을 쓰므로 새로고침·이어하기·서버 재생에서 바뀌지 않는다.
+   */
+  marks?: readonly { fact: string; when?: StoryCond; chance?: number }[];
+  /** 열리기 전까지 일정표에 이 제목과 여는 시각을 보인다(약속처럼 시계를 멈추지는 않는다). */
+  scheduleTitle?: string;
+  /** 돈이 드는 버튼이 현금 부족으로 막혔을 때 카드에 쓰는 문장 */
+  shortfall?: string;
   /** 나이가 다른 카드가 같은 기록 ID를 쓸 때의 앞부분. 없으면 카드 키를 쓴다. */
   factStep?: string;
   /** 앞 카드에 답한 바로 뒤에 뜨는 카드. 다른 카드보다 먼저 보인다. */

@@ -13,6 +13,7 @@ import reunionArt from '../assets/events/lifeRomanceReunion.webp';
 import commuteArt from '../assets/events/lifeCommute.jpg';
 import blindDateMeetArt from '../assets/events/lifeBlindDateMeet.jpg';
 import weddingArt from '../assets/events/lifeWedding.webp';
+import queueShopArt from '../assets/events/queueShop.jpg';
 import type { WeekendPlace } from '../data/weekend.ts';
 import { STORY_HIDDEN_TEXT, STORY_RACE_NOTICES, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
 import {
@@ -37,7 +38,7 @@ const art = {
   'photo-story': photoStoryArt, 'lease-story': leaseStoryArt, 'dinner-story': dinnerStoryArt,
   'shareholder-meeting': shareholderMeetingArt, 'shareholder-cinema': shareholderCinemaArt,
   'romance-running': runningArt, 'romance-reunion': reunionArt,
-  commute: commuteArt, 'blind-date-meet': blindDateMeetArt, wedding: weddingArt,
+  commute: commuteArt, 'blind-date-meet': blindDateMeetArt, wedding: weddingArt, 'queue-shop': queueShopArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();
@@ -108,6 +109,7 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
       id: step, from, priority: card.chained ? 2 : card.appointment ? 1 : 0,
       title: card.title, text: [detail, card.text, offer].filter(Boolean).join(' '), art: art[card.art],
       ...(card.place && { place: card.place }),
+      ...(card.shortfall && { shortfall: card.shortfall }),
       ...(reservation && {
         details: [
           { label: reservation.dateLabel, value: shareholderTime(shareholderDates.meeting), emphasis: true },
@@ -125,13 +127,15 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
 
 function bundleAppointment(game: Game, { step, from, card, weekendDate }: BundleWindow) {
   const fromDate = game.world.calendar.dateOf(from.day);
-  return { id: step, date: weekendDate ?? fromDate, title: card.appointmentTitle ?? card.title,
+  return { id: step, date: weekendDate ?? fromDate, title: card.appointmentTitle ?? card.scheduleTitle ?? card.title,
     ...(weekendDate && isStoryAppointment(card.story) ? { availableDate: fromDate } : {}),
     ...(weekendDate ? {} : { minute: from.minute }) };
 }
 
 export function bundleAppointments(game: Game, at: GameTime) {
-  return openWindows(game).filter(w => w.card.appointment && compareTime(at, w.until) < 0).map(w => bundleAppointment(game, w));
+  // 약속은 닫힐 때까지, 발표처럼 기다리는 일정(`scheduleTitle`)은 열리기 전까지 보인다.
+  return openWindows(game).filter(w => w.card.appointment ? compareTime(at, w.until) < 0
+    : w.card.scheduleTitle && compareTime(at, w.from) < 0).map(w => bundleAppointment(game, w));
 }
 
 export function bundleSkipWarning(game: Game, from: GameTime, to: GameTime) {

@@ -25,6 +25,7 @@ let fixtureUrl;
 const elapsedKey = 'weekend-race-test-elapsed';
 const outcomeHold = 1800;
 const outcomeTimes = {};
+const placeScroll = {};
 
 try {
   await access(resolve(build, 'index.html'));
@@ -61,6 +62,7 @@ try {
   await press('잠자기');
   await waitFor(`!!document.querySelector('.weekend-place-actions .btn')`, '주말 카드');
   await checkActionHeights(browser, '390 주말 카드', '.weekend-place-modal .weekend-place-actions .btn');
+  await checkPlaceScroll('390 주말 카드');
   await browser.shot(resolve(shots, 'weekend-card-390.png'));
   await press('경마장 가기', '.weekend-places', true);
   await waitFor(`!!document.querySelector('${race}[data-phase="entries"]')`, '출전표 열기');
@@ -268,6 +270,7 @@ try {
   await press('잠자기');
   await waitFor(`!!document.querySelector('.weekend-place-actions .btn')`, '320px 주말 카드');
   await checkActionHeights(browser, '320 주말 카드', '.weekend-place-modal .weekend-place-actions .btn');
+  await checkPlaceScroll('320 주말 카드');
   await browser.shot(resolve(shots, 'weekend-card-320.png'));
   await press('경마장 가기', '.weekend-places', true);
   await waitFor(`!!document.querySelector('${race}[data-phase="entries"]')`, '320px 관전 진입');
@@ -373,6 +376,7 @@ try {
   await mkdir(shots, { recursive: true });
   await writeFile(resolve(shots, 'race-audio.json'), JSON.stringify(audioEvidence, null, 2));
   await writeFile(resolve(shots, 'race-outcome-times.json'), JSON.stringify(outcomeTimes, null, 2));
+  await writeFile(resolve(shots, 'weekend-place-scroll.json'), JSON.stringify(placeScroll, null, 2));
   console.log('경마장 BGM 유지 및 관중·발굽·결승 효과음, 결과 건너뛰기와 재진입 통과');
   console.log('경마 결과 그림 통과 (적중·낙첨, 관전 제외, 바로 보기, 누르기·Enter, 그림 도중 새로고침, 늦은 그림, 움직임 줄이기)');
   console.log('주말 경마장 390×844 및 320×568 통과 (뒤로, 손익, 시간, 새로고침, 장시간 복귀, 관전, 확인 버튼)');
@@ -446,6 +450,55 @@ async function checkOutcome(kind, label) {
     headHidden: 'true', money: kind === 'win' ? 'up' : 'down', title: kind === 'win' ? '적중' : '낙첨' }, label);
   const notice = kind === 'win' ? '적중했어요' : '낙첨했어요';
   await waitFor(`document.querySelector('${race} .weekend-race-announce[role="status"]')?.textContent.startsWith('${notice}')`, `${label} 알림`);
+}
+
+// 장소가 창보다 길면 목록만 스크롤된다. 끝까지 내리면 마지막 줄 전체가 「월요일로 넘기기」 위에 보이고 눌리며,
+// 키보드로 옮겨 다닐 때 초점 받은 줄이 목록 밖이나 버튼 뒤로 숨지 않는다.
+async function checkPlaceScroll(label) {
+  await waitFor(`document.querySelector('.weekend-place-layer').getAnimations({ subtree: true }).every(motion => motion.playState !== 'running')`, `${label}: 창이 다 열림`);
+  const view = await browser.eval(`(() => {
+    const list = document.querySelector('.weekend-place-modal > .weekend-places');
+    const rows = [...list.querySelectorAll('.weekend-place')];
+    list.scrollTop = list.scrollHeight;
+    const box = list.getBoundingClientRect();
+    const actions = document.querySelector('.weekend-place-modal .weekend-place-actions').getBoundingClientRect();
+    const last = rows.at(-1).getBoundingClientRect();
+    const hit = document.elementFromPoint(last.left + last.width / 2, last.bottom - 4)?.closest('.weekend-place');
+    return { rows: rows.length, scrolls: list.scrollHeight > list.clientHeight, end: Math.ceil(list.scrollTop + list.clientHeight) >= list.scrollHeight,
+      inside: last.top >= box.top && last.bottom <= box.bottom, aboveActions: last.bottom <= actions.top, hit: hit === rows.at(-1) };
+  })()`);
+  assert.ok(view.rows >= 3, `${label}: 장소 줄 셋 이상 ${JSON.stringify(view)}`);
+  assert.deepEqual({ ...view, rows: true }, { rows: true, scrolls: view.scrolls, end: true, inside: true, aboveActions: true, hit: true },
+    `${label}: 목록 끝까지 내리면 마지막 줄 전체가 보이고 눌림`);
+  placeScroll[label] = view;
+  await browser.shot(resolve(shots, `weekend-place-end-${label.split(' ')[0]}.png`));
+  await browser.eval(`(() => {
+    const list = document.querySelector('.weekend-place-modal > .weekend-places');
+    list.scrollTop = 0;
+    list.querySelector('.weekend-place:not(:disabled)')?.focus();
+  })()`);
+  const tab = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 };
+  const seen = [];
+  for (let step = 0; step < 8; step++) {
+    const focus = await browser.eval(`(() => {
+      const node = document.activeElement;
+      const list = document.querySelector('.weekend-place-modal > .weekend-places');
+      const actions = document.querySelector('.weekend-place-modal .weekend-place-actions');
+      const box = node.getBoundingClientRect();
+      const frame = (actions.contains(node) ? actions : list.contains(node) ? list : node.closest('.weekend-place-modal')).getBoundingClientRect();
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return { name: node.innerText.split(String.fromCharCode(10))[0], visible: box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1, top: node === top || node.contains(top),
+        box: [Math.round(box.top), Math.round(box.bottom)], frame: [Math.round(frame.top), Math.round(frame.bottom)], scroll: list.scrollTop };
+    })()`);
+    seen.push(focus);
+    assert.ok(focus.visible && focus.top, `${label}: 초점 받은 「${focus.name}」이 가려짐 ${JSON.stringify(seen)}`);
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', ...tab });
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', ...tab });
+    await sleep(80);
+  }
+  assert.ok(seen.some(focus => /넘기기/.test(focus.name)), `${label}: 키보드로 넘기기 버튼까지 감 ${JSON.stringify(seen)}`);
+  placeScroll[label].focus = seen.map(focus => focus.name);
+  await browser.eval(`document.querySelector('.weekend-place-modal > .weekend-places').scrollTop = 0`);
 }
 
 // 첫 말이 결승선에 들어오면(약 3.95초) 머리글만 바꾸고 결과는 결과 그림 때까지 알리지 않는다

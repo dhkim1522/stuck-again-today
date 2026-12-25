@@ -1,8 +1,10 @@
 // 결산 「오늘 있었던 일」에 넣을 기사.
 // 오늘 나온 머리기사·시장 전체·가진 종목 기사에, 직전 결산(직전 거래일 20:00) 뒤 오늘 0시 전까지 나온 가진 종목 기사를 더한다.
 // 밤 기사로 다음 날 값이 움직여도 그날 결산에서 까닭을 읽을 수 있게 한다. 줄이 모자라면 가진 종목 기사가 남도록 앞에 둔다.
+// 보이는 줄을 고른 뒤에는 기사끼리 나온 순서대로 놓는다(newsInTimeOrder). 토요일 기사가 월요일 해명보다 먼저 읽힌다.
 
 import { TIME } from '../data/time.ts';
+import { dateToEpochDay } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { NewsItem } from '../engine/events.ts';
 import type { GameWorld } from '../engine/player.ts';
@@ -40,4 +42,16 @@ export function settlementNews(
     }
   }
   return [...own, ...others];
+}
+
+/** 기사가 나온 때(분). 자정 넘어 나온 기사(minute 1440 이상)도 그날 뒤로 이어진다 */
+export function newsAt(item: Pick<NewsItem, 'date' | 'minute'>): number {
+  return dateToEpochDay(item.date) * 1440 + item.minute;
+}
+
+/** at이 있는 줄(기사)만 나온 순서대로 다시 놓는다. 다른 줄(월급·생활 카드 등)은 제자리에 둔다 */
+export function newsInTimeOrder<T extends { at?: number }>(rows: readonly T[]): T[] {
+  const news = rows.filter(row => row.at !== undefined).sort((a, b) => a.at! - b.at!);
+  let next = 0;
+  return rows.map(row => (row.at === undefined ? row : news[next++]!));
 }

@@ -178,8 +178,8 @@ function trimHistory(a: Account, day: number): void {
   if (a.days.length <= HISTORY.keepDays + HISTORY.trimEvery) return;
   const from = day - HISTORY.keepDays + 1;
   a.days = a.days.filter((d) => d.day >= from);
-  // 옷값과 상장폐지 정산은 같은 장의 오래된 일일 기록을 덜어 낸 뒤에도 장부에 남긴다.
-  a.ledger = a.ledger.filter((e) => e.day >= from || e.kind === 'wardrobePurchase' || e.kind === 'delisting');
+  // 옷값과 상장폐지 정산, 희망퇴직 위로금은 같은 장의 오래된 일일 기록을 덜어 낸 뒤에도 장부에 남긴다.
+  a.ledger = a.ledger.filter((e) => e.day >= from || e.kind === 'wardrobePurchase' || e.kind === 'delisting' || e.kind === 'severance');
   a.cards = a.cards.filter((c) => c.pending || (c.chosenDay ?? c.day) > day - CARD_KEEP_DAYS);
 }
 

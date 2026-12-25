@@ -1,0 +1,349 @@
+// 이야기 7 「55세 희망퇴직」(life-v3 판). 대본 docs/game-2.0/revamp/stories/7-early-retirement.md의 갈래를
+// 실제 계좌 진행(sync)과 함께 첫 카드부터 따라간다. 돈은 월급·위로금·상여 장부로 확인한다.
+import { describe, expect, it } from 'vitest';
+import { FIRST_EMPLOYER } from '../data/employment.ts';
+import { lifeMarkets, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
+import { MONEY } from '../data/money.ts';
+import { RETIRE_OFFER, RETIRE_OFFER_EXIT } from '../data/stories/earlyRetirement.ts';
+import { TIME } from '../data/time.ts';
+import type { Account } from './account/state.ts';
+import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
+import { openChapterMarket } from './chapterMarket.ts';
+import { compareTime, type GameTime } from './clock.ts';
+import { retireOfferContext, retireOfferForfeits, retireOfferRebound } from './earlyRetirement.ts';
+import { applyEmploymentAction, employmentMode, monthlySalary, paydaySalary } from './employment.ts';
+import {
+  applyBundleEffect, bundleActive, bundleFactStep, bundleWindows, resolveBundleChoice, storyAutoFacts,
+  type BundleChoice,
+} from './lifeStoryBundle.ts';
+import { loadAccount, newAccount, saveAccount, sync } from './player.ts';
+
+type Plan = Record<string, BundleChoice | 'miss'>;
+type Shown = { step: string; title: string; text: string; choices: readonly string[]; date: string };
+const STORY = 'retire-offer';
+
+/** 앞의 32자리 시드 중 가을 형편이 원하는 쪽인 첫 시드 */
+function seedFor(rebound: boolean): string {
+  for (let n = 0; n < 64; n++) {
+    const seed = n.toString(16).padStart(32, '0');
+    if (retireOfferRebound({ lifeMarketSeed: `life-v3:${seed}:3` }) === rebound) return seed;
+  }
+  throw new Error('seed');
+}
+const REBOUND = seedFor(true);
+const SLUMP = seedFor(false);
+
+function chapter(seed: string, age: 55 | 67 = 55, legacy = false) {
+  const market = legacy ? lifeMarkets[LIFE_AGES.indexOf(age)]! : seededLifeMarketsV3(seed)[LIFE_AGES.indexOf(age)]!;
+  const { world, entryDay } = openChapterMarket(market);
+  const { calendar } = world;
+  const deadline = chapterDeadline(calendar, entryDay);
+  const account: Account = { ...newAccount(world, calendar.dateOf(entryDay)), startDay: entryDay };
+  account.lifeEventAge = age;
+  account.lifeEventDays = deadline.day - entryDay + 1;
+  account.retired = age === 67;
+  const year = calendar.dateOf(entryDay).slice(0, 4);
+  const time = (date: string, minute: number = TIME.wakeMinute): GameTime => ({ day: calendar.indexOf(`${year}-${date}`), minute });
+  return { world, calendar, deadline, account, time, year };
+}
+
+/**
+ * 시각을 앞으로 옮기며 계좌를 진행하고, 희망퇴직 카드를 계획대로 고르거나 넘긴다.
+ * `actions`는 그 시각에 할 직장 행동(퇴사 등)이다.
+ */
+function play(seed: string, plan: Plan, options: {
+  facts?: readonly string[]; actions?: readonly { at: GameTime | string; run: (c: ReturnType<typeof chapter>, at: GameTime) => void }[];
+  until?: string; reload?: string;
+} = {}) {
+  const c = chapter(seed);
+  const { calendar, deadline, world } = c;
+  let { account } = c;
+  const ids = [...options.facts ?? []];
+  const shown: Shown[] = [];
+  const results: Record<string, string> = {};
+  const others: string[] = [];
+  const actions = (options.actions ?? []).map(action => ({
+    ...action, at: typeof action.at === 'string' ? c.time(action.at, 10 * 60) : action.at, done: false,
+  }));
+  const stop = options.until ? c.time(options.until, TIME.afterClose) : deadline;
+  const checkpoints = ['04-25', '04-30', '05-01', '05-24', '10-25'].flatMap(date => [c.time(date), c.time(date, 17 * 60 + 30), c.time(date, 20 * 60)]);
+  let reloaded = false;
+  // 오래된 장부는 결산 때 덜어 내므로(HISTORY) 돈 기록은 진행하면서 모은다
+  const money = new Map<string, { day: number; kind: string; amount: number }>();
+  const collect = () => {
+    for (const entry of account.ledger) {
+      if (entry.kind === 'salary' || entry.kind === 'severance' || entry.kind === 'bonus') {
+        money.set(`${entry.day}:${entry.kind}:${entry.amount}`, entry);
+      }
+    }
+  };
+  let at: GameTime = { day: account.startDay, minute: TIME.wakeMinute };
+  for (let guard = 0; guard < 800; guard++) {
+    sync(account, world, at);
+    collect();
+    if (options.reload && !reloaded && compareTime(at, c.time(options.reload)) >= 0) {
+      account = loadAccount(saveAccount(account));
+      reloaded = true;
+    }
+    for (const action of actions) {
+      if (!action.done && compareTime(action.at, at) <= 0) {
+        action.done = true;
+        action.run({ ...c, account }, at);
+      }
+    }
+    for (const fact of storyAutoFacts(55, account, deadline, ids, calendar, at)) {
+      ids.push(fact.id);
+      if (fact.text) results[fact.id] = fact.text;
+    }
+    const everything = bundleWindows(55, account, deadline, ids, calendar, undefined, at);
+    const windows = everything.filter(window => window.card.story === STORY);
+    const active = windows.filter(window => bundleActive(window, at));
+    for (const window of active) {
+      if (shown.some(card => card.step === window.step)) continue;
+      shown.push({ step: window.step, title: window.card.title, text: window.card.text, choices: window.choices,
+        date: calendar.dateOf(window.from.day) });
+      for (const other of everything) {
+        if (other.card.story !== STORY && !other.weekendDate && bundleActive(other, window.from)) others.push(`${window.step}~${other.step}`);
+      }
+    }
+    const pick = active.find(window => {
+      const choice = plan[bundleFactStep(window.step)];
+      if (choice === undefined) throw new Error(`계획에 없는 카드 ${window.step}`);
+      return choice !== 'miss';
+    });
+    if (pick) {
+      const choice = plan[bundleFactStep(pick.step)] as BundleChoice;
+      expect(pick.choices, pick.step).toContain(choice);
+      const decision = resolveBundleChoice(pick, choice, at, deadline, account)!;
+      expect(decision, pick.step).toBeDefined();
+      expect(applyBundleEffect(account, pick.step, decision, at)).toBe(true);
+      ids.push(decision.id);
+      results[decision.id] = decision.action.fact;
+      at = decision.to;
+      continue;
+    }
+    const next = [...windows.flatMap(window => [window.from, window.until]), ...checkpoints,
+      ...actions.filter(action => !action.done).map(action => action.at)]
+      .filter(time => compareTime(time, at) > 0 && compareTime(time, stop) <= 0)
+      .sort(compareTime)[0];
+    if (!next) break;
+    at = next;
+  }
+  sync(account, world, stop);
+  collect();
+  const ledger = (kind: string, date?: string) => [...money.values()]
+    .filter(entry => entry.kind === kind && (!date || calendar.dateOf(entry.day) === `${c.year}-${date}`))
+    .reduce((sum, entry) => sum + entry.amount, 0);
+  return { ...c, account, ids, story: ids.filter(id => id.startsWith('retire-offer')), shown, results, others,
+    steps: shown.map(card => card.step), ledger,
+    salaryAfter: (day: number) => [...money.values()].filter(entry => entry.kind === 'salary' && entry.day > day).length };
+}
+
+const OPENING = { 'retire-offer-rumor': 'seen', 'retire-offer-notice': 'seen' } as const;
+const EXIT: Plan = { ...OPENING, 'retire-offer-meeting': 'take', 'retire-offer-decide': 'apply',
+  'retire-offer-last-day': 'seen', 'retire-offer-after': 'seen' };
+const DRAWER: Plan = { ...OPENING, 'retire-offer-meeting': 'take', 'retire-offer-decide': 'drawer', 'retire-offer-after': 'seen' };
+const resign = (c: ReturnType<typeof chapter>, at: GameTime) => {
+  expect(applyEmploymentAction(c.account, c.world, at, c.deadline, { kind: 'resign' })).toBeDefined();
+};
+
+describe('이야기 7 희망퇴직 갈래', () => {
+  it('나감: 4월 30일 퇴근 때 여덟 달 치를 받고 나가며 5월부터 월급이 없다', () => {
+    const run = play(REBOUND, EXIT);
+    expect(run.steps).toEqual(['retire-offer-rumor', 'retire-offer-notice', 'retire-offer-meeting', 'retire-offer-decide',
+      'retire-offer-last-day', 'retire-offer-after']);
+    expect(run.shown.map(card => card.date.slice(5))).toEqual(['02-26', '03-04', '03-11', '03-19', '04-30', '10-07']);
+    expect(run.ids).toContain(RETIRE_OFFER_EXIT);
+    expect(run.ids).toContain('retire-offer-kind:rebound');
+    expect(run.ledger('salary', '04-25')).toBe(MONEY.salary);
+    expect(run.ledger('severance')).toBe(MONEY.salary * 8);
+    expect(run.ledger('severance', '04-30')).toBe(MONEY.salary * 8);
+    expect(run.ledger('salary', '05-24')).toBe(0);
+    expect(run.salaryAfter(run.time('04-30').day)).toBe(0);
+    expect(run.ledger('bonus')).toBe(0);
+    expect(employmentMode(run.account)).toBe('unemployed');
+    expect(run.shown.at(-1)!.title).toBe('막내에게서 온 문자');
+    expect(run.shown.at(-1)!.text).toContain('상자를 들어 준 옆 팀 막내의 문자다.');
+    expect(run.shown.at(-1)!.text).toContain('수주 됐어요');
+    expect(run.others).toEqual([]);
+  });
+
+  it('나감·기욺: 가을 문자는 2차 공고 소식이다', () => {
+    const run = play(SLUMP, EXIT);
+    expect(run.ids).toContain('retire-offer-kind:slump');
+    expect(run.shown.at(-1)!.text).toContain('2차 공고 떴어요');
+    expect(run.results['retire-offer-after:seen']).toBe('나온 회사가 두 달 치 위로금으로 2차 희망퇴직을 받았다.');
+  });
+
+  it('남음·회복: 10월 월급날에 넉 달 치 특별 상여가 함께 들어온다', () => {
+    const run = play(REBOUND, DRAWER);
+    expect(run.steps).toEqual(['retire-offer-rumor', 'retire-offer-notice', 'retire-offer-meeting', 'retire-offer-decide',
+      'retire-offer-after']);
+    expect(run.shown.at(-1)!.title).toBe('특별 상여 공지');
+    expect(run.ledger('salary', '05-24')).toBe(MONEY.salary);
+    expect(run.ledger('bonus', '10-25')).toBe(MONEY.salary * 4);
+    expect(run.ledger('bonus')).toBe(MONEY.salary * 4);
+    expect(run.ledger('severance')).toBe(0);
+    expect(employmentMode(run.account)).toBe('employed');
+  });
+
+  it('남음·기욺: 2차 공고를 보고 상여는 없다', () => {
+    const run = play(SLUMP, DRAWER);
+    expect(run.shown.at(-1)!.title).toBe('2차 공고');
+    expect(run.shown.at(-1)!.text).toContain('옆 팀 막내가 묻는다.');
+    expect(run.ledger('bonus')).toBe(0);
+  });
+
+  it('면담에서 두고 나오거나 면담을 놓치면 마감 전날 밤 카드 없이 남은 갈래로 간다', () => {
+    const leave = play(REBOUND, { ...OPENING, 'retire-offer-meeting': 'leave', 'retire-offer-after': 'seen' });
+    expect(leave.steps).toEqual(['retire-offer-rumor', 'retire-offer-notice', 'retire-offer-meeting', 'retire-offer-after']);
+    const missed = play(REBOUND, { ...OPENING, 'retire-offer-meeting': 'miss', 'retire-offer-after': 'seen' });
+    expect(missed.steps).toEqual(['retire-offer-rumor', 'retire-offer-notice', 'retire-offer-meeting', 'retire-offer-after']);
+    expect(missed.ids).toContain('retire-offer-meeting:missed');
+    expect(missed.ledger('bonus')).toBe(MONEY.salary * 4);
+  });
+
+  it('마감을 놓치면 놓침 문장을 남기고 남은 갈래로 간다', () => {
+    const run = play(SLUMP, { ...OPENING, 'retire-offer-meeting': 'take', 'retire-offer-decide': 'miss', 'retire-offer-after': 'seen' });
+    expect(run.results['retire-offer-decide:missed']).toBe('희망퇴직 신청 마감이 지나갔다.');
+    expect(run.steps.at(-1)).toBe('retire-offer-after');
+    expect(run.ledger('severance')).toBe(0);
+  });
+
+  it('신청 뒤 4월 29일에 퇴사를 잡으면 30일 아침에 나가 위로금이 없다', () => {
+    const run = play(REBOUND, EXIT, { actions: [{ at: '04-29', run: resign }] });
+    expect(run.steps).not.toContain('retire-offer-last-day');
+    expect(run.steps).not.toContain('retire-offer-after');
+    expect(run.ledger('severance')).toBe(0);
+    expect(run.ids).not.toContain(RETIRE_OFFER_EXIT);
+  });
+
+  it('4월 29일에는 퇴사 전에 위로금을 잃는다고 알리고 30일에는 알리지 않는다', () => {
+    const run = play(REBOUND, EXIT, { until: '04-29' });
+    expect(retireOfferForfeits(run.account, run.calendar, run.time('04-29', 10 * 60))).toBe(true);
+    expect(retireOfferForfeits(run.account, run.calendar, run.time('04-30', 10 * 60))).toBe(false);
+    const drawer = play(REBOUND, DRAWER, { until: '04-29' });
+    expect(retireOfferForfeits(drawer.account, drawer.calendar, drawer.time('04-29', 10 * 60))).toBe(false);
+  });
+
+  it('신청 뒤 4월 30일 낮에 퇴사를 잡으면 그날 퇴근 때 위로금을 받고 나가며 퇴사가 겹치지 않는다', () => {
+    const run = play(REBOUND, EXIT, { actions: [{ at: '04-30', run: resign }] });
+    expect(run.steps).toContain('retire-offer-last-day');
+    expect(run.ledger('severance')).toBe(MONEY.salary * 8);
+    const changes = run.account.employment!.history.filter(change => change.age === 55);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ mode: 'unemployed', retireOffer: true });
+    expect(run.account.employment!.pending).toBeUndefined();
+  });
+
+  it('신청하지 않은 판이 3월에 퇴사하면 그 뒤 카드는 뜨지 않는다', () => {
+    const run = play(REBOUND, { ...OPENING, 'retire-offer-meeting': 'take', 'retire-offer-decide': 'drawer' },
+      { actions: [{ at: '03-12', run: resign }] });
+    expect(run.steps).toEqual(['retire-offer-rumor', 'retire-offer-notice', 'retire-offer-meeting']);
+    expect(run.ids).not.toContain('retire-offer-decide:missed');
+  });
+
+  it('퇴사가 잡힌 마감 전날 밤에는 신청 버튼을 숨기고 카드는 떠나는 아침에 닫는다', () => {
+    const resignAt = (c: ReturnType<typeof chapter>, at: GameTime) => resign(c, at);
+    const run = play(REBOUND, { ...OPENING, 'retire-offer-meeting': 'take', 'retire-offer-decide': 'miss' },
+      { actions: [{ at: { day: chapter(REBOUND).time('03-19').day, minute: 20 * 60 }, run: resignAt }] });
+    const decide = run.shown.find(card => card.step === 'retire-offer-decide')!;
+    expect(decide.choices).toEqual(['drawer']);
+    expect(run.results['retire-offer-decide:missed']).toBeUndefined();
+  });
+
+  it('저장하고 다시 불러도 같은 날 같은 돈을 받는다', () => {
+    const straight = play(REBOUND, EXIT);
+    const reloaded = play(REBOUND, EXIT, { reload: '04-30' });
+    expect(reloaded.story).toEqual(straight.story);
+    expect(reloaded.ledger('severance')).toBe(straight.ledger('severance'));
+    expect(reloaded.ledger('salary')).toBe(straight.ledger('salary'));
+  });
+
+  it('무직으로 55세를 시작한 판과 예전 판에는 뜨지 않는다', () => {
+    const c = chapter(REBOUND);
+    c.account.employment = { version: 1, history: [{ mode: 'unemployed', age: 45, at: { day: 0, minute: TIME.wakeMinute },
+      date: '2042-03-02' }], applications: [], completedTradingDays: 0 };
+    expect(retireOfferContext(55, c.account, c.calendar, [])).not.toContain(RETIRE_OFFER.eligible);
+    expect(bundleWindows(55, c.account, c.deadline, [], c.calendar).filter(window => window.card.story === STORY)).toEqual([]);
+    const legacy = chapter(REBOUND, 55, true);
+    expect(retireOfferContext(55, legacy.account, legacy.calendar, [])).toEqual([]);
+    expect(bundleWindows(55, legacy.account, legacy.deadline, [], legacy.calendar).filter(window => window.card.story === STORY)).toEqual([]);
+  });
+
+  it('후배 기록이 그 직장의 것이면 막내 대신 후배가 묻는다', () => {
+    const run = play(SLUMP, EXIT, { facts: ['career-coworker-checked'] });
+    expect(run.shown[0]!.text).toContain('월말 일을 함께 맡았던 후배가');
+    expect(run.results['retire-offer-rumor:seen']).toContain('후배가 안 갈 거냐고');
+    expect(run.shown.find(card => card.step === 'retire-offer-last-day')!.text).toContain('함께 월말 일을 맡았던 후배가');
+    expect(run.shown.at(-1)!.title).toBe('후배에게서 온 문자');
+    expect(run.shown.at(-1)!.text).toContain('상자를 들어 준 후배의 문자다.');
+  });
+
+  it('상자 장면을 놓친 판의 가을 문자는 상자 이야기를 하지 않는다', () => {
+    const run = play(REBOUND, { ...EXIT, 'retire-offer-last-day': 'miss' });
+    expect(run.ids).toContain(RETIRE_OFFER_EXIT);
+    expect(run.shown.at(-1)!.text.startsWith('옆 팀 막내의 문자다.')).toBe(true);
+  });
+
+  it('한 번에 한 이야기 카드만 연다(희망퇴직 카드끼리 겹치지 않는다)', () => {
+    for (const plan of [EXIT, DRAWER]) {
+      const run = play(REBOUND, plan);
+      const days = run.shown.map(card => card.date);
+      expect(new Set(days).size).toBe(days.length);
+    }
+  });
+});
+
+describe('나간 판의 은퇴 소식', () => {
+  it('지안 카드는 마지막 월급날이 아니라 5월 1일에 퇴직 소식으로 뜬다', () => {
+    const c = play(REBOUND, EXIT, { until: '05-01' });
+    const facts = [...c.ids, 'running-weekend:yes', 'running-relationship:dating'];
+    const windows = bundleWindows(55, c.account, c.deadline, facts, c.calendar, undefined, c.time('05-01', 19 * 60));
+    const running = windows.find(window => window.step === 'running-retirement');
+    if (!running) return expect(windows.map(window => window.step)).toContain('running-retirement');
+    expect(c.calendar.dateOf(running.from.day).slice(5)).toBe('05-01');
+    expect(running.from.minute).toBe(18 * 60 + 15);
+    expect(running.card.text).toBe('어제가 마지막 출근이었다. 지안에게 희망퇴직했다는 이야기를 전할까.');
+    expect(running.card.choices.send!.fact).toBe('지안에게 어제 회사를 나왔다고 전했다.');
+  });
+});
+
+describe('67세 그 회사의 소식', () => {
+  function later(seed: string, facts: readonly string[], kind: 'exited' | 'stayed' | 'left') {
+    const c = chapter(seed, 67);
+    c.account.employment = { version: 1, completedTradingDays: 0, applications: [], history: kind === 'exited'
+      ? [{ mode: 'unemployed', age: 55, at: { day: 86, minute: 17 * 60 + 30 }, date: '2052-04-30', retireOffer: true }]
+      : kind === 'left' ? [{ mode: 'unemployed', age: 55, at: { day: 120, minute: TIME.wakeMinute }, date: '2052-06-18' }]
+      : [{ mode: 'retired', age: 55, at: { day: 250, minute: TIME.afterClose }, date: '2053-01-07' }] };
+    const at = c.time('04-08', 15 * 60);
+    const ids = [...facts, ...storyAutoFacts(67, c.account, c.deadline, facts, c.calendar, at).map(fact => fact.id)];
+    return bundleWindows(67, c.account, c.deadline, ids, c.calendar, undefined, at).find(window => window.step === 'retire-offer-later');
+  }
+  it('나간 판은 그 회사의 기사를, 남은 판은 퇴직자 모임 안내장을 본다', () => {
+    expect(later(SLUMP, ['retire-offer-decide:apply', RETIRE_OFFER_EXIT, 'retire-offer-kind:slump'], 'exited')!.card.text)
+      .toBe('그 회사가 또 사람을 줄인다는 기사가 났다. 이번에는 위로금 얘기가 없다. 나는 여덟 달 치를 받고 나왔다.');
+    expect(later(REBOUND, ['retire-offer-decide:apply', RETIRE_OFFER_EXIT, 'retire-offer-kind:rebound'], 'exited')!.card.title).toBe('그 회사의 기사');
+    expect(later(REBOUND, ['retire-offer-decide:drawer', 'retire-offer-meeting:take', 'retire-offer-kind:rebound'], 'stayed')!
+      .card.text).toContain('‘님’ 자');
+    expect(later(SLUMP, ['retire-offer-decide:drawer', 'retire-offer-meeting:take', 'retire-offer-kind:slump'], 'stayed')!
+      .card.text).toContain('희망퇴직을 마다하고');
+    expect(later(SLUMP, ['retire-offer-meeting:missed', 'retire-offer-kind:slump'], 'stayed')!
+      .card.text).toContain('희망퇴직을 신청하지 않고');
+  });
+  it('55세 장을 그 직장에서 마치지 않은 판과 신청하고 먼저 떠난 판에는 뜨지 않는다', () => {
+    expect(later(REBOUND, ['retire-offer-decide:drawer', 'retire-offer-meeting:take', 'retire-offer-kind:rebound'], 'left')).toBeUndefined();
+    expect(later(REBOUND, ['retire-offer-decide:apply', 'retire-offer-meeting:take', 'retire-offer-kind:rebound'], 'left')).toBeUndefined();
+  });
+  it('이야기를 보지 못한 예전 저장의 67세 판에는 뜨지 않는다', () => {
+    expect(later(REBOUND, [], 'stayed')).toBeUndefined();
+  });
+});
+
+describe('위로금 계산', () => {
+  it('지금 월급의 여덟 배이고 첫 직장 월급 기준이다', () => {
+    const c = chapter(REBOUND);
+    expect(monthlySalary(c.account)).toBe(FIRST_EMPLOYER.salary);
+    expect(paydaySalary(c.account, c.calendar, c.time('04-25').day)).toBe(FIRST_EMPLOYER.salary);
+  });
+});

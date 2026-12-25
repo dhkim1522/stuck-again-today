@@ -149,7 +149,7 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
       : '';
     return {
       id: step, from, priority: card.chained ? 2 : card.appointment ? 1 : 0,
-      title: closed?.title ?? card.title, art: art[card.art],
+      title: closed?.title ?? card.title, art: card.art === 'none' ? undefined : art[card.art],
       text: storyWords(game, from.day, retireOfferText([detail, closed?.text ?? card.text, offer].filter(Boolean).join(' '), game.account), window.outfit),
       ...(card.place && { place: card.place }),
       ...(card.shortfall && { shortfall: card.shortfall }),
@@ -320,7 +320,7 @@ export function bundleWeekendOptions(game: Game, at: GameTime) {
   return windows.flatMap(window => window.choices.flatMap(choice => {
     const decision = resolveBundleChoice(window, choice, at, life.deadline, game.account);
     const place = decision?.action.place;
-    return decision && place && choice !== 'rest' ? [{ place, art: art[window.card.art], minutes: decision.minutes,
+    return decision && place && choice !== 'rest' && window.card.art !== 'none' ? [{ place, art: art[window.card.art], minutes: decision.minutes,
       romanceAppointment: isStoryAppointment(window.card.story),
       cost: decision.cost, affordable: game.account.cash >= decision.cost || decision.cost === 0 }] : [];
   }));

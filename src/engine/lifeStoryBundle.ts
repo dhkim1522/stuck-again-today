@@ -5,6 +5,7 @@ import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { LEGACY_REUNION_RELATIONSHIP_START, REUNION_RELATIONSHIP } from '../data/romanceStoryCopy.ts';
 import { STORY_CARD_RULES, STORY_CARD_VARIANTS, STORY_CARDS, STORY_DEFERRALS, STORY_HIDDEN_CHOICES, STORY_YIELDS } from '../data/stories/index.ts';
+import { BRIDGE_STORY } from '../data/stories/bridge.ts';
 import { THREE_DAYS_DAWN_FACTS, THREE_DAYS_STORY } from '../data/stories/threeDays.ts';
 import { TIME } from '../data/time.ts';
 import type { LifeFact } from './chapterLife.ts';
@@ -12,6 +13,7 @@ import { addFlow, type Account } from './account/state.ts';
 import { dateToEpochDay, epochDayToDate, weekday, type Calendar } from './calendar.ts';
 import { advance, compareTime, playerStart, sleep, type GameTime } from './clock.ts';
 import { blindDateRelationship, weekendAfter } from './blindDateWindows.ts';
+import { bridgeContext, bridgePlan, type BridgeEnv, type BridgeOpening, type BridgePlan } from './bridgeStory.ts';
 import { isEmployed, noteRetireOfferApplication } from './employment.ts';
 import { retireOfferContext, retireOfferWindow } from './earlyRetirement.ts';
 import { RETIRE_OFFER_APPLY } from '../data/stories/earlyRetirement.ts';
@@ -96,7 +98,7 @@ export function bundleFactStep(step: BundleStep): string {
   return BUNDLE_CARD_LIST[step].factStep ?? step;
 }
 
-export function bundleFactId(step: BundleStep, outcome: BundleChoice | 'missed'): string {
+export function bundleFactId(step: BundleStep, outcome: BundleChoice | 'missed' | 'closed'): string {
   return `${bundleFactStep(step)}:${outcome}`;
 }
 
@@ -127,7 +129,7 @@ function calendarWeekend(calendar: Calendar, startDay: number, date: string) {
 }
 
 function isDynamicStart(start: Start): start is DynamicStart {
-  return 'threeDays' in start || 'rebuy' in start;
+  return 'threeDays' in start || 'rebuy' in start || 'bridge' in start;
 }
 
 function pickTiming(card: BundleCard, startDay: number, deadline: GameTime, calendar: Calendar, start: StaticStart,
@@ -173,6 +175,19 @@ function bundleTiming(step: string, card: BundleCard, startDay: number, deadline
  */
 export function bundleCardDays(age: number, startDay: number, deadline: GameTime, calendar: Calendar): number[] {
   return bundleCardOpenings(age, startDay, deadline, calendar).filter(opening => !opening.moved).map(opening => opening.day);
+}
+
+/**
+ * 그 판의 큰일 뒤 장면(`src/data/stories/bridge.ts`)이 열리는 날. 사건과 기록으로 정해져 `bundleCardDays`에는 없다.
+ * 점심 내기가 이 날도 쉬게 할 때 쓴다(8편 0절 「하루 점심 내기 쉼」).
+ */
+export function bridgeCardDays(
+  age: number, account: BundleAccount, deadline: GameTime, ids: readonly string[], calendar: Calendar,
+): number[] {
+  if (!isNewStoryMarket(calendar)) return [];
+  const context = storyContext(ids, age, account, calendar);
+  return [...bridgePlan(age, account, deadline, context, calendar, bridgeEnv(age, account, deadline, context, calendar)).values()]
+    .flatMap(plan => 'from' in plan ? [plan.from.day] : []);
 }
 
 /**
@@ -229,7 +244,7 @@ export function attendedCoworkerDinner(account: Pick<Account, 'startDay' | 'card
 }
 
 type BundleAccount = Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' | 'ledger' | 'employment' | 'retired'> &
-  Partial<Pick<Account, 'at' | 'recovery' | 'lifeEventAge' | 'lifeEventDays' | 'outfitSale'>> & {
+  Partial<Pick<Account, 'at' | 'recovery' | 'lifeEventAge' | 'lifeEventDays' | 'outfitSale' | 'days'>> & {
     /** 옷 상점에서 산 것 중 지금 가진 것. 장 진행 기록의 값이라 사흘의 옷 길을 판정할 때 부르는 쪽이 붙인다 */
     ownedWardrobe?: readonly WardrobeShopItemId[];
   };
@@ -241,7 +256,7 @@ type BundleAccount = Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' |
 function storyContext(ids: readonly string[], age: number, account: BundleAccount, calendar: Calendar): string[] {
   const context = [
     ...ids, `@blind-date:${blindDateRelationship(ids)}`, ...threeDaysContext(account, calendar),
-    ...retireOfferContext(age, account, calendar, ids),
+    ...retireOfferContext(age, account, calendar, ids), ...bridgeContext(account),
   ];
   context.push(...proofRoomContext(age, account, calendar));
   // 45세 4월 카드에서 교제 중이던 판이 관계를 마쳤는지. 그 판에만 「내 집 열쇠」 문장이 나온다(3편 13절).
@@ -294,12 +309,16 @@ function storyStart(step: BundleStep, card: BundleCard, context: readonly string
   } as BundleCard;
 }
 
+/** 큰일 뒤의 장면 중 사건은 있었지만 열지 않은 것. 그 시각이 지나면 `<카드>:closed`를 남긴다 */
+type ClosedBridge = { step: BundleStep; card: BundleCard; at: GameTime };
+
 function windowsFor(
   age: number, account: BundleAccount, deadline: GameTime, ids: readonly string[], calendar: Calendar,
-  storySet: LifeStorySet, newStories: boolean, at: GameTime | undefined,
+  storySet: LifeStorySet, newStories: boolean, at: GameTime | undefined, closed?: ClosedBridge[],
 ): BundleWindow[] {
   const context = newStories ? storyContext(ids, age, account, calendar) : ids;
   const windows: BundleWindow[] = [];
+  let bridges: Map<string, BridgePlan> | undefined;
   for (const step of steps) {
     const original = BUNDLE_CARD_LIST[step];
     const isStory = isStoryStep(step);
@@ -315,7 +334,21 @@ function windowsFor(
     const moved = newStories && !isDynamicStart(card.start) ? storyStart(step, card, context) : undefined;
     if (moved) card = moved;
     let timing: Timing | undefined | null;
-    if (isDynamicStart(card.start)) timing = dynamicTiming(card, card.start, account, deadline, calendar);
+    // 큰일 뒤의 장면은 사건의 날과 다른 카드의 날로 정한다. 그 카드에서 쓰는 사람과 숨은 기록도 함께 받는다
+    let cardContext = context;
+    let marks: BundleCard['marks'];
+    if (card.story === BRIDGE_STORY) {
+      bridges ??= bridgePlan(age, account, deadline, context, calendar, bridgeEnv(age, account, deadline, context, calendar));
+      const plan = bridges.get(step);
+      if (!plan) continue;
+      if ('closed' in plan) {
+        closed?.push({ step, card, at: plan.closed });
+        continue;
+      }
+      timing = { from: plan.from, until: plan.until };
+      cardContext = plan.context;
+      marks = plan.marks;
+    } else if (isDynamicStart(card.start)) timing = dynamicTiming(card, card.start, account, deadline, calendar);
     else {
       timing = bundleTiming(moved ? `${step}:moved` : step, card, account.startDay, deadline, calendar,
         step === REUNION_RELATIONSHIP && storySet < 5);
@@ -332,7 +365,8 @@ function windowsFor(
       card = { ...original, ...PERSONAL_LATE_LIFE_CARDS[step] };
     }
     let hidden: readonly string[] = [];
-    if (newStories) ({ card, hidden } = storyCard(step, card, context));
+    if (newStories) ({ card, hidden } = storyCard(step, card, cardContext));
+    if (marks) card = { ...card, marks } as BundleCard;
     if (isStory) {
       const story = retireOfferWindow(card, timing, account, age);
       if (!story) continue;
@@ -341,7 +375,7 @@ function windowsFor(
     const choices = Object.keys(card.choices).filter((choice): choice is BundleChoice => {
       const action = card.choices[choice]!;
       return (!action.requires || action.requires.some(id => ids.includes(id))) &&
-        (!newStories || !hidden.includes(choice) && matchesStory(action.when, context)) &&
+        (!newStories || !hidden.includes(choice) && matchesStory(action.when, cardContext)) &&
         !(choice === 'no' && timing.weekendDate && isStoryAppointment(card.story)) &&
         (choice !== 'dating' || canStartRelationship(card.story, ids, blindDateRelationship(ids) === 'dating'));
     });
@@ -357,8 +391,56 @@ function windowsFor(
     : { ...window, choices: window.choices.filter(choice => !hidden.includes(choice)) }) : windows;
 }
 
+/**
+ * 큰일 뒤의 장면이 피할 다른 카드의 날(`BridgeEnv`). 창은 `windowsFor`와 같은 계산이다.
+ * 이야기 카드는 이미 기록이 있거나 지금 기록으로 열릴 것만, 기존 카드는 18시대에 열리는 것만 센다.
+ */
+function bridgeEnv(age: number, account: BundleAccount, deadline: GameTime, context: readonly string[], calendar: Calendar): BridgeEnv {
+  const known = new Map<string, Timing | undefined>();
+  const recorded = (step: BundleStep) => context.some(id => id.startsWith(`${bundleFactStep(step)}:`));
+  function storyTiming(step: string): Timing | undefined {
+    if (known.has(step)) return known.get(step);
+    let result: Timing | undefined;
+    const original = isBundleStep(step) && isStoryStep(step) ? BUNDLE_CARD_LIST[step] : undefined;
+    if (original && original.age === age && original.story !== BRIDGE_STORY) {
+      const moved = isDynamicStart(original.start) ? undefined : storyStart(step as BundleStep, original, context);
+      const card = moved ?? original;
+      const timing = isDynamicStart(card.start) ? dynamicTiming(card, card.start, account, deadline, calendar)
+        : deferredTiming(step as BundleStep, card, account, deadline, calendar,
+          bundleTiming(moved ? `${step}:moved` : step, card, account.startDay, deadline, calendar, false));
+      if (timing && timing.from.day >= account.startDay && compareTime(timing.from, timing.until) < 0) {
+        result = retireOfferWindow(card, timing, account, age)?.timing;
+      }
+    }
+    known.set(step, result);
+    return result;
+  }
+  const opening = (step: BundleStep, timing: Timing | undefined): BridgeOpening[] =>
+    timing && !timing.weekendDate ? [{ step, story: BUNDLE_CARD_LIST[step].story, day: timing.from.day, minute: timing.from.minute }] : [];
+  return {
+    storyTiming,
+    storyOpenings: () => steps.flatMap(step => {
+      const card = BUNDLE_CARD_LIST[step];
+      if (!isStoryStep(step) || card.age !== age || card.story === BRIDGE_STORY) return [];
+      const likely = recorded(step) || (!card.when || matchesStory(card.when, context)) && storyCardRule(step, context) !== 'close';
+      return likely ? opening(step, storyTiming(step)) : [];
+    }),
+    eveningOpenings: () => steps.flatMap(step => {
+      const card = BUNDLE_CARD_LIST[step];
+      if (isStoryStep(step) || card.age !== age || isDynamicStart(card.start) || card.minute < 18 * 60 || card.minute >= 19 * 60) return [];
+      const likely = recorded(step) || (!card.requires || card.requires.some(id => context.includes(id))) &&
+        !card.excludes?.some(id => context.includes(id));
+      if (!likely) return [];
+      const timing = bundleTiming(step, card, account.startDay, deadline, calendar, false);
+      return timing.from.day >= account.startDay ? opening(step, timing) : [];
+    }),
+  };
+}
+
 /** 계좌로 정하는 시작일(`DynamicStart`)의 창. 사흘이 없거나 아직 다시 사지 않았으면 없다. 캐시하지 않는다 */
 function dynamicTiming(card: BundleCard, start: DynamicStart, account: BundleAccount, deadline: GameTime, calendar: Calendar) {
+  // 큰일 뒤의 장면은 카드 묶음 창(`windowsFor`)에서 `bridgePlan`으로 정한다
+  if ('bridge' in start) return;
   const first = threeDaysStart(account, calendar);
   if (first === undefined) return;
   let day = first;
@@ -515,7 +597,8 @@ export function storyAutoFacts(
   for (let round = 0; round < 32; round++) {
     const context = storyContext(known, age, account, calendar);
     const next: StoryAutoFact[] = [];
-    for (const window of windowsFor(age, account, deadline, known, calendar, CURRENT_LIFE_STORY_SET, true, at)) {
+    const closed: ClosedBridge[] = [];
+    for (const window of windowsFor(age, account, deadline, known, calendar, CURRENT_LIFE_STORY_SET, true, at, closed)) {
       if (!isStoryStep(window.step)) continue;
       let marked = false;
       if (compareTime(at, window.from) >= 0) {
@@ -531,6 +614,12 @@ export function storyAutoFacts(
       if (!marked && compareTime(at, window.until) >= 0) {
         next.push({ id: bundleFactId(window.step, 'missed'), text: window.card.missed ?? '', day: window.until.day, window });
       }
+    }
+    // 큰일 뒤의 장면 중 열지 않은 것은 그 시각이 지나면 닫는다. 기록이 덜려 나간 뒤에도 다시 뜨지 않게 한다
+    for (const item of closed) {
+      if (compareTime(at, item.at) < 0) continue;
+      const window: BundleWindow = { step: item.step, card: item.card, from: item.at, until: item.at, choices: [] };
+      next.push({ id: bundleFactId(item.step, 'closed'), text: '', day: item.at.day, window });
     }
     if (!next.length) break;
     for (const fact of next) {

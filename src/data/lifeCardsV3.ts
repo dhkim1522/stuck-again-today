@@ -1926,6 +1926,152 @@ const LATE_55_67: LifeCardV3[] = [
   },
 ];
 
+// ── 45세 가을·연말 카드 ────────────────────────────────────────
+// 대본은 docs/game-2.0/revamp/stories/13-midlife-cards.md(#50). 글·금액·시간·조건·그림 설명은 대본 4·6절 그대로다.
+// 45세 하반기에 뜨는 카드가 모자라 달 조건을 붙였다. old-me-mail·fire-alarm은 메인 결정으로 7~12월이다.
+
+const MIDLIFE_45: LifeCardV3[] = [
+  {
+    id: 'leaf-robot',
+    pic: 'bubble',
+    title: '낙엽 한 장',
+    text: '낙엽 청소 로봇이 내 앞에서 멈췄다. 내 발밑에 깔린 낙엽 한 장을 기다리는 것 같다.',
+    choices: [
+      { label: '비켜 준다', cash: 0, after: '비켜 줬다. 로봇이 그 한 장을 집어 가며 고개를 숙였다. 인사인지 작업 자세인지는 모른다.' },
+      { label: '버텨 본다', cash: 0, after: '버텼다. 로봇도 버텼다. 2분 뒤에 "수고하세요" 하더니 나를 빙 돌아서 갔다. 진 기분이다.' },
+    ],
+    when: { months: [10, 11], weather: ['clear', 'cloudy'] },
+    weight: 2,
+    cooldown: ONCE,
+    ages: [45],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '가로수 밑 보도에 멈춰 선 낮은 청소 로봇과 그 앞에 남은 낙엽 한 장. 로봇 뒤는 쓸린 길, 앞은 낙엽이 깔린 길.',
+  },
+  {
+    id: 'laundry-coat',
+    pic: 'ticket',
+    title: '세탁소의 겨울 외투',
+    text: '세탁소에서 문자가 왔다. 봄에 맡긴 겨울 외투가 반년 넘게 걸려 있다고 한다.',
+    choices: [
+      { label: '찾으러 간다', cash: 0, minutes: 20, after: '찾아왔다. 떨어졌던 단추가 달려 있다. 사장님은 "원래 달려 있었는데요" 하고 웃었다.' },
+      { label: '배달시킨다', cash: -3000, after: '아르바이트 학생이 들고 왔다. 문 앞에서 물었다. "이게 그 반년 된 외투예요?" 유명했던 모양이다.' },
+    ],
+    when: { months: [10, 11] },
+    weight: 2,
+    cooldown: ONCE,
+    ages: [45],
+    tone: 'warm',
+    once: 'chapter',
+    draw: '세탁소 옷걸이 줄에 비닐을 쓴 얇은 옷들 사이로 혼자 두꺼운 겨울 외투 한 벌. 옷걸이 목에 달린 번호표.',
+  },
+  {
+    id: 'fish-bread',
+    pic: 'meal',
+    title: '붕어빵 트럭',
+    text: '골목에 붕어빵 트럭이 왔다. 세 개에 3천 원이다. 스물아홉에는 세 개에 2천 원이었다.',
+    choices: [
+      { label: '세 개 산다', cash: -3000, after: '세 개를 샀다. 집에 오니 봉지에 하나가 남았다. 둘은 길에서 없어졌다. 범인은 안다.' },
+      { label: '냄새만 맡는다', cash: 0, after: '냄새만 맡고 왔다. 집에서 식빵에 잼을 발라 구웠다. 비슷하지도 않다.' },
+    ],
+    when: { months: [11, 12] },
+    weight: 2,
+    cooldown: ONCE,
+    ages: [45],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '김이 오르는 붕어빵 틀과 선반 위의 종이봉투 하나. 봉투 입구로 붕어빵 꼬리 셋이 보인다.',
+  },
+  {
+    id: 'self-review',
+    employedOnly: true,
+    pic: 'envelope',
+    title: '올해 한 일 다섯 줄',
+    text: '올해 한 일을 다섯 줄로 적어 내라고 한다. 세 줄을 쓰고 20분째 막혀 있다.',
+    choices: [
+      { label: '늘려 쓴다', cash: 0, after: '두 줄을 넷으로 쪼개고 "지원"을 "주도"로 고쳤다. 옆자리 화면에도 "주도"가 네 번 보인다.' },
+      { label: '세 줄로 낸다', cash: 0, after: '세 줄로 냈다. 부장님이 말했다. "짧아서 좋네." 칭찬인지는 연봉이 나와 봐야 안다.' },
+    ],
+    when: { months: [11, 12] },
+    weight: 2,
+    cooldown: ONCE,
+    ages: [45],
+    tone: 'awkward',
+    once: 'chapter',
+    tenure: 'sinceChapterStart',
+    draw: '모니터에 뜬 다섯 칸짜리 양식. 세 칸만 차 있고 넷째 칸에서 커서가 깜빡인다. 옆에 식은 커피.',
+  },
+  {
+    id: 'wish-tree',
+    employedOnly: true,
+    pic: 'gift',
+    title: '로비의 소원 트리',
+    text: '회사 로비에 트리가 섰다. 옆 탁자에 소원 카드와 펜이 있다. 벌써 스무 장쯤 걸렸다.',
+    choices: [
+      { label: '적어 건다', cash: 0, after: '한참 서 있다가 "무탈"이라고 적었다. 예전 같으면 숫자를 적었을 것이다. 맨 아래 가지에 걸었다.' },
+      { label: '읽어 본다', cash: 0, after: '남의 소원을 읽었다. 이직, 로또, 이직, 칼퇴. 맨 위 카드는 낯익은 글씨다. "이직 금지."' },
+    ],
+    when: { months: [12] },
+    weight: 2,
+    cooldown: ONCE,
+    ages: [45],
+    tone: 'warm',
+    once: 'chapter',
+    draw: '로비의 작은 트리와 가지마다 걸린 색색의 카드. 옆 탁자에 빈 카드 묶음과 줄에 매인 펜.',
+  },
+  {
+    id: 'year-spending',
+    pic: 'bill',
+    title: '올해의 소비 1위',
+    text: '카드 앱이 올해의 소비를 정리해 줬다. 1위는 편의점이다. 삼각김밥을 212개 먹었다고 한다.',
+    choices: [
+      { label: '자랑한다', cash: 0, after: '친구에게 자랑했다. 답이 왔다. "나는 컵라면 190개." 서로 걱정은 하지 않기로 했다.' },
+      { label: '닫는다', cash: 0, after: '닫으려는데 앱이 물었다. "내년 목표를 정할까요?" 211개라고 넣었다. 하나 줄였다.' },
+    ],
+    when: { months: [12] },
+    weight: 2,
+    cooldown: ONCE,
+    ages: [45],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '전화기 화면의 막대그래프. 가장 긴 막대 위에 삼각김밥 그림이 있고 화면 위쪽에서 색종이가 날린다.',
+  },
+  {
+    id: 'old-me-mail',
+    pic: 'envelope',
+    title: '보낸 사람은 나',
+    text: '메일이 왔다. 보낸 사람이 나다. 스물아홉에 써서 16년 뒤로 예약해 둔 것이라고 한다.',
+    choices: [
+      { label: '열어 본다', cash: 0, after: '열었다. 두 줄이다. "지금쯤 부자지? 답장 바람." 답장을 누르니 그 주소는 없어진 지 오래라고 한다.' },
+      { label: '안 연다', cash: 0, after: '열지 않았다. 목록에 제목만 보인다. "놀라지 말고 읽어." 뭐에 놀라지 말라는 건지는 아직 모른다.' },
+    ],
+    when: { months: [7, 8, 9, 10, 11, 12] },
+    weight: 1,
+    cooldown: ONCE,
+    ages: [45],
+    tone: 'warm',
+    once: 'chapter',
+    draw: '전화기 화면의 메일 목록. 맨 윗줄 하나만 굵고 그 옆에 작은 모래시계 표시가 붙어 있다.',
+  },
+  {
+    id: 'fire-alarm',
+    pic: 'bubble',
+    title: '화재 경보',
+    text: '화재 경보가 울린다. 복도에 나와 보니 연기도 냄새도 없다. 다른 집 문은 다 닫혀 있다.',
+    choices: [
+      { label: '계단으로 간다', cash: 0, minutes: 10, after: '계단으로 내려왔다. 밖에 나온 사람은 셋이다. 손에는 다들 전화기뿐이다. 오작동이라고 한다.' },
+      { label: '문을 두드린다', cash: 0, after: '옆집 문을 두드렸다. 잠옷 차림의 이웃이 나왔다. 둘 다 처음 보는 얼굴이다. 경보는 그때 꺼졌다.' },
+    ],
+    when: { months: [7, 8, 9, 10, 11, 12] },
+    weight: 1,
+    cooldown: ONCE,
+    ages: [45],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '복도 천장에서 빨갛게 도는 경보등과 벽의 비상벨. 줄지어 닫힌 현관문 가운데 하나만 반쯤 열려 있다.',
+  },
+];
+
 // ── 여러 나이 ─────────────────────────────────────────────────
 // 계절과 날씨, 혼자 사는 생활처럼 나이를 가리지 않는 카드. 나이마다 글이 그대로 맞는지 확인했다.
 
@@ -2105,6 +2251,7 @@ export const LIFE_CARDS_V3: LifeCardV3[] = [
   ...LATE_55,
   ...LATE_67,
   ...LATE_55_67,
+  ...MIDLIFE_45,
   ...ANY_AGE,
 ];
 

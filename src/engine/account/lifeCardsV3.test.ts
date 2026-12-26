@@ -544,6 +544,76 @@ describe('55·67세 늦은 나이 카드(#50)', () => {
   });
 });
 
+describe('45세 가을·연말 카드(#50, 13-midlife-cards)', () => {
+  const monthOf = (world: GameWorld, day: number) => Number(world.calendar.dateOf(day).slice(5, 7));
+  const leave = (a: Account, world: GameWorld, mode: 'employed' | 'unemployed', day = a.startDay) => {
+    const t = { day, minute: MORNING };
+    a.employment = { version: 1, applications: [], completedTradingDays: 0,
+      history: [{ mode, age: a.lifeEventAge, at: t, date: world.calendar.dateOf(t.day) } as never] };
+  };
+  const CARDS = [
+    ['leaf-robot', [10, 11], 'out'],
+    ['laundry-coat', [10, 11], 'out'],
+    ['fish-bread', [11, 12], 'out'],
+    ['self-review', [11, 12], 'office'],
+    ['wish-tree', [12], 'office'],
+    ['year-spending', [12], undefined],
+    ['old-me-mail', [7, 8, 9, 10, 11, 12], undefined],
+    ['fire-alarm', [7, 8, 9, 10, 11, 12], 'home'],
+  ] as const;
+
+  it.each(CARDS)('%s: 45세의 정한 달에만 후보에 들고, 뜨는 때가 정해져 있다', (id, months, time) => {
+    const card = LIFE_CARDS_V3.find(c => c.id === id)!;
+    expect(card.ages).toEqual([45]);
+    expect(card.once).toBe('chapter');
+    expect(LIFE_CARD_TIMES[id]?.time).toBe(time);
+    const { a, world, last } = setup(45);
+    const days = daysOf(a, world, last, id);
+    expect(days.length).toBeGreaterThan(0);
+    for (const day of days) expect(months as readonly number[], world.calendar.dateOf(day)).toContain(monthOf(world, day));
+    for (const age of [35, 55]) {
+      const other = setup(age);
+      expect(daysOf(other.a, other.world, other.last, id), String(age)).toEqual([]);
+    }
+  });
+
+  it('낙엽 카드는 비·눈이 오는 날에는 뜨지 않는다', () => {
+    const { a, world, last } = setup(45);
+    const shown = daysOf(a, world, last, 'leaf-robot');
+    for (const day of shown) expect(['clear', 'cloudy']).toContain(conditionsFor(a, world, { day, minute: MORNING }).weather);
+  });
+
+  it('직장 카드 2장은 그만둔 판에 뜨지 않고, 나머지 6장은 그만둔 판에도 뜬다', () => {
+    const off = setup(45);
+    leave(off.a, off.world, 'unemployed');
+    for (const [id] of CARDS) {
+      const days = daysOf(off.a, off.world, off.last, id);
+      if (id === 'self-review' || id === 'wish-tree') expect(days, id).toEqual([]);
+      else expect(days.length, id).toBeGreaterThan(0);
+    }
+  });
+
+  it('「올해 한 일」은 그해에 직장을 옮긴 판에 뜨지 않고, 소원 트리는 뜬다', () => {
+    const moved = setup(45);
+    leave(moved.a, moved.world, 'employed', moved.a.startDay + 20);
+    expect(daysOf(moved.a, moved.world, moved.last, 'self-review')).toEqual([]);
+    expect(daysOf(moved.a, moved.world, moved.last, 'wish-tree').length).toBeGreaterThan(0);
+  });
+
+  it('밖(out)의 카드는 재직 판에서 근무 시간에 맞지 않고, 그만둔 판에서는 낮에도 맞는다', () => {
+    for (const id of ['leaf-robot', 'laundry-coat', 'fish-bread']) {
+      expect(lifeCardTimeFits(id, 7 * 60 + 40, true), id).toBe(true);
+      expect(lifeCardTimeFits(id, 12 * 60 + 30, true), id).toBe(false);
+      expect(lifeCardTimeFits(id, 18 * 60 + 20, true), id).toBe(true);
+      expect(lifeCardTimeFits(id, 12 * 60 + 30, false), id).toBe(true);
+    }
+    expect(lifeCardTimeFits('fire-alarm', 12 * 60 + 30, true)).toBe(false);
+    expect(lifeCardTimeFits('fire-alarm', 19 * 60 + 30, true)).toBe(true);
+    expect(lifeCardTimeFits('self-review', 12 * 60 + 30, true)).toBe(true);
+    expect(lifeCardTimeFits('self-review', 19 * 60 + 30, true)).toBe(false);
+  });
+});
+
 describe('한 해에 고르게 뽑기(#50)', () => {
   const pool = new Map(newStoryPool().map(e => [e.card.id, e]));
 
@@ -566,9 +636,8 @@ describe('한 해에 고르게 뽑기(#50)', () => {
           gap = Math.max(gap, day - prev - 1);
           prev = day;
         }
-        // 45세는 뽑을 카드가 한 해 묶음 수보다 적어 늦가을이 성기다(측정: handoff/features/v2-1-playthrough-fixes.md)
-        expect(gap, `${seed} ${r.age}세`).toBeLessThanOrEqual(r.age === 45 ? 35 : 20);
-        if (r.age === 45) continue;
+        // 45세도 가을·연말 카드(13-midlife-cards)가 들어와 다른 나이와 같은 기준이다(측정: handoff/features/v2-1-playthrough-fixes.md)
+        expect(gap, `${seed} ${r.age}세`).toBeLessThanOrEqual(20);
         const months = new Map<string, number>();
         // 장의 마지막 달(다음 해 1월)은 며칠뿐이라 뺀다
         for (let o = 0; o < r.days - 10; o++) months.set(r.world.calendar.dateOf(r.startDay + o).slice(0, 7), 0);

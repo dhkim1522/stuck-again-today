@@ -100,9 +100,9 @@ export const EARLY_RETIREMENT_CARDS = {
     }],
     choices: { seen: { label: '자리로 돌아간다', fact: '옆 부서 부장이 짐을 쌌다는 얘기를 들었다. 옆 팀 막내가 안 갈 거냐고 물었다.' } },
   },
-  // E1
+  // E1. 회사 모니터 그림이라 퇴근(18:00) 전까지만 연다. 그날 근무 중에 못 보면 놓침 문장 없이 `:missed`로 남고 면담(E2)이 그대로 이어진다
   'retire-offer-notice': {
-    ...at(55, '03-04', 14 * 60, 0, late), art: 'retire-offer-notice-monitor',
+    ...at(55, '03-04', 14 * 60, 0, 18 * 60), art: 'retire-offer-notice-monitor',
     when: { all: [RETIRE_OFFER.eligible, 'retire-offer-rumor:*'] },
     title: '희망퇴직 공고',
     text: '사내 게시판에 공고가 올라왔다. 위로금은 정년까지 남은 달 치 월급을 한 번에 준다. 내게는 여덟 달 치다. 신청은 3월 20일까지.',

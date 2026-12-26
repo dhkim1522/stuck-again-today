@@ -228,16 +228,16 @@ async function reopenAfterRefresh(test, fixture, card, title) {
   await reload();
   assert.equal(await page.eval(cardOpen), false, `${test.name}: 고른 카드는 새로고침 뒤 다시 열리지 않음`);
   assert.equal(await page.eval(cardFlows), after, `${card.id}: 새로고침 뒤 돈이 다시 나가지 않음`);
-  // 같은 카드를 열어 둔 채 창을 닫고 하루가 지나 열면 카드는 다시 열리지 않고 돈은 한 번 이하로 나간다(두 선택 모두 돈이 드는 카드를 고른다)
+  // 같은 카드를 열어 둔 채 창을 닫으면 현실에서 하루치가 지나도 시간이 멈춰 카드가 기다리고, 고르기 전에는 돈이 나가지 않는다
   const again = await enter(test);
   await waitFor(cardOpen, `${test.name}: 다시 연 카드`);
   await page.eval(`sessionStorage.lifeCardsTime = Date.now() + ${24 * 60 * 1000}`);
   await reload();
-  assert.equal(await page.eval(cardOpen), false, `${test.name}: 닫아 둔 동안 날이 지나면 다시 열리지 않음`);
+  await waitFor(cardOpen, `${test.name}: 닫아 둔 동안 시간이 멈춰 같은 카드가 기다림`);
   const left = await page.eval(`${readProgress()}.then(p => ({ flows: p.account.ledger.filter(entry => entry.card === ${JSON.stringify(card.id)}).length, card: p.account.cards.find(c => c.key === ${JSON.stringify(again.key)}) }))`);
-  assert.ok(left.flows <= 1, `${card.id}: 날이 지나도 돈은 한 번 이하 (${left.flows})`);
+  assert.equal(left.flows, 0, `${card.id}: 고르기 전에는 돈이 나가지 않음`);
   await page.eval('sessionStorage.removeItem("lifeCardsTime")');
-  console.log(`${test.name}: ${fixture.age}세 ${card.id} ${fixture.date} ${fixture.time} 새로고침 뒤 다시 열림 → X·알림 → 일정에서 고름(돈 ${after - before}번) → 하루 뒤 ${left.card?.missed ? '저절로 정함' : left.card?.pending ? '남음' : '정함'}, 돈 ${left.flows}번`);
+  console.log(`${test.name}: ${fixture.age}세 ${card.id} ${fixture.date} ${fixture.time} 새로고침 뒤 다시 열림 → X·알림 → 일정에서 고름(돈 ${after - before}번) → 닫아 둔 뒤 ${left.card?.missed ? '저절로 정함' : left.card?.pending ? '남음' : '정함'}, 돈 ${left.flows}번`);
 }
 
 /** 1안: 고른 뒤 같은 창이 그 선택의 뒷글과 「확인」으로 바뀐다. 닫히기 전에는 시계 표시가 고른 때에 머문다 */

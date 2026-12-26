@@ -188,6 +188,17 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
                     ))}
                   </div>
                 )}
+            {sum.passed.length > 0 && (
+              <div className="box px6">
+                <span className="t9 sub">고르지 못한 일</span>
+                {sum.passed.map((text, k) => (
+                  <div key={k} className="r">
+                    <StatusBadge label="생활" tone="life" />
+                    <span className="t9 back-headline">{text}</span>
+                  </div>
+                ))}
+              </div>
+            )}
             {sum.happened.length > 0 && (
               <div className="box px6">
                 <span className="t9 sub">그동안 있었던 일</span>

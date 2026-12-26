@@ -44,7 +44,8 @@ import { getToken } from '../net/client.ts';
 import { firstMarket, loadChapterMarketFiles, nextLifeMarket, type ResolveChapterMarket } from './chapterMarketFiles.ts';
 import { applyOrder } from './gameCommands.ts';
 import { applyRecoveryClose, applyRecoveryEvening, unreadBankruptcyClose } from './recoveryPlay.ts';
-import { applyDailyStop } from './dailyPlay.ts';
+import { applyDailyStop, applyWatch } from './dailyPlay.ts';
+import { pauseOnOpen } from './clockPause.ts';
 import { applySkipToday } from './skipToday.ts';
 import { commitLifeDecision, newGame, now, pendingDriveReceipt, pendingSideJobScene, playState, touch, CHAPTER_SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
 
@@ -105,6 +106,7 @@ function validPlay(p: Partial<PlayState> | undefined, account: Game['account']):
       e.kind === 'shopShift' && e.day === pendingShop && e.elapsedMs !== undefined)));
   return !!p && !!validActive && validShop && typeof p.name === 'string' && p.name.trim().length > 0 && !!clock &&
     (clock.msPerMinute === undefined || clock.msPerMinute === TIME.chapterMsPerGameMinuteAt1x) &&
+    (clock.paused === undefined || clock.paused === true) && (clock.onCard === undefined || clock.onCard === true && clock.paused === true) && (p.autoAdvance === undefined || p.autoAdvance === true) &&
     at(clock.game) && Number.isFinite(clock.real) && clock.real > 0 && validSpeed &&
     strings(p.seen) && !!p.guide && strings(p.guide.seen) && Number.isSafeInteger(p.guide.opens) &&
     typeof p.guide.usedFull === 'boolean' && (!p.guide.firstDay || strings(p.guide.firstDay.done)) &&
@@ -197,6 +199,8 @@ function choiceStage(progress: ChapterProgress, play: PlayState, onProblem: OnPr
       if (!chosen.ok) return chosen;
       const game = newGame(play.name, chosen.next.market.entryDate, chosen.opened.world);
       game.clock.speed = resumeSpeed(play.clock.speed);
+      // 자동 진행은 판의 설정이라 다음 나이로 이어진다 (ui/clockPause.ts)
+      if (play.autoAdvance) game.autoAdvance = true;
       const { seen, opens, usedFull } = play.guide;
       game.guide = { seen, opens, usedFull };
       game.dex = play.dex;
@@ -395,6 +399,9 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     },
     dailyStop: day => commitCommand(draft => applyDailyStop(draft, day),
       result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: CURRENT_LIFE_STORY_SET,
+        ...(result.legacyReunionMissed && { legacyReunionMissed: true as const }) })),
+    watch: (from, to) => commitCommand(draft => applyWatch(draft, from, to),
+      result => ({ kind: 'watch', at: result.from, to: result.to, watch: result.watch,
         ...(result.legacyReunionMissed && { legacyReunionMissed: true as const }) })),
     skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed),
       result => result.ok ? { kind: 'skip', at: result.from } : undefined),
@@ -663,7 +670,10 @@ async function readChapterStage(onProblem: OnProblem, resolveMarket: ResolveChap
       }
     }
   }
-  return { ok: true, stage: playingSession(game, p, onProblem) } as const;
+  // 새 판은 닫아 둔 동안 시계가 멈춰 있다. 멈추지 않은 채 남은 저장은 마지막으로 정산한 시각에서 멈춘 것으로 본다(ui/clockPause.ts)
+  const stage = playingSession(game, p, onProblem);
+  pauseOnOpen(game);
+  return { ok: true, stage } as const;
 }
 
 export async function resumeChapter(onProblem: OnProblem) {

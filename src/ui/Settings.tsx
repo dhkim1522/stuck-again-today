@@ -282,9 +282,12 @@ function SoundSettings() {
   );
 }
 
-export function ChapterSettings({ game, onSpeedChange, exitButton, onRequestExit }: {
+export function ChapterSettings({ game, onSpeedChange, autoPlay, onAutoPlay, exitButton, onRequestExit }: {
   game: Game;
   onSpeedChange: () => void;
+  /** 자동 진행 켬·끔. 없으면(이 규칙 전 판) 줄을 보이지 않는다 */
+  autoPlay?: boolean;
+  onAutoPlay: (on: boolean) => void;
   exitButton: RefObject<HTMLButtonElement | null>;
   onRequestExit: () => void;
 }) {
@@ -293,6 +296,9 @@ export function ChapterSettings({ game, onSpeedChange, exitButton, onRequestExit
       <Row name="진행 속도">
         <SpeedSeg game={game} disabled={false} onChange={onSpeedChange} />
       </Row>
+      {autoPlay !== undefined && <Row name="자동 진행">
+        <Seg label="자동 진행" names={OFF_ON} value={autoPlay ? 1 : 0} onPick={value => onAutoPlay(value === 1)} />
+      </Row>}
       <SoundSettings />
       <ActionButton className="set-lobby" ref={exitButton} aria-haspopup="dialog" onClick={onRequestExit}>게임 나가기</ActionButton>
     </div>

@@ -35,6 +35,8 @@ import { affectsOrder, newsCue, strongest, verdictOf } from './breaking.ts';
 import { canOpenChapterBreaking, inChapterBreakingQueue, nextChapterBreakingAt, recordChapterBreaking } from './chapterBreaking.ts';
 import { devCalls } from './calls.ts';
 import { isAway, totalNow, weekendAwayFor, type Away } from './back.ts';
+import { pauseClock, returnAway, tickPlay, wakeClock, type Woke } from './clockPause.ts';
+import { canWatch, heldStocks, moneyDay, startWatching, WATCH_DAYS, watchNewDay, watchResult, watchTarget, type Watching, type WatchWhy } from './watch.ts';
 import { track } from './metrics.ts';
 import { recordDex, seedDex } from './dex.ts';
 import { markMoment, momentPhone, specialMoment, type Moment } from './moments.ts';
@@ -84,7 +86,7 @@ import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type Phon
 import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
 import { shortPlace } from './hudPlace.ts';
 import { lifeCardById } from '../data/lifeCardCatalog.ts';
-import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToNightStory, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
+import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, dropFastForward, endFastForward, fastForwardDone, firstDayTrial, goToNightStory, goToSleep, nightStory, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, hasVariantArt, paintPixelScene, preparePixelDesign, PXScenes, SHOWN_SCENES, textWidth } from './pixel.ts';
 import { play, playFor, playOnce, unlock } from './sound.ts';
 import { reducedMotion, useLeave } from './motion.ts';
@@ -688,6 +690,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const completedShiftSound = useRef<ShiftPresentation>(undefined);
   const shiftBusy = !!(activeSideJob || shiftScene || driveReceipt || driveSaving || recoverySaving || shopResultOpen) ||
     pendingShopDay !== undefined;
+  // 새 판: 닫아 둔 동안 멈춰 있던 시계를 잇는다. 자동 진행이면 흐른 뒤에 (ui/clockPause.ts)
+  const [woke] = useState(() => shiftBusy ? undefined : wakeClock(game));
   const [t, setT] = useState<GameTime>(() => {
     if (activeSideJob) return activeSideJob.from;
     if (shiftScene) return shiftScene.receipt.to;
@@ -723,8 +727,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     return () => document.removeEventListener('visibilitychange', vis);
   }, [game]);
   const [away, setAway] = useState<Away | null>(() =>
-    shiftBusy ? null : weekendAwayFor(game, t) ??
-      (game.lastSeen && isAway(game.lastSeen.at, t) ? { from: game.lastSeen.at, fromTotal: game.lastSeen.total } : null),
+    shiftBusy ? null : weekendAwayFor(game, t) ?? returnAway(game, t, woke),
   );
   const [weekendDay, setWeekendDay] = useState<number | null>(null);
   const [raceDay, setRaceDay] = useState<number | null>(null);
@@ -750,16 +753,22 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   };
   useEffect(() => {
     const keep = () => save(game);
+    // 새 판은 앱을 닫거나 게임에서 나가면 시계가 멈춘다 (ui/clockPause.ts)
+    const leave = () => {
+      pauseClock(game);
+      save(game);
+    };
     const id = setInterval(keep, 15_000);
     // 친구에게 보이는 내 모습을 가끔 올린다 (친구 목록·메시지는 social이 따로 받는다)
     const share = () => shareMe();
     share();
     const sid = setInterval(share, 60_000);
-    window.addEventListener('pagehide', keep);
+    window.addEventListener('pagehide', leave);
     return () => {
       clearInterval(id);
       clearInterval(sid);
-      window.removeEventListener('pagehide', keep);
+      window.removeEventListener('pagehide', leave);
+      leave();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game]);
@@ -1100,6 +1109,14 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const ffOut = useRef(-1e9);
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
+  /** 지켜보기 (새 판, watch.ts): 여러 날에 걸친 진행과 지금 넘기는 한 구간 */
+  const watching = useRef<Watching | null>(null);
+  const watchSeg = useRef<{ from: GameTime; limit: GameTime; why: WatchWhy } | null>(null);
+  const [watchOn, setWatchOn] = useState(false);
+  /** 끝난 지켜보기의 결과 한 줄. 다른 창이 다 닫히면 위쪽 알림으로 */
+  const [watchDone, setWatchDone] = useState<string | null>(null);
+  const ffFinishRef = useRef<(stopped: boolean) => void>(() => {});
+  const endWatchRef = useRef<() => void>(() => {});
   const activeGuide = guideLine;
   useEffect(() => {
     if (missedCareerFact(game, t) || bundleMissedFacts(game, t).length) void save(game);
@@ -1114,10 +1131,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   }, [open, game]);
   const watched = useRef(t);
   const prev = useRef(t);
-  const returnToCurrentTime = useCallback(() => {
-    const last = game.lastSeen;
+  const returnToCurrentTime = useCallback((woke?: Woke) => {
     const at = tick(game);
-    if (last && isAway(last.at, at)) {
+    const back = returnAway(game, at, woke);
+    if (back) {
       // 비운 동안의 기사는 요약과 뉴스 탭으로 읽고, 장면은 돌아온 시각에서 이어 간다.
       watched.current = at;
       prev.current = at;
@@ -1128,7 +1145,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       setAway(current => {
         if (current && (!current.weekend || at.day === current.from.day + 1)) return current;
         if (weekend && at.day === weekend.from.day + 1) return weekend;
-        return { from: last.at, fromTotal: last.total };
+        return back;
       });
     }
     setT(at);
@@ -1137,10 +1154,14 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     const visibility = () => {
       if (raceOpen || raceSummaryOpen || shiftBusy || deciding.current || game.activeSideJob || game.designatedDrive || pendingSideJobScene(game)) return;
       if (document.hidden) {
+        // 넘기는 중이면 그 자리에서 끝낸 뒤 멈춘다 (지켜보기는 거기까지 보낸다)
+        if (game.ff) ffFinishRef.current(true);
+        endWatchRef.current();
+        pauseClock(game);
         save(game);
         return;
       }
-      returnToCurrentTime();
+      returnToCurrentTime(wakeClock(game));
     };
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
@@ -1481,7 +1502,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (raceOpen || raceSummaryOpen || shiftBusy) return;
     const id = setInterval(() => {
       // 생활 선택의 영수증에서 출발과 도착 사이 소식을 먼저 모은다.
-      if (!deciding.current && !heldReceipt.current && !game.designatedDrive && !game.confirmingDesignatedDrive && !pendingSideJobScene(game)) setT(tick(game));
+      if (!deciding.current && !heldReceipt.current && !game.designatedDrive && !game.confirmingDesignatedDrive && !pendingSideJobScene(game)) setT(tickPlay(game, !document.hidden));
     }, 1000);
     return () => clearInterval(id);
   }, [game, raceOpen, raceSummaryOpen, shiftBusy]);
@@ -1630,6 +1651,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   }, [eveningDay]);
   // 출근하기: 아침 07:00~08:00, 누르면 08:00(프리장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
   const canWork = !anim && !away && !open && !note && !settings && !fw && !chapterPanel && canGoToWork(t);
+  // 지켜보기(watch.ts): 주식을 들고 있는 거래일 08:00~20:00, 장면 버튼 자리(시안 A안)
+  const watchButton = !watchOn && !sceneBusy && !storyOpen && !eveningRequested && canWatch(game, t);
   const life = game.life;
   const workLabel = !employed ? '하루 시작하기' : life?.age === 55 && t.day === life.deadline.day ? '마지막 출근' : '출근하기';
   const announcement = chapterEdition && life && game.commands && !firstDayPhase ? nextPublicAnnouncement(game.world, t) : undefined;
@@ -2104,6 +2127,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   };
   /** 감기를 끝낸다 (다 감았거나 stopped: 눌러서 멈춤). 그 분에 온 소식·카드·결산은 평소처럼 창으로 */
   const ffFinish = (stopped: boolean) => {
+    if (watchSeg.current) return watchFinish(stopped);
     const from = game.ff?.from;
     const at = endFastForward(game);
     setFfShow(null);
@@ -2119,6 +2143,66 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       watched.current = at;
     } else watched.current = { day: at.day, minute: at.minute - 1 };
     setT(tick(game));
+  };
+  ffFinishRef.current = ffFinish;
+  /** 지켜보기를 끝낸다. 지난 시간이 있으면 결과 한 줄을 남긴다 */
+  const endWatch = () => {
+    const w = watching.current;
+    if (!w) return;
+    watching.current = null;
+    setWatchOn(false);
+    const line = watchResult(game, w, now(game));
+    if (line) setWatchDone(line);
+  };
+  endWatchRef.current = endWatch;
+  /** 지켜보기 한 구간을 넘긴다: 다음 멈출 자리까지 감기처럼 보여 준다. 넘길 것이 없으면 false */
+  const watchGo = () => {
+    const w = watching.current;
+    if (!w || game.ff) return false;
+    const from = tick(game);
+    const target = watchTarget(game, from, queue, w);
+    if (!target || compareTime(target.at, from) <= 0) return false;
+    const minutes = target.at.minute - from.minute;
+    track('ff', { why: target.why, minutes, watch: true });
+    const quick = reducedMotion();
+    startFastForward(game, target.at, quick ? 0 : ffDuration(minutes));
+    if (!game.ff) return false;
+    watchSeg.current = { from, limit: target.at, why: target.why };
+    if (quick) {
+      ffFinish(false);
+      return true;
+    }
+    const L = live.current;
+    setFfShow({ scene: L.sceneName, opt: L.opt, place: L.place, from: from.minute, t0: performance.now() });
+    return true;
+  };
+  /** 지켜보기 한 구간의 끝 (다 넘겼거나 stopped: 눌러서·다른 창이 떠서 멈춤): 넘긴 자리까지 서버에 보낸다 */
+  const watchFinish = (stopped: boolean) => {
+    const seg = watchSeg.current!;
+    watchSeg.current = null;
+    const shownAt = dropFastForward(game);
+    setFfShow(null);
+    if (stopped) ffStopped.current = performance.now();
+    ffOut.current = performance.now();
+    const to = !shownAt || compareTime(shownAt, seg.limit) > 0 ? seg.limit : shownAt;
+    if (game.commands && compareTime(to, now(game)) > 0) void game.commands.watch(seg.from, to);
+    const at = now(game);
+    // 넘기는 동안 소식을 모으지 않았다. 멈춘 그 분의 속보가 창으로 뜨게
+    if (nextChapterBreakingAt(game, at.day) !== undefined) {
+      const fresh = newsBetween(seg.from, at, game.world);
+      if (fresh.length) enqueueNews(fresh);
+    }
+    watched.current = at;
+    setT(tick(game));
+    // 20:00 결산과 보유와 무관한 속보는 창을 닫으면 이어 간다. 그 밖에는 여기서 끝
+    if (stopped || compareTime(at, seg.limit) < 0 || (seg.why !== 'settle' && seg.why !== 'breaking')) endWatch();
+  };
+  const startWatch = () => {
+    const at = tick(game);
+    if (watching.current || game.ff || !canWatch(game, at)) return;
+    watching.current = startWatching(game, at);
+    setWatchOn(true);
+    if (!watchGo()) endWatch();
   };
   /** ▶▶| 다음 소식까지 감기. 감는 중에 누르면 멈춘다. 기기 설정이 움직임 줄이기면 연출 없이 바로 그 시각으로 */
   const ffGo = (freeze?: number) => {
@@ -2160,6 +2244,47 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     // 떠 있던 것이 사라지면 그다음에 다시 뜨는 것은 멈춘다
     else ffBase.current = ffBase.current.map((v, i) => v && ffBlocks[i]!);
   });
+  // 지켜보기를 잇는다: 뜬 창이 다 닫히면 다음 구간, 결산을 닫은 밤에는 잠자기, 아침에는 출근하기(평범한 주말은 월요일로 넘긴다).
+  // 새 거래일이 급등락이나 돈이 오가는 날이면, 그날 밤 이야기·약속한 주말이 있으면, 다섯 거래일을 다 보면 끝
+  const watchIdle = watchOn && !ffShow && !anim && !away && !open && !note && !settings && !fw && !chapterPanel && !shown && !alert &&
+    !card && !settle && !fork && !askNotify && !cardPv && !join && !storyOpen && !pendingStory && !choice && !weekendOpen && !raceOpen &&
+    !shiftBusy && !eveningRequested && !exitConfirmOpen && !readyNews.length;
+  useEffect(() => {
+    const w = watching.current;
+    if (!watchIdle || !w || document.hidden) return;
+    const at = tick(game);
+    if (!heldStocks(game).length || (game.life && compareTime(at, game.life.deadline) >= 0)) return endWatch();
+    if (canFastForward(at)) {
+      if (!w.days.includes(at.day) && (watchNewDay(game, w, at) === 'move' || moneyDay(game, at.day))) return endWatch();
+      if (!watchGo()) endWatch();
+      return;
+    }
+    if (at.minute >= TIME.afterClose) {
+      if (!settleSeen(game, at)) return; // 결산 창이 뜰 차례
+      if (w.days.length >= WATCH_DAYS || nightStory(game, at) || blindDateWeekend(game, at) || bundleWeekendOptions(game, at).length) return endWatch();
+      if (canSleep) startSleep();
+      else endWatch();
+      return;
+    }
+    if (moneyDay(game, at.day)) return endWatch();
+    if (canGoToWork(at)) goWork();
+    else endWatch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watchIdle, t]);
+  // 밤·아침으로 넘어가는 연출 중에 화면을 누르면 그 뒤로 잇지 않는다
+  useEffect(() => {
+    if (!watchOn || !anim) return;
+    const stop = () => endWatch();
+    window.addEventListener('pointerdown', stop, true);
+    return () => window.removeEventListener('pointerdown', stop, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watchOn, anim]);
+  // 끝난 지켜보기의 결과: 다른 창과 알림이 없을 때 위쪽 알림 한 줄로
+  useEffect(() => {
+    if (!watchDone || watchOn || notification || sceneBusy || storyOpen) return;
+    setAlert({ tag: '지켜보기', title: watchDone });
+    setWatchDone(null);
+  }, [watchDone, watchOn, notification, sceneBusy, storyOpen]);
   // 화면 확인용 -ff: 열자마자 ▶▶|를 누른다. -ff50이면 그 감기의 50% 자리에서 멈춘 채 (예: #1010-ff50-still)
   useEffect(() => {
     const f = devFlags.find((x) => /^ff\d*$/.test(x));
@@ -2627,6 +2752,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
           {workLabel}
         </SceneActionButton>
       )}
+      {watchButton && <SceneActionButton onClick={startWatch}>지켜보기</SceneActionButton>}
       {!raceSummaryOpen && backView}
       {!anim && open && (
         <div

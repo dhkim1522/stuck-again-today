@@ -94,7 +94,7 @@ try {
   await access(resolve(build, 'index.html'));
   const address = { host: '127.0.0.1', port: 0 };
   source = await createServer({
-    mode: 'chapters', logLevel: 'error', cacheDir: resolve(`out/vite-playthrough-${runName}-cache`),
+    mode: 'chapters', logLevel: 'error', cacheDir: resolve(`out/vite-playthrough-${runName}${width === 320 ? '-320' : ''}-cache`), // 같은 판의 390·320을 함께 돌려도 캐시가 겹치지 않게
     server: { ...address, middlewareMode: true, hmr: false, watch: null, ws: false },
   });
   built = await preview({
@@ -726,6 +726,18 @@ async function closeChapter(ctx) {
   if (ctx.age >= until) ctx.stopAtNextChapter = true;
 }
 
+async function captureEndingBody(name) {
+  const shots = [];
+  for (let i = 1; i <= 20; i++) {
+    const moved = await chrome.eval(`(() => { const el = document.querySelector('.life-ending-body'); if (!el) return false;
+      const before = el.scrollTop; el.scrollTop = before + Math.max(1, Math.floor(el.clientHeight * 0.85)); return el.scrollTop > before; })()`);
+    if (!moved) break;
+    await sleep(200);
+    shots.push(await capture(`${name}-scroll-${i}`));
+  }
+  return shots;
+}
+
 async function ending(ctx, s) {
   if (ctx.age !== null && !ctx.chapterClosed) {
     try { await closeChapter(ctx); } catch (error) { if (!error.done) throw error; }
@@ -734,9 +746,18 @@ async function ending(ctx, s) {
   if (e && !ctx.seenCards.has('ending|' + e.text)) {
     ctx.seenCards.set('ending|' + e.text, true);
     await settleArt();
-    const shot = await capture(`ending-${(ctx.endIndex = (ctx.endIndex ?? 0) + 1)}`);
-    rec.event({ age: 67, type: 'ending', kind: 'ending', title: e.title || '마지막 화면', body: e.text, art: e.art.map(a => a.file), shot });
+    const name = `ending-${(ctx.endIndex = (ctx.endIndex ?? 0) + 1)}`;
+    const shot = await capture(name);
+    // 일대기와 투자 성적은 칸 안에서 내려 읽는다. 끝까지 내려가며 더 찍는다
+    const more = e.controls.some(b => /^일대기 보기$/.test(b.label)) ? [] : await captureEndingBody(name);
+    rec.event({ age: 67, type: 'ending', kind: 'ending', title: e.title || '마지막 화면', body: e.text, art: e.art.map(a => a.file), shot, more });
   }
+  // 마지막 하루 → 일대기 → 투자 성적까지 본다. 「완료」는 누르지 않는다(2회차 전에는 마지막 하루에서 멈춰 일대기를 못 봤다)
+  const control = re => e?.controls.find(b => b.ok && re.test(b.label));
+  const toStory = control(/^일대기 보기$/);
+  if (toStory && !ctx.endStory) { ctx.endStory = true; await press(toStory.point); await sleep(600); return false; }
+  const toResult = control(/^투자 성적 보기$/);
+  if (toResult && !ctx.endResult) { ctx.endResult = true; await press(toResult.point); await sleep(600); return false; }
   const next = e?.controls.find(b => b.ok && /다음|›/.test(b.label));
   if (next && (ctx.endIndex ?? 0) < 30) { await press(next.point); await sleep(400); return false; }
   console.log(`[${runName}] 마지막 화면까지 왔다`);

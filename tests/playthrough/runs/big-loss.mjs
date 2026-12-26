@@ -11,7 +11,8 @@ import { WEEKEND, plainWeekend } from './common.mjs';
 function rebuyReady(ctx) {
   const st = ctx.state;
   const seen = st?.facts?.find(f => f.id === 'three-days-day3:seen');
-  return !!seen && seen.date < ctx.dayPlan.date && st.recovery !== 'repaying' && st.recovery !== 'grace';
+  // 미납을 다 갚은 날 현금이 0원일 수 있다(2회차 2032-05-25 「줄을 긋는 밤」 뒤 0원). 한 주 값이 생긴 뒤에 산다
+  return !!seen && seen.date < ctx.dayPlan.date && st.recovery !== 'repaying' && st.recovery !== 'grace' && (st.cash ?? 0) >= 5000;
 }
 
 export default {
@@ -47,7 +48,8 @@ export default {
     { do: 'apply', age: 35, minute: 20 * 60, count: 2, when: ctx => ctx.state?.recovery === 'repaying' },
     { do: 'buy', age: 35, date: '2032-04-07', minute: 10 * 60, stock: 'ttangsok-resource', pay: 'credit', qty: 'max' },
     // 사흘 셋째 날 카드를 본 다음 거래일 10시, 다시 살 수 있으면 한 주를 산다(「안 읽은 메시지」가 그날 21:00에 뜬다)
-    { do: 'buy', age: 35, minute: 10 * 60, stock: 'ttangsok-resource', qty: 1, when: rebuyReady },
+    // 미납을 다 갚는 때가 장 마감 뒤일 수 있다. 그러면 그날은 살 수 없으니 다음 거래일 장중에 산다(2회차 2032-05-25 21:18 멈춤)
+    { do: 'buy', age: 35, minute: 10 * 60, until: 20 * 60, stock: 'ttangsok-resource', qty: 1, when: rebuyReady },
   ],
   expect: {
     35: [

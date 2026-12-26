@@ -1,0 +1,113 @@
+# 2.1 그 장소에서 결과 읽기
+
+브랜치 `codex/v2.1-result-place` · 기준 커밋 `5c7b791a` · [작업서](../../docs/game-2.0/revamp/9-result-at-place.md) · [화면 시안](../../docs/screens/game-2.0/result-at-place/design.md) · [장소 그림 기록](../../docs/art/v2-1/place-scenes.md)
+
+상태: 중간 마무리(2026-12-26). 장소 그림 30장과 고르는 함수는 들어왔지만 화면에는 아직 연결하지 않았다. 1안(같은 창이 뒷글과 「확인」으로 바뀌는 흐름)은 걷어 냈다. 그래서 지금 결과는 1안 이전 흐름으로 보이고, 플레이어가 느낄 변화는 아직 없다. 모든 변경은 life-v3 새 판에만 적용한다. v1·v2 판의 시세·기사·카드·글은 바꾸지 않는다.
+
+## 할 일별 상태
+
+| 번호 | 할 일 | 상태 | 남은 것 |
+|---|---|---|---|
+| 1 | 결과 흐름 교체 | 하는 중 | 1안은 걷어 냈다(`App.tsx`, `LifeCard.tsx`, `BlindDateCard.tsx`, 검사 3개). 읽는 동안 시계를 멈추는 `skipReadingTime`(`src/ui/clockPause.ts`)도 준비했다. 새 결과 화면은 시작하지 않았다. |
+| 2 | 장소 그림 30장 들이기와 날씨·계절별 고르기 | 끝남 | `src/assets/redesign/scenes/place*.png`, `placeSceneFor`·`placeSceneName`(`src/ui/placeScenes.ts`)을 넣었다. 디코딩을 기다리는 부분은 1번 화면을 만들 때 함께 넣는다. |
+| 3 | 선택과 장소를 데이터로 잇기 | 하는 중 | 틀만 있다(`src/data/resultPlaces.ts`의 `PLACE_SCENES`, `lifeChoiceResultPlace`). `LIFE_RESULT_PLACES`가 비어 있어서 연결된 선택은 0개다. 아래 연결안을 넣는다. |
+| 4 | 식사·만남·방문 선택에 시간 넣기 | 시작 전 | 아래 보강안이 있다. |
+| 5 | 비 오는 날과 해가 진 뒤에 바깥 카드 막기 | 시작 전 | v3 추첨만 고친다. |
+| 6 | 재발 방지 검사와 브라우저 검사 고치기 | 시작 전 | 1안을 확인하던 검사 부분만 지웠다. |
+| 7 | 문서 | 하는 중 | 이 문서와 그림 기록만 썼다. `docs/screens/game-2.0/result-at-place/` 시안 문서와 v2-1-art-1.md 캡처는 화면을 연결한 뒤 갱신한다. |
+
+## 생활 카드 연결안 (3번)
+
+선택 키는 `카드 id:선택 번호`다. 글 내용과 장소가 맞는지는 아래 「글과 장소가 어긋나는 카드」를 먼저 정한 뒤 넣는다.
+
+| 장소 이름 | 그림 | 선택 |
+|---|---|---|
+| 헬스장 | placeGym | gym-text:0, gym-pass:0 |
+| 병원 | placeClinic | first-checkup:0, checkup-two-stars:0 |
+| 정형외과 | placeClinic | knee-stairs:0 |
+| 공원 | placePark | park-exercise:0, paper-plane:1, weekday-lunch:1 |
+| 공원 정자 | placePark | janggi-coffee:0, janggi-coffee:1 |
+| 식당 | placeDiner | weekday-lunch:0 |
+| 건널목 | placeCrossing | crossing-flag:0 |
+| 3번 출구 | placeExit | exit-three:0, exit-three:1 |
+| 벚나무 길 | placeBlossom | spring-one-tree:0 |
+| 도서관 | placeLibrary | library-card:0 |
+| 주민센터 강당 | placeContest | song-contest:0, song-contest:1 |
+| 반찬 가게 | placeDiner | flyer-face:0 |
+| 상가 2층 | placePromo | free-tissue:0 |
+| 세탁소 | placeLaundry | laundry-coat:0 |
+| 헌혈 버스 | placeBloodBus | blood-donation:0 |
+| 집 앞 복도 | placeHallway | doorstep-cat:0, doorstep-cat:1 |
+| 복도 | placeHallway | fire-alarm:0 |
+| 친구 이삿집 | placeMoving | friend-moving:0 |
+| 빈소 | placeFuneral | obituary-text:0 |
+| 예식장 | placeWedding | kid-wedding:0, kid-wedding:1 |
+| 카페 | placeCafe | cafe-regular:0, cafe-regular:1 |
+
+## 이야기 연결안 (3번)
+
+| 장소 이름 | 그림 | 선택 |
+|---|---|---|
+| 식당 | placeRestaurant | dinner-later:meet, returned-confess:break |
+| 주주총회장 | placeMeeting | shareholder-meeting:attend |
+| 공원 | placePark | returned-again:go, neighbor-meeting:meet |
+| 카페 | placeCafe | returned-rain-ex-45:hold·let, returned-again-45:go, 소개팅의 tea·reunion·closing-visit:true |
+| 고깃집 | placeRestaurant | three-days-call2-*의 again·unsure |
+| 병원 | placeClinic | family-hospital-visit:accompany |
+
+## 그림이 없는 장소
+
+이 선택들은 지금 그림으로는 장소를 보여 줄 수 없다. 그림을 새로 만들지, 지금 장면 위에 결과를 보일지 메인이 정한다.
+
+| 선택 | 장소 | 시간 |
+|---|---|---|
+| friend-cast:0 | 친구 집 또는 병실 | 60분 |
+| friend-grandkids:0 | 만남 자리 | 60분 |
+| returned-rain-ex, returned-rain-partner의 hold·let | 비 오는 공원·버스 정류장 | 60분 |
+| three-days-clothes2-35/45/55의 honest·smile | 역 앞 | 30분 |
+
+아직 확인하지 않은 후보도 있다: housewarming, first-birthday-party, hair-dye, dye-cycle, silver-hair, font-max, laptop-coffee, molar-crack, car-inspection, lost-wallet1. 글을 읽고 장소와 시간이 있는 선택인지 판정해야 한다.
+
+## 글과 장소가 어긋나는 카드 (메인이 정할 것)
+
+- fire-alarm:0 — 글에서는 건물 밖으로 나와 있다. 복도 그림과 맞지 않는다.
+- laundry-coat:0 — 글이 세탁소에서 돌아온 뒤의 이야기다.
+- library-card:0 — 글에서는 집에 있다.
+
+## 시간 보강안 (4번)
+
+- v3 전용 카드 정의(`src/data/lifeCardsV3.ts`)에 `minutes`를 넣는다. 클라이언트는 `src/ui/game.ts` 743줄 근처, 서버 재생은 `server/src/verifiedLife.ts` 288줄 근처에서 같은 정의를 읽는다. 둘 다 같은 값을 쓰는지 서버 검사로 확인한다.
+- 넣을 값: gym-pass:0은 20분, weekday-lunch:0·1은 40분, cafe-regular:0·1은 20분, kid-wedding:0·1은 120분.
+- kid-wedding은 낮에만 뜨도록 `src/data/lifeCardTimes.ts`에 항목을 더한다.
+- v1·v2의 기존 wedding 카드에는 넣지 않는다.
+
+## 이어서 만들 결과 화면 (1번 설계)
+
+1. `App.tsx`의 선택 연출에 결과를 넘긴다. `showReceipt(result, completion?, shown?)`의 `shown`은 `type PlaceResultShown = { text: string; dest?: { scene: string; label: string }; openInvestment?: boolean }`이다. 저장은 지금처럼 고른 순간 한 번만 한다.
+2. `clock` 단계가 끝났을 때 결과가 있으면 덮개를 걷지 않는다. `preparePixelDesign`(`src/ui/sceneRedesign.ts`)으로 장소 그림의 디코딩을 기다리되 상한은 1초로 두고, 그 뒤 `result` 단계로 넘어간다. 결과가 없으면 지금처럼 바로 넘어간다.
+3. 장면 frame에서 진행률이 0.8 이상이면 `dest.scene`을 그리고, 시계 옆 장소 글은 `${날짜} · ${label}`로 바꾼다. `SceneCanvas`는 framePhase가 `result`일 때 loop를 바로 한 번 돈다.
+4. 결과를 읽는 동안 `resultShowing` ref를 켜고 시계를 멈춘다. 닫을 때는 `skipReadingTime`을 부르고, `setChoice(null)`을 한 뒤 `openInvestment`가 있으면 주식창을 연다. 결산과 속보는 기존 effect가 결과 다음에 연다.
+5. 부품은 `src/ui/PlaceResult.tsx`에 새로 만들고 공통 목록(`scripts/policy/ui-registry.mjs`)과 행동 목록(`docs/design-system/actions.json`)에 등록한다. 시안(`docs/screens/game-2.0/result-at-place/design.md`)대로 화면 전체를 ActionButton bare로 감싼다. 자막은 `.opening .cap.px6`을 쓰고 글자는 22/28px #fffaea, 바탕은 남색 86%다. 아래 화살표는 chevron-down이고, 나타날 때 280ms, 닫힐 때 180ms가 걸린다. CSS는 `life-choice.css`에 둔다.
+6. v3에서 그 자리의 일과 시간이 들지 않는 일도 같은 모양으로 지금 장면 위에 보인다. 대상은 `takeOvertime`, 주말 재일정, `storyResult`의 GuideNote다. 결과를 숨기는 이야기 카드는 그대로 둔다.
+7. 이어서 3·4·5번을 하고, 6번 검사(장소 연결 누락, 시간 누락, 비·밤 바깥 카드, 결과 뒤 결산 순서)를 만든다. 브라우저 검사 `tests/life-cards-v3-check.mjs`, `tests/bridge-scenes-play.mjs`, `tests/early-retirement-play.mjs`에 새 결과 화면을 닫는 단계를 더한다.
+
+## 그림에 남은 문제
+
+- 공원 그림(placePark 계열)의 탑이 실재 랜드마크처럼 보인다. 새로 그릴지 메인이 정한다.
+- 들인 그림의 위아래가 1px쯤 잘린다.
+- 비나 눈이 오는 날에도 흐림 판을 쓴다. 비·눈 판 그림은 없다.
+
+## 검사
+
+돌린 것(2026-12-26, 이 브랜치 작업 트리):
+
+- `npx tsc --noEmit` 통과
+- `npx vitest run` 전체 통과(파일 147개, 검사 1874개)
+- `npm run test:assets` 통과(12개)
+- `node --check tests/life-cards-v3-check.mjs` 통과
+
+안 돌린 것:
+
+- 브라우저 검사 `tests/life-cards-v3-check.mjs`, `tests/bridge-scenes-play.mjs`, `tests/early-retirement-play.mjs`. 1안 확인 부분을 지웠지만 실제 빌드로 돌리지 않았다.
+- `npm run build`와 크롬 캡처. 화면을 바꾸지 않았다.
+- 서버 검사. 서버 코드를 바꾸지 않았다.

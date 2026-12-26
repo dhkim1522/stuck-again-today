@@ -149,8 +149,14 @@ function drawPicture(g: CanvasRenderingContext2D, image: HTMLImageElement): void
   g.drawImage(image, (image.naturalWidth - w) / 2, (image.naturalHeight - h) / 2, w, h, 0, 0, width, height);
 }
 
+/** 결과가 나오는 장소 그림(src/data/resultPlaces.ts). 날씨·계절 판이 따로 그려져 있어 빛·날씨를 덧입히지 않는다(src/ui/placeScenes.ts) */
+function placeArt(scene: string, asset: string): boolean {
+  return /^place[A-Z]/.test(scene) || /^place[A-Z]/.test(asset);
+}
+
 /** 장면 이름과 원화로 고른 덧입힐 빛. undefined면 원화 그대로다 */
 export function sceneTint(scene: string, asset: string): string | undefined {
+  if (placeArt(scene, asset)) return undefined;
   // 겨울 원화(2.1 그림 D9·D10, D13·D14, H1~H7, W3~W6, 겨울 골목 L3·L4·L7·L9~L11, 겨울밤 차 안 V5)는 창밖이 이미 겨울이라 겨울 빛을 덧입히지 않는다.
   // 사무실의 아침·저물녘 빛은 계절이 아니라 맑은 날 시각의 빛이라 겨울 낮 사무실(H7)에도 덧입힌다. 노을·밤이 그려진 사무실(W5·W6)에는 덧입히지 않고,
   // 그 파일이 없을 때 물러난 그림에만 저물녘 빛을 얹는다. 흐림·비·눈인 날의 사무실(dayOffice…·deskSneak…, W1~W4)에는 아침·저물녘 빛이 없다(src/data/scenes.ts)
@@ -348,6 +354,7 @@ function drawXmas(g: CanvasRenderingContext2D, asset: string, t: number): void {
  * 하늘이 보이는 창 자리를 모르는 실내 특별 장면(월급날 책상 등)에는 날씨를 덧그리지 않는다. 창이 없는 골목은 화면 전체다
  */
 export function weatherArea(scene: string, asset: string): readonly Glass[] | 'screen' | undefined {
+  if (placeArt(scene, asset)) return undefined;
   const rain = /Rain/.test(scene) && !RAIN_DRAWN.has(asset);
   const petals = /Spring/.test(scene) && !/Rain/.test(scene);
   if (!/Snow/.test(scene) && !rain && !petals && !/Autumn/.test(scene)) return undefined;

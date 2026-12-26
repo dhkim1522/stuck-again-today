@@ -25,6 +25,7 @@ const GROUPS = {
   sky: { source: 'docs/art/v2-1/sky-alley-car.md', capture: 'docs/screens/game-2.0/street/sky-390.jpg' },
   storyThird: { source: 'docs/art/v2-1/story-cards-third.md', capture: 'docs/screens/game-2.0/story-art/third-390.jpg' },
   phoneWay: { source: 'docs/art/v2-1/story-cards-third.md', capture: 'docs/screens/game-2.0/story-art/phone-way-390.jpg' },
+  place: { source: 'docs/art/v2-1/place-scenes.md', capture: 'docs/screens/game-2.0/result-at-place/places-390.jpg' },
 };
 // 장면은 390×844 PNG, 카드는 900×400 WebP(품질 90). 경마 겨울 배경은 390×845, 승패 컷은 원본 크기 그대로 WebP(품질 86)
 const scene = (src, name) => ({ src, group: 'home', asset: `src/assets/redesign/scenes/${name}.png`, size: [390, 844], format: 'png' });
@@ -33,6 +34,7 @@ const card = (src, name, group = 'story') => ({ src, group, asset: `src/assets/e
 const redo = job => ({ ...job, dir: 'cards2' });
 // 골목·차 안의 낮·노을·밤(L3~L11, V1~V6)과 겨울의 흐린 방(D13·D14). 원화 이름이 아니라 하늘 판 이름으로 둔다(src/ui/skyArt.ts)
 const sky = (src, name, group = 'sky') => redo({ ...scene(src, name), group });
+const place = name => sky(name, name, 'place');
 export const JOBS = [
   scene('D9-1', 'homeDayWinter'), scene('D10-1', 'homeDayWinterTwo'), redo(scene('D11-2', 'homeDusk')), redo(scene('D12-2', 'homeDuskTwo')),
   { ...scene('L1-1', 'morningAlley'), group: 'street' }, { ...scene('L2-1', 'morningAlleyRain'), group: 'street' },
@@ -87,6 +89,15 @@ export const JOBS = [
   { src: 'B4-1', group: 'race', asset: 'src/assets/weekend/racecourse-winter.webp', size: [390, 845], format: 'webp', quality: 86 },
   { src: 'B5-1', group: 'race', asset: 'src/assets/weekend/race-win-winter.webp', format: 'webp', quality: 86 },
   { src: 'B6-1', group: 'race', asset: 'src/assets/weekend/race-lose-winter.webp', format: 'webp', quality: 86 },
+  // 결과가 나오는 장소(src/data/resultPlaces.ts). 원화 이름과 파일 이름이 같다. 공원·출구·건널목은 흐림·겨울·흐린 겨울 판, 벚꽃길은 흐림 판이 따로 있다(src/ui/placeScenes.ts)
+  place('placeBloodBus'), place('placeCafe'), place('placeClinic'), place('placeContest'),
+  place('placeDiner'), place('placeEmptyHome'), place('placeFuneral'), place('placeGym'),
+  place('placeHallway'), place('placeLaundry'), place('placeLibrary'), place('placeMeeting'),
+  place('placeMoving'), place('placePromo'), place('placeRestaurant'), place('placeWedding'),
+  place('placeBlossom'), place('placeBlossomCloudy'), place('placeCrossing'), place('placeCrossingCloudy'),
+  place('placeCrossingWinter'), place('placeCrossingCloudyWinter'), place('placeExit'), place('placeExitCloudy'),
+  place('placeExitWinter'), place('placeExitCloudyWinter'), place('placePark'), place('placeParkCloudy'),
+  place('placeParkWinter'), place('placeParkCloudyWinter'),
 ];
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

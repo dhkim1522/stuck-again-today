@@ -1,7 +1,7 @@
 // 계좌 엔진의 공개 API. 화면과 서버는 같은 계좌·시간 진행 규칙을 사용한다.
 export type { Account, CardShown, Credit, DayRecord, ForkShown, GameWorld, Holding, LedgerEntry, LedgerKind } from './account/state.ts';
 export { loadAccount, newAccount, realizedFromLedger, saveAccount, toggleWatch } from './account/state.ts';
-export { accountSnapshot, conditionsFor, investProfit, moodName, ownStocks, portfolio, priceOf, type Portfolio } from './account/valuation.ts';
+export { accountSnapshot, conditionsFor, investProfit, moodName, ownStocks, pnlBase, pnlRateOf, portfolio, priceOf, type Portfolio } from './account/valuation.ts';
 export {
   availableCash, buy, buyingPower, CHAPTER_TRADE_RULES, chapterTradeRules, CREDIT_AGES, CREDIT_CHAPTER_TRADE_RULES, LEGACY_TRADE_RULES, maxBuy, receiveLottery,
   receiveStock, repayCredit, sell, sellForChapterTransition, TRADE_FAIL_TEXT,

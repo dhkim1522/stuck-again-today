@@ -250,6 +250,12 @@ export async function readState() {
       .map(({ step, from, until, weekendDate }) => ({ step, from, until, weekendDate }));
   } catch (error) { windows = [{ error: String(error) }]; }
   const a = p.account;
+  const employerOf = account => {
+    if (account.retired) return undefined;
+    const last = account.employment?.history?.at(-1);
+    if (!last) return account.employment ? 'first-employer' : account.job?.id ?? account.employer;
+    return last.mode === 'employed' ? last.employer?.id ?? last.employer?.name ?? 'employed' : undefined;
+  };
   const holdings = Object.entries(a.holdings ?? {}).map(([id, h]) => ({ id, qty: h.qty ?? h.shares ?? h.quantity, avg: h.avg ?? h.cost }));
   return {
     ok: true, age: p.age, chapter: p.chapter, phase: p.phase, runId: p.runId, revision: p.revision,
@@ -257,7 +263,9 @@ export async function readState() {
     msPerMinute: p.play?.clock?.msPerMinute ?? 1000,
     facts: (p.facts ?? []).map(f => ({ id: f.id, storyId: f.storyId, kind: f.kind, age: f.age, date: f.date, text: f.text })),
     cash: a.cash, debt: a.debt, holdings, recovery: a.recovery?.phase, retired: a.retired,
-    employer: a.employment?.employer ?? a.job?.id ?? a.employer, wardrobe: p.wardrobe, owned: p.ownedWardrobe ?? [],
+    // 직장은 employment.history의 마지막 전이로 본다. 전이가 없으면 첫 직장에 다니는 중이다(src/engine/employment.ts careerStatus).
+    // 예전에는 없는 필드 employment.employer를 읽어 늘 비었다(2회차 alone-employed 35·45세 「직장에 다닌다」 오판)
+    employer: employerOf(a), wardrobe: p.wardrobe, owned: p.ownedWardrobe ?? [],
     ledgerTail: (a.ledger ?? []).slice(-12),
     ledgerLength: (a.ledger ?? []).length,
     forcedSales: (a.ledger ?? []).filter(e => e.kind === 'sell' && e.forced).length,

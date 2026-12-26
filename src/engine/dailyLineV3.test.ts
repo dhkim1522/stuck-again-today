@@ -313,3 +313,36 @@ describe('다 판 날의 한 줄 (2026-12-26)', () => {
     expect(checked).toBeGreaterThan(1000);
   });
 });
+
+describe('빚이 줄지 않는 해의 한 줄 (재주행 2, alone 35세 이후)', () => {
+  /** 무직으로 갚는 중이고 채무가 줄지 않는 한 해(245거래일)를 결산 차례 그대로 고른다. 기억은 결산과 같은 60줄 */
+  const year = (debtUp: (i: number) => boolean) => {
+    const rules = dailyLineRulesV3(false);
+    const recent: string[] = [];
+    const count = new Map<string, number>();
+    const rulesUsed = new Set<string>();
+    for (let i = 0; i < 245; i++) {
+      // 재주행 2 alone 판과 같은 날: 주식 없이 현금이 마이너스인 채로 손익 0
+      const facts: LineFact[] = ['repaying', 'recovery', 'buyBlocked', 'noCash', 'pnlZero', ...(debtUp(i) ? (['debtUp'] as LineFact[]) : [])];
+      const date = `2032-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`;
+      const got = pickLineV3(rules, SEED, date, { ...plain, flags: ['noHoldings', 'minusCash'], facts }, recent)!;
+      count.set(got.line, (count.get(got.line) ?? 0) + 1);
+      rulesUsed.add(got.rule);
+      recent.push(got.line);
+      recent.splice(0, recent.length - DAILY_LINE_MEMORY_V3);
+    }
+    return { most: Math.max(...count.values()), kinds: count.size, rulesUsed };
+  };
+
+  it('같은 문장이 한 해에 12번을 넘지 않는다', () => {
+    for (const [name, up] of [['그대로', () => false], ['늘기만', () => true], ['섞임', (i: number) => i % 3 === 0]] as const) {
+      const { most, kinds } = year(up);
+      expect(most, name).toBeLessThanOrEqual(12);
+      expect(kinds, name).toBeGreaterThan(20);
+    }
+  });
+
+  it('갚는 중 묶음(repay-still)은 여전히 먼저 쓰인다', () => {
+    expect(year(() => false).rulesUsed.has('repay-still')).toBe(true);
+  });
+});

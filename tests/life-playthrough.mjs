@@ -47,6 +47,7 @@ const selftest = flag('selftest');
 const outDir = resolve(arg('out', 'out/playthrough'), selftest ? runName + '-selftest' : runName + (width === 320 ? '-320' : ''));
 const TICK_MS = 16;
 const UI_SPEED = Number(arg('ui-speed', 10)); // 화면 연출만 빠르게(게임 시계와 무관)
+const CARD_WAIT_MS = Math.ceil(2000 / UI_SPEED) + 400;
 const STEP = 20; // 조용한 때 한 번에 미는 최대 게임 분
 const STUCK_LIMIT = 40; // 같은 화면에서 이만큼 시도해도 바뀌지 않으면 멈춘다
 const WEATHER_NAME = { clear: '맑음', cloudy: '흐림', rain: '비', snow: '눈' };
@@ -94,7 +95,7 @@ try {
   await access(resolve(build, 'index.html'));
   const address = { host: '127.0.0.1', port: 0 };
   source = await createServer({
-    mode: 'chapters', logLevel: 'error', cacheDir: resolve(`out/vite-playthrough-${runName}-cache`),
+    mode: 'chapters', logLevel: 'error', cacheDir: resolve(`out/vite-playthrough-${runName}${width === 320 ? '-320' : ''}-cache`), // 같은 판의 390·320을 함께 돌려도 캐시가 겹치지 않게
     server: { ...address, middlewareMode: true, hmr: false, watch: null, ws: false },
   });
   built = await preview({
@@ -726,6 +727,18 @@ async function closeChapter(ctx) {
   if (ctx.age >= until) ctx.stopAtNextChapter = true;
 }
 
+async function captureEndingBody(name) {
+  const shots = [];
+  for (let i = 1; i <= 20; i++) {
+    const moved = await chrome.eval(`(() => { const el = document.querySelector('.life-ending-body'); if (!el) return false;
+      const before = el.scrollTop; el.scrollTop = before + Math.max(1, Math.floor(el.clientHeight * 0.85)); return el.scrollTop > before; })()`);
+    if (!moved) break;
+    await sleep(200);
+    shots.push(await capture(`${name}-scroll-${i}`));
+  }
+  return shots;
+}
+
 async function ending(ctx, s) {
   if (ctx.age !== null && !ctx.chapterClosed) {
     try { await closeChapter(ctx); } catch (error) { if (!error.done) throw error; }
@@ -734,9 +747,18 @@ async function ending(ctx, s) {
   if (e && !ctx.seenCards.has('ending|' + e.text)) {
     ctx.seenCards.set('ending|' + e.text, true);
     await settleArt();
-    const shot = await capture(`ending-${(ctx.endIndex = (ctx.endIndex ?? 0) + 1)}`);
-    rec.event({ age: 67, type: 'ending', kind: 'ending', title: e.title || '마지막 화면', body: e.text, art: e.art.map(a => a.file), shot });
+    const name = `ending-${(ctx.endIndex = (ctx.endIndex ?? 0) + 1)}`;
+    const shot = await capture(name);
+    // 일대기와 투자 성적은 칸 안에서 내려 읽는다. 끝까지 내려가며 더 찍는다
+    const more = e.controls.some(b => /^일대기 보기$/.test(b.label)) ? [] : await captureEndingBody(name);
+    rec.event({ age: 67, type: 'ending', kind: 'ending', title: e.title || '마지막 화면', body: e.text, art: e.art.map(a => a.file), shot, more });
   }
+  // 마지막 하루 → 일대기 → 투자 성적까지 본다. 「완료」는 누르지 않는다(2회차 전에는 마지막 하루에서 멈춰 일대기를 못 봤다)
+  const control = re => e?.controls.find(b => b.ok && re.test(b.label));
+  const toStory = control(/^일대기 보기$/);
+  if (toStory && !ctx.endStory) { ctx.endStory = true; await press(toStory.point); await sleep(600); return false; }
+  const toResult = control(/^투자 성적 보기$/);
+  if (toResult && !ctx.endResult) { ctx.endResult = true; await press(toResult.point); await sleep(600); return false; }
   const next = e?.controls.find(b => b.ok && /다음|›/.test(b.label));
   if (next && (ctx.endIndex ?? 0) < 30) { await press(next.point); await sleep(400); return false; }
   console.log(`[${runName}] 마지막 화면까지 왔다`);
@@ -978,9 +1000,21 @@ async function advance(ctx, s, at) {
   const minutes = Math.max(1, target - at.minute);
   await pushMinutes(ctx, minutes);
   const t = Date.now();
-  await waitHud(target, at.day, 15000);
+  const hud = await waitHud(target, at.day, 15000);
+  // 카드가 열릴 분에 닿으면 바로 더 밀지 않는다. 화면은 장면 그림이 그려진 뒤에(느린 망이면 SCENE_WAIT_MS 뒤에) 카드를 연다
+  if (stops.includes(target) && hud && !hud.blocking && !hud.animating) await waitCard(CARD_WAIT_MS);
   perf.wait += Date.now() - t;
   perf.pushes++;
+}
+
+// 카드가 열리거나 한도가 지날 때까지 화면을 본다. 한도는 게임의 그림 기다림 상한(2초)을 화면 배속으로 나눈 것보다 넉넉하다
+async function waitCard(limit) {
+  const start = Date.now();
+  while (Date.now() - start < limit) {
+    await sleep(TICK_MS);
+    const hud = await chrome.eval(`(${readHud.toString()})()`);
+    if (!hud || hud.blocking || hud.animating) return;
+  }
 }
 
 async function pushMinutes(ctx, minutes) {

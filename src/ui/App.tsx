@@ -518,6 +518,8 @@ const WORK_END = 3.7;
 const FF_VEIL = 0.4;
 const FF_VEIL_OUT = 350;
 const SCENE_CUT_MS = 420;
+// 이야기·생활 카드가 장면 그림을 기다리는 상한. 1배속 게임 2분, 2배속 4분이다
+const SCENE_WAIT_MS = 2000;
 /** 다음 소식까지 감는 중: 누른 때의 장면(그림·폰 값·장소 글)과 그때 시각(분), 시작한 performance.now() */
 interface FfShow {
   scene: string;
@@ -976,6 +978,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const [story, setStory] = useState<string | null>(null);
   /** 장면 캔버스에 실제로 그려진 장면 (SceneCanvas onPainted) */
   const [paintedScene, setPaintedScene] = useState<string>();
+  const sceneWait = useRef<{ scene: string; at: number } | null>(null);
   const deciding = useRef(false);
   const decidingStory = useRef(false);
   // 새 판(life-v3)은 생활 카드를 연 때가 아니라 고르거나 닫은 때(X·만료·날짜가 넘어감) 읽음으로 남긴다(2026-12-26).
@@ -1403,11 +1406,20 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       return true;
     };
     // 새 판은 그 시각의 장면이 캔버스에 실제로 그려진 뒤에 이야기·생활 카드를 연다. 19:00 집 카드 뒤에 퇴근길 골목이 남지 않게 한다.
-    // 기다리는 동안은 차례 뒤의 소식을 먼저 열지 않는다(true로 멈추고, 그림이 그려지면 onPainted로 다시 본다)
-    const sceneShown = !isNewStoryMarket(game.world.calendar) || paintedScene === live.current.sceneName;
+    // 기다리는 동안은 차례 뒤의 소식을 먼저 열지 않는다(true로 멈추고, 그림이 그려지면 onPainted로 다시 본다).
+    // 느린 망에서 그림 받기가 카드의 시각 창을 다 쓰지 않게, 한 장면을 SCENE_WAIT_MS까지만 기다리고 연다(2026-12-26)
+    const liveScene = live.current.sceneName;
+    const sceneDrawn = !isNewStoryMarket(game.world.calendar) || paintedScene === liveScene;
+    if (sceneDrawn || sceneWait.current?.scene !== liveScene) sceneWait.current = null;
+    const sceneShown = () => {
+      if (sceneDrawn) return true;
+      sceneWait.current ??= { scene: liveScene, at: performance.now() };
+      return performance.now() - sceneWait.current.at >= SCENE_WAIT_MS;
+    };
     const showStory = () => {
       if (!nextStory || open || note || settings || chapterPanel || ffShow) return false;
-      if (!sceneShown) return true;
+      if (!sceneShown()) return true;
+      sceneWait.current = null;
       setEmploymentError(false);
       play('life');
       setStory(lifeStoryEventKey(nextStory));
@@ -1417,7 +1429,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       const c = firstDayDinner?.pending && (!chapterEdition || !game.seen.includes(lifeCardKey(firstDayDinner)))
         ? firstDayDinner : nextLife;
       if (!c || (open && alerted.current.has(c.key))) return false;
-      if (!open && !sceneShown) return true;
+      if (!open && !sceneShown()) return true;
+      sceneWait.current = null;
       const openCard = () => {
         if (chapterPacing && !isFirstWeekCard(game.account, c) && now(game).day !== c.day) return;
         setAlert(null);

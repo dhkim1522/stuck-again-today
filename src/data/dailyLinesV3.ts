@@ -10,6 +10,7 @@
 // 2) 마 → 나 → 다 → 라 (DAILY_LINE_V3_BEFORE의 차례 그대로)
 // 3) 그 판의 나머지 묶음. 우선순위 차례. 맞는 것이 없으면 맨 끝(우선순위가 가장 낮은 것)을 쓴다
 // 각 묶음은 지금처럼 확률(날짜 시드)로 쓸지 정한다. 문장은 아직 안 쓴 것부터, 다 썼으면 가장 오래전에 쓴 것(기억 DAILY_LINE_MEMORY_V3).
+// 가장 오래전 문장도 DAILY_LINE_GAP_V3번 안에 쓴 것이면 그 묶음을 넘겨 뒤 묶음으로 굴림을 잇는다.
 //
 // needs·unless는 계좌가 아는 그날의 사실(LineFact)이다. needs는 모두 참이어야, unless는 하나라도 참이면 뺀다.
 // 묶음에 붙으면 묶음을, DAILY_LINE_V3_LINE_RULES에 붙으면 그 문장만 가린다. 문장을 다 빼면 그 묶음은 후보가 아니다.
@@ -54,6 +55,9 @@ export interface DailyLineRuleV3 extends DailyLineRule {
 
 /** 새 판의 기억: 최근 이만큼 쓴 문장은 다시 고르지 않는다. 예전 저장의 10줄은 짧은 채로 읽는다 */
 export const DAILY_LINE_MEMORY_V3 = 60;
+
+/** 묶음의 문장을 다 써서 가장 오래전 문장으로 돌 때, 그 문장이 이만큼의 결산 안에 또 나오면 그 묶음을 넘긴다(settlement.ts pickLineV3) */
+export const DAILY_LINE_GAP_V3 = 20;
 
 /** 그날의 일이 따로 있는 묶음. 마·나·다·라보다 먼저 본다(나8 「묶음과 조건」) */
 export const DAILY_LINE_V3_EVENTS: readonly string[] = [
@@ -149,9 +153,6 @@ export const DAILY_LINE_V3_BEFORE: DailyLineRuleV3[] = [
     ],
   },
 ];
-
-/** 갚는 중인 날의 결산 창이 고정 문장 대신 그날의 한 줄을 쓰는 묶음(마·나·다) (src/ui/RecoverySettlement.tsx) */
-export const REPAYING_LINE_RULES: ReadonlySet<string> = new Set(['quiet-day', 'repay-down', 'repay-still']);
 
 /** 주말 요약의 조용한 문장(나8 「마」). 주말 묶음 가운데 가장 먼저 본다 */
 export const QUIET_WEEKEND_LINES: DailyLineRuleV3 = {

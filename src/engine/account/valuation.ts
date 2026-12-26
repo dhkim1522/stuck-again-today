@@ -3,6 +3,7 @@ import { MONEY } from '../../data/money.ts';
 import { isEmployed } from '../employment.ts';
 import type { GameTime } from '../clock.ts';
 import { accountMood, todayConditions, type AccountSnapshot, type TodayConditions } from '../conditions.ts';
+import { isNewStoryMarket } from '../storyConditions.ts';
 import type { Account, GameWorld } from './state.ts';
 
 /**
@@ -51,10 +52,21 @@ export function ownStocks(p: Portfolio): number {
   return Math.max(0, p.stocks - Math.max(0, p.debt - Math.max(0, p.cash)));
 }
 
+/** 오늘 손익률의 분모. 새 이야기 시장은 전날 들고 있던 돈(주식 평가액 + 남은 현금), 옛 판은 전날 총자산 */
+export function pnlBase(a: Account, world: Pick<GameWorld, 'calendar'>): number {
+  return a.grossBase !== undefined && isNewStoryMarket(world.calendar) ? a.grossBase : a.base;
+}
+
+/** 오늘 손익률. 분모가 0 이하면 0 */
+export function pnlRateOf(a: Account, world: Pick<GameWorld, 'calendar'>, pnl: number): number {
+  const base = pnlBase(a, world);
+  return base > 0 ? pnl / base : 0;
+}
+
 /** 계좌 상태 판정용 숫자 (오늘 손익률, 최근 며칠 누적) */
 export function accountSnapshot(a: Account, world: GameWorld, t: GameTime): AccountSnapshot {
   const total = portfolio(a, world, t).total;
-  const today = a.base > 0 ? (total - a.base - a.flow) / a.base : 0;
+  const today = pnlRateOf(a, world, total - a.base - a.flow);
   let recent = 1 + today;
   for (const d of a.days.slice(-(ACCOUNT_MOOD.recentDays - 1))) recent *= 1 + d.pnlRate;
   return { today, recent: recent - 1 };

@@ -1,6 +1,6 @@
 // npm run build:chapters && node tests/life-cards-v3-check.mjs
 // 새 판(life-v3)의 실제 생활 카드: 29세의 수채화 카드, 도트 카드, 앞 카드를 고른 뒤 뜨는 뒤 카드, 확인 카드와
-// 45·55·67세의 수채화·도트 카드 한 장씩. 기존 판(life-v2) 저장을 이어 여는 경로도 한 번 본다.
+// 45·55·67세의 수채화·도트 카드 한 장씩, 55·67세 새 카드(#50)와 67세 낮의 바깥 카드. 기존 판(life-v2) 저장을 이어 여는 경로도 한 번 본다.
 // 엔진으로 그 카드가 뜨는 날까지 진행한 저장을 넣고 이어하기로 열어, 실제 카드 창과 고른 기록을 본다.
 // 45세 이상은 앞 나이를 엔진으로 정산하고 「몇 년이 흘렀다」로 넘긴 저장이다.
 // 휴대폰·고지서·명세서 그림을 빌려 쓰는 카드는 겨울·봄의 집 저녁에 열어, 이야기 카드와 같은 판(src/ui/phoneArt.ts)과 그 판의 대체 글인지 본다.
@@ -62,6 +62,10 @@ const CASES = [
     ...(v3At(age, false).length ? [{ name: `age${age}-dot`, age, pick: v3At(age, false), optional: true }] : []),
   ]),
   { name: 'age67-street', age: 67, pick: v3Times(67, ['out', 'meal', 'dinner', 'idleLunch', 'commute']), place: '동네' },
+  // #50 새 카드(대본 11-late-life-cards.md): 글이 가장 긴 카드들과 해 있는 낮(daytime) 카드. 그림 파일이 아직 없으면 도트 대체 그림이다
+  { name: 'age55-new', age: 55, pick: ['friend-medal', 'phone-face-down', 'moving-rice-cake', 'photo-booth', 'retro-menu', 'wave-stranger'] },
+  { name: 'age67-new', age: 67, pick: ['sleep-order', 'moving-rice-cake', 'song-contest', 'phone-face-down'] },
+  { name: 'age67-daytime', age: 67, pick: v3Times(67, ['daytime']), place: '동네' },
   { name: 'age67-home', age: 67, pick: v3Times(67, ['home']), place: '집' },
   // 집 저녁 20:00에 여는 휴대폰·고지서·명세서 그림 카드. 겨울은 잎 진 창밖의 판(N4-2, O6, O5), 봄은 저녁·밤 식탁(N4-1)이다
   { name: 'winter-evening-messages', pick: borrowing('lifeMessages'), months: WINTER, openAt: 20 * 60, scene: 'lifeMessagesHomeNightWinter' },

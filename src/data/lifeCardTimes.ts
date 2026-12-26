@@ -6,7 +6,7 @@
 /**
  * office: 회사에서 일어나는 일. lunch: 점심시간. commute: 출퇴근 지하철·버스. home: 집에서. out: 밖에서(근무 중이 아닐 때).
  * meal: 밖에서 먹는 끼니. dinner: 고르면 바로 나가는 저녁 약속. idleLunch: 일하지 않는 사람의 늦은 점심(「평일 낮 한 시 반」).
- * daytime: 해가 떠 있는 낮에 밖에서 하는 일(놀이터·정자·벤치).
+ * daytime: 해가 떠 있는 낮에 밖에서 하는 일(놀이터·정자·벤치). 재직 판에는 그런 때가 없다.
  */
 export type LifeCardTime = 'office' | 'lunch' | 'commute' | 'home' | 'out' | 'meal' | 'dinner' | 'idleLunch' | 'daytime';
 
@@ -18,6 +18,7 @@ const h = (hour: number, minute = 0) => hour * 60 + minute;
  * 때마다 카드가 뜰 수 있는 시각 [from, to) (그날 0시부터 센 분). 재직 중이면 평일 시간표(data/conditions.ts PLACES)를 따른다:
  * 07:00 집, 07:30 출근길, 08:00~18:00 회사(12:00~13:00 점심), 18:00 퇴근길, 19:00 집. 재직하지 않으면 하루 내내 집이 기준이고,
  * 밖에 나가는 일은 09:00~22:00에 있다.
+ * 재직 판의 밖(out)에는 점심 12:00~13:00을 넣지 않는다. 시계 옆이 「회사」인 때에 빨래방·미용실에 있으면 어긋난다(#50).
  * 낮(daytime)의 끝 16:30은 40분짜리 장기 한 판이 11월의 해 지는 때(17시 15분쯤)보다 먼저 끝나게 잡은 것이다.
  */
 export const LIFE_CARD_TIME_WINDOWS: Record<LifeCardTime, { employed: readonly Window[]; jobless: readonly Window[] }> = {
@@ -25,11 +26,11 @@ export const LIFE_CARD_TIME_WINDOWS: Record<LifeCardTime, { employed: readonly W
   lunch: { employed: [[h(12), h(13)]], jobless: [[h(11, 30), h(14)]] },
   commute: { employed: [[h(7, 30), h(8)], [h(18), h(19)]], jobless: [[h(9), h(22)]] },
   home: { employed: [[h(7), h(7, 30)], [h(19), h(26)]], jobless: [[h(7), h(26)]] },
-  out: { employed: [[h(7, 30), h(8)], [h(12), h(13)], [h(18), h(22)]], jobless: [[h(9), h(22)]] },
+  out: { employed: [[h(7, 30), h(8)], [h(18), h(22)]], jobless: [[h(9), h(22)]] },
   meal: { employed: [[h(12), h(13)], [h(18), h(21)]], jobless: [[h(11, 30), h(14)], [h(18), h(21)]] },
   dinner: { employed: [[h(18), h(21)]], jobless: [[h(17), h(21)]] },
   idleLunch: { employed: [], jobless: [[h(13), h(14)]] },
-  daytime: { employed: [[h(12), h(13)]], jobless: [[h(10), h(16, 30)]] },
+  daytime: { employed: [], jobless: [[h(10), h(16, 30)]] },
 };
 
 /** 카드 id → 뜰 수 있는 때와 그 이유(글의 어느 부분 때문인지) */
@@ -96,7 +97,7 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   'christmas-cake': { time: 'out', why: '"빵집 앞에 줄이 길다"' },
   'ginkgo-shoes': { time: 'out', why: '"은행나무 길"을 걷고 가게에 들어선다' },
   'spring-one-tree': { time: 'lunch', why: '"점심시간이면 그 앞에 줄을 서서"' },
-  'blood-donation': { time: 'out', why: '"건물 앞에 헌혈 버스". 근무 중이 아니라 점심·퇴근길에 지나간다' },
+  'blood-donation': { time: 'out', why: '"건물 앞에 헌혈 버스". 근무 중이 아니라 출퇴근길에 지나간다' },
   'desk-chocolate': { time: 'office', why: '"자리에 초콜릿이 놓여 있다"' },
   // 늦은 나이 카드 (docs/game-2.0/revamp/stories/11-late-life-cards.md 7절)
   'tasting-robot': { time: 'out', why: '"마트 시식 로봇". 장을 보러 나간 자리다' },

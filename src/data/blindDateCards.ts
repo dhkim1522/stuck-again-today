@@ -375,3 +375,6 @@ export const BLIND_DATE_WEEKENDS = {
     declined: '다시 만나 함께 걷기로 한 주말에 다른 일을 했다.',
   },
 } as const;
+
+/** 새 판(life-v3)의 「같이 동네 한 바퀴」는 같은 날 저녁에 걷는다(#50). 기존 판은 위 카드의 글 그대로다 */
+export const BLIND_DATE_RETIREMENT_WALK_EVENING_TEXT = '같이 걷기로 한 날이다. 저녁을 먹고 익숙한 길을 함께 걸어 본다.';

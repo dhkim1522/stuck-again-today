@@ -405,7 +405,7 @@ const FROM_35: LifeCardV3[] = [
     ages: [35],
     tone: 'awkward',
     once: 'life',
-    draw: '세면대 위 나무 빗에 걸린 흰 머리카락 한 가닥(흰 가닥이 또렷하게). 뒤 거울에는 욕실 전구 불빛만',
+    draw: '세면대 위 나무 빗에 걸린 흰 머리카락 한 가닥. 뒤 거울에는 욕실 전구 불빛만 비친다',
   },
   {
     id: 'first-birthday-party',
@@ -671,7 +671,7 @@ const FROM_45: LifeCardV3[] = [
     ages: [45],
     tone: 'awkward',
     once: 'life',
-    draw: '식당 탁자 저쪽 끝 물통에 기대 세워 멀리 밀어 둔 메뉴판. 글씨는 번진 선으로 흐릿하다. 앞쪽에 수저와 물컵',
+    draw: '식당 탁자 저쪽 끝 물통에 기대 세워 멀리 밀어 둔 메뉴판. 글씨는 흐릿하게 번져 있고 앞쪽에 수저와 물컵이 놓여 있다',
   },
   {
     id: 'father-center',
@@ -871,7 +871,7 @@ const FROM_45: LifeCardV3[] = [
     tone: 'warm',
     once: 'life',
     follows: { card: 'guitar-flyer', choice: 0, span: 'chapter', minDays: 45, maxDays: 62 },
-    draw: '연습실 의자에 기대 세운 통기타와 바닥에 떨어진 피크, 보면대 위에 펼친 코드 책(칸과 점만)',
+    draw: '연습실 의자에 기대 세운 통기타와 바닥에 떨어진 피크, 보면대 위에 펼친 코드 책',
   },
   {
     id: 'car-inspection',
@@ -995,7 +995,7 @@ const FROM_55: LifeCardV3[] = [
     tone: 'funny',
     once: 'life',
     follows: { card: 'reading-glasses', choice: 1, span: 'later' },
-    draw: '식탁 위 돋보기안경 옆에 놓인 전화기. 화면에 뜻 없는 굵은 덩어리 모양 네 개만 가득하다',
+    draw: '식탁 위 돋보기안경 옆에 놓인 전화기. 화면에 아주 큰 글자 네 개만 가득하다',
   },
   {
     id: 'knee-stairs',
@@ -1058,7 +1058,7 @@ const FROM_55: LifeCardV3[] = [
     tone: 'funny',
     once: 'life',
     follows: { card: 'molar-crack', choice: 0, span: 'chapter', minDays: 80, maxDays: 95 },
-    draw: '집 식탁 위. 작은 진료 카드 옆에 막 뜯은 마른오징어 봉지와 비어져 나온 오징어 다리',
+    draw: '집 식탁 위. 이가 그려진 작은 진료 카드 옆에 막 뜯은 마른오징어 봉지와 비어져 나온 오징어 다리',
   },
   {
     id: 'house-robot-trial',
@@ -1122,7 +1122,7 @@ const FROM_55: LifeCardV3[] = [
     tone: 'awkward',
     once: 'life',
     car: 'no',
-    draw: '낮의 지하철 안. 가운데 빈자리 하나와 그 옆에 책가방을 앞으로 멘 학생이 일어서 비켜선 모습(학생의 얼굴은 보이지 않는다)',
+    draw: '낮의 지하철 안. 가운데 빈자리 하나와 그 옆에 책가방을 앞으로 멘 학생이 일어서 비켜선 모습',
   },
   {
     id: 'snow-slip-old',
@@ -1136,7 +1136,7 @@ const FROM_55: LifeCardV3[] = [
     cooldown: TWICE,
     ages: [55, 67],
     tone: 'awkward',
-    draw: '눈 쌓인 낮의 골목 바닥에 난 짧은 미끄러진 자국과 눈에 또렷이 찍힌 손바닥 자국 하나, 곁에 떨어진 털모자. 눈이 내린다',
+    draw: '눈 쌓인 낮의 골목 바닥에 난 짧은 미끄러진 자국과 눈에 찍힌 손바닥 자국 하나, 곁에 떨어진 털모자. 눈이 내린다',
   },
   {
     id: 'potato-box',
@@ -1224,7 +1224,7 @@ const FROM_67: LifeCardV3[] = [
     tone: 'funny',
     once: 'chapter',
     follows: { card: 'knee-stairs', span: 'later' },
-    draw: '비 내리는 창가의 빈 안락의자. 등받이에 걸친 무릎 담요와 앉는 자리에 놓인 찜질팩',
+    draw: '비 내리는 창가의 빈 안락의자. 등받이에 걸친 무릎 담요와 앉는 자리에 놓인 빨간 찜질 주머니, 바닥의 실내화 한 켤레',
   },
   {
     id: 'senior-gate',
@@ -1241,7 +1241,7 @@ const FROM_67: LifeCardV3[] = [
     tone: 'awkward',
     once: 'life',
     car: 'no',
-    draw: '낮의 지하철 개찰구를 가까이에서 본 모습. 초록불 두 개가 켜져 있고 단말기 위에 교통카드 한 장이 놓여 있다',
+    draw: '낮의 지하철 개찰구. 초록불 두 개가 켜져 있고 단말기 위에 교통카드 한 장이 놓여 있다',
   },
   {
     id: 'pill-box',
@@ -1375,7 +1375,7 @@ const FROM_67: LifeCardV3[] = [
     tone: 'funny',
     once: 'life',
     follows: { card: 'fridge-quiet', choice: 0, span: 'chapter', minDays: 10, maxDays: 60 },
-    draw: 'fridge-quiet 와 같은 부엌에 들인 새 은색 냉장고. 문 화면에 글자 없는 말풍선, 옆 조리대에 우유 한 팩',
+    draw: '부엌에 들인 새 은색 냉장고. 문 화면에 글자 없는 말풍선이 떠 있고 옆 조리대에 우유 한 팩이 있다',
   },
   {
     id: 'old-phone',
@@ -1945,7 +1945,7 @@ const ANY_AGE: LifeCardV3[] = [
     cooldown: TWICE,
     ages: EVERY_AGE,
     tone: 'funny',
-    draw: '전골집 유리문에 붙은 종이. 큰 냄비 하나와 숟가락 두 벌이 그려져 있다. 유리 너머로 김 오르는 전골',
+    draw: '전골집 유리문에 붙은 종이. 큰 냄비 하나와 숟가락 두 벌이 그려져 있다. 유리 너머로 김이 오르는 전골이 보인다',
   },
   {
     id: 'christmas-cake',
@@ -1977,7 +1977,7 @@ const ANY_AGE: LifeCardV3[] = [
     cooldown: TWICE,
     ages: EVERY_AGE,
     tone: 'funny',
-    draw: '밤, 불 켠 방의 흰 벽에 앉은 모기 한 마리(또렷하게)와 앞 탁자에 말아 둔 신문지',
+    draw: '밤, 불 켠 방의 흰 벽에 앉은 모기 한 마리와 앞 탁자에 말아 둔 신문지',
   },
   {
     id: 'ginkgo-shoes',

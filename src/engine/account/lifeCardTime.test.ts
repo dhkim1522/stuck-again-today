@@ -70,6 +70,15 @@ describe('생활 카드 시각 표', () => {
     ['meetup', at(13, 10), true, false],
     ['meetup', at(13, 10), false, false],
     ['meetup', at(18, 20), true, true],
+    // 재직 판의 밖(out) 카드는 점심에 뜨지 않는다. 시계 옆이 「회사」인 때다(#50)
+    ['laundromat-sock', at(12, 20), true, false],
+    ['hair-dye', at(12, 20), true, false],
+    ['gym-pass', at(12, 20), true, false],
+    ['blood-donation', at(12, 20), true, false],
+    ['blood-donation', at(7, 40), true, true],
+    ['blood-donation', at(18, 20), true, true],
+    ['hair-dye', at(12, 20), false, true],
+    ['janggi-coffee', at(12, 20), true, false],
   ] as const)('%s %i분 재직 %s → %s', (id, minute, employed, expected) => {
     expect(lifeCardTimeFits(id, minute, employed)).toBe(expected);
   });

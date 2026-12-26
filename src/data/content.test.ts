@@ -4,7 +4,9 @@ import { eventArtFor } from './eventArt.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from './firstLifeMarketEvents.ts';
 import { SPECIAL_DAYS, WEATHER, SEASONS, ACCOUNT_MOOD } from './conditions.ts';
 import { DAILY_LINES, RETIRED_DAILY_LINES } from './dailyLines.ts';
-import { DAILY_LINE_V3_BEFORE, DAILY_LINE_V3_EVENTS, DAILY_LINE_V3_LINE_RULES, QUIET_WEEKEND_LINES, RETIRED_DAILY_LINES_V3 } from './dailyLinesV3.ts';
+import {
+  DAILY_LINE_V3_BEFORE, DAILY_LINE_V3_EVENTS, DAILY_LINE_V3_LINE_RULES, DAILY_LINES_V3_MORE, QUIET_WEEKEND_LINES, RETIRED_DAILY_LINES_V3, WORK_DAY_LINES,
+} from './dailyLinesV3.ts';
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
 import { lifeCardById } from './lifeCardCatalog.ts';
@@ -50,7 +52,8 @@ describe('오늘의 한 줄', () => {
 });
 
 describe('오늘의 한 줄: 새 판(life-v3)', () => {
-  const v3 = [...DAILY_LINE_V3_BEFORE, QUIET_WEEKEND_LINES, ...RETIRED_DAILY_LINES_V3];
+  const v3 = [...DAILY_LINE_V3_BEFORE, QUIET_WEEKEND_LINES, WORK_DAY_LINES, ...RETIRED_DAILY_LINES_V3];
+  const more = Object.values(DAILY_LINES_V3_MORE).flat();
   it('이름표가 겹치지 않고 문구가 비어 있지 않다', () => {
     const ids = [...DAILY_LINES, ...v3].map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -59,6 +62,15 @@ describe('오늘의 한 줄: 새 판(life-v3)', () => {
   });
   it('문구가 결산 칸에 들어간다 (길어도 세 줄)', () => {
     for (const r of v3) for (const line of r.lines) expect(width(line), line).toBeLessThanOrEqual(21);
+    for (const line of more) expect(width(line), line).toBeLessThanOrEqual(21);
+  });
+  it('재직 판에 새 판에서만 더하는 문장(#50)은 있는 묶음에 붙고, 어느 묶음의 문장과도 겹치지 않는다', () => {
+    for (const id of Object.keys(DAILY_LINES_V3_MORE)) expect(DAILY_LINES.some((r) => r.id === id), id).toBe(true);
+    const others = [...DAILY_LINES, ...v3.filter((r) => r !== WORK_DAY_LINES)].flatMap((r) => r.lines);
+    const added = [...WORK_DAY_LINES.lines, ...more];
+    expect(added).toHaveLength(26 + 16 + 4);
+    expect(new Set(added).size).toBe(added.length);
+    for (const line of added) expect(others, line).not.toContain(line);
   });
   it('조건에 쓴 이름이 실제로 있다', () => {
     for (const r of v3) {
@@ -70,13 +82,13 @@ describe('오늘의 한 줄: 새 판(life-v3)', () => {
     for (const id of DAILY_LINE_V3_EVENTS) expect(ids.has(id), id).toBe(true);
   });
   it('문장마다 붙인 조건은 실제 문장을 가리킨다', () => {
-    const all = new Set([...DAILY_LINES, ...v3].flatMap((r) => r.lines));
+    const all = new Set([...[...DAILY_LINES, ...v3].flatMap((r) => r.lines), ...more]);
     for (const line of Object.keys(DAILY_LINE_V3_LINE_RULES)) expect(all.has(line), line).toBe(true);
   });
-  it('일터 없는 판의 문장은 10-retired-lines의 280개에서 마지막 결산 셋을 뺀 277개이고, 지금 문장 아홉을 모두 품는다', () => {
+  it('일터 없는 판의 문장은 10-retired-lines의 280개에서 마지막 결산 셋을 빼고 12-more-daily-lines의 거래한 날 다섯을 더한 282개이고, 지금 문장 아홉을 모두 품는다', () => {
     const lines = RETIRED_DAILY_LINES_V3.flatMap((r) => r.lines);
-    expect(lines.length).toBe(277);
-    expect(new Set(lines).size).toBe(277);
+    expect(lines.length).toBe(282);
+    expect(new Set(lines).size).toBe(282);
     for (const line of RETIRED_DAILY_LINES.flatMap((r) => r.lines)) expect(lines, line).toContain(line);
     expect(RETIRED_DAILY_LINES_V3.some((r) => r.id === 'retired-final-day')).toBe(false);
   });

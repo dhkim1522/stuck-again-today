@@ -1,11 +1,15 @@
 // 새 판(life-v3) "오늘의 한 줄": 10-retired-lines.md 12절, 9-copy-fixes.md 나8
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { RETIRED_DAILY_LINES } from '../data/dailyLines.ts';
-import { DAILY_LINE_MEMORY_V3, DAILY_LINE_V3_BEFORE, RETIRED_DAILY_LINES_V3, type DailyLineRuleV3, type LineFact } from '../data/dailyLinesV3.ts';
+import { DAILY_LINES, RETIRED_DAILY_LINES } from '../data/dailyLines.ts';
+import {
+  DAILY_LINE_MEMORY_V3, DAILY_LINE_V3_BEFORE, DAILY_LINES_V3_MORE, RETIRED_DAILY_LINES_V3, WORK_DAY_LINES, type DailyLineRuleV3, type LineFact,
+} from '../data/dailyLinesV3.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
+import { seededLifeMarkets, seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { DAILY_LINE_MEMORY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
+import { lineFactsV3 } from './account/dailyLineFacts.ts';
 import { closeDay } from './account/settlement.ts';
 import type { Account, DayRecord, LedgerEntry } from './account/state.ts';
 import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
@@ -178,5 +182,53 @@ describe('새 판의 결산', () => {
     if (!special.includes(down.lineRule)) expect(down.lineRule).toBe('repay-down');
     if (!special.includes(flat.lineRule)) expect(flat.lineRule).toBe('repay-still');
     expect(['빚이 늘었다. 생활비는 성실하다.', '오늘 쓴 밥값이 장부에 올라갔다.']).not.toContain(flat.line);
+  });
+});
+
+describe('재직 판의 새 문장(#50, 12-more-daily-lines)', () => {
+  const added = new Set([...WORK_DAY_LINES.lines, ...Object.values(DAILY_LINES_V3_MORE).flat()]);
+
+  it('기존 판(life-v1·v2)의 재직 결산은 #50 전과 한 줄도 다르지 않다', () => {
+    // #50 전 DAILY_LINES와 29·35·45·55세 결산 2060번의 지문 (src/tools 임시 측정으로 잼)
+    expect(createHash('sha256').update(JSON.stringify(DAILY_LINES)).digest('hex').slice(0, 16)).toBe('0789d4ea6c3d1e3a');
+    const out: string[] = [];
+    for (const [name, markets] of [['v1', seededLifeMarkets], ['v2', seededLifeMarketsV2]] as const) {
+      for (const age of [29, 35, 45, 55] as const) {
+        const { world, account, entryDay, deadline } = chapter(age, markets(SEED));
+        for (const d of closeAll(account, world, entryDay, deadline.day)) {
+          expect(added.has(d.line), d.line).toBe(false);
+          out.push(`${name}${age}:${d.lineRule}:${d.line}`);
+        }
+      }
+    }
+    expect(out).toHaveLength(2060);
+    expect(createHash('sha256').update(out.join('\n')).digest('hex').slice(0, 16)).toBe('5513f42e14f9dc77');
+  });
+
+  it('새 판의 재직 결산에는 「출근한 하루」와 더한 문장이 나온다', () => {
+    const { world, account, entryDay, deadline } = chapter(35);
+    const days = closeAll(account, world, entryDay, deadline.day);
+    expect(days.filter((d) => d.lineRule === 'work-day').length).toBeGreaterThan(10);
+    expect(days.some((d) => d.lineRule === 'no-holdings' && added.has(d.line))).toBe(true);
+    // 재직 층이라 일터 없는 판에는 나오지 않는다
+    const off = chapter(35);
+    jobless(off.account, 35, off.entryDay);
+    expect(closeAll(off.account, off.world, off.entryDay, off.deadline.day).some((d) => d.lineRule === 'work-day')).toBe(false);
+  });
+
+  it('야근한 날(overtimeToday)과 생활 카드가 뜬 날은 「출근해서 퇴근했다」를 쓰지 않는다', () => {
+    const { world, account, entryDay } = chapter(35);
+    const day = entryDay + 3;
+    const s = { day, cash: 1, holding: false, traded: false, pnl: 0, onCredit: false, severance: false };
+    expect(lineFactsV3(account, world, s)).not.toContain('overtimeToday');
+    account.employment = { version: 1, applications: [], completedTradingDays: 0, history: [], overtimeDay: day } as never;
+    expect(lineFactsV3(account, world, s)).toContain('overtimeToday');
+    expect(lineFactsV3(account, world, { ...s, day: day + 1 })).not.toContain('overtimeToday');
+    const line = '출근해서 퇴근했다. 요약하면 그게 다다.';
+    const only: DailyLineRuleV3 = { ...WORK_DAY_LINES, chance: 1 };
+    const pick = (facts: LineFact[]) => Array.from({ length: 60 }, (_, i) => pickLineV3([only], SEED, `2027-05-${i}`, { ...plain, facts }, [])!.line);
+    expect(pick(['employed'])).toContain(line);
+    expect(pick(['employed', 'overtimeToday'])).not.toContain(line);
+    expect(pick(['employed', 'cardToday'])).not.toContain(line);
   });
 });

@@ -72,5 +72,8 @@ export function lineFactsV3(a: Account, world: GameWorld, s: CloseSituation): Li
   add('incomeToday', recent.some((e) => INCOME.has(e.kind) && e.amount > 0));
   add('appliedToday', !!a.employment?.applications.some((app) => app.source === 'direct' && app.age === a.lifeEventAge && app.appliedAt.day === s.day));
   add('shopShift', recent.some((e) => e.kind === 'shopShift'));
+  // 야근은 20:00(EMPLOYMENT_RULES.overtimeFrom)부터 고르고 결산은 시계가 20:00에 닿을 때 먼저 끝나므로, 지금 흐름에서는
+  // 결산 때 늘 거짓이다(서버 재생도 같다, server/test/verifiedLifeEmployment.test.ts). 야근 시각이 당겨져도 문장이 거짓이 되지 않게 둔다(#50)
+  add('overtimeToday', a.employment?.overtimeDay === s.day);
   return facts;
 }

@@ -2,8 +2,8 @@ import { isEmployed } from '../employment.ts';
 import { resolveRecoveryAtClose } from '../recovery.ts';
 import { DAILY_LINES, RETIRED_DAILY_LINES, type DailyFlag, type DailyLineRule, type DailyLineScreen } from '../../data/dailyLines.ts';
 import {
-  DAILY_LINE_MEMORY_V3, DAILY_LINE_V3_BEFORE, DAILY_LINE_V3_EVENTS, DAILY_LINE_V3_LINE_RULES, QUIET_WEEKEND_LINES, RETIRED_DAILY_LINES_V3,
-  type DailyLineRuleV3, type LineFact,
+  DAILY_LINE_MEMORY_V3, DAILY_LINE_V3_BEFORE, DAILY_LINE_V3_EVENTS, DAILY_LINE_V3_LINE_RULES, DAILY_LINES_V3_MORE, QUIET_WEEKEND_LINES,
+  RETIRED_DAILY_LINES_V3, WORK_DAY_LINES, type DailyLineRuleV3, type LineFact,
 } from '../../data/dailyLinesV3.ts';
 import { LIFE_CARDS } from '../../data/lifeCards.ts';
 import { CREDIT, DAILY_LINE_MEMORY } from '../../data/money.ts';
@@ -107,12 +107,18 @@ function usableLines(r: DailyLineRuleV3, s: LineSituation): string[] {
   return r.lines.filter((line) => factsAllow(s, DAILY_LINE_V3_LINE_RULES[line]));
 }
 
+/** 재직 판의 새 판 층: 지금 묶음에 새 판 문장을 더하고 「출근한 하루」 묶음을 넣는다(#50). 기존 판의 DAILY_LINES는 그대로 */
+const EMPLOYED_LINES_V3: DailyLineRuleV3[] = [
+  ...DAILY_LINES.map((r) => (DAILY_LINES_V3_MORE[r.id] ? { ...r, lines: [...r.lines, ...DAILY_LINES_V3_MORE[r.id]!] } : r)),
+  WORK_DAY_LINES,
+];
+
 /**
  * 새 판의 후보 묶음 차례: 그날의 일이 따로 있는 묶음 → 마·나·다·라 → 그 판의 나머지 묶음.
  * 앞뒤 무리 안은 우선순위 차례다. 일터가 없는 판은 공통 층에 67세 층(retired67)을 더한 묶음을 쓴다.
  */
 export function dailyLineRulesV3(employed: boolean): DailyLineRuleV3[] {
-  const layer = (employed ? DAILY_LINES : RETIRED_DAILY_LINES_V3).filter((r) => !r.on);
+  const layer = (employed ? EMPLOYED_LINES_V3 : RETIRED_DAILY_LINES_V3).filter((r) => !r.on);
   const byPriority = (rules: DailyLineRuleV3[]) => [...rules].sort((x, y) => y.priority - x.priority);
   const events = new Set(DAILY_LINE_V3_EVENTS);
   return [

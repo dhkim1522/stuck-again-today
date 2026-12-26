@@ -26,6 +26,7 @@ const clock = '.hud .clock .crow .t14';
 const query = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const has = (selector, value) => `${query(selector)}?.textContent.includes(${JSON.stringify(value)})`;
 const { TIME } = await tsImport('../src/data/time.ts', import.meta.url);
+const { EMPLOYMENT_RULES } = await tsImport('../src/data/employment.ts', import.meta.url);
 const { chapterDeadline } = await tsImport('../src/engine/chapterLife.ts', import.meta.url);
 const { chapterMarketCalendar } = await tsImport('../src/engine/chapterMarket.ts', import.meta.url);
 const { weekendAfter } = await tsImport('../src/engine/blindDateWindows.ts', import.meta.url);
@@ -164,11 +165,30 @@ async function tap(selector, label = null, onWait) {
   await press(await waitFor(clickable(selector, label), label ?? selector, onWait));
 }
 
-async function jump(day, minute) {
-  const saved = await savedWhere();
+function clockTarget(saved, day, minute) {
   const { game, real, speed, msPerMinute = TIME.realMsPerGameMinuteAt1x } = saved.play.clock;
   const delta = (day - game.day) * (TIME.forcedSleepMinute - TIME.wakeMinute) + minute - game.minute;
-  const target = Math.ceil(real + delta * msPerMinute / speed);
+  return Math.ceil(real + delta * msPerMinute / speed);
+}
+
+// 화면 시계의 날짜가 from부터 count일 안의 어느 날인지 찾는다
+async function shownDay(from, count) {
+  const calendar = chapterMarketCalendar((await savedWhere()).market);
+  const shown = await browser.eval(`document.querySelector('.hud .clock > .sub')?.textContent ?? ''`);
+  for (let day = from; day < from + count; day++) {
+    const [, month, date] = calendar.dateOf(day).split('-').map(Number);
+    if (shown.trim().startsWith(`${month}월 ${date}일 `)) return day;
+  }
+  assert.fail(`화면 날짜 ${shown}가 ${from}일차부터 ${count}일 안에 없음`);
+}
+
+async function isPast(day, minute) {
+  return clockTarget(await savedWhere(), day, minute) < await browser.eval('Date.now()');
+}
+
+async function jump(day, minute) {
+  const saved = await savedWhere();
+  const target = clockTarget(saved, day, minute);
   assert.ok(target >= await browser.eval('Date.now()'), `검수 시각이 이전으로 이동함: ${day}일차 ${minute}분`);
   await browser.eval(`sessionStorage.employmentClock = ${target}`);
   return chapterMarketCalendar(saved.market).dateOf(day);
@@ -341,7 +361,13 @@ async function nextOffer(applications, capture) {
   const winner = applications.filter(application => application.offerSalary)
     .sort((a, b) => a.readyAt.day - b.readyAt.day)[0];
   assert.ok(winner, `이번 공고에 합격 결과가 필요함: ${applications.map(a => a.id).join(', ')}`);
-  await move(winner.readyAt.day, 9 * 60);
+  // 면접 연락이 하루 한 곳이라 뒤의 면접을 보는 사이에 앞선 곳의 발표 시각(09:00)이 지나 있을 수 있다. 그때는 답변 기한 안의 지금 수락한다.
+  const onResultDay = !await isPast(winner.readyAt.day, 9 * 60);
+  if (onResultDay) await move(winner.readyAt.day, 9 * 60);
+  // 저장된 시계는 마지막 기준점이라 수락한 날은 화면의 날짜로 읽는다
+  const acceptedDay = await shownDay(winner.readyAt.day, EMPLOYMENT_RULES.offerDays);
+  if (onResultDay) assert.equal(acceptedDay, winner.readyAt.day, '발표일에 수락');
+  else assert.ok(acceptedDay >= winner.readyAt.day, `발표 뒤 답변 기한 안에 수락: ${acceptedDay}`);
   if (capture) {
     await openCareer();
     await openApplications();
@@ -356,7 +382,7 @@ async function nextOffer(applications, capture) {
   await tap(dialog + ' button', '수락하기');
   const accepted = await savedWhere(`p?.account.employment.pending?.applicationId === ${JSON.stringify(winner.id)}`);
   assert.equal(accepted.account.employment.pending.employer.salary, winner.offerSalary);
-  assert.equal(accepted.account.employment.pending.at.day, winner.readyAt.day + 1);
+  assert.equal(accepted.account.employment.pending.at.day, acceptedDay + 1);
   assert.ok(!accepted.account.employment.history.some(change => change.applicationId === winner.id),
     '수락한 당일에는 아직 근무하지 않는다');
   return accepted;
@@ -419,10 +445,12 @@ function checkOneContactPerDay(applications) {
     `면접 연락은 하루에 한 곳: ${applications.map(item => `${item.id}@${item.readyAt.day}`).join(', ')}`));
 }
 
+// 저장된 시계는 다음 저장 때까지 지난 값일 수 있어, 도착한 날은 화면의 날짜로 확인한다
 async function reachContact(application) {
-  const { game } = (await savedWhere()).play.clock;
-  if (game.day < application.readyAt.day) await move(application.readyAt.day, 9 * 60);
-  assert.equal((await savedWhere()).play.clock.game.day, application.readyAt.day, `${application.employer.name} 면접 연락일`);
+  const saved = await savedWhere();
+  if (saved.play.clock.game.day < application.readyAt.day) await move(application.readyAt.day, 9 * 60);
+  const [, month, date] = chapterMarketCalendar(saved.market).dateOf(application.readyAt.day).split('-').map(Number);
+  await waitFor(has('.hud .clock > .sub', `${month}월 ${date}일`), `${application.employer.name} 면접 연락일 ${month}월 ${date}일`);
 }
 
 async function playCareer(first, companies) {

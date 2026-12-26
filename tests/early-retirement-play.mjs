@@ -29,8 +29,11 @@ const width = Number(process.env.STORY_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어야 한다.');
 const height = width === 320 ? 568 : 844;
 const shots = resolve('out/early-retirement-ui', String(width));
-// 카드마다 붙은 그림(2.1 G1·G3). 표에 없는 카드는 예전 그림이라 보지 않는다
-const ART = { 'retire-offer-meeting': 'retireOfferMeeting', 'retire-offer-decide': 'retireOfferNight', 'retire-offer-last-day': 'retireOfferBox' };
+// 카드마다 붙은 그림(2.1 G1·G3, 셋째 묶음의 탕비실·공고). 표에 없는 카드는 예전 그림이라 보지 않는다. 검사 판에는 후배 기록이 없다
+const ART = {
+  'retire-offer-rumor': 'retireOfferPantry', 'retire-offer-notice': 'retireOfferNoticeMonitor',
+  'retire-offer-meeting': 'retireOfferMeeting', 'retire-offer-decide': 'retireOfferNight', 'retire-offer-last-day': 'retireOfferBox',
+};
 const options = '.blind-date-options';
 const controls = '.chapter-interlude-controls';
 const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';

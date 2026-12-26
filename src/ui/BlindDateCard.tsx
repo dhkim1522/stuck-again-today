@@ -1,5 +1,4 @@
 import { Fragment, useState } from 'react';
-import parkArt from '../assets/weekend/park.png';
 import type { LifeStoryCardDetails, LifeStoryChoice } from './lifeStoryCards.ts';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
 import { ConfirmationDialog } from './ConfirmationDialog.tsx';
@@ -7,6 +6,7 @@ import { LifeChoiceActions } from './LifeChoiceActions.tsx';
 import { choiceWon, signedChoiceWon, tone } from './format.ts';
 import { LifeChoiceDialog } from './LifeChoiceDialog.tsx';
 import { phoneArtFamily } from './phoneArt.ts';
+import { isWalkArt, walkDayArt } from './walkArt.ts';
 
 export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismiss }: {
   card: LifeStoryCardDetails;
@@ -26,9 +26,13 @@ export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismi
   const walkAvailable = card.actions.some(action => action.choice === 'walk');
   const title = confirming ? '같이 걸을까' : card.title;
   // 휴대폰·고지서 그림은 열린 시각으로 고른다(src/ui/phoneArt.ts). 카드가 열려 있는 동안 시계가 가도 연 때의 그림을 두고, 다른 그림으로 바뀔 때만 따라간다
+  // 산책 그림(낮빛·밤 판)도 같다
   const [openedArt, setOpenedArt] = useState(card.art);
-  if (openedArt !== card.art && !(phoneArtFamily(openedArt) && phoneArtFamily(openedArt) === phoneArtFamily(card.art))) setOpenedArt(card.art);
-  const art = confirming ? parkArt : openedArt;
+  // 차 대신 산책을 고르는 확인 창은 이 카드를 연 때의 산책 판이다
+  const [openedWalkArt] = useState(() => card.walkArt ?? walkDayArt);
+  if (openedArt !== card.art && !(phoneArtFamily(openedArt) && phoneArtFamily(openedArt) === phoneArtFamily(card.art))
+    && !(isWalkArt(openedArt) && isWalkArt(card.art))) setOpenedArt(card.art);
+  const art = confirming ? openedWalkArt : openedArt;
   const close = () => {
     if (pending) return;
     if (confirming) setConfirmWalk(false);

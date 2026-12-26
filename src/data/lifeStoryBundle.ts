@@ -109,7 +109,8 @@ export interface BundleCard {
     'returned-empty-seat' | 'returned-park-again' | 'returned-key-rain' | 'retire-offer-meeting' | 'retire-offer-box' | 'retire-offer-night' |
     'passbook-box' | 'proof-room-feed' | 'messages-home' | 'returned-key-clear' | 'returned-board-autumn' |
     'returned-empty-seat-diner' | 'returned-cafe-window' | 'passbook-drawer' | 'proof-room-silent' | 'limited-queue-summer' |
-    'three-days-warehouse' | 'three-days-handover' | 'limited-shoe-box' | 'limited-watch-box';
+    'three-days-warehouse' | 'three-days-handover' | 'limited-shoe-box' | 'limited-watch-box' |
+    'bridge-umbrella-sill' | 'retire-offer-pantry' | 'retire-offer-notice-monitor';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];
   excludes?: readonly string[];

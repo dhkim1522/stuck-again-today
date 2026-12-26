@@ -17,6 +17,7 @@ import { careerCardDetails, careerUrgent, chooseCareerCard, nextCareerMinute } f
 import { chooseEmploymentCard, employmentCards, type EmploymentCardId, type EmploymentCardChoice } from './employmentPlay.ts';
 import type { Game } from './game.ts';
 import { phoneArtAt, phoneArtFamily } from './phoneArt.ts';
+import { isWalkArt, walkArtAt } from './walkArt.ts';
 import { scenePlace } from './earlyRetirement.ts';
 import { bundleCardDetails, chooseBundleCard, nextBundleMinute } from './lifeStoryBundle.ts';
 import {
@@ -37,6 +38,8 @@ export interface LifeStoryCardDetails {
   notice?: boolean;
   answerBy?: GameTime;
   art?: string;
+  /** 차 대신 산책을 고르는 확인 창(「같이 걸을까」)의 그림. 연 시각의 산책 판이다(src/ui/walkArt.ts) */
+  walkArt?: string;
   /** 열려 있는 동안 화면 위 장소 글과 배경 (src/data/lifeStoryBundle.ts의 StoryPlace) */
   place?: StoryPlace;
   /** 돈이 드는 버튼이 막혔을 때의 문장. 없으면 카드마다 정한 기존 문장을 쓴다. */
@@ -106,11 +109,14 @@ export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCard
   const lunch = lunchCardDetails(game, at);
   if (lunch && !(lunch.id === LUNCH_MID_STOP && others.length)) others.push(lunch);
   // 휴대폰·고지서·명세서 그림은 지금 시각과 장소의 판(아침 식탁·사무실 책상·저녁 식탁·밤 책상, 겨울 판)으로 바꾼다(src/ui/phoneArt.ts).
-  // 생활 카드도 같은 함수로 고른다(src/ui/lifeCardArt.ts). 장소는 장면과 같은 판정(scenePlace)이다
+  // 생활 카드도 같은 함수로 고른다(src/ui/lifeCardArt.ts). 장소는 장면과 같은 판정(scenePlace)이다.
+  // 소개팅 상대와 걷는 그림도 같은 자리에서 연 시각의 낮빛·밤 판으로 바꾼다(src/ui/walkArt.ts)
   const place = scenePlace(game.account, at);
   const season = seasonOf(game.world.calendar.dateOf(at.day));
   return others
-    .map(card => card.art && phoneArtFamily(card.art) ? { ...card, art: phoneArtAt(card.art, place, at.minute, season) } : card)
+    .map(card => card.actions.some(action => action.confirmWalk) ? { ...card, walkArt: walkArtAt(at.minute, season) } : card)
+    .map(card => card.art && phoneArtFamily(card.art) ? { ...card, art: phoneArtAt(card.art, place, at.minute, season) }
+      : card.art && isWalkArt(card.art) ? { ...card, art: walkArtAt(at.minute, season) } : card)
     .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareTime(b.from, a.from));
 }
 

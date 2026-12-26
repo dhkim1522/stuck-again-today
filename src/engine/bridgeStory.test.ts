@@ -298,7 +298,7 @@ describe('다6 35세 12-10 비 오는 퇴근길', () => {
     expect(play(c, c.base, HAEWON).bridge).toEqual([]);
   });
 
-  it('「비가 그쳤다」는 비 날짜 그날 밤에만 참이라 창은 그날 23:00에 닫고, 다음 날 아침에는 놓침으로 남는다', () => {
+  it('「비는 아직 온다」는 비 날짜 그날 밤에만 참이라 창은 그날 23:00에 닫고, 다음 날 아침에는 놓침으로 남는다', () => {
     const ids = [...HAEWON, RETURNED_PARTNER_HAEWON, 'returned-board:seen', RETURNED_LET_PARTNER];
     const day = c.day('12-10');
     const window = bridges(c, c.base, ids, { day, minute: 19 * 60 + 30 }).find(item => item.step === 'bridge-umbrella')!;
@@ -344,7 +344,8 @@ describe('다8 희망퇴직 공고 다음 날 저녁', () => {
     const run = play(c, c.base, [...HAEWON, 'retire-offer-notice:seen'], { 'bridge-notice-dinner': 'read' });
     const card = run.shown.find(item => item.step === 'bridge-notice-dinner')!;
     expect(card.minute).toBe(19 * 60 + 30);
-    expect(card.art).toBe('none');
+    // 해원에게 보내는 저녁 약속은 문자라 휴대폰 그림이다
+    expect(card.art).toBe('messages');
     expect(run.ids).toContain(bridgeNoticeWith('haewon'));
     // 남은 판: 03-21 그 사람에게 남는다고 보낸다
     const stay = run.shown.find(item => item.step === 'bridge-notice-stay');

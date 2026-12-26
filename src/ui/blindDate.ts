@@ -4,7 +4,7 @@ import {
   BLIND_DATE_HOUSING_FOLLOW_UP_V3, BLIND_DATE_RETIREMENT_MEMORIES_V3, BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
   type BlindDateCardId,
 } from '../data/blindDateCards.ts';
-import parkArt from '../assets/weekend/park.png';
+import { walkArtFor, walkDayArt } from './walkArt.ts';
 import { EARLY_RETIREMENT_BLIND_DATE as RETIRE_OFFER_DATE } from '../data/stories/earlyRetirement.ts';
 import { APRIL_END_KEY_FACT } from '../data/stories/returned.ts';
 import { BLIND_DATE_STORY_PLACES } from '../data/storyPlaces.ts';
@@ -70,7 +70,7 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
   if ((step === 'tea' || step === 'reunion') && window.plan === 'walk') {
     return {
       ...copy, title: '같이 동네 한 바퀴', text: '차 대신 밖에서 만나기로 한 저녁이다. 함께 동네를 걸을까.',
-      art: parkArt, actions: copy.actions.filter(action => action.choice !== true).map(action => action.choice === 'walk'
+      art: walkDayArt, actions: copy.actions.filter(action => action.choice !== true).map(action => action.choice === 'walk'
         ? { ...action, label: '같이 걷는다', confirmWalk: false } : action),
     };
   }
@@ -172,7 +172,7 @@ export function blindDateWeekend(game: Game, t: GameTime) {
   if (!decision) return;
   const { art, place } = BLIND_DATE_WEEKENDS[window.step];
   return {
-    art, place, cost: decision.cost, minutes: decision.minutes,
+    art: walkArtFor(art, t.minute, seasonOf(game.world.calendar.dateOf(t.day))), place, cost: decision.cost, minutes: decision.minutes,
     affordable: !decision.requiredCash || game.account.cash >= decision.requiredCash,
     canReschedule: window.options.includes('reschedule'),
   };

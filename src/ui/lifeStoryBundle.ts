@@ -42,6 +42,9 @@ import returnedCafeWindowArt from '../assets/events/returnedCafeWindow.webp';
 import passbookDrawerArt from '../assets/events/passbookDrawer.webp';
 import proofRoomSilentArt from '../assets/events/proofRoomSilent.webp';
 import limitedQueueSummerArt from '../assets/events/limitedQueueSummer.webp';
+import bridgeUmbrellaSillArt from '../assets/events/bridgeUmbrellaSill.webp';
+import retireOfferPantryArt from '../assets/events/retireOfferPantry.webp';
+import retireOfferNoticeMonitorArt from '../assets/events/retireOfferNoticeMonitor.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
 import { FAMILY_CHECK_IN_MEMORY_V3 } from '../data/stories/copyFixes.ts';
 import { isShownFactText, STORY_HIDDEN_TEXT, STORY_RACE_NOTICES, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
@@ -81,6 +84,7 @@ const art = {
   'messages-home': messagesHomeArt, 'returned-key-clear': returnedKeyClearArt, 'returned-board-autumn': returnedBoardAutumnArt,
   'returned-empty-seat-diner': returnedEmptySeatDinerArt, 'returned-cafe-window': returnedCafeWindowArt, 'passbook-drawer': passbookDrawerArt,
   'proof-room-silent': proofRoomSilentArt, 'limited-queue-summer': limitedQueueSummerArt,
+  'bridge-umbrella-sill': bridgeUmbrellaSillArt, 'retire-offer-pantry': retireOfferPantryArt, 'retire-offer-notice-monitor': retireOfferNoticeMonitorArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();

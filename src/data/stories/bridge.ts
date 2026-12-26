@@ -259,8 +259,8 @@ const noticeDinner = {
       },
     },
     {
-      // 통화 장면에 맞는 그림이 없어 그림을 두지 않는다(대본 8절)
-      when: HAEWON, art: 'none',
+      // 통화 장면이라 휴대폰 그림이다. 연 시각·장소의 판(집 저녁·밤 식탁 등)을 phoneArtAt이 고른다
+      when: HAEWON, art: 'messages',
       text: '해원과 통화하다가 희망퇴직 공고 얘기를 꺼냈다. 해원이 한참 듣다가 묻는다. “그래서 너는 어떤데?”',
       choices: {
         read: { label: '조건을 읽어 준다', fact: '공고를 읽어 줬다. 해원이 말했다. “나도 종이 한 장 놓고 오래 봤잖아. 정하면 말해.”' },
@@ -285,11 +285,12 @@ export const BRIDGE_CARDS = {
     Record<`bridge-paid-off-${(typeof BRIDGE_PAID_OFF_AGES)[number]}`, ReturnType<typeof paidOff>>,
   // 다6. 35세 12월, 돌려받은 우산
   'bridge-umbrella': {
-    // 「비가 그쳤다」는 비 날짜(12-10) 그날 밤에만 참이라 다음 날로 넘기지 않는다
+    // 비 날짜(12-10) 그날 밤의 카드라 「비는 아직 온다」가 참이다. 다음 날로 넘기지 않는다.
+    // 그림은 비 오는 밤 창턱에 이름표 달린 우산이 기댄 판이다(「두고 간 우산」의 returned-umbrella-left와 다른 그림)
     ...story, age: 35, start: { bridge: 'umbrella' }, minute: minute(19, 30), days: 0, untilMinute: late,
-    art: 'returned-umbrella-left',
+    art: 'bridge-umbrella-sill',
     title: '창턱의 우산',
-    text: '비가 그쳤다. 돌려받은 우산을 창턱에 기대 말린다. 손잡이에는 지안이 달아 둔 이름표가 그대로 있다. 내 이름이다.',
+    text: '비는 아직 온다. 돌려받은 우산을 창턱에 기대 말린다. 손잡이에는 지안이 달아 둔 이름표가 그대로 있다. 내 이름이다.',
     choices: {
       off: { label: '이름표를 뗀다', fact: '이름표를 뗐다. 손잡이에 끈 자국이 남았다. 우산은 마를 때까지 뒀다.' },
       keep: { label: '그대로 둔다', fact: '이름표는 그대로 뒀다. 우산은 마를 때까지 창턱에 뒀다.' },
@@ -373,5 +374,5 @@ export const BRIDGE_CARD_VARIANTS = {
   }],
 } as const satisfies Record<string, readonly StoryVariant[]>;
 
-/** 다6의 하늘. 「비가 그쳤다」가 그날 하늘과 맞게 35세 12-10을 비 날짜로 둔다(대본 13절) */
+/** 다6의 하늘. 「비는 아직 온다」가 그날 하늘과 맞게 35세 12-10을 비 날짜로 둔다(대본 13절) */
 export const BRIDGE_RAIN_DATES = ['2032-12-10'] as const;

@@ -2870,5 +2870,89 @@
     "assets": {
       "src/assets/events/cards/young-man.webp": "93941141ee0fe43c8ada481dc6c0ec7e53d5504927d01a86a2d37f2a6b6f8450"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-third.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-way-390.jpg",
+    "originalSha256": "78f3aca16430b30785c22185ddc2558b062717df2922497e724ac0f1c9545604",
+    "assets": {
+      "src/assets/events/lifeMessagesWayDay.webp": "f750c49a116dee082cc00a0622a22d8a85ab990415a3667bb3fb2162bf6d1f46"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-third.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-way-390.jpg",
+    "originalSha256": "4ffb1d70144614d00ad2127cf7be0b7f42caeecc05cb41544cbcc6a23cfa5818",
+    "assets": {
+      "src/assets/events/lifeMessagesWayNight.webp": "0e01e1d57ba1fd8531860f0de2f803a97ac67b2fc6f8b5458ad953a4af9c3aaf"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-third.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/third-390.jpg",
+    "originalSha256": "ed2c2cefe7f89d72cce2eee23a8499b2cd8cb1df537815d185d900bb955be9fe",
+    "assets": {
+      "src/assets/events/bridgeUmbrellaSill.webp": "a5e0da748c50ca7dfb16ee32b6d9f30de57aca764fd1578b8df75f7e4de5df9e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-third.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/third-390.jpg",
+    "originalSha256": "3661699f7e412e5cbdfac8338f97e45a68d2526a0c9a27881613edce729c89d5",
+    "assets": {
+      "src/assets/events/retireOfferPantry.webp": "03252536c188517c6008e37a8542aa1ecca4c1d03dd7089036013605ecea5e93"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-third.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/third-390.jpg",
+    "originalSha256": "9d2148bbe33583e7a300382bea7a9ab76db41ae598abe59686945f8b260eda34",
+    "assets": {
+      "src/assets/events/retireOfferNoticeMonitor.webp": "5e66038addde836e940f5223a9e5c6ead69c59b59a1fea22ec54df00953d6d1e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-third.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/third-390.jpg",
+    "originalSha256": "1b730f2c05fa185992d68c56e01793050641dcd4aeb0a13ab598a5eb52597b33",
+    "assets": {
+      "src/assets/events/blindDateWalkDay.webp": "eb63a754020c3abf8e2cc520b0fa7a20704665fb416dabcb1c061fa5d8ce4f5e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-third.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/third-390.jpg",
+    "originalSha256": "68222bb588cc4c2016d254485323f1d2cbd9f29dce827763aeb6efeb2f9ddbcc",
+    "assets": {
+      "src/assets/events/blindDateWalkEvening.webp": "41ee22ababd52787ca922fb1a68010c2aa705bc50ebaba25daeb7095d59efb70"
+    }
   }
 ]

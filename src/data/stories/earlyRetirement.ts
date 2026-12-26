@@ -88,12 +88,13 @@ const exitedVariants: StoryVariant[] = [
 export const EARLY_RETIREMENT_CARDS = {
   // E0
   'retire-offer-rumor': {
-    ...at(55, '02-26', 15 * 60 + 40, 0, late), art: 'messages',
+    ...at(55, '02-26', 15 * 60 + 40, 0, late), art: 'retire-offer-pantry',
     when: RETIRE_OFFER.eligible,
     title: '옆 부서의 빈자리',
     text: '옆 부서 부장이 오늘 짐을 쌌다고 한다. 옆 팀 막내가 탕비실에서 작게 묻는다. “올해 정년이면 대상이래요. 안 가실 거죠?”',
+    // 후배 글은 장소가 없어(「탕비실에서」를 넣으면 본문 폭 66으로 64를 넘는다) 탕비실 그림 대신 휴대폰 그림을 둔다
     variants: [{
-      when: JUNIOR,
+      when: JUNIOR, art: 'messages',
       text: '옆 부서 부장이 오늘 짐을 쌌다고 한다. 월말 일을 함께 맡았던 후배가 작게 묻는다. “올해 정년이면 대상이래요. 안 가실 거죠?”',
       choices: { seen: { fact: '옆 부서 부장이 짐을 쌌다는 얘기를 들었다. 후배가 안 갈 거냐고 물었다.' } },
     }],
@@ -101,7 +102,7 @@ export const EARLY_RETIREMENT_CARDS = {
   },
   // E1
   'retire-offer-notice': {
-    ...at(55, '03-04', 14 * 60, 0, late), art: 'messages',
+    ...at(55, '03-04', 14 * 60, 0, late), art: 'retire-offer-notice-monitor',
     when: { all: [RETIRE_OFFER.eligible, 'retire-offer-rumor:*'] },
     title: '희망퇴직 공고',
     text: '사내 게시판에 공고가 올라왔다. 위로금은 정년까지 남은 달 치 월급을 한 번에 준다. 내게는 여덟 달 치다. 신청은 3월 20일까지.',

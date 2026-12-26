@@ -1680,9 +1680,11 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   useLayoutEffect(() => {
     if (!chapterDate || anim || choice || ffShow) return;
     // Keep the HUD in sync with the schedule even between canvas frames.
+    // 자리 글도 시각과 같은 분에 바꾼다. 19:00에 집 카드가 열리는 분에 그림 틀을 기다리면 시계만 19:00이고 자리는 「퇴근길」로 남았다
     if (clockRef.current) clockRef.current.textContent = formatMinute(t.minute);
+    if (placeRef.current) placeRef.current.textContent = shortPlace(place);
     if (dateRef.current) dateRef.current.textContent = clockDateLabel(chapterDate);
-  }, [chapterDate, t.minute, anim, choice, ffShow, raceOpen]);
+  }, [chapterDate, t.minute, place, anim, choice, ffShow, raceOpen]);
   const ffRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
   const nightRef = useRef<HTMLDivElement>(null);

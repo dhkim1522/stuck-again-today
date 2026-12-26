@@ -9,7 +9,8 @@ import questionArt from '../assets/events/blindDateQuestion.webp';
 import houseArt from '../assets/events/lifeForkApartment.webp';
 import homeTalkArt from '../assets/events/blindDateHome.webp';
 import closingArt from '../assets/events/blindDateClosing.webp';
-import parkArt from '../assets/weekend/park.png';
+// 산책 그림은 낮빛 판을 적어 두고, 카드가 열린 시각으로 낮빛·밤 판을 고른다(src/ui/walkArt.ts)
+import walkArt from '../assets/events/blindDateWalkDay.webp';
 import type { BlindDateChoice, BlindDateHousingMemory, BlindDateStep } from '../engine/blindDateWindows.ts';
 import { WEEKEND_PLACES } from './weekend.ts';
 
@@ -263,7 +264,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   retirement: {
     title: '은퇴를 앞둔 산책',
     text: '마지막 출근을 앞두고 있다. 그 전에 함께 동네를 한 바퀴 걸어 볼까.',
-    art: parkArt,
+    art: walkArt,
     actions: [
       { choice: 'walk', label: '산책을 제안한다', fact: '마지막 월급을 받은 뒤 함께 산책하기로 했다.' },
       { choice: 'message', label: '은퇴 소식을 전한다', fact: '은퇴 소식을 전하고 짧게 안부를 주고받았다.' },
@@ -273,7 +274,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   'retirement-walk': {
     title: '같이 동네 한 바퀴',
     text: '같이 걷기로 한 날이다. 익숙한 길을 평일 오전에 함께 걸어 본다.',
-    art: parkArt,
+    art: walkArt,
     actions: [
       { choice: 'walk', label: '같이 걷는다', fact: '은퇴를 앞두고 함께 동네를 걸었다.', after: '은퇴를 앞두고 함께 동네를 걸었다.' },
       postpone,
@@ -345,7 +346,7 @@ export const BLIND_DATE_CLOSING_VISITS: Record<'alone' | 'walk', StoryCard> = {
   walk: {
     title: '가게 앞까지 걸을까',
     text: '카페가 문을 닫기 전에 가게 앞까지 함께 걷기로 한 날이다.',
-    art: parkArt,
+    art: walkArt,
     actions: [
       { choice: true, label: '가게 앞까지 걷는다', fact: OUTDOOR_CLOSING, after: OUTDOOR_CLOSING },
       postpone,
@@ -363,13 +364,13 @@ export const BLIND_DATE_WEEKENDS = {
   },
   'weekend-walk': {
     place: 'blind-date-walk',
-    art: parkArt,
+    art: walkArt,
     done: WEEKEND_PLACES['blind-date-walk'].result,
     declined: '함께 걷기로 한 주말에 다른 일을 했다.',
   },
   'reunion-weekend': {
     place: 'blind-date-walk',
-    art: parkArt,
+    art: walkArt,
     done: WEEKEND_PLACES['blind-date-walk'].result,
     declined: '다시 만나 함께 걷기로 한 주말에 다른 일을 했다.',
   },

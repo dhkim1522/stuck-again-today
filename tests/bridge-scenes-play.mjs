@@ -8,7 +8,7 @@
 // margin35: 35세 혼자인 판의 반대매매 날. 20시 뒤 잠자기가 21:30 엄마 메시지에서 멈춘다(다1) → 전화를 건다.
 // tell35: 35세 지안과 사귀는 판의 파산 닷새 뒤(다2) → 이어하기 → 열흘 뒤(다2 뒤).
 // quit35: 35세 스스로 퇴사한 첫날 18:30(다3).
-// umbrella35: 35세 해원 판, 정류장에서 버스를 보낸 뒤 12-10 비 갠 저녁(다6).
+// umbrella35: 35세 해원 판, 정류장에서 버스를 보낸 뒤 12-10 비 오는 저녁(다6).
 // offer35: 35세 이직 지원의 최종 합격 연락(나6). 면접을 마친 지원 하나를 심고, 결과가 나오는 7시 30분에 뜨는 카드를 본다.
 // jobs45: 45세 무직 두 달째 밤의 계산기(다4) → 채용 공고를 연다.
 // paid45: 45세 다 갚은 날(다5) → 누나의 병원(나2) → 장부와 계좌의 줄 그은 빚(다9) → 엄마의 전화(나2) → 45→55 전환 컷.
@@ -46,12 +46,14 @@ const width = Number(process.env.STORY_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어야 한다.');
 const height = width === 320 ? 568 : 844;
 const shots = resolve('out/bridge-scenes-ui', String(width));
-// 카드 그림(대본 11절 대조표). 기존 그림만 쓴다. none은 그림 없는 카드다
+// 카드 그림(대본 11절 대조표). none은 그림 없는 카드다
 const ART = {
   bills: 'lifeBills', messages: 'lifeMessages', 'dinner-story': 'lifeDinnerStory',
   'returned-night-message': 'returnedNightMessage', 'returned-umbrella-left': 'returnedUmbrellaLeft',
+  'bridge-umbrella-sill': 'bridgeUmbrellaSill',
 };
 const PHONE_ART = new Set(['messages', 'bills']);
+const HOME_CARDS = new Set(['household-book-and-account']);
 // 시계 옆 글 가운데 사무실이 아닌 집 쪽 자리(집, 동네 골목과 저녁에 밖에서 여는 이야기 카드의 자리)
 const NOT_OFFICE = new Set(['집', '동네', '식당', '공원', '카페', '골목', '고깃집', '역 앞']);
 const options = '.blind-date-options';
@@ -159,7 +161,7 @@ try {
       await open(url, { age: 35, date: '2032-12-08', facts: [...HAEWON, ['returned-partner:haewon', 'returned', 35, '2032-11-08'],
         ['returned-board:seen', 'returned', 35, '2032-11-01'], ['returned-rain-partner:let', 'returned', 35, '2032-11-19']] });
       await choose(route, 'bridge-umbrella', '이름표를 뗀다', 'bridge-umbrella:off', text => {
-        assert.ok(text.startsWith('비가 그쳤다.'), text);
+        assert.ok(text.startsWith('비는 아직 온다.'), text);
       });
     } else if (route === 'offer35') {
       await open(url, { age: 35, account: { employment: [employed29], offer: '새봄 물류' } });
@@ -399,6 +401,8 @@ async function showCard(route, step, title, artKey, check) {
   // 시트(시각·자리·그림 대조)에 쓰도록 시계 옆 글과 실제 그림 파일을 함께 남긴다
   const shown = await chrome.eval(`({ hud: document.querySelector('.hud .clock')?.innerText.replace(/\\s+/g, ' ').trim(),
     art: document.querySelector('.scene-event-card[role=dialog] img.life-illustration')?.currentSrc.split('/').pop() ?? null })`);
+  // 집 안 카드(src/data/storyPlaces.ts HOME_STORY_CARDS)는 열린 분에 시계 옆도 「집」이다(19:00에 「퇴근길」로 남던 것)
+  if (HOME_CARDS.has(step)) assert.match(shown.hud, / 집 /, `${title}: 시계 옆 ${shown.hud}`);
   report.push({ route, step, title, ...shown, lines: measured.lines, text: measured.text, choices: measured.choices.map(choice => choice.label) });
   console.log(`  ${title} 본문 ${measured.lines}줄`);
   await chrome.shot(resolve(shots, `${route}-${step}.png`));

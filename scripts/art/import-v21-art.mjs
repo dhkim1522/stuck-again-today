@@ -23,6 +23,8 @@ const GROUPS = {
   phone: { source: 'docs/art/v2-1/n1-n3-phone.md', capture: 'docs/screens/game-2.0/story-art/phone-390.jpg' },
   phoneNight: { source: 'docs/art/v2-1/n1-n3-phone.md', capture: 'docs/screens/game-2.0/story-art/phone-night-390.jpg' },
   sky: { source: 'docs/art/v2-1/sky-alley-car.md', capture: 'docs/screens/game-2.0/street/sky-390.jpg' },
+  storyThird: { source: 'docs/art/v2-1/story-cards-third.md', capture: 'docs/screens/game-2.0/story-art/third-390.jpg' },
+  phoneWay: { source: 'docs/art/v2-1/story-cards-third.md', capture: 'docs/screens/game-2.0/story-art/phone-way-390.jpg' },
 };
 // 장면은 390×844 PNG, 카드는 900×400 WebP(품질 90). 경마 겨울 배경은 390×845, 승패 컷은 원본 크기 그대로 WebP(품질 86)
 const scene = (src, name) => ({ src, group: 'home', asset: `src/assets/redesign/scenes/${name}.png`, size: [390, 844], format: 'png' });
@@ -65,6 +67,12 @@ export const JOBS = [
   // 겨울 판: 명세서 집 낮(O4), 명세서 밤(O5), 고지서 밤(O6). 집의 저녁·밤 휴대폰(N4-1 봄·여름·가을, N4-2 겨울)
   redo(card('O4-1', 'lifeFinanceMorningWinter', 'phoneNight')), redo(card('O5-1', 'lifeFinanceWinter', 'phoneNight')), redo(card('O6-1', 'lifeBillsWinter', 'phoneNight')),
   redo(card('N4-1', 'lifeMessagesHomeNight', 'phoneNight')), redo(card('N4-2', 'lifeMessagesHomeNightWinter', 'phoneNight')),
+  // 출근길·퇴근길 휴대폰: 골목 벤치의 낮빛 판과 밤 판(구도가 같은 짝). 같은 날 받은 첫 판(bench-day, bench-night)은 쓰지 않는다
+  redo(card('bench-day-2', 'lifeMessagesWayDay', 'phoneWay')), redo(card('bench-night-2', 'lifeMessagesWayNight', 'phoneWay')),
+  // 셋째 묶음: 창턱의 우산, 탕비실 소문, 공고 띄운 모니터, 소개팅 상대와 걷는 동네의 낮·노을 뒤(구도가 같은 짝. 첫 판 walk-evening은 쓰지 않는다)
+  redo(card('umbrella-sill', 'bridgeUmbrellaSill', 'storyThird')), redo(card('pantry-rumor', 'retireOfferPantry', 'storyThird')),
+  redo(card('notice-monitor', 'retireOfferNoticeMonitor', 'storyThird')),
+  redo(card('walk-day', 'blindDateWalkDay', 'storyThird')), redo(card('walk-evening-2', 'blindDateWalkEvening', 'storyThird')),
   // 날씨별 편의점 계산대(T1 맑거나 흐린 밤, T2 맑은 노을, T3 흐린 낮, T4 비 오는 낮, T5 겨울밤, T6 겨울 비 밤). T2~T6은 창밖 집·담·가로등을 원본에 맞춘 둘째 판이다(첫 판은 쓰지 않는다)
   sky('T1-1', 'storeCounterNight'), sky('T2-2', 'storeCounterDusk'), sky('T3-1', 'storeCounterDay'), sky('T4-2', 'storeCounterDayRain'),
   sky('T5-2', 'storeCounterNightWinter'), sky('T6-2', 'storeCounterRainWinter'),

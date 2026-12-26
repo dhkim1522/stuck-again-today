@@ -42,6 +42,7 @@ import {
 import { PROOF_ROOM_CARDS, PROOF_ROOM_CLIPS } from './proofRoom.ts';
 import { COPY_FIX_CARD_VARIANTS, COPY_FIX_CLIP_TEXTS } from './copyFixes.ts';
 import { BRIDGE_CARD_VARIANTS, BRIDGE_CARDS, BRIDGE_RAIN_DATES } from './bridge.ts';
+import { RUNNING_CLEAR_DATES } from '../romanceStoryCopy.ts';
 
 export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'limited-draw' | 'three-days' | 'retire-offer' | 'proof-room' | 'bridge';
 
@@ -82,7 +83,7 @@ export function isShownFactText(text: string): boolean {
 export const STORY_RAIN_DATES: readonly string[] = [...RETURNED_RAIN_DATES, ...BRIDGE_RAIN_DATES];
 
 /** 대본이 맑은 하늘을 전제로 쓴 날. life-v3 판에서는 이 날을 맑음으로 둔다. 비 날짜와 겹치지 않는다. */
-export const STORY_CLEAR_DATES: readonly string[] = [...RETURNED_CLEAR_DATES];
+export const STORY_CLEAR_DATES: readonly string[] = [...RETURNED_CLEAR_DATES, ...RUNNING_CLEAR_DATES];
 
 /** 결혼식 주말 장소. 주말 경마 화면의 약속 알림이 「만남」 대신 「결혼식」이라고 쓴다. */
 export const STORY_WEDDING_PLACES: ReadonlySet<string> = new Set<string>([...RETURNED_WEDDING_PLACES]);

@@ -12,6 +12,7 @@ import { LUNCH_BET_STORY, lunchClipFact } from '../data/stories/lunchBet.ts';
 import { PASSBOOK_STORY } from '../data/stories/passbook.ts';
 import { RETURNED_JIAN, RETURNED_STORY } from '../data/stories/returned.ts';
 import { TIME } from '../data/time.ts';
+import { walkDayArt } from './walkArt.ts';
 import { blindDateWindows } from '../engine/blindDateWindows.ts';
 import { LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
@@ -348,6 +349,24 @@ describe('소개팅 상대 카드', () => {
     expect(walkDate).toBe(`${run.year}-05-03`);
     expect(weekday(walkDate)).toBe(5);
     expect(walk.from.minute).toBe(TIME.regularOpen);
+  });
+
+  // 새 판에서 회사에 다니는 판은 저녁 19시에 걷지만(#50) 나간 판은 그대로 금요일 오전이고 원래 글과 낮 그림이다
+  it('나간 판의 산책 카드는 05-03 9시의 원래 글과 낮 그림이다', async () => {
+    const run = await exited();
+    const at = run.time('05-01', MONEY.morningMinute);
+    run.at(at);
+    expect(await chooseBlindDateCard(run.game, 'retirement', 'walk')).toBeDefined();
+    const walk = run.windows().find(window => window.step === 'retirement-walk')!;
+    expect(walk).toMatchObject({ exited: true, from: run.time('05-03', TIME.regularOpen) });
+    expect(walk.evening).toBeUndefined();
+    run.at(walk.from);
+    const card = blindDateCardDetails(run.game, walk.from)!;
+    expect(card.id).toBe('retirement-walk');
+    expect(card.text).toBe('같이 걷기로 한 날이다. 익숙한 길을 평일 오전에 함께 걸어 본다.');
+    expect(card.art).toBe(walkDayArt);
+    expect(await chooseBlindDateCard(run.game, 'retirement-walk', 'walk')).toBeDefined();
+    expect(run.game.life!.facts.find(item => item.id === 'blind-date-retirement-walk-walk')?.text).toBe('회사를 나온 뒤 함께 동네를 걸었다.');
   });
 });
 

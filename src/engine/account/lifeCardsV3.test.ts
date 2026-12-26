@@ -551,7 +551,7 @@ describe('한 해에 고르게 뽑기(#50)', () => {
     for (const seed of [SEED, 'fedcba9876543210fedcba9876543210']) {
       const run = runLifeCards(seededLifeMarketsV3(seed), seed, { forkYes: 0.5, dating: () => true });
       for (const r of run) {
-        // 55세 저녁 산책(19:00)이 열릴 수 있는 날에는 그 앞뒤 60분에 생활 카드를 띄우지 않는다(#50)
+        // 55세 산책(회사에 다니는 판 19:00, 떠난 판 09:00)이 열릴 수 있는 날에는 그 앞뒤 60분에 생활 카드를 띄우지 않는다(#50)
         const walks = retirementWalkOpenings(r.age, r.startDay, chapterDeadline(r.world.calendar, r.startDay), r.world.calendar);
         expect(walks.length > 0, `${seed} ${r.age}세 산책`).toBe(r.age === 55);
         for (const walk of walks) {

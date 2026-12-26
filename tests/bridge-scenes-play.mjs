@@ -11,9 +11,11 @@
 // umbrella35: 35세 해원 판, 정류장에서 버스를 보낸 뒤 12-10 비 오는 저녁(다6).
 // offer35: 35세 이직 지원의 최종 합격 연락(나6). 면접을 마친 지원 하나를 심고, 결과가 나오는 7시 30분에 뜨는 카드를 본다.
 // jobs45: 45세 무직 두 달째 밤의 계산기(다4) → 채용 공고를 연다.
+// jobs45broke: 같은 날 남은 돈이 0 아래인 판의 글(빼기 표시). jobs45rich: 석 달 고정비보다 돈이 많은 판은 그날 밤 카드가 열리지 않는다.
 // paid45: 45세 다 갚은 날(다5) → 누나의 병원(나2) → 장부와 계좌의 줄 그은 빚(다9) → 엄마의 전화(나2) → 45→55 전환 컷.
 // book45: 35세에 파산한 45세 판의 장부와 계좌(다9 둘째 줄).
 // housing45: 소개팅 상대와 사귀는 45세 4월의 「집을 알아본 뒤」(나1).
+// housing45night: 같은 카드를 노을 끝(봄 18:40) 뒤 퇴근길에 연다. 출퇴근길 휴대폰 카드의 밤 벤치 그림(lifeMessagesWayNight).
 // invite45: 35세에 지안과 정리한 판의 모임 청첩장(나6).
 // family55: 45세에 누나와 병원에 다녀온 판의 「다시 온 연락」 회상(나2).
 // stay55: 해원 판 55세. 공고 다음 날 통화(다8) → 면담 → 서랍 → 03-21 남는다는 말(다8 뒤).
@@ -34,8 +36,8 @@ import { launch, sleep } from './lib/chrome.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 import { expectCardArt, settleScene } from './lib/story-art.mjs';
 
-const ROUTES = ['running29', 'jian29', 'spring35', 'margin35', 'tell35', 'quit35', 'umbrella35', 'offer35', 'jobs45', 'paid45',
-  'book45', 'housing45', 'invite45', 'family55', 'stay55', 'exit55', 'stay55jian', 'exit55jian', 'exit55blind', 'blind45', 'family67'];
+const ROUTES = ['running29', 'jian29', 'spring35', 'margin35', 'tell35', 'quit35', 'umbrella35', 'offer35', 'jobs45', 'jobs45broke', 'jobs45rich', 'paid45',
+  'book45', 'housing45', 'housing45night', 'invite45', 'family55', 'stay55', 'exit55', 'stay55jian', 'exit55jian', 'exit55blind', 'blind45', 'family67'];
 const requested = process.argv.slice(2).length ? process.argv.slice(2) : ROUTES;
 assert.ok(requested.every(route => ROUTES.includes(route)), `검수 경로는 ${ROUTES.join(', ')} 중에서 골라야 한다.`);
 const configuredPort = process.env.STORY_CDP_PORT;
@@ -174,6 +176,32 @@ try {
         employment: [employed29, { mode: 'unemployed', age: 35, date: '2032-06-09' }] } });
       await settle('2042-03-07', 'bridge-two-months-45');
       await choose(route, 'bridge-two-months-45', '채용 공고를 연다', 'bridge-two-months-45:jobs');
+    } else if (route === 'jobs45broke') {
+      await open(url, { age: 45, date: '2042-03-07', account: { cash: 0,
+        employment: [employed29, { mode: 'unemployed', age: 35, date: '2032-06-09' }] } });
+      await settle('2042-03-07', 'bridge-two-months-45');
+      await choose(route, 'bridge-two-months-45', '계산기를 덮는다', 'bridge-two-months-45:close', text => {
+        assert.equal(text, '고지서 두 장 옆에서 계산기를 두드렸다. 나눌 돈이 없어 빼기만 했다. 답 앞에 빼기 표시가 붙었다.');
+      });
+    } else if (route === 'jobs45rich') {
+      await open(url, { age: 45, date: '2042-03-07', account: { cash: 30_000_000,
+        employment: [employed29, { mode: 'unemployed', age: 35, date: '2032-06-09' }] } });
+      await jump(await dayOf('2042-03-07'), 20 * 60 + 5);
+      await reach('2042-03-07');
+      // 다4가 열렸다면 21:10에 뜬다. 결산 창을 닫아 그날 기록이 생긴 뒤 그 뒤로 시계를 옮겨 카드가 없는 것을 본다
+      await closeSettlement('2042-03-07');
+      await jump(await dayOf('2042-03-07'), 21 * 60 + 14);
+      await closeSettlement('2042-03-07 21:14');
+      await settleScene(chrome, '돈이 넉넉한 판의 21:14');
+      await sleep(2000);
+      const state = await progress();
+      assert.equal(state.windows.some(item => item.step === 'bridge-two-months-45'), false, '돈이 넉넉한 판에 다4 창이 있다');
+      // 열지 않은 다 카드는 원래 열 시각 뒤에 숨은 기록 `:closed`만 남긴다(src/engine/bridgeStory.ts)
+      assert.deepEqual(state.ids.filter(id => id.startsWith('bridge-two-months-45')), ['bridge-two-months-45:closed'], '돈이 넉넉한 판의 다4 기록');
+      assert.equal(await chrome.eval(`!!document.querySelector('.scene-event-card[role=dialog], [role=dialog]')`), false,
+        '돈이 넉넉한 판의 21:14에 창이 떠 있다');
+      await chrome.shot(resolve(shots, `${route}-none.png`));
+      console.log('  21:14 카드 없음');
     } else if (route === 'paid45') {
       await open(url, { age: 45, date: '2042-06-09', account: { events: [bankrupt35, { kind: 'recovered', age: 45, date: '2042-06-09' }] } });
       await settle('2042-06-09', 'bridge-paid-off-45');
@@ -205,6 +233,13 @@ try {
       await poll(async () => (await progress()).ids.includes('blind-date-housing-follow-up-quote'), 'blind-date-housing-follow-up-quote');
       const fact = (await progress()).facts.find(item => item.id === 'blind-date-housing-follow-up-quote');
       assert.equal(fact.text, '견적을 끝까지 봤다. 살림을 못 줄여 각자 집을 갱신하기로 했다.');
+    } else if (route === 'housing45night') {
+      await open(url, { age: 45, date: '2042-03-31', facts: [...BLIND, ['blind-date-april-yes', 'blind-date', 45, '2042-04-01'],
+        ['blind-date-housing-view', 'blind-date', 45, '2042-04-01']] });
+      await jump(await dayOf('2042-04-01'), 18 * 60 + 44);
+      await showCard(route, 'housing-follow-up', '집을 알아본 뒤', 'messages');
+      assert.match(report.at(-1).hud, /퇴근길/, `노을 끝 뒤 카드의 자리 ${report.at(-1).hud}`);
+      assert.match(report.at(-1).art, /^lifeMessagesWayNight[-.]/, `노을 끝 뒤 퇴근길 카드 그림 ${report.at(-1).art}`);
     } else if (route === 'invite45') {
       await open(url, { age: 45, date: '2042-02-28', facts: [...JIAN_ENDED, ['returned-board:seen', 'returned', 35, '2032-11-01'],
         ['returned-left:take', 'returned', 35, '2032-11-22']] });
@@ -545,6 +580,16 @@ async function settle(date, step) {
     await dismissIntervening(true);
     return (await progress()).windows.some(window => window.step === step);
   }, `${date} 결산 뒤 ${step}`);
+}
+
+async function closeSettlement(label) {
+  let quiet = 0;
+  await poll(async () => {
+    await dismissIntervening(true);
+    quiet = await chrome.eval(`document.body.innerText.includes('오늘의 결산')`) ? 0 : quiet + 1;
+    if (quiet < 4) await sleep(250);
+    return quiet >= 4;
+  }, `${label} 결산 닫기`);
 }
 
 async function poll(check, reason) {

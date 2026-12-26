@@ -21,14 +21,16 @@
 
 ## 고르는 때
 
-- 산책: 해 뜬 뒤~노을 끝(`DUSK[season][1]`) 전이면 낮 판, 그 밖이면 저녁 판이다. 카드를 연 때의 시각으로 한 번 고르고, 카드가 열린 동안 「산책 확인」으로 넘어가도 바뀌지 않는다([BlindDateCard](../../../src/ui/BlindDateCard.tsx)). 겨울 판은 따로 없다. 그림의 초록이 작은 화분과 나무 하나뿐이라 사계절 같은 판을 쓴다.
+- 산책: 해 뜬 뒤~노을 끝(`DUSK[season][1]`) 전이면 낮 판, 그 밖이면 저녁 판이다. 새 판 55세 「같이 동네 한 바퀴」는 회사에 다니는 판이 19시(마지막 월급날 무렵이라 겨울, 노을 끝 뒤)에 열려 저녁 판이고, 회사를 떠난 판은 9시라 낮 판이다([blindDateWindows](../../../src/engine/blindDateWindows.ts)). 카드를 연 때의 시각으로 한 번 고르고, 카드가 열린 동안 「산책 확인」으로 넘어가도 바뀌지 않는다([BlindDateCard](../../../src/ui/BlindDateCard.tsx)). 겨울 판은 따로 없다. 그림의 초록이 작은 화분과 나무 하나뿐이라 사계절 같은 판을 쓴다.
 - 벤치: 휴대폰 판을 고르는 규칙([N1~N3 기록](n1-n3-phone.md))에서 자리가 출근길·퇴근길이면 집 식탁 대신 이 판을 쓴다. 낮빛과 밤의 경계도 같은 노을 끝이다.
 
 ## 확인
 
 - `npx vitest run src/ui/walkArt.test.ts src/ui/phoneArt.test.ts src/ui/lifeCardArt.test.ts src/ui/blindDate.test.ts`: 경계 시각과 고르는 카드.
 - `npm run build:chapters` 뒤 실제 2.0 빌드에서 재생 검사가 카드를 열고, 캡처 직전에 [`expectCardArt`](../../../tests/lib/story-art.mjs)로 카드 그림이 맞는 파일로 다 그려졌는지 본다.
-  - `node tests/bridge-scenes-play.mjs`(umbrella-sill, 다8 해원 통화의 휴대폰), `node tests/early-retirement-play.mjs`(pantry-rumor·notice-monitor, 나간 판의 오전 산책), `node tests/life-v3-evening-check.mjs`(재직 판의 저녁 산책)
-  - 320은 `STORY_WIDTH=320`으로 같은 검사를 돌린다.
+  - `node tests/bridge-scenes-play.mjs`(umbrella-sill, 출퇴근길 낮 벤치 `offer35`·`housing45`, 노을 끝 뒤 퇴근길 밤 벤치 `housing45night`, 희망퇴직으로 나간 판의 05-03 9시 낮 산책 `exit55blind`), `node tests/early-retirement-play.mjs`(pantry-rumor·notice-monitor), `node tests/life-v3-evening-check.mjs`(회사에 다니는 판의 19시 저녁 산책 `walk`, 산책 전날 그만둔 판의 9시 낮 산책 `walk-left`)
+  - 320은 `STORY_WIDTH=320`(저녁 검사는 `EVENING_WIDTH=320`)으로 같은 검사를 돌린다.
+  - 나간 판 산책의 원래 글·낮 그림·나간 판 기록은 [earlyRetirement.test.ts](../../../src/ui/earlyRetirement.test.ts)도 엔진과 카드 글로 본다.
+- 캡처는 위 검사의 실제 빌드 화면을 이어 붙였다. 셋째 묶음은 왼쪽부터 창턱 우산, 탕비실, 공고 모니터, 9시 낮 산책, 19시 저녁 산책이고, 출퇴근길 벤치는 출근길 낮, 봄 노을 끝(18:40) 전의 퇴근길 낮, 그 뒤의 퇴근길 밤이다.
 - 캡처: [셋째 묶음 390](../../screens/game-2.0/story-art/third-390.jpg) · [320](../../screens/game-2.0/story-art/third-320.jpg), [출퇴근길 벤치 390](../../screens/game-2.0/story-art/phone-way-390.jpg) · [320](../../screens/game-2.0/story-art/phone-way-320.jpg), [검수 기록](../../../handoff/features/v2-1-art-1.md)
 - 원화를 같은 이름으로 다시 받으면 `npm run art:v21 -- walk-day`처럼 다시 넣는다. 이 기록과 그림 출처 목록의 해시가 함께 바뀐다. 그 뒤 위 검사와 `npm run test:assets`를 다시 돌린다.

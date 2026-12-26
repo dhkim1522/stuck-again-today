@@ -47,7 +47,10 @@
 | `dd70ef9a` | 취업 재생 검사가 지난 저장 시계 대신 화면 날짜(HUD)로 연락일·수락일을 확인 |
 | `ab045162` | 메인이 정한 날짜에 기대지 않는 글: 다2 소개팅 상대, 다8 뒤 지안, 다7 가을 첫 장의 창, 다7 봄, 나간 판의 05-01 카드 |
 | `694d1089` | 나간 판의 소개팅 상대 카드 「출근 없는 아침」을 05-01~05-03 어느 날 열어도 맞는 글로. 브라우저 경로 `exit55blind` |
-| (이 병합 커밋) | `codex/v2.1`(`53bc992f`, 날씨·계절 그림과 생활 카드 그림, 하늘·휴대폰 그림 규칙)을 `--no-ff`로 받음. 아래 「v2.1 그림 규칙과 합치기」 |
+| `386e1cae` | `codex/v2.1`(`53bc992f`, 날씨·계절 그림과 생활 카드 그림, 하늘·휴대폰 그림 규칙)을 `--no-ff`로 받음. 아래 「v2.1 그림 규칙과 합치기」 |
+| `6dfbe82b` | 이야기 카드 셋째 묶음 그림 일곱 장과 카드 자리 표시. 아래 「셋째 묶음 그림과 산책 시각」 |
+| `308401d9` | `codex/v2.1-playthrough-fixes`(`27a82478`, #50 새 카드 고르게 뽑기·저녁 산책·결산 문장)를 `--no-ff`로 받음 |
+| (이 커밋) | 55세 「같이 동네 한 바퀴」를 다니는 판은 19시, 떠난 판은 9시로. 다4 두 경우와 밤 벤치 그림의 브라우저 경로, 캡처 |
 
 ## 대본·지시와 달라진 점
 
@@ -88,6 +91,25 @@
 - [tests/lib/story-art.mjs](../../tests/lib/story-art.mjs)의 `settleScene`은 장면 캔버스가 칠해질 때까지도 기다린다. 새로고침 직후에는 장면 그림을 받는 동안 캔버스가 비어 있어 `morning`의 0320 캡처 배경이 비었다.
 - 확인 시트: 다 카드가 뜬 화면 56장을 시각·자리·날짜·기대 그림과 함께 놓은 390 시트를 `out/bridge-scenes-ui/sheet/sheet-390-01.png`~`-05.png`(같은 이름의 html)로 만들었다. 만든 스크립트는 작업용이라 저장소에 넣지 않았다. `report.json`의 `hud`·`art`와 `<경로>-*.png`를 묶으면 같은 시트가 나온다.
 
+## 셋째 묶음 그림과 산책 시각
+
+그림 기록은 [story-cards-third.md](../../docs/art/v2-1/story-cards-third.md)에 있다. 캡처는 [third-390.jpg](../../docs/screens/game-2.0/story-art/third-390.jpg)·[320](../../docs/screens/game-2.0/story-art/third-320.jpg), [phone-way-390.jpg](../../docs/screens/game-2.0/story-art/phone-way-390.jpg)·[320](../../docs/screens/game-2.0/story-art/phone-way-320.jpg)다.
+
+- 그림 일곱 장: 창턱 우산(다6), 탕비실·공고 모니터(55세 희망퇴직 소문·공고), 낮·저녁 산책, 출퇴근길 낮·밤 벤치. 출퇴근길에 연 휴대폰 카드는 벤치 그림이다. 낮·밤은 노을 끝(`DUSK[season][1]`)에서 바뀐다.
+- 다6 글은 「비는 아직 온다.」다.
+- 카드 자리 표시(시계 옆 글)는 시각과 같은 분에 바뀐다([App.tsx](../../src/ui/App.tsx)의 `useLayoutEffect`). 전에는 장면 그림 틀에서만 바뀌어 19:00 「장부와 계좌」가 한동안 「퇴근길」로 보였다.
+- 55세 「같이 동네 한 바퀴」(메인 결정)
+  - 새 판에서 그날 아침 9시에 아직 다니는 판은 19:00~20:00이다. 글은 `BLIND_DATE_RETIREMENT_WALK_EVENING_TEXT`, 그림은 저녁 판이다. 마지막 월급날 무렵이라 겨울이고 노을 끝 뒤다.
+  - 희망퇴직으로 나간 판과 그 밖에 그만둔 판은 원래대로 09:00~12:00, 원래 글, 낮 그림이다.
+  - 다니는지는 고용 이력(`employment.history`)으로 그날 9시 기준으로 본다(`employedBefore`, [blindDateWindows.ts](../../src/engine/blindDateWindows.ts)). 카드가 열린 뒤에 그만둬도 시각이 바뀌지 않는다.
+  - `retirementWalkOpenings`는 날마다 9시와 19시를 함께 돌려준다. 하루 미룬 날도 같다.
+  - 다니는 판의 기록은 「은퇴를 앞두고 저녁에 함께 동네를 걸었다.」(월급 기록이 없는 판은 「약속한 날 저녁에 함께 동네를 걸었다.」)다. 나이 전환 컷은 새 판에서만 「…평일 저녁에 동네를 걸었다.」다([copyFixes.ts](../../src/data/stories/copyFixes.ts) `COPY_FIX_CLIP_TEXTS`). 나간 판의 「평일 오전」 컷은 그대로다.
+  - 거절 글 「혼자 보낼 오전」은 은퇴 뒤의 오전을 말하므로 다니는 판에도 맞아 그대로 뒀다.
+  - 시험: [blindDateWindows.test.ts](../../src/engine/blindDateWindows.test.ts) 「55세 「같이 동네 한 바퀴」의 때(#50)」, [chapterInterludeStory.test.ts](../../src/ui/chapterInterludeStory.test.ts), [earlyRetirement.test.ts](../../src/ui/earlyRetirement.test.ts), [tests/life-v3-evening-check.mjs](../../tests/life-v3-evening-check.mjs)의 `walk`·`walk-left`.
+- [tests/early-retirement-play.mjs](../../tests/early-retirement-play.mjs) `morning`의 마감 날 07:36 출근길 카드는 벤치 낮 그림(`lifeMessagesWayDay`)을 기대한다.
+- [tests/life-cards-v3-check.mjs](../../tests/life-cards-v3-check.mjs)는 카드 그림이 다 그려진 뒤 대체 글을 읽는다. 여러 검사를 함께 돌릴 때 그림 주소가 비어 있는 채로 읽혀 `overtime-pay` 대체 글 단언이 한 번 틀렸다.
+- 다4 두 경우를 [tests/bridge-scenes-play.mjs](../../tests/bridge-scenes-play.mjs)에 더했다. `jobs45broke`는 남은 돈이 0인 판의 「답 앞에 빼기 표시가 붙었다」 글, `jobs45rich`는 돈이 넉넉한 판에 21:14까지 카드가 없고 숨은 기록 `bridge-two-months-45:closed`만 남는 것을 본다. `housing45night`는 노을 끝 뒤 퇴근길 휴대폰 카드의 밤 벤치 그림을 본다.
+
 ## 규칙 브랜치와 이은 조건 (`codex/v2.1-playthrough-fixes` `fffa1f94`까지)
 
 - 다 카드 때 기록
@@ -124,7 +146,7 @@
 
 ## 검수 상태
 
-- 브라우저 검사: `npm run build:chapters` 뒤 `node tests/bridge-scenes-play.mjs`와 `STORY_WIDTH=320 node tests/bridge-scenes-play.mjs`를 돌린다. 21개 경로가 390과 320에서 통과한다. 일부 경로만 돌리면 `report-<경로>.json`에 따로 남는다. 캡처와 줄 수 기록은 `out/bridge-scenes-ui/<폭>/`(`report.json`)에 남는다.
+- 브라우저 검사: `npm run build:chapters` 뒤 `node tests/bridge-scenes-play.mjs`와 `STORY_WIDTH=320 node tests/bridge-scenes-play.mjs`를 돌린다. 24개 경로(21개와 `jobs45broke`·`jobs45rich`·`housing45night`)가 390과 320에서 통과한다. 일부 경로만 돌리면 `report-<경로>.json`에 따로 남는다. 캡처와 줄 수 기록은 `out/bridge-scenes-ui/<폭>/`(`report.json`)에 남는다.
   - 다1은 20시 뒤 잠자기가 21:30 카드에서 멈추는 것까지 본다(`dailyStop`의 밤 이야기 멈춤).
   - 다2는 숨은 기록, 이어하기 뒤 다2 뒤까지 본다.
   - 다9는 두 줄의 본문 줄 수를 잰다.
@@ -161,5 +183,5 @@
 
 1. `codex/v2.1-playthrough-fixes`의 #50 나머지를 메인이 다시 합친다. 합친 뒤 [bridgeLink.test.ts](../../src/engine/bridgeLink.test.ts)와 `life-cards-v3-check`를 다시 돌린다.
 2. 독립 tester가 21개 경로와 실제 연속 플레이로 다 카드의 빈도·겹침을 본다.
-3. 다4의 두 경우는 엔진 시험으로만 확인했고 화면은 보지 않았다. 하나는 돈이 넉넉해 닫히는 판이고, 하나는 남은 돈이 0 아래인 판의 글(「답 앞에 빼기 표시가 붙었다」)이다.
+3. (끝남) 다4의 두 경우는 `jobs45broke`·`jobs45rich` 경로가 두 폭에서 본다.
 4. 다 카드 화면 시트(`out/bridge-scenes-ui/sheet/`)에서 본 것 중 방향 결정이 필요한 것: 노을이 시작된 18:35 무렵 배경은 노을 하늘인데 카드는 밤 창 그림(`lifeMessagesHomeNight`), 퇴근길 19:00 「장부와 계좌」에 집 책상 그림(`lifeBills`), 출근길 전철 배경에 아침 식탁 그림(`lifeMessagesMorning`). 모두 v2.1 휴대폰 그림 규칙대로다.

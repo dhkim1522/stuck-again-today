@@ -50,4 +50,9 @@ export const COPY_FIX_CLIP_TEXTS: Readonly<Record<string, string>> = {
   '누나와 통화해 병원에 함께 갈 사람을 정했다.': '누나와 통화해 병원에 함께 갈 사람을 정했다.',
   '다시 온 연락에 누나와 안부를 나눴다.': '다시 온 연락에 누나와 안부를 나눴다.',
   '누나가 보낸 안부를 읽어 뒀다.': '누나가 보낸 안부를 읽어 뒀다.',
+  // 55세 「같이 동네 한 바퀴」를 회사에 다니며 저녁에 걸은 판(`src/data/blindDateCards.ts` BLIND_DATE_RETIREMENT_WALK_EVENING, #50).
+  // 기본 컷은 「평일 오전에」다. 회사를 나온 판의 컷은 `earlyRetirement.ts` EARLY_RETIREMENT_CLIP_TEXTS가 고른다.
+  // 월급 기록이 없는 판(personal)은 예전 개인판처럼 「은퇴를 앞두고」 없이 기록 글 그대로다
+  '은퇴를 앞두고 저녁에 함께 동네를 걸었다.': '은퇴를 앞두고 오랫동안 만난 사람과 평일 저녁에 동네를 걸었다.',
+  '약속한 날 저녁에 함께 동네를 걸었다.': '약속한 날 저녁에 함께 동네를 걸었다.',
 };

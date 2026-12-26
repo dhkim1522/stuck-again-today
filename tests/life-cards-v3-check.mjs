@@ -124,6 +124,8 @@ try {
     const art = artOf(card, test.version);
     if (art) {
       // 빌려 쓰는 휴대폰·고지서·명세서 그림은 연 때의 판이고, 대체 글도 그 판 것이다(timedIllustrations)
+      // 창이 막 열린 때는 그림 주소가 아직 비어 있을 수 있다. 다 그려진 뒤 판을 읽는다
+      await waitFor(`(img => !!img?.currentSrc && img.complete && img.naturalWidth > 0)(${query(modal + ' img.life-illustration')})`, `${test.name}: 카드 그림`);
       const scene = sceneOfSrc(await page.eval(`${query(modal + ' img.life-illustration')}?.currentSrc`));
       if (test.scene) assert.equal(scene, test.scene, `${card.id} 연 때의 그림`);
       const alt = !art.own && scene !== art.scene && timedIllustrations[scene] || art.alt;

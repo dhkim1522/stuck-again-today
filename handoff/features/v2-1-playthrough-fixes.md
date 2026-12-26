@@ -321,7 +321,7 @@ node tests/life-playthrough.mjs --run <각본> --from ../stuck-again-v21-playthr
 ### [3] 장소와 말 맞추기
 
 - 재직 판의 out·daytime 카드는 회사 점심(12~13시)에 뜨지 않는다. out은 출근길 07:30~08:00과 18~22시만. meal 카드(beef·reading-glasses·two-servings·retro-menu·young-man)는 회사 근처 점심으로 읽혀 두었다.
-- 55세 「같이 동네 한 바퀴」: 새 판은 같은 날 저녁 19:00~20:00([blindDateWindows.ts](../../src/engine/blindDateWindows.ts) `RETIREMENT_WALK_EVENING`). 글은 「같이 걷기로 한 날이다. 저녁을 먹고 익숙한 길을 함께 걸어 본다.」(blindDateCards.ts 끝에 한 줄 추가, ui/blindDate.ts의 cardCopy 한 갈래). 생활 카드는 산책이 열릴 수 있는 저녁(두 갈래와 하루 미룬 날)의 앞뒤 60분을 피한다(`retirementWalkOpenings` → lifeCards.ts `calendarOpenings`).
+- 55세 「같이 동네 한 바퀴」: 새 판은 같은 날 저녁 19:00~20:00(그 뒤 #48 브랜치에서 직장에 다니는 판만 저녁으로 좁혔다. 직장을 떠난 판은 09:00~12:00 원래 글이다. [v2-1-bridge-impl.md](v2-1-bridge-impl.md))([blindDateWindows.ts](../../src/engine/blindDateWindows.ts) `RETIREMENT_WALK_EVENING`). 글은 「같이 걷기로 한 날이다. 저녁을 먹고 익숙한 길을 함께 걸어 본다.」(blindDateCards.ts 끝에 한 줄 추가, ui/blindDate.ts의 cardCopy 한 갈래). 생활 카드는 산책이 열릴 수 있는 저녁(두 갈래와 하루 미룬 날)의 앞뒤 60분을 피한다(`retirementWalkOpenings` → lifeCards.ts `calendarOpenings`).
 - 생활 카드 그림 설명 16장은 대본 11의 10절 글로 바꿨다.
 
 ### [4] 결산 문장

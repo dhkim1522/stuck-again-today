@@ -4,7 +4,7 @@
 //       그날 결산의 위로금 줄과 오늘의 한 줄 → 자산의 이번 달 수입 → 5월 월급 없음 → 10월 막내 문자 → 55→67 전환 컷.
 // stay: 가을에 회사가 기우는 판. 신청서를 서랍에 넣는다 → 2차 공고 → 55→67 전환 컷(남은 판의 숨은 기록).
 // morning: 신청서를 받은 판이 마감 전날 21시 전에 잠자기를 누른다 → 21:00 「마감 전날 밤」에서 멈춘다 → 고르지 않은 채 게임을 닫았다가 →
-//          마감 날 07:36에 다시 연 카드가 「마감 날」·휴대폰 그림이고,
+//          마감 날 07:36에 다시 연 카드가 「마감 날」·출퇴근길 벤치 그림이고,
 //          새로고침해 다시 열어도 같다 → 서랍에 넣는다.
 // life-v3 시장의 55세 저장(첫 장날)을 심고 「이어하기」로 연다. 배속은 1, 카드마다 캡처한다.
 // STORY_WIDTH=320이면 320×568, 기본은 390×844다. STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고,
@@ -108,8 +108,8 @@ try {
         }, '마감 날 카드');
         const text = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] .scene-event-content")?.innerText');
         assert.ok(text.includes('마감은 오늘 여섯 시다.') && !text.includes('내일') && !text.includes('{위로금}'), text);
-        // 3월 07:36 출근길이라 아침 휴대폰 그림이다(phoneArt.ts)
-        await expectCardArt(chrome, '마감 날', 'lifeMessagesMorning');
+        // 3월 07:36 출근길이라 출퇴근길 벤치의 낮빛 판이다(phoneArt.ts, docs/art/v2-1/story-cards-third.md)
+        await expectCardArt(chrome, '마감 날', 'lifeMessagesWayDay');
       };
       await card();
       await checkLayout(chrome, '희망퇴직 · 마감 날', {

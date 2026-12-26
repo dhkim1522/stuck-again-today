@@ -20,8 +20,10 @@ export const FIRST = { cost: 18_000, minutes: 120 };
 export const TEA = { cost: 12_000, minutes: 60 };
 export const WALK = { cost: 0, minutes: 60 };
 const EVENING = 18 * 60;
-/** 새 판(life-v3) 55세 「같이 동네 한 바퀴」: 저녁을 먹고 걷는다. 60분을 걸어도 결산(20:00) 전에 끝난다(#50) */
+/** 새 판(life-v3) 55세 「같이 동네 한 바퀴」: 회사에 다니는 판은 저녁을 먹고 걷는다. 60분을 걸어도 결산(20:00) 전에 끝난다(#50) */
 export const RETIREMENT_WALK_EVENING = 19 * 60;
+/** 회사를 떠난 판(희망퇴직, 그 밖의 퇴사)과 예전 판은 그날 오전 9~12시에 걷는다 */
+const RETIREMENT_WALK_MORNING = { from: TIME.regularOpen, until: 12 * 60 } as const;
 
 const STEPS = [
   'offer', 'weekend', 'contact', 'tea', 'continue', 'weekend-walk', 'connection',
@@ -88,6 +90,8 @@ export interface BlindDateWindow extends Dates {
   personal?: boolean;
   /** 55세 봄에 희망퇴직하고 나간 판. 은퇴 소식 카드가 05-01로 당겨지고 나간 판의 문장을 쓴다(이야기 7). */
   exited?: boolean;
+  /** 새 판 55세 「같이 동네 한 바퀴」를 회사에 다니는 판의 저녁(19:00)에 걷는다. 은퇴 소식 카드에도 같은 값을 둔다(#50) */
+  evening?: boolean;
 }
 
 /**
@@ -113,7 +117,8 @@ function lastPayday(calendar: Calendar, start: number, deadline: GameTime): numb
 }
 
 /**
- * 새 판(life-v3) 55세 「같이 동네 한 바퀴」가 열릴 수 있는 저녁(#50). 판의 기록과 상관없이 재직·희망퇴직 두 갈래와 하루 미룬 날을 모두 센다.
+ * 새 판(life-v3) 55세 「같이 동네 한 바퀴」가 열릴 수 있는 때(#50). 판의 기록과 상관없이 재직·희망퇴직 두 갈래와 하루 미룬 날을 모두 세고,
+ * 날마다 회사에 다니는 판의 저녁(19:00)과 회사를 떠난 판의 오전(09:00)을 함께 센다.
  * 생활 카드가 이 시각의 앞뒤를 피할 때 쓴다(account/lifeCards.ts calendarOpenings).
  */
 export function retirementWalkOpenings(age: number, start: number, deadline: GameTime, calendar: Calendar): GameTime[] {
@@ -122,7 +127,22 @@ export function retirementWalkOpenings(age: number, start: number, deadline: Gam
   if (payday < start) return [];
   const exitedDay = playerStart(calendar, `${calendar.dateOf(start).slice(0, 4)}-${RETIRE_OFFER_DATE.walkDate}`).day;
   return [...new Set([payday + 2, payday + 3, exitedDay, exitedDay + 1])].filter(day => day <= deadline.day)
-    .map(day => ({ day, minute: RETIREMENT_WALK_EVENING }));
+    .flatMap(day => [{ day, minute: RETIREMENT_WALK_MORNING.from }, { day, minute: RETIREMENT_WALK_EVENING }])
+    .filter(time => compareTime(time, deadline) < 0);
+}
+
+/**
+ * 그 시각 전에 회사에 다니고 있었나. 이 장에서 그 시각과 그 뒤의 전이는 세지 않아, 산책 카드가 열린 뒤 그만두거나 들어가도 시각이 그대로다.
+ * 월급 기록과는 상관없다(월급 기록이 없는 재직 판도 personal로 묶이지만 회사에 다닌다).
+ */
+function employedBefore(account: Pick<Account, 'employment' | 'retired' | 'lifeEventAge'>, at: GameTime): boolean {
+  if (account.retired) return false;
+  let employed = true;
+  for (const transition of account.employment?.history ?? []) {
+    if (transition.age === account.lifeEventAge && compareTime(transition.at, at) >= 0) break;
+    employed = transition.mode === 'employed';
+  }
+  return employed;
 }
 
 function nextTradingWindow(window: Dates): Dates {
@@ -209,7 +229,7 @@ export function blindDateWindows(
     !(datingHidden ??= !!account && !!calendar && storyHidesChoice('dating', age, account, deadline, ids, calendar, storyAt));
 
   function add(step: BlindDateStep, dates: Dates, options: readonly BlindDateChoice[],
-    extra: Pick<BlindDateWindow, 'promised' | 'retry' | 'bookingUntil' | 'plan' | 'housingMemory' | 'personal' | 'exited'> = {}) {
+    extra: Pick<BlindDateWindow, 'promised' | 'retry' | 'bookingUntil' | 'plan' | 'housingMemory' | 'personal' | 'exited' | 'evening'> = {}) {
     const resolved = options.some(choice => choice !== 'reschedule' &&
       has(step, blindDateResult(step, choice, extra.plan))) || has(step, 'missed');
     if (resolved) return;
@@ -230,9 +250,9 @@ export function blindDateWindows(
         (choice !== 'dating' || canDate())) });
   }
   function promised(step: BlindDateStep, dates: Dates, options: readonly BlindDateChoice[], plan?: VisitPlan, personal?: boolean,
-    exited?: boolean) {
+    exited?: boolean, evening?: boolean) {
     const retry = dates.weekendDate && calendar ? weekendAfter(calendar, dates.until.day) : nextTradingWindow(dates);
-    add(step, dates, options, { promised: true, retry, plan, ...(personal && { personal }), ...(exited && { exited }) });
+    add(step, dates, options, { promised: true, retry, plan, ...(personal && { personal }), ...(exited && { exited }), ...(evening && { evening }) });
   }
 
   if (age === 29 && (!calendar?.lifeMarketSeed || meeting?.age === 29)) {
@@ -310,26 +330,29 @@ export function blindDateWindows(
   }
   if (age === 55 && (relationship === 'dating' || relationship === 'occasional' || has('april', 'end'))) {
     const payday = lastPayday(calendar, start, deadline);
-    // 희망퇴직하고 나간 판은 마지막 출근 다음 날 아침에 소식을 전하고, 산책은 그 주 금요일이다(이야기 7). 새 판은 저녁(#50).
+    // 희망퇴직하고 나간 판은 마지막 출근 다음 날 아침에 소식을 전하고, 산책은 그 주 금요일 오전이다(이야기 7).
     const exited = !!account && isNewStoryMarket(calendar) && !!retireOfferRecord(account).exit && relationship !== 'ended';
     if (payday >= start) {
       const personal = !exited && !!account && (!isEmployed(account) || (account.at.day >= payday &&
         !account.ledger.some(entry => entry.kind === 'salary' && entry.day === payday)));
       const first = exited ? playerStart(calendar, `${year}-${RETIRE_OFFER_DATE.start}`).day : payday;
       const walkDay = exited ? playerStart(calendar, `${year}-${RETIRE_OFFER_DATE.walkDate}`).day : payday + 2;
-      // 새 판은 아직 회사에 다니는 사람도 걸을 수 있게 같은 날 저녁으로 옮긴다(#50). 은퇴 소식 카드의 마감은 그대로 그날 아침이다
-      const walk = isNewStoryMarket(calendar)
+      // 새 판에서 그날 오전 9시 전에 회사에 다니는 사람은 같은 날 저녁에 걷는다(#50). 희망퇴직으로 나갔거나 그 밖에 회사를 떠난 판은
+      // 예전처럼 오전이다. 은퇴 소식 카드의 마감은 갈래와 상관없이 그날 9시다
+      const opens = { day: walkDay, minute: RETIREMENT_WALK_MORNING.from };
+      const eveningWalk = isNewStoryMarket(calendar) && !exited && (!account || employedBefore(account, opens));
+      const walk = eveningWalk
         ? { from: { day: walkDay, minute: RETIREMENT_WALK_EVENING }, until: { day: walkDay, minute: TIME.afterClose } }
-        : { from: { day: walkDay, minute: TIME.regularOpen }, until: { day: walkDay, minute: 12 * 60 } };
-      const dates = { from: { day: first, minute: MONEY.morningMinute }, until: { day: walkDay, minute: TIME.regularOpen } };
+        : { from: opens, until: { day: walkDay, minute: RETIREMENT_WALK_MORNING.until } };
+      const dates = { from: { day: first, minute: MONEY.morningMinute }, until: opens };
       const housingMemory = has('housing-follow-up', 'quote') ? 'quote' : has('housing-follow-up', 'defer') ? 'defer'
         : has('april', 'yes') && has('housing', 'apart') ? 'apart' : undefined;
       if (relationship === 'ended') {
         add('retirement-reflection', dates, [true], { housingMemory, ...(personal && { personal }) });
       } else {
         add('retirement', dates, relationship === 'dating' ? ['walk', 'message', false] : ['message', false],
-          { housingMemory, ...(personal && { personal }), ...(exited && { exited }) });
-        if (has('retirement', 'walk')) promised('retirement-walk', walk, ['walk', 'reschedule', false], undefined, personal, exited);
+          { housingMemory, ...(personal && { personal }), ...(exited && { exited }), ...(eveningWalk && { evening: true }) });
+        if (has('retirement', 'walk')) promised('retirement-walk', walk, ['walk', 'reschedule', false], undefined, personal, exited, eveningWalk);
       }
     }
   }

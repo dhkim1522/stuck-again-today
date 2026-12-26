@@ -17,7 +17,7 @@ export const HOME_STORY_CARDS: readonly string[] = [
 
 /** 소개팅 상대 이야기 가운데 시간표의 장소(회사)와 다른 곳에서 벌어지는 카드 */
 export const BLIND_DATE_STORY_PLACES: Readonly<Record<string, StoryPlace>> = {
-  // 55세 「같이 동네 한 바퀴」: 평일 오전에 함께 동네를 걷는다
+  // 55세 「같이 동네 한 바퀴」: 평일 오전(새 판에서 회사에 다니는 판은 저녁 19시)에 함께 동네를 걷는다
   'retirement-walk': { label: '동네', street: true },
 };
 

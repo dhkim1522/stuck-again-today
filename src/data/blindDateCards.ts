@@ -376,5 +376,14 @@ export const BLIND_DATE_WEEKENDS = {
   },
 } as const;
 
-/** 새 판(life-v3)의 「같이 동네 한 바퀴」는 같은 날 저녁에 걷는다(#50). 기존 판은 위 카드의 글 그대로다 */
+/**
+ * 새 판(life-v3)의 「같이 동네 한 바퀴」는 회사에 다니는 판만 같은 날 저녁에 걷는다(#50, `BlindDateWindow.evening`).
+ * 희망퇴직으로 나갔거나 그 밖에 회사를 떠난 판과 기존 판은 위 카드의 글(평일 오전) 그대로다
+ */
 export const BLIND_DATE_RETIREMENT_WALK_EVENING_TEXT = '같이 걷기로 한 날이다. 저녁을 먹고 익숙한 길을 함께 걸어 본다.';
+/** 저녁에 걷는 판의 기록 글. 나이 전환 컷은 `src/data/stories/copyFixes.ts` `COPY_FIX_CLIP_TEXTS`로 「평일 저녁에」 컷을 고른다 */
+export const BLIND_DATE_RETIREMENT_WALK_EVENING = {
+  walked: '은퇴를 앞두고 저녁에 함께 동네를 걸었다.',
+  /** 월급 기록이 없는 재직 판(personal)의 산책 */
+  personalWalked: '약속한 날 저녁에 함께 동네를 걸었다.',
+} as const;

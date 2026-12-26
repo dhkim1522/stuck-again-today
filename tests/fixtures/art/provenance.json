@@ -2534,5 +2534,341 @@
     "assets": {
       "src/assets/redesign/scenes/wakeMorningRainWinterTwo.png": "6bc90e752f3be0c01cb836f5329a8a02efb9342da3c01ddee9e4496a8c2bd798"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "d0152ad6bb78774632814b08327893850b424cc6d1a481a41bf697f5c142e5a5",
+    "assets": {
+      "src/assets/events/cards/alumni-talk.webp": "c55144640d61a8108f64e3d8bcb2c00ec96e36a2444cb82e3dbf531034f29d06"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "e39889f1925e606759ab335024e488ce9ea263f2ebf490b731534823e346cd06",
+    "assets": {
+      "src/assets/events/cards/crossing-flag.webp": "98e29a16cbc95fcbb4247bfe4ee3777843acb9a086e6b1497b0d3c5cf4936fe9"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "3b192496a6a208bc9ddae45d0b464e345475b7f53fb356a736e4600640f44a37",
+    "assets": {
+      "src/assets/events/cards/doorstep-cat.webp": "657c47dd1adea0ea9e3df67c8baa18b14fc8d9f687f12206503269d3033a42ac"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "4ecc10e952c1d8bae8e3e85d906eacfde67ebd95362040a2fbed50ab08f3eeb2",
+    "assets": {
+      "src/assets/events/cards/exit-three.webp": "4cb4c89fd60173c16cab53809384dd1b7f9560bcf5244d9cf1f34a08f8cd7e8c"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "0ca895f949a4cefe5bd9b8fbab03fcd0c8b4ba5e78547e7ca2948ccd6c6dc6c8",
+    "assets": {
+      "src/assets/events/cards/flyer-face.webp": "c84c3d91671e2c1109158b7fa5216bf43a0161ff7dd959c96eafa13ea4e3c010"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "4e053163ba2017718d53c7e53ad2b24b1104333432f0194d92e62ae26e3d2553",
+    "assets": {
+      "src/assets/events/cards/free-tissue.webp": "985f04db712c7aabc8a5422497cb7e584db2005e1c7c0af5e239e607235b87cc"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "ee6e7b5ee718343063a5043b7e9000d0d0cf6062bcf193eb69f3dd21180d46a2",
+    "assets": {
+      "src/assets/events/cards/friend-cast.webp": "c60aad7356323d2b3041ea69f1bb24d5f09d175d63aa2384b916bf1572c2e02b"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "d85dbf099cacae77500b3612634d45cd7150c9997706dfb53250c5098fe40d2c",
+    "assets": {
+      "src/assets/events/cards/friend-medal.webp": "d319a039b79faafdd8e8e6290fa0133e85bf6cc3f45c6559695eb6987fafc72f"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "4326b63115f11e3097bcb7bb8d6e7c0b0c0ef302f751e8113eba351a9d01f3a9",
+    "assets": {
+      "src/assets/events/cards/friends-mother.webp": "d9b64a329df6abc643596864ed8b53d05b9b3e0ddb2b6ce15098dc0f4bb637df"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "31dcded94c1dcdf0b64d341c2caa5adbd8be81fdc4e054b426d168fb487da483",
+    "assets": {
+      "src/assets/events/cards/garden-plot.webp": "f2a6b11b8e8e6bccbcd4e5be4306bbd06d69d03601540147ba4cd46c2302d01e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "21b3068dfd64893bec1f5ff8bc1254193279b720f6580d442e3c5ebcdc7ffbce",
+    "assets": {
+      "src/assets/events/cards/garden-stranger.webp": "31222a46c64514bea73629fc2a247c2cb74ecc59c9af25715535863a6b9528d0"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "90ecb72511a32e197b8f5ea2c6025a11240da46a08eb2263e9258c63079a3eea",
+    "assets": {
+      "src/assets/events/cards/janggi-coffee.webp": "561f9c2e4a65e87d56429087d84a5f86abbe7a255871b95c5e522f717e26063c"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "9c62ac8ce158adfe6620ffde79f3fb7ac334ef684d4f38eb6cb324865a1a5653",
+    "assets": {
+      "src/assets/events/cards/job-blank.webp": "74bcc91c226c5beba4fe29483f584d87a191ea130676d9fca9c4c39eb516fbbb"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "c7e8acf454f7c8c7d1d95ac606b4df5e9d525abefd8cce18805e1105ef68966a",
+    "assets": {
+      "src/assets/events/cards/jump-rope-note.webp": "b1395fad2484cb9df96091ef431b09afbff468c3d99642b95754075941dc212a"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "606825dd70516a82f693290c3aca97805b722bf04e8735ff0e9c06d5da35dee7",
+    "assets": {
+      "src/assets/events/cards/moving-rice-cake.webp": "5828c6c0d8be519ee5f204faf349c8205348a93cf33f8bbd4fb0b45e4b04e911"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "ade073d5a9c261aecc0f253d5427698e46426fd3cc401434e0d8b787c99b436f",
+    "assets": {
+      "src/assets/events/cards/old-loan.webp": "25d09ef7d947edd956f98e74c4b3f3b639067707cb553c3822c47718faf36b3c"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "5d57835a5c5c79499496d9fa9d6c5e7dd084490113882f9cc887e83e6f4fa470",
+    "assets": {
+      "src/assets/events/cards/own-voice-call.webp": "b3357a0f786f83a5dc0a43f56e787e470795ea0893c75fe84939b12d88cf0625"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "6ef521dce1de286913c7f9d1e21a4bf8ed751d31117533400fd51a69f92f5a44",
+    "assets": {
+      "src/assets/events/cards/paper-plane.webp": "839315f676505d76cc7812f295fb562ed6d1330ddebef58cfca4477f737afcfc"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "da0e847bc72094b2b6f486eb1705a02ef9e22fcc552602c476b03ebcca41c27e",
+    "assets": {
+      "src/assets/events/cards/phone-face-down.webp": "52de2fe3f986e8a0287123cdeb08f2d17ae7143d233a6b4fd79caafbaa8815a2"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "3e3595fba1e9c57eff2386af724fafc3da995e9d448d1d4feeaa15013a266e35",
+    "assets": {
+      "src/assets/events/cards/photo-booth.webp": "7afa8d2a94e4785ee264f25b1cd4890388c01ba4684b7732ca2b64adb5c92b44"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "e2488dd079533b8df5fd7a149ca40437ddcedd64f21bc791ed097991fb038f4c",
+    "assets": {
+      "src/assets/events/cards/retro-menu.webp": "65a454ffa12c1fb40ba024ba40df0fbed41f3d68a43736b964eca2a7eb92eb4a"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "5a07841c99cdf6bb1c5192945fe84f4867e0640a14681bb37680e7e39a9f1264",
+    "assets": {
+      "src/assets/events/cards/short-two-thousand.webp": "ac3139e458722611396f57fdc6382541e9b21209fddb85c2423615b2349cedc6"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "09576a7ab314d8b6de6e813a3f24ab9680c4d983562c47606ba29987667e7ce7",
+    "assets": {
+      "src/assets/events/cards/sleep-order.webp": "79c7bc471dc6f586eeef47e22826ae6a58044c02f3f4bc77388f7a4e1a2263a7"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "a6d754fb96df0cb32ab3554007317d4852301b9f044703691f70462bbd34712d",
+    "assets": {
+      "src/assets/events/cards/song-contest.webp": "f47c289c8c3321aaf35ba6fd3ab1e4c0110bf999742099bb54392c66d13f0a75"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "1ca66282b1837232fcd961db9929e518243d3ecab41bbea71debaccf9ad6d386",
+    "assets": {
+      "src/assets/events/cards/tasting-robot.webp": "fadca44ae7c1ffd8d4b7f3b855e0902a94677ae47af333d1b2180685eb72bea7"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "edcba12f7793d3d25513a52a3867baafc908e4facd53924619eb583879a46629",
+    "assets": {
+      "src/assets/events/cards/vending-two.webp": "38a91d8cf783be5918a7c98e5343d8499e023df55729a987bfd9233890380b57"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "f4ac3c9a431a4330d4fa5f3feb73685dcfd0478e72b087bada9a2f3055ad7216",
+    "assets": {
+      "src/assets/events/cards/wave-stranger.webp": "1a05931783d2ef026baf4ad4118cdb1e1a2008f18c8d972a4120d3daf257c703"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-late28-390.jpg",
+    "originalSha256": "343e2f40551283d7b5e3a1c8c60899fed65aae4acb1df0db0a4f5fb430a305ca",
+    "assets": {
+      "src/assets/events/cards/young-man.webp": "93941141ee0fe43c8ada481dc6c0ec7e53d5504927d01a86a2d37f2a6b6f8450"
+    }
   }
 ]

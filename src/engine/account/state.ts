@@ -147,6 +147,11 @@ export interface Account {
   base: number;
   /** 전날 결산 뒤 매매 아닌 드나듦 */
   flow: number;
+  /**
+   * 새 이야기 시장에서 오늘 손익률의 분모: 전날 결산 뒤 들고 있던 주식 평가액 + 남은 현금 (src/engine/account/valuation.ts `pnlBase`).
+   * 빚으로 산 주식이 있으면 총자산(base)이 작아져 손익률이 −100% 아래로 내려가서 따로 둔다. 옛 판과 옛 저장은 없음
+   */
+  grossBase?: number;
   days: DayRecord[];
   cards: CardShown[];
   recentLines: string[];

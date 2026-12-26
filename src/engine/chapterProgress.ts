@@ -229,6 +229,7 @@ function validAccount(v: unknown, market: ChapterMarket): v is Account {
   return holdings && (credit === undefined || (object(credit) && count(credit.debt) &&
     integer(credit.paidThrough) && count(credit.interest) && (credit.short === undefined || count(credit.short)))) &&
     (v.realized === undefined || finite(v.realized)) &&
+    (v.grossBase === undefined || (finite(v.grossBase) && v.grossBase >= 0)) &&
     Array.isArray(v.watch) && v.watch.every(named) && Array.isArray(v.recentLines) && v.recentLines.every(named) &&
     Array.isArray(v.ledger) && v.ledger.every(e => ledgerEntry(e) && (recoveryMarket ||
       (e.saved === undefined && e.kind !== 'recoveryAdjustment' && e.kind !== 'budgetWeek' && e.kind !== 'shopShift'))) && Array.isArray(v.days) && v.days.every(dayRecord) &&

@@ -2,7 +2,7 @@ import { isEmployed } from '../employment.ts';
 import { resolveRecoveryAtClose } from '../recovery.ts';
 import { DAILY_LINES, RETIRED_DAILY_LINES, type DailyFlag, type DailyLineRule, type DailyLineScreen } from '../../data/dailyLines.ts';
 import {
-  DAILY_LINE_MEMORY_V3, DAILY_LINE_V3_BEFORE, DAILY_LINE_V3_EVENTS, DAILY_LINE_V3_LINE_RULES, DAILY_LINES_V3_MORE, QUIET_WEEKEND_LINES,
+  DAILY_LINE_GAP_V3, DAILY_LINE_MEMORY_V3, DAILY_LINE_V3_BEFORE, DAILY_LINE_V3_EVENTS, DAILY_LINE_V3_LINE_RULES, DAILY_LINES_V3_MORE, QUIET_WEEKEND_LINES,
   RETIRED_DAILY_LINES_V3, WORK_DAY_LINES, type DailyLineRuleV3, type LineFact,
 } from '../../data/dailyLinesV3.ts';
 import { LIFE_CARDS } from '../../data/lifeCards.ts';
@@ -16,7 +16,7 @@ import { debtOf, forcedSales, marginRatio } from './credit.ts';
 import { lineFactsV3 } from './dailyLineFacts.ts';
 import { lifeFollowUp } from './lifeCards.ts';
 import type { Account, DayRecord, GameWorld } from './state.ts';
-import { portfolio } from './valuation.ts';
+import { pnlRateOf, portfolio } from './valuation.ts';
 
 // 지난 기록 덜어 내기. 매일 사고파는 사람이면 3년에 1.5MB까지 커지므로(src/tools/save-size.ts) 오래된 것은 버린다.
 // 덜어 내도 계좌는 똑같이 움직인다: 결산은 그날 장부만, 계좌 상태는 최근 며칠 결산만, 생활 카드는 쉬는 기간만큼만 본다.
@@ -131,22 +131,33 @@ export function dailyLineRulesV3(employed: boolean): DailyLineRuleV3[] {
 /**
  * 새 판의 고르는 법. 묶음은 지금처럼 차례대로 확률(날짜 시드)로 정하고, 아무것도 뽑히지 않으면 맨 끝 묶음을 쓴다.
  * 묶음 안에서는 최근에 쓰지 않은 문장 가운데 하나, 다 썼으면 가장 오래전에 쓴 문장을 고른다.
+ * 가장 오래전에 쓴 문장도 DAILY_LINE_GAP_V3번 안에 쓴 것이면 그 묶음을 넘기고 뒤 후보로 굴림을 잇는다.
+ * 같은 상황이 오래 이어지는 판(갚는 중인데 빚이 줄지 않는 해)에 몇 문장만 매일 돌지 않게 한다. 마지막 후보면 그대로 쓴다.
  */
 export function pickLineV3(rules: DailyLineRuleV3[], seed: string, date: string, s: LineSituation, recent: string[]): { rule: string; line: string } | null {
   const cands = rules.filter((r) => lineMatches(r, s) && factsAllow(s, r) && usableLines(r, s).length > 0);
   if (!cands.length) return null;
-  let rule = cands[cands.length - 1]!;
-  for (const r of cands) {
-    if (Rng.of(seed, 'line-rule', date, r.id).next() < r.chance) {
-      rule = r;
-      break;
+  const spaced = (l: string) => recent.length - recent.lastIndexOf(l) > DAILY_LINE_GAP_V3;
+  let passed: { rule: string; line: string } | null = null;
+  for (let start = 0; ; ) {
+    let idx = cands.length - 1;
+    for (let i = start; i < cands.length; i++) {
+      if (Rng.of(seed, 'line-rule', date, cands[i]!.id).next() < cands[i]!.chance) {
+        idx = i;
+        break;
+      }
     }
+    const rule = cands[idx]!;
+    const lines = usableLines(rule, s);
+    const fresh = lines.filter((l) => !recent.includes(l));
+    if (fresh.length) return { rule: rule.id, line: Rng.of(seed, 'line', date, rule.id).pick(fresh) };
+    const oldest = lines.reduce((best, l) => (recent.lastIndexOf(l) < recent.lastIndexOf(best) ? l : best));
+    if (spaced(oldest)) return { rule: rule.id, line: oldest };
+    // 간격이 모자라면 다음 묶음을 본다. 끝까지 모자라면 지나온 묶음 가운데 가장 오래전에 쓴 문장
+    if (!passed || recent.lastIndexOf(oldest) < recent.lastIndexOf(passed.line)) passed = { rule: rule.id, line: oldest };
+    if (idx === cands.length - 1) return passed;
+    start = idx + 1;
   }
-  const lines = usableLines(rule, s);
-  const fresh = lines.filter((l) => !recent.includes(l));
-  if (fresh.length) return { rule: rule.id, line: Rng.of(seed, 'line', date, rule.id).pick(fresh) };
-  const oldest = lines.reduce((best, l) => (recent.lastIndexOf(l) < recent.lastIndexOf(best) ? l : best));
-  return { rule: rule.id, line: oldest };
 }
 
 /** 새 판 주말·돌아옴 요약의 한 줄. 주말은 큰 사건 뒤 조용한 문장(마)을 가장 먼저 본다 */
@@ -167,7 +178,7 @@ export function closeDay(a: Account, world: GameWorld, day: number): void {
   const md = world.day(day);
   const p = portfolio(a, world, t);
   const pnl = p.total - a.base - a.flow;
-  const pnlRate = a.base > 0 ? pnl / a.base : 0;
+  const pnlRate = pnlRateOf(a, world, pnl);
   const trades = a.ledger.filter((e) => e.day === day && (e.kind === 'buy' || e.kind === 'sell'));
 
   const flags: DailyFlag[] = [];
@@ -248,6 +259,11 @@ export function closeDay(a: Account, world: GameWorld, day: number): void {
   resolveRecoveryAtClose(a, date, t, p.total);
   a.base = p.total;
   a.flow = 0;
+  if (v3) {
+    // 파산 정리로 주식을 판 뒤의 값으로 잰다
+    const after = portfolio(a, world, t);
+    a.grossBase = after.stocks + Math.max(0, after.cash);
+  }
   trimHistory(a, day);
 }
 

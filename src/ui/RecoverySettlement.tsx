@@ -1,7 +1,7 @@
 import { RECOVERY } from '../data/recovery.ts';
 import { RECOVERY_COPY as copy } from '../data/recoveryCopy.ts';
 import { recoveryStoryCopy as story } from '../data/recoveryStoryCopy.ts';
-import { REPAYING_LINE_RULES } from '../data/dailyLinesV3.ts';
+import { DAILY_LINE_V3_EVENTS } from '../data/dailyLinesV3.ts';
 import { TIME } from '../data/time.ts';
 import { isNewStoryMarket } from '../engine/storyConditions.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -45,9 +45,10 @@ function shortfallDetail(game: Game, at: GameTime): string | undefined {
   if (canDoActivity) return copy.shortfall.activity;
 }
 
-/** 새 판(life-v3)은 빚을 갚는 날의 결산 한 줄을 나8 「나·다」 묶음에서 고른다. 그 밖의 날과 기존 판은 고정 문장 */
+/** 새 판(life-v3)은 빚을 갚는 날의 결산 창에 그날의 한 줄을 쓴다. 그날의 일이 따로 있는 묶음(월급날 등)과 기존 판은 고정 문장.
+ *  갚는 중 묶음(마·나·다)이 같은 문장을 너무 자주 내면 다른 묶음으로 넘기므로(DAILY_LINE_GAP_V3), 그 날도 고정 문장으로 모이지 않게 한다 */
 function repayingLine(game: Game, rec: DayRecord): string {
-  return isNewStoryMarket(game.world.calendar) && rec.lineRule && REPAYING_LINE_RULES.has(rec.lineRule) ? rec.line : story.ending.repaying;
+  return isNewStoryMarket(game.world.calendar) && rec.lineRule && !DAILY_LINE_V3_EVENTS.includes(rec.lineRule) ? rec.line : story.ending.repaying;
 }
 
 export function recoverySettlementNotice(game: Game, at: GameTime, rec: DayRecord): SettlementNotice | undefined {

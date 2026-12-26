@@ -219,6 +219,11 @@ export const DAILY_LINE_V3_LINE_RULES: Record<string, Pick<DailyLineRuleV3, 'nee
   '쉬는 중이다. 그 중이 길어지고 있다.': { unless: ['incomeToday'] },
   '통장이 줄어드는 소리가 들리는 것 같다.': { unless: ['incomeToday'] },
   '낮잠과 시세 사이에서 하루가 갔다.': { unless: ['cardToday'] },
+  // 13-midlife-cards 5절(#50)
+  '오늘 제일 많이 움직인 건 내 엄지다.': { needs: ['traded'] },
+  '숙제는 해 갔는데 검사를 안 한 기분이다.': { needs: ['traded'] },
+  '분명히 눌렀다. 계좌는 못 본 척한다.': { needs: ['traded'] },
+  '주문했는데 자랑할 것도 숨길 것도 없다.': { needs: ['traded'] },
 };
 
 /**
@@ -289,6 +294,11 @@ export const DAILY_LINES_V3_MORE: Readonly<Record<string, readonly string[]>> = 
     '계좌가 잔잔하다. 호수라고 부르기로 했다.',
     '등락률이 내 시력처럼 0점 몇이다.',
     '장과 비겼다. 승부는 다음 판으로.',
+    // 13-midlife-cards 5절(#50). 오늘 사거나 판 날에만 고른다
+    '오늘 제일 많이 움직인 건 내 엄지다.',
+    '숙제는 해 갔는데 검사를 안 한 기분이다.',
+    '분명히 눌렀다. 계좌는 못 본 척한다.',
+    '주문했는데 자랑할 것도 숨길 것도 없다.',
   ],
 };
 

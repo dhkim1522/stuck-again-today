@@ -68,7 +68,7 @@ describe('오늘의 한 줄: 새 판(life-v3)', () => {
     for (const id of Object.keys(DAILY_LINES_V3_MORE)) expect(DAILY_LINES.some((r) => r.id === id), id).toBe(true);
     const others = [...DAILY_LINES, ...v3.filter((r) => r !== WORK_DAY_LINES)].flatMap((r) => r.lines);
     const added = [...WORK_DAY_LINES.lines, ...more];
-    expect(added).toHaveLength(26 + 16 + 4);
+    expect(added).toHaveLength(26 + 16 + 4 + 4);
     expect(new Set(added).size).toBe(added.length);
     for (const line of added) expect(others, line).not.toContain(line);
   });

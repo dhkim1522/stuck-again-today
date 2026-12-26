@@ -315,6 +315,20 @@ describe('이야기 7 희망퇴직 갈래', () => {
     expect(missed.ledger('severance')).toBeGreaterThan(0);
   });
 
+  it('소문은 탕비실 그림이라 02-26 근무 시간(15:40~18:00)에만 열리고, 면담은 23:00까지 연다', () => {
+    const c = chapter(REBOUND);
+    const windows = bundleWindows(55, c.account, c.deadline, [], c.calendar, undefined, c.time('02-26', 15 * 60 + 40));
+    const rumor = windows.find(window => window.step === 'retire-offer-rumor')!;
+    expect(rumor.from).toEqual(c.time('02-26', 15 * 60 + 40));
+    expect(rumor.until).toEqual(c.time('02-26', 18 * 60));
+    expect(placeAt(rumor.until.minute - 1).id).toBe('office');
+    expect(bundleActive(rumor, c.time('02-26', 18 * 60))).toBe(false);
+    expect(resolveBundleChoice(rumor, 'seen', c.time('02-26', 19 * 60), c.deadline, c.account)).toBeUndefined();
+    const later = bundleWindows(55, c.account, c.deadline, ['retire-offer-rumor:seen', 'retire-offer-notice:seen'], c.calendar, undefined,
+      c.time('03-11', 15 * 60));
+    expect(later.find(window => window.step === 'retire-offer-meeting')!.until).toEqual(c.time('03-11', 23 * 60));
+  });
+
   it('공고는 회사 모니터 그림이라 03-04 근무 시간(14:00~18:00)에만 열린다', () => {
     const c = chapter(REBOUND);
     const windows = bundleWindows(55, c.account, c.deadline, ['retire-offer-rumor:seen'], c.calendar, undefined, c.time('03-04', 14 * 60));

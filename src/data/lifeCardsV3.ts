@@ -325,6 +325,7 @@ const FROM_29: LifeCardV3[] = [
 const FROM_35: LifeCardV3[] = [
   {
     id: 'checkup-clean',
+    employedOnly: true,
     pic: 'cross',
     title: '이번에는 별표가 없다',
     text: '건강검진 결과가 왔다. 별표는 없다. 대신 "운동 부족" 네 글자가 굵다.',
@@ -342,6 +343,7 @@ const FROM_35: LifeCardV3[] = [
   },
   {
     id: 'checkup-two-stars',
+    employedOnly: true,
     pic: 'cross',
     title: '별표가 둘이 됐다',
     text: '건강검진 결과가 왔다. 6년 전에 넘긴 별표가 친구를 하나 데려왔다.',

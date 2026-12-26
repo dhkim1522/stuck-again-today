@@ -86,9 +86,9 @@ const exitedVariants: StoryVariant[] = [
 ];
 
 export const EARLY_RETIREMENT_CARDS = {
-  // E0
+  // E0. 탕비실 그림이라 퇴근(18:00) 전까지만 연다. 못 들으면 `:missed`로 남고 공고(E1)부터 이어진다
   'retire-offer-rumor': {
-    ...at(55, '02-26', 15 * 60 + 40, 0, late), art: 'retire-offer-pantry',
+    ...at(55, '02-26', 15 * 60 + 40, 0, 18 * 60), art: 'retire-offer-pantry',
     when: RETIRE_OFFER.eligible,
     title: '옆 부서의 빈자리',
     text: '옆 부서 부장이 오늘 짐을 쌌다고 한다. 옆 팀 막내가 탕비실에서 작게 묻는다. “올해 정년이면 대상이래요. 안 가실 거죠?”',
@@ -100,15 +100,16 @@ export const EARLY_RETIREMENT_CARDS = {
     }],
     choices: { seen: { label: '자리로 돌아간다', fact: '옆 부서 부장이 짐을 쌌다는 얘기를 들었다. 옆 팀 막내가 안 갈 거냐고 물었다.' } },
   },
-  // E1
+  // E1. 회사 모니터 그림이라 퇴근(18:00) 전까지만 연다. 그날 근무 중에 못 보면 놓침 문장 없이 `:missed`로 남고 면담(E2)이 그대로 이어진다
   'retire-offer-notice': {
-    ...at(55, '03-04', 14 * 60, 0, late), art: 'retire-offer-notice-monitor',
+    ...at(55, '03-04', 14 * 60, 0, 18 * 60), art: 'retire-offer-notice-monitor',
     when: { all: [RETIRE_OFFER.eligible, 'retire-offer-rumor:*'] },
     title: '희망퇴직 공고',
     text: '사내 게시판에 공고가 올라왔다. 위로금은 정년까지 남은 달 치 월급을 한 번에 준다. 내게는 여덟 달 치다. 신청은 3월 20일까지.',
     choices: { seen: { label: '창을 닫는다', fact: '회사에 희망퇴직 공고가 났다. 위로금은 남은 여덟 달 치 월급이다.' } },
   },
   // E2. 놓치면 두고 나온 판과 같은 갈래다. 놓침 문장은 숨긴다.
+  // 회의실 그림이지만 23:00까지 연다. 면담을 놓치면 신청서를 받을 기회(희망퇴직 선택)가 통째로 사라지기 때문이다
   'retire-offer-meeting': {
     ...at(55, '03-11', 15 * 60, 0, late), art: 'retire-offer-meeting',
     when: { all: [RETIRE_OFFER.eligible, 'retire-offer-notice:*'] },

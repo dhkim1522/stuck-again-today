@@ -10,6 +10,7 @@ import type { Account } from './account/state.ts';
 import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
 import { openChapterMarket } from './chapterMarket.ts';
 import { compareTime, type GameTime } from './clock.ts';
+import { placeAt } from './conditions.ts';
 import { retireOfferContext, retireOfferForecast, retireOfferForfeits, retireOfferRebound } from './earlyRetirement.ts';
 import { applyEmploymentAction, employmentMode, monthlySalary, paydaySalary } from './employment.ts';
 import {
@@ -312,6 +313,48 @@ describe('이야기 7 희망퇴직 갈래', () => {
       'retire-offer-last-day', 'retire-offer-after']);
     expect(missed.ledger('severance')).toBe(play(REBOUND, EXIT).ledger('severance'));
     expect(missed.ledger('severance')).toBeGreaterThan(0);
+  });
+
+  it('소문은 탕비실 그림이라 02-26 근무 시간(15:40~18:00)에만 열리고, 면담은 23:00까지 연다', () => {
+    const c = chapter(REBOUND);
+    const windows = bundleWindows(55, c.account, c.deadline, [], c.calendar, undefined, c.time('02-26', 15 * 60 + 40));
+    const rumor = windows.find(window => window.step === 'retire-offer-rumor')!;
+    expect(rumor.from).toEqual(c.time('02-26', 15 * 60 + 40));
+    expect(rumor.until).toEqual(c.time('02-26', 18 * 60));
+    expect(placeAt(rumor.until.minute - 1).id).toBe('office');
+    expect(bundleActive(rumor, c.time('02-26', 18 * 60))).toBe(false);
+    expect(resolveBundleChoice(rumor, 'seen', c.time('02-26', 19 * 60), c.deadline, c.account)).toBeUndefined();
+    const later = bundleWindows(55, c.account, c.deadline, ['retire-offer-rumor:seen', 'retire-offer-notice:seen'], c.calendar, undefined,
+      c.time('03-11', 15 * 60));
+    expect(later.find(window => window.step === 'retire-offer-meeting')!.until).toEqual(c.time('03-11', 23 * 60));
+  });
+
+  it('공고는 회사 모니터 그림이라 03-04 근무 시간(14:00~18:00)에만 열린다', () => {
+    const c = chapter(REBOUND);
+    const windows = bundleWindows(55, c.account, c.deadline, ['retire-offer-rumor:seen'], c.calendar, undefined, c.time('03-04', 14 * 60));
+    const notice = windows.find(window => window.step === 'retire-offer-notice')!;
+    expect(notice.from).toEqual(c.time('03-04', 14 * 60));
+    expect(notice.until).toEqual(c.time('03-04', 18 * 60));
+    expect(placeAt(notice.from.minute).id).toBe('office');
+    expect(placeAt(notice.until.minute - 1).id).toBe('office');
+    expect(bundleActive(notice, c.time('03-04', 17 * 60 + 59))).toBe(true);
+    expect(bundleActive(notice, c.time('03-04', 18 * 60))).toBe(false);
+    expect(bundleActive(notice, c.time('03-04', 19 * 60 + 30))).toBe(false);
+    expect(resolveBundleChoice(notice, 'seen', c.time('03-04', 19 * 60 + 30), c.deadline, c.account)).toBeUndefined();
+  });
+
+  it('근무 중에 공고를 못 보면 놓침 문장 없이 면담부터 이어지고 같은 위로금을 받는다', () => {
+    const missed = play(REBOUND, { ...EXIT, 'retire-offer-notice': 'miss' });
+    expect(missed.story).toContain('retire-offer-notice:missed');
+    expect(missed.results['retire-offer-notice:missed']).toBeUndefined();
+    expect(missed.steps).toEqual(['retire-offer-rumor', 'retire-offer-notice', 'retire-offer-meeting', 'retire-offer-decide',
+      'retire-offer-last-day', 'retire-offer-after']);
+    expect(missed.shown.map(card => card.date.slice(5))).toEqual(['02-26', '03-04', '03-11', '03-19', '04-30', '10-07']);
+    expect(missed.ledger('severance')).toBe(play(REBOUND, EXIT).ledger('severance'));
+    expect(missed.ledger('severance')).toBeGreaterThan(0);
+    const stay = play(SLUMP, { ...DRAWER, 'retire-offer-notice': 'miss' });
+    expect(stay.steps.at(-1)).toBe('retire-offer-after');
+    expect(stay.ledger('severance')).toBe(0);
   });
 
   it('후배 기록이 그 직장의 것이면 막내 대신 후배가 묻는다', () => {

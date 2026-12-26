@@ -141,6 +141,9 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   'friend-medal': { time: 'home', why: '그림이 집 식탁 위 찻잔 옆의 전화기' },
   'year-spending': { time: 'home', why: '그림이 부엌 식탁 위의 전화기와 삼각김밥' },
   'first-checkup': { time: 'office', why: '"회사 건강검진 결과". 그림이 사무실 책상 위의 결과지' },
+  // 35세에 이어 받는 결과지도 first-checkup과 같은 사무실 책상 그림이다. 무직 판에는 맞는 그림이 없어 재직 판에만 뜬다(employedOnly)
+  'checkup-clean': { time: 'office', why: '그림이 first-checkup과 같은 사무실 책상 위의 결과지(별표 없음)' },
+  'checkup-two-stars': { time: 'office', why: '그림이 first-checkup과 같은 사무실 책상 위의 결과지(별표 둘)' },
   'molar-again': { time: 'meal', why: '"깍두기 앞에서 무너졌다". 그림이 국밥집 탁자' },
   'dye-cycle': { time: 'out', why: '"미용실 적립 도장". 그림이 미용실 계산대' },
 };

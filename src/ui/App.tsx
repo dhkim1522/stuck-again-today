@@ -968,6 +968,30 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const [paintedScene, setPaintedScene] = useState<string>();
   const deciding = useRef(false);
   const decidingStory = useRef(false);
+  // 새 판(life-v3)은 생활 카드를 연 때가 아니라 고르거나 닫은 때(X·만료·날짜가 넘어감) 읽음으로 남긴다(2026-12-26).
+  // 답하지도 닫지도 않은 채 새로고침하면 그 카드가 다시 열린다. 예전 판(v1·v2)은 지금처럼 여는 순간 읽음이다
+  const unreadLifeCard = useRef<string | null>(null);
+  const readLifeCard = () => {
+    const key = unreadLifeCard.current;
+    if (!key) return;
+    unreadLifeCard.current = null;
+    markSeen(game, key);
+  };
+  const showLifeCard = (c: CardShown, key = lifeCardKey(c)) => {
+    if (isNewStoryMarket(game.world.calendar)) {
+      if (unreadLifeCard.current !== key) readLifeCard();
+      unreadLifeCard.current = key;
+    } else markSeen(game, key);
+    setCard(c);
+  };
+  // 닫는 길은 읽음을 먼저 남기고 창을 내린다. 같은 화면 갱신에서 자동 표시가 닫은 카드를 안 본 카드로 다시 열지 않게 한다
+  const closeLifeCard = () => {
+    readLifeCard();
+    setCard(null);
+  };
+  useEffect(() => {
+    if (unreadLifeCard.current && (!lifeView || lifeCardKey(lifeView) !== unreadLifeCard.current)) readLifeCard();
+  }, [lifeView]);
   const [pendingStory, setPendingStory] = useState(false);
   const [employmentError, setEmploymentError] = useState(false);
   const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
@@ -1369,9 +1393,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       if (!open && !sceneShown) return true;
       const openCard = () => {
         if (chapterPacing && !isFirstWeekCard(game.account, c) && now(game).day !== c.day) return;
-        markSeen(game, lifeCardKey(c));
         setAlert(null);
-        setCard(c);
+        showLifeCard(c);
       };
       if (open && chapterEdition && c.pending) {
         if (!showLifeAlert(c)) return false;
@@ -2266,9 +2289,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       play('life');
     }
     if (event.kind === 'card') {
-      markSeen(game, key);
       markSeen(game, lifeAlertKey(event.card));
-      setCard(event.card);
+      showLifeCard(event.card, key);
     } else {
       markSeen(game, lifeStoryDismissedKey(event.card));
       if (chapterEdition) markSeen(game, lifeStoryReadKey(event.card));
@@ -2287,7 +2309,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   useEffect(() => {
     if ((story !== null && !storyOpen) || ((lifeView && !card) || lifeCardExpired)) {
       setStory(null);
-      setCard(null);
+      closeLifeCard();
       leaveLife(true);
     }
   }, [story, storyOpen, lifeView, card, lifeCardExpired]);
@@ -2295,16 +2317,18 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (deciding.current) return;
     if (chapterEdition && decision.kind === 'card' &&
       !availableLifeCards(game, now(game)).some(candidate => candidate.key === decision.key)) {
-      setCard(null);
+      closeLifeCard();
       leaveLife(true);
       setT(tick(game));
       return;
     }
     deciding.current = true;
+    // 고른 카드는 결과를 적기 전에 읽음으로 남긴다. 적은 뒤 창이 닫히기 전에 새로고침해도 답한 카드가 다시 열리지 않는다
+    if (decision.kind === 'card') readLifeCard();
     try {
       const result = game.commands ? await game.commands.decide(decision) : commitLifeDecision(game, decision);
       if (!deciding.current) return;
-      setCard(null);
+      closeLifeCard();
       setFork(null);
       leaveLife(!result);
       if (result) showReceipt(result);
@@ -2677,7 +2701,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
             if (deciding.current) return;
             if (card === firstDayDinner && !card.pending) setFirstDayPhase(game, 'settle');
             if (chapterEdition && card.pending && !card.preview) showLifeAlert(card);
-            setCard(null);
+            closeLifeCard();
             leaveLife(true);
           }}
         />

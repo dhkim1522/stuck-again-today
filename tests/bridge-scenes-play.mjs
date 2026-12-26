@@ -406,6 +406,11 @@ async function choose(route, step, label, id, check, title, pick) {
 async function showCard(route, step, title, artKey, check) {
   await poll(async () => {
     const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
+    // 집 안 카드는 집 장면이 캔버스에 그려진 뒤에 열린다. 19:00에 카드 뒤가 퇴근길 골목으로 남지 않는다(2026-12-26)
+    if (top === title && HOME_CARDS.has(step)) {
+      const painted = await chrome.eval('document.getElementById("scene")?.dataset.painted');
+      assert.match(painted ?? '', /^home/, `${title}: 카드가 열린 때 캔버스의 장면 ${painted}`);
+    }
     if (top === title) return true;
     await dismissIntervening(Boolean(top));
     return false;

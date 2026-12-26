@@ -324,28 +324,40 @@ interface Frame {
 /**
  * 장면 캔버스. frame(ms)가 그때그때 그릴 장면을 알려 준다(시계 같은 장면 위 표시도 그때 함께 고친다).
  * 장면 그림은 1초에 12장(도트)이지만, 그림 위에 덮는 막(장면 바뀜·잠들 때 어두워짐)은 UI 움직임이라 overlay(ms)로 화면 갱신마다 부드럽게 고친다.
+ * onPainted는 캔버스에 실제로 그려진 장면 이름을 알린다. 새 그림을 받는 동안은 이전 그림이 남아 있어서 알리지 않고,
+ * 받는 대로 다음 화면 갱신에 바로 그린다(움직임 줄이기의 1초 간격을 기다리지 않는다)
  */
-export function SceneCanvas({ frame, overlay, label, framePhase, still = false }: {
+export function SceneCanvas({ frame, overlay, label, framePhase, still = false, onPainted }: {
   frame: (ms: number) => Frame;
   overlay?: (ms: number) => void;
   label: string;
   framePhase?: string;
   still?: boolean;
+  onPainted?: (name: string) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef(frame);
   frameRef.current = frame;
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
+  const paintedRef = useRef(onPainted);
+  paintedRef.current = onPainted;
   useLayoutEffect(() => {
     const g = ref.current!.getContext('2d')!;
     let last = -1e9;
     let raf = 0;
+    let painted: string | undefined;
     const loop = (ms: number) => {
       if (ms - last >= frameMs()) {
         last = ms;
         const f = frameRef.current(ms);
-        paintPixelScene(g, f.name, still ? 0 : ms / 1000, f.opt);
+        if (paintPixelScene(g, f.name, still ? 0 : ms / 1000, f.opt) === 'loading') last = -1e9;
+        else if (painted !== f.name) {
+          painted = f.name;
+          // 검사가 그 순간 캔버스에 그려진 장면을 읽는다(tests/bridge-scenes-play.mjs의 19:00 집 카드)
+          g.canvas.dataset.painted = f.name;
+          paintedRef.current?.(f.name);
+        }
         overlayRef.current?.(ms);
       } else if (!reducedMotion()) overlayRef.current?.(ms);
       raf = requestAnimationFrame(loop);
@@ -952,6 +964,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const card = chapterPacing && lifeView && !lifeView.preview && lifeView.day !== t.day
     && !isFirstWeekCard(game.account, lifeView) ? null : lifeView;
   const [story, setStory] = useState<string | null>(null);
+  /** 장면 캔버스에 실제로 그려진 장면 (SceneCanvas onPainted) */
+  const [paintedScene, setPaintedScene] = useState<string>();
   const deciding = useRef(false);
   const decidingStory = useRef(false);
   const [pendingStory, setPendingStory] = useState(false);
@@ -1337,8 +1351,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       setShown({ entry, cue, automatic: chapterPacing });
       return true;
     };
+    // 새 판은 그 시각의 장면이 캔버스에 실제로 그려진 뒤에 이야기·생활 카드를 연다. 19:00 집 카드 뒤에 퇴근길 골목이 남지 않게 한다.
+    // 기다리는 동안은 차례 뒤의 소식을 먼저 열지 않는다(true로 멈추고, 그림이 그려지면 onPainted로 다시 본다)
+    const sceneShown = !isNewStoryMarket(game.world.calendar) || paintedScene === live.current.sceneName;
     const showStory = () => {
       if (!nextStory || open || note || settings || chapterPanel || ffShow) return false;
+      if (!sceneShown) return true;
       setEmploymentError(false);
       play('life');
       setStory(lifeStoryEventKey(nextStory));
@@ -1348,6 +1366,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       const c = firstDayDinner?.pending && (!chapterEdition || !game.seen.includes(lifeCardKey(firstDayDinner)))
         ? firstDayDinner : nextLife;
       if (!c || (open && alerted.current.has(c.key))) return false;
+      if (!open && !sceneShown) return true;
       const openCard = () => {
         if (chapterPacing && !isFirstWeekCard(game.account, c) && now(game).day !== c.day) return;
         markSeen(game, lifeCardKey(c));
@@ -1541,7 +1560,11 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     (storyPlace?.street ? pickStreetScene(c)?.scene : undefined) ?? variantScene(pickScene(c, sceneRules, variants, moment)?.scene ?? 'homeNight', c.place);
   const sceneName = sceneAfter(cond);
   // 노을·아침 골목처럼 시각으로 바뀌는 배경은 20분 앞의 장면을 미리 받아 둔다. 바뀌는 순간 그림이 아직 없으면 이전 그림을 그대로 둔다(drawPixelDesign의 'loading')
-  const soonScene = sceneAfter({ ...cond, minute: cond.minute + 20 });
+  // 20분 뒤에 장소가 바뀌면(퇴근길 → 19:00 집) 바뀐 장소의 장면을 받는다. 집 이야기 카드가 19:00에 뜰 때 뒤가 아직 골목으로 남지 않게 한다
+  const soonAt = { day: sceneAt.day, minute: sceneAt.minute + 20 };
+  const soonConditions = conditionsFor(game.account, game.world, soonAt);
+  const soonScene = sceneAfter(!(lastDayOpen || onWorkSchedule(game.account, soonAt)) ? { ...soonConditions, place: 'home', placeName: '집' }
+    : employed ? soonConditions : lastWorkdayConditions(soonConditions, soonAt.minute));
   useEffect(() => { void preparePixelDesign(soonScene); }, [soonScene]);
   const employer = cond.place === 'office' ? currentEmployer(game.account) ?? retireOfferEmployer(game.account) : undefined;
   const place = storyPlace?.label ?? (employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName);
@@ -2487,7 +2510,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     <>
       <div className="play-surface" inert={playBlocked || exitConfirmOpen || eveningOpen}>
       <div className="play-surface" ref={sceneControls} inert={chapterEdition && !!settle && !summaryOpen}>
-      <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} framePhase={choice?.phase} />
+      <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} framePhase={choice?.phase} onPainted={setPaintedScene} />
       <div className="cover" ref={coverRef} />
       <div className="night" ref={nightRef} />
       <div className="zbox" ref={zRef} aria-hidden="true">

@@ -42,7 +42,11 @@ import returnedCafeWindowArt from '../assets/events/returnedCafeWindow.webp';
 import passbookDrawerArt from '../assets/events/passbookDrawer.webp';
 import proofRoomSilentArt from '../assets/events/proofRoomSilent.webp';
 import limitedQueueSummerArt from '../assets/events/limitedQueueSummer.webp';
+import bridgeUmbrellaSillArt from '../assets/events/bridgeUmbrellaSill.webp';
+import retireOfferPantryArt from '../assets/events/retireOfferPantry.webp';
+import retireOfferNoticeMonitorArt from '../assets/events/retireOfferNoticeMonitor.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
+import { FAMILY_CHECK_IN_MEMORY_V3 } from '../data/stories/copyFixes.ts';
 import { isShownFactText, STORY_HIDDEN_TEXT, STORY_RACE_NOTICES, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import {
@@ -56,6 +60,7 @@ import {
   missedBundleWindows, outfitWardrobeAfter, resolveBundleChoice, storyAutoFacts, type BundleChoice, type BundleDecision, type BundleStep, type BundleWindow,
 } from '../engine/lifeStoryBundle.ts';
 import { shareholderTradeStock } from '../engine/shareholderStory.ts';
+import { isNewStoryMarket } from '../engine/storyConditions.ts';
 import { investProfit, livingCosts, sync, type Account } from '../engine/player.ts';
 import { isVersionedRomanceChoice } from '../engine/romanceRelationships.ts';
 import { retireOfferText } from './earlyRetirement.ts';
@@ -79,6 +84,7 @@ const art = {
   'messages-home': messagesHomeArt, 'returned-key-clear': returnedKeyClearArt, 'returned-board-autumn': returnedBoardAutumnArt,
   'returned-empty-seat-diner': returnedEmptySeatDinerArt, 'returned-cafe-window': returnedCafeWindowArt, 'passbook-drawer': passbookDrawerArt,
   'proof-room-silent': proofRoomSilentArt, 'limited-queue-summer': limitedQueueSummerArt,
+  'bridge-umbrella-sill': bridgeUmbrellaSillArt, 'retire-offer-pantry': retireOfferPantryArt, 'retire-offer-notice-monitor': retireOfferNoticeMonitorArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();
@@ -138,24 +144,28 @@ function shareholderBasis(game: Game) {
 export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetails[] {
   const life = game.life;
   if (!life) return [];
+  const newStories = isNewStoryMarket(game.world.calendar);
   return openWindows(game, undefined, at).filter(window => !window.weekendDate && bundleActive(window, at)).map(window => {
     const { from, step, bookingDate } = window;
     // 다음 날(자정을 넘긴 첫날 밤 포함)에 보는 카드는 그날에 맞는 글과 그림을 쓴다. 선택지와 기록은 그대로다.
     const nextDay = at.day > from.day || at.minute >= 24 * 60;
     const card = nextDay && window.card.nextDay ? { ...window.card, ...window.card.nextDay } : window.card;
     const detail = card.story === 'household' ? householdDetails(game, at, step)
-      : step === 'family-check-in' ? FAMILY_CHECK_IN_MEMORY[life.facts.some(fact => fact.id === FAMILY_VISIT) ? 'visit' : 'share']
+      : step === 'family-check-in' ? (newStories ? FAMILY_CHECK_IN_MEMORY_V3 : FAMILY_CHECK_IN_MEMORY)[
+        life.facts.some(fact => fact.id === FAMILY_VISIT) ? 'visit' : 'share']
       : step === 'shareholder-earnings' || step === 'shareholder-comparison' ? shareholderBasis(game) : '';
     const meetingDate = step === 'neighbor-contact' && neighborMeetingDate(game);
     const reservation = step === 'shareholder-reservation' ? shareholderCopy.reservation : undefined;
-    const offer = bookingDate ? `약속 날짜는 ${dateLabel(bookingDate)}이에요.`
+    // 새 판에서 예약할 수 없는 판은 「갈까?」라고 묻지 않는다(대본 9 나5)
+    const closed = reservation && newStories && !window.canReserve ? reservation.closed : undefined;
+    const offer = bookingDate ? (newStories ? `날짜는 ${dateLabel(bookingDate)}이다.` : `약속 날짜는 ${dateLabel(bookingDate)}이에요.`)
       : meetingDate ? neighborBookingCopy.offer(meetingDate) : step === 'lease-contract' && !livesInTwoRoom(game.account)
       ? `이사비 ${amount(leaseMoveTerms.cost)}. 이사 후 월세·관리비 ${amount(livingCosts(game.account).rent + leaseMoveTerms.rentIncrease)}.`
       : '';
     return {
       id: step, from, priority: card.chained ? 2 : card.appointment ? 1 : 0,
-      title: card.title, art: art[card.art],
-      text: storyWords(game, from.day, retireOfferText([detail, card.text, offer].filter(Boolean).join(' '), game.account), window.outfit),
+      title: closed?.title ?? card.title, art: card.art === 'none' ? undefined : art[card.art],
+      text: storyWords(game, from.day, retireOfferText([detail, closed?.text ?? card.text, offer].filter(Boolean).join(' '), game.account), window.outfit),
       ...(card.place && { place: card.place }),
       ...(card.shortfall && { shortfall: card.shortfall }),
       ...(reservation && {
@@ -325,7 +335,7 @@ export function bundleWeekendOptions(game: Game, at: GameTime) {
   return windows.flatMap(window => window.choices.flatMap(choice => {
     const decision = resolveBundleChoice(window, choice, at, life.deadline, game.account);
     const place = decision?.action.place;
-    return decision && place && choice !== 'rest' ? [{ place, art: art[window.card.art], minutes: decision.minutes,
+    return decision && place && choice !== 'rest' && window.card.art !== 'none' ? [{ place, art: art[window.card.art], minutes: decision.minutes,
       romanceAppointment: isStoryAppointment(window.card.story),
       cost: decision.cost, affordable: game.account.cash >= decision.cost || decision.cost === 0 }] : [];
   }));

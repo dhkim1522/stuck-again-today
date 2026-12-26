@@ -130,6 +130,15 @@ const fixtures: Fixture[] = [
     art: ['weekend.webp', 'demonstrate.webp'],
   },
   {
+    // 새 판에서 회사에 다니며 저녁에 걸은 판(#50). 기록 글이 저녁이면 컷도 「평일 저녁에」다
+    label: '저녁에 함께 산책하고 마지막 날 직접 인계',
+    age: 55, facts: [...april, handover, relation('retirement-walk', 55, '2052-12-25'),
+      { ...relation('retirement-walk-walk', 55, '2052-12-27', 'activity'), text: '은퇴를 앞두고 저녁에 함께 동네를 걸었다.' },
+      work('handover-demonstrate', 55, '2053-01-07', 'activity')],
+    text: ['은퇴를 앞두고 오랫동안 만난 사람과 평일 저녁에 동네를 걸었다.', CAREER_INTERLUDE.demonstrate],
+    art: ['weekend.webp', 'demonstrate.webp'],
+  },
+  {
     label: '지출을 계획하고 마지막 날 파일 공유',
     age: 55, facts: [handover, finalPlan, work('handover-share', 55, '2053-01-07', 'activity')],
     text: ['마지막 월급을 확인하고 은퇴 뒤의 지출 계획을 적었다.', CAREER_INTERLUDE.share],
@@ -227,6 +236,11 @@ it('미이행·확정 결과와 단순 수락·선택 사실을 구분한다', (
   expect(chapterInterludeShots(55, [work('handover-missed', 55, '2053-01-07', 'result')])).toEqual(chapterInterludeShots(55, []));
   expect(chapterInterludeShots(45, [...viewing, relation('housing-follow-up-missed', 45, '2042-05-01', 'result')])[0].text)
     .toBe('함께 살 집을 알아보기로 했지만, 집에 대한 결정을 내리지 못했다.');
+  // life-v3 판의 놓침 기록 글(대본 9 나1)은 컷도 같은 문장이다
+  const v3Missed = { ...relation('housing-follow-up-missed', 45, '2042-05-01', 'result'),
+    text: '함께 살 집은 정하지 못했다. 계약은 각자 집으로 이어졌다.' };
+  expect(chapterInterludeShots(45, [...viewing, v3Missed])[0].text)
+    .toBe('함께 살 집은 정하지 못했다. 계약은 각자 집으로 이어졌다.');
 });
 
 it('혼자 한 계약 갱신과 관계의 결과를 별개로 보여 준다', () => {

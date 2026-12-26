@@ -108,7 +108,7 @@ export function employmentHistoryFacts(account: Account, calendar: Calendar, cha
     const readyDate = calendar.dateOf(offer.readyAt.day);
     if (readyDate > through) continue;
     add(`employment-scout:${offer.id}`, readyDate, copy.scout(offer.employer.name));
-    const result = offer.status === 'accepted' ? copy.scoutAccepted : offer.status === 'declined' ? copy.scoutDeclined
+    const result = offer.status === 'accepted' ? copy.scoutAccepted : offer.status === 'declined' || offer.status === 'withdrawn' ? copy.scoutDeclined
       : offer.status === 'expired' ? copy.scoutExpired : undefined;
     if (result && offer.decidedDate && offer.decidedDate <= through) {
       add(`employment-scout:${offer.id}:${offer.status}`, offer.decidedDate, result(offer.employer.name));

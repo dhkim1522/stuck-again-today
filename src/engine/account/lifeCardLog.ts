@@ -2,6 +2,7 @@
 // 계좌의 카드 목록(a.cards)은 결산 때 200거래일보다 오래된 것을 덜어 내므로 따로 둔다.
 // 기존 판(life-v1·life-v2)의 계좌에는 이 기록이 생기지 않는다.
 import type { Calendar } from '../calendar.ts';
+import type { GameTime } from '../clock.ts';
 import { isNewStoryMarket } from '../storyConditions.ts';
 import type { Account, CardShown } from './state.ts';
 
@@ -24,6 +25,13 @@ export interface LifeCardLog {
   carAge?: number;
   /** 지금 사귀는 중(datingNow)이면 true, 아니면 없다. 입력마다 클라이언트와 서버가 같은 자리에서 갱신한다 */
   partner?: true;
+  /** 이 나이에 사귀던 사이가 끝난 때(계좌의 시각). 큰 사건 뒤의 조용한 날(quietDays.ts)이 읽는다. 다시 만나면 지운다 */
+  partnerEnded?: GameTime;
+  /**
+   * 이 나이의 다 카드가 열리는(열릴 수 있는) 때(lifeStoryBundle.ts `bridgeCardTimes`). 점심 내기와 생활 카드 시각이 읽는다.
+   * 입력마다 클라이언트와 서버가 같은 자리에서 갱신한다. 없으면 적지 않는다
+   */
+  bridge?: GameTime[];
   /** 이 나이에 뜬 카드 */
   here: LifeCardSeen[];
 }
@@ -53,11 +61,47 @@ export function noteCardChosen(a: Account, shown: CardShown, choice: 0 | 1, day:
  */
 export function notePartner(a: Account, calendar: Calendar, dating: boolean): void {
   if (!dating) {
-    if (a.lifeCardLog) delete a.lifeCardLog.partner;
+    const log = a.lifeCardLog;
+    if (log?.partner) {
+      delete log.partner;
+      log.partnerEnded = { day: a.at.day, minute: a.at.minute };
+    }
     return;
   }
   const log = lifeCardLog(a, calendar);
-  if (log) log.partner = true;
+  if (log) {
+    log.partner = true;
+    delete log.partnerEnded;
+  }
+}
+
+/** 적어 두는 다 카드 때의 수. 한 나이의 다 카드는 열 장을 넘지 않는다 */
+const MAX_BRIDGE_TIMES = 40;
+
+/**
+ * 다 카드가 열리는 때를 적는다. 새 판이 아니면 아무것도 하지 않는다.
+ * 오늘까지의 기록은 지우지 않고 오늘부터의 때만 새로 더한다. 카드를 고른 뒤에 계획에서 빠져도 그날 쉰 점심 내기와
+ * 생활 카드 시각이 다시 바뀌지 않는다. 때가 없으면 값을 남기지 않는다(다 카드가 없는 판은 연결 전과 같은 모양).
+ */
+export function noteBridgeTimes(a: Account, calendar: Calendar, times: readonly GameTime[]): void {
+  if (!isNewStoryMarket(calendar)) return;
+  const today = a.at.day;
+  const kept = (a.lifeCardLog?.bridge ?? []).filter(time => time.day <= today);
+  const next = [...kept];
+  for (const time of times) {
+    if (time.day >= today && !next.some(item => item.day === time.day && item.minute === time.minute)) next.push(time);
+  }
+  next.sort((x, y) => x.day - y.day || x.minute - y.minute);
+  if (!next.length) {
+    if (a.lifeCardLog?.bridge) delete a.lifeCardLog.bridge;
+    return;
+  }
+  lifeCardLog(a, calendar)!.bridge = next.slice(-MAX_BRIDGE_TIMES).map(time => ({ day: time.day, minute: time.minute }));
+}
+
+/** 그날 다 카드가 열리는(열릴 수 있는) 시각들 */
+export function bridgeMinutesOn(a: Pick<Account, 'lifeCardLog'>, day: number): number[] {
+  return (a.lifeCardLog?.bridge ?? []).filter(time => time.day === day).map(time => time.minute);
 }
 
 export function boughtCar(a: Pick<Account, 'forks'>): boolean {
@@ -83,6 +127,14 @@ export function carryLifeCardLog(from: Account, to: Account, calendar: Calendar,
   to.lifeCardLog = { seen, picked, ...(carAge !== undefined && { carAge }), ...(dating && { partner: true }), here: [] };
 }
 
+// 실제 시계로 흐르는 판의 분은 소수다(예: 1080.344). 저장 검사가 정수만 받으면 그 자리에서 기록을 저장하지 못한다
+function validTime(v: unknown): boolean {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const t = v as Record<string, unknown>;
+  return Object.keys(t).length === 2 && Number.isInteger(t.day) && (t.day as number) >= 0 &&
+    Number.isFinite(t.minute) && (t.minute as number) >= 0 && (t.minute as number) < 24 * 60 * 2;
+}
+
 /** 저장 검증 (chapterProgress.ts validAccount) */
 export function validLifeCardLog(v: unknown): v is LifeCardLog {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
@@ -92,6 +144,9 @@ export function validLifeCardLog(v: unknown): v is LifeCardLog {
   return names(log.seen) && names(log.picked) &&
     (log.carAge === undefined || day(log.carAge)) &&
     (log.partner === undefined || log.partner === true) &&
+    (log.partnerEnded === undefined || validTime(log.partnerEnded)) &&
+    (log.bridge === undefined || Array.isArray(log.bridge) && log.bridge.length > 0 && log.bridge.length <= MAX_BRIDGE_TIMES &&
+      log.bridge.every(validTime)) &&
     Array.isArray(log.here) && log.here.length <= 400 && log.here.every(e => {
       if (!e || typeof e !== 'object') return false;
       const x = e as Record<string, unknown>;

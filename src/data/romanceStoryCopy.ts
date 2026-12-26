@@ -45,6 +45,12 @@ const oldWalk = '09-15';
 const oldPhotos = '10-13';
 
 const evening = 18 * 60;
+
+/**
+ * 「동네에 달리기 모임이 생겼다」(29세 07-13 월 18:00, 첫 달리기 주말 앞 네 거래일)의 날. 그림이 맑은 노을이라
+ * 새 판에서 이날은 맑음으로 둔다. 달리기 이야기는 사흘에 밀리지 않아(`STORY_DEFERRALS`에 없음) 한 주 뒤 날짜는 두지 않는다.
+ */
+export const RUNNING_CLEAR_DATES = ['2026-07-13'] as const;
 const contact = { art: 'messages', minute: evening, days: 4 } as const;
 const runningDecision = {
   dating: { label: '서로 교제하기로 한다', fact: '지안과 마음을 확인하고 교제를 시작했다.' },

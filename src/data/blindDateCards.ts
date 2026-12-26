@@ -9,7 +9,8 @@ import questionArt from '../assets/events/blindDateQuestion.webp';
 import houseArt from '../assets/events/lifeForkApartment.webp';
 import homeTalkArt from '../assets/events/blindDateHome.webp';
 import closingArt from '../assets/events/blindDateClosing.webp';
-import parkArt from '../assets/weekend/park.png';
+// 산책 그림은 낮빛 판을 적어 두고, 카드가 열린 시각으로 낮빛·밤 판을 고른다(src/ui/walkArt.ts)
+import walkArt from '../assets/events/blindDateWalkDay.webp';
 import type { BlindDateChoice, BlindDateHousingMemory, BlindDateStep } from '../engine/blindDateWindows.ts';
 import { WEEKEND_PLACES } from './weekend.ts';
 
@@ -68,6 +69,33 @@ export const BLIND_DATE_RETIREMENT_MEMORIES = {
     contact: '각자의 집에서 지내기로 했던 이야기가 나왔다.',
     reflection: '각자의 집에서 지내기로 했던 때가 떠오른다.',
     fact: '각자의 집에서 지내기로 했던 때를 잠시 돌아봤다.',
+  },
+} satisfies Record<BlindDateHousingMemory, { contact: string; reflection: string; fact: string }>;
+
+/**
+ * life-v3 판의 45세 「집을 알아본 뒤」와 55세 회상(대본 9 나1). 견적을 본 두 사람은 각자 한 집 살림을 줄이지 못해
+ * 각자 집을 갱신한다. 기록 키(quote·defer)는 그대로이고 글만 바꾼다. 예전 판은 위의 글 그대로다.
+ */
+const HOUSING_QUOTE_V3 = '견적을 끝까지 봤다. 살림을 못 줄여 각자 집을 갱신하기로 했다.';
+const HOUSING_DEFERRED_V3 = '집 결정을 미뤘다. 갱신 서류는 각자 집 것으로 한 장씩 썼다.';
+export const BLIND_DATE_HOUSING_FOLLOW_UP_V3 = {
+  text: '찾아본 집은 보증금 2,000만 원에 월세 85만 원이다. 이 사람이 방을 센다. “둘이 살기엔 넉넉한데, 살림 둘은 안 들어가겠어요.”',
+  actions: {
+    quote: { label: '견적을 끝까지 본다', fact: HOUSING_QUOTE_V3, after: HOUSING_QUOTE_V3 },
+    defer: { label: '지금은 보류한다', fact: HOUSING_DEFERRED_V3, after: HOUSING_DEFERRED_V3 },
+  },
+} as const;
+export const BLIND_DATE_RETIREMENT_MEMORIES_V3 = {
+  ...BLIND_DATE_RETIREMENT_MEMORIES,
+  quote: {
+    contact: '살림을 못 줄여 각자 집을 갱신했던 해의 얘기가 나왔다.',
+    reflection: '견적만 보고 각자 집을 갱신했던 해가 떠오른다.',
+    fact: '견적만 보고 각자 집을 갱신했던 해를 잠시 돌아봤다.',
+  },
+  defer: {
+    contact: '집 얘기를 미루고 각자 갱신 서류를 썼던 때가 떠올랐다.',
+    reflection: '집 결정을 미루고 각자 갱신 서류를 쓰던 날이 떠오른다.',
+    fact: '집 결정을 미루고 각자 갱신 서류를 쓰던 날을 돌아봤다.',
   },
 } satisfies Record<BlindDateHousingMemory, { contact: string; reflection: string; fact: string }>;
 
@@ -199,7 +227,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   },
   relationship: {
     title: '앞으로도 만날까요',
-    // 산책한 주말 다음 월요일 08:05에 뜨고 답하기 전까지 판 끝까지 남는다. 모든 판이 이 메시지 글을 쓴다
+    // 산책한 주말 다음 월요일 08:05에 뜬다. 예전 판은 답하기 전까지 판 끝까지, 새 판(life-v3)은 받은 지 42일까지 남는다
     text: '주말에 같이 걸은 사람의 메시지다. “산책 때 하려던 말이 있어요. 우리 앞으로도 만날까요?”',
     art: messageArt,
     actions: [{ choice: 'dating', label: '교제하기', fact: '서로 교제하기로 했다.' }, occasional, end],
@@ -236,7 +264,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   retirement: {
     title: '은퇴를 앞둔 산책',
     text: '마지막 출근을 앞두고 있다. 그 전에 함께 동네를 한 바퀴 걸어 볼까.',
-    art: parkArt,
+    art: walkArt,
     actions: [
       { choice: 'walk', label: '산책을 제안한다', fact: '마지막 월급을 받은 뒤 함께 산책하기로 했다.' },
       { choice: 'message', label: '은퇴 소식을 전한다', fact: '은퇴 소식을 전하고 짧게 안부를 주고받았다.' },
@@ -246,7 +274,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   'retirement-walk': {
     title: '같이 동네 한 바퀴',
     text: '같이 걷기로 한 날이다. 익숙한 길을 평일 오전에 함께 걸어 본다.',
-    art: parkArt,
+    art: walkArt,
     actions: [
       { choice: 'walk', label: '같이 걷는다', fact: '은퇴를 앞두고 함께 동네를 걸었다.', after: '은퇴를 앞두고 함께 동네를 걸었다.' },
       postpone,
@@ -294,6 +322,9 @@ export const BLIND_DATE_RELATIONSHIP_RECALL = {
   season: 'winter',
 } as const;
 
+/** 새 판에서 받은 지 15일이 지나도 답하지 않은 「앞으로도 만날까요」의 문장 (닫히는 날은 blindDateWindows.ts RELATIONSHIP_REPLY_DAYS) */
+export const BLIND_DATE_RELATIONSHIP_LATE_TEXT = '답장을 미룬 사이 메시지가 한참 아래로 내려갔다. “우리 앞으로도 만날까요?”';
+
 export const BLIND_DATE_SOLO_HOUSING: StoryCard = {
   title: '앞으로 지낼 집',
   text: '지금 사는 집의 계약을 갱신할 때가 됐다. 갱신하면 이 동네에서 조금 더 지낼 수 있다.',
@@ -315,7 +346,7 @@ export const BLIND_DATE_CLOSING_VISITS: Record<'alone' | 'walk', StoryCard> = {
   walk: {
     title: '가게 앞까지 걸을까',
     text: '카페가 문을 닫기 전에 가게 앞까지 함께 걷기로 한 날이다.',
-    art: parkArt,
+    art: walkArt,
     actions: [
       { choice: true, label: '가게 앞까지 걷는다', fact: OUTDOOR_CLOSING, after: OUTDOOR_CLOSING },
       postpone,
@@ -333,14 +364,26 @@ export const BLIND_DATE_WEEKENDS = {
   },
   'weekend-walk': {
     place: 'blind-date-walk',
-    art: parkArt,
+    art: walkArt,
     done: WEEKEND_PLACES['blind-date-walk'].result,
     declined: '함께 걷기로 한 주말에 다른 일을 했다.',
   },
   'reunion-weekend': {
     place: 'blind-date-walk',
-    art: parkArt,
+    art: walkArt,
     done: WEEKEND_PLACES['blind-date-walk'].result,
     declined: '다시 만나 함께 걷기로 한 주말에 다른 일을 했다.',
   },
+} as const;
+
+/**
+ * 새 판(life-v3)의 「같이 동네 한 바퀴」는 회사에 다니는 판만 같은 날 저녁에 걷는다(#50, `BlindDateWindow.evening`).
+ * 희망퇴직으로 나갔거나 그 밖에 회사를 떠난 판과 기존 판은 위 카드의 글(평일 오전) 그대로다
+ */
+export const BLIND_DATE_RETIREMENT_WALK_EVENING_TEXT = '같이 걷기로 한 날이다. 저녁을 먹고 익숙한 길을 함께 걸어 본다.';
+/** 저녁에 걷는 판의 기록 글. 나이 전환 컷은 `src/data/stories/copyFixes.ts` `COPY_FIX_CLIP_TEXTS`로 「평일 저녁에」 컷을 고른다 */
+export const BLIND_DATE_RETIREMENT_WALK_EVENING = {
+  walked: '은퇴를 앞두고 저녁에 함께 동네를 걸었다.',
+  /** 월급 기록이 없는 재직 판(personal)의 산책 */
+  personalWalked: '약속한 날 저녁에 함께 동네를 걸었다.',
 } as const;

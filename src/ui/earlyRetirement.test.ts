@@ -12,6 +12,7 @@ import { LUNCH_BET_STORY, lunchClipFact } from '../data/stories/lunchBet.ts';
 import { PASSBOOK_STORY } from '../data/stories/passbook.ts';
 import { RETURNED_JIAN, RETURNED_STORY } from '../data/stories/returned.ts';
 import { TIME } from '../data/time.ts';
+import { walkDayArt } from './walkArt.ts';
 import { blindDateWindows } from '../engine/blindDateWindows.ts';
 import { LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
@@ -29,7 +30,7 @@ vi.stubGlobal('location', { hash: '' });
 const { playingSession } = await import('./chapterPlay.ts');
 const { newGame, playState } = await import('./game.ts');
 const { bundleCardDetails, chooseBundleCard } = await import('./lifeStoryBundle.ts');
-const { blindDateCardDetails } = await import('./blindDate.ts');
+const { blindDateCardDetails, chooseBlindDateCard } = await import('./blindDate.ts');
 const { chapterInterludeShots } = await import('./chapterInterludeStory.ts');
 const { lifeStoryEnding } = await import('./lifeStoryEnding.ts');
 const { dailyAttention } = await import('./DailyAttention.tsx');
@@ -306,7 +307,7 @@ describe('마감 날에 처음 여는 신청서', () => {
 
 describe('소개팅 상대 카드', () => {
   const dating = [fact('blind-date-weekend-yes', 'blind-date', 45, '2042-01-24'), fact('blind-date-relationship-dating', 'blind-date', 45, '2042-01-31')];
-  it('나간 판은 마지막 출근 다음 날 아침에 나간 판의 문장으로 뜬다', async () => {
+  async function exited() {
     const run = scenario(REBOUND, dating);
     await run.choose('retire-offer-rumor', 'seen');
     await run.choose('retire-offer-notice', 'seen');
@@ -315,15 +316,57 @@ describe('소개팅 상대 카드', () => {
     // 마지막 출근 카드는 퇴사가 발효된 17:30부터 보인다
     run.at(run.time('04-30', 17 * 60 + 30));
     await run.choose('retire-offer-last-day', 'seen');
+    const windows = () => blindDateWindows(AGE, run.game.account.startDay, run.game.life!.deadline, run.ids(), run.world.calendar, run.game.account);
+    return { ...run, windows };
+  }
+  const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
+
+  it('나간 판은 마지막 출근 다음 날 아침에 나간 판의 문장으로 뜬다', async () => {
+    const run = await exited();
     const morning = run.time('05-01', MONEY.morningMinute);
-    const windows = blindDateWindows(AGE, run.game.account.startDay, run.game.life!.deadline, run.ids(), run.world.calendar, run.game.account);
-    const retirement = windows.find(window => window.step === 'retirement')!;
-    expect(retirement).toMatchObject({ exited: true, from: morning });
-    expect(windows.find(window => window.step === 'retirement-walk')).toBeUndefined();
+    const retirement = run.windows().find(window => window.step === 'retirement')!;
+    expect(retirement).toMatchObject({ exited: true, from: morning, until: run.time('05-03', TIME.regularOpen) });
+    expect(retirement.missed).toBe('출근이 없어진 뒤 새로운 일정을 잡지 않았다.');
+    expect(run.windows().find(window => window.step === 'retirement-walk')).toBeUndefined();
     run.at(morning);
     const card = blindDateCardDetails(run.game, morning);
-    expect(card?.title).toBe('출근 없는 첫 아침');
-    expect(card?.text).toContain('어제가 마지막 출근이었다.');
+    expect(card?.title).toBe('출근 없는 아침');
+    expect(card?.text).toContain('4월 30일이 마지막 출근이었다.');
+    expect(card?.actions.map(action => action.fact)).toEqual(
+      ['금요일 오전에 함께 산책하기로 했다.', '퇴직 소식을 전하고 짧게 안부를 주고받았다.', '출근 없는 아침은 혼자 보내기로 했다.']);
+  });
+
+  // 「금요일 오전에」는 카드가 열린 사흘 중 어느 날 골라도 그 산책 날(05-03 금)을 가리킨다.
+  it.each(['05-01', '05-02', '05-03'])('%s에 산책을 제안하면 산책은 05-03 금요일 오전이다', async date => {
+    const run = await exited();
+    const at = run.time(date, MONEY.morningMinute);
+    run.at(at);
+    expect(blindDateCardDetails(run.game, at)?.id).toBe('retirement');
+    expect(await chooseBlindDateCard(run.game, 'retirement', 'walk')).toBeDefined();
+    expect(run.game.life!.facts.find(item => item.id.startsWith('blind-date-retirement'))?.text).toBe('금요일 오전에 함께 산책하기로 했다.');
+    const walk = run.windows().find(window => window.step === 'retirement-walk')!;
+    const walkDate = run.world.calendar.dateOf(walk.from.day);
+    expect(walkDate).toBe(`${run.year}-05-03`);
+    expect(weekday(walkDate)).toBe(5);
+    expect(walk.from.minute).toBe(TIME.regularOpen);
+  });
+
+  // 새 판에서 회사에 다니는 판은 저녁 19시에 걷지만(#50) 나간 판은 그대로 금요일 오전이고 원래 글과 낮 그림이다
+  it('나간 판의 산책 카드는 05-03 9시의 원래 글과 낮 그림이다', async () => {
+    const run = await exited();
+    const at = run.time('05-01', MONEY.morningMinute);
+    run.at(at);
+    expect(await chooseBlindDateCard(run.game, 'retirement', 'walk')).toBeDefined();
+    const walk = run.windows().find(window => window.step === 'retirement-walk')!;
+    expect(walk).toMatchObject({ exited: true, from: run.time('05-03', TIME.regularOpen) });
+    expect(walk.evening).toBeUndefined();
+    run.at(walk.from);
+    const card = blindDateCardDetails(run.game, walk.from)!;
+    expect(card.id).toBe('retirement-walk');
+    expect(card.text).toBe('같이 걷기로 한 날이다. 익숙한 길을 평일 오전에 함께 걸어 본다.');
+    expect(card.art).toBe(walkDayArt);
+    expect(await chooseBlindDateCard(run.game, 'retirement-walk', 'walk')).toBeDefined();
+    expect(run.game.life!.facts.find(item => item.id === 'blind-date-retirement-walk-walk')?.text).toBe('회사를 나온 뒤 함께 동네를 걸었다.');
   });
 });
 

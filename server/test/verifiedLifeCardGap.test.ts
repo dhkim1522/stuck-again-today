@@ -2,6 +2,7 @@
 // 클라이언트는 5분마다 동기화하고 카드가 뜨자마자 고르며, 서버는 고른 시각에만 동기화한다. 규칙은 src/data/money.ts CHAPTER_LIFE_CARD_MINUTES.
 import { describe, expect, it } from 'vitest';
 import { lifeCardById } from '../../src/data/lifeCardCatalog.ts';
+import { COWORKER_DINNER_ID } from '../../src/data/lifeCards.ts';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { seededLifeMarketsV3 } from '../../src/data/lifeMarkets.ts';
 import { chapterDeadline } from '../../src/engine/chapterLife.ts';
@@ -15,7 +16,8 @@ import { Rng } from '../../src/engine/rng.ts';
 import { applyLifeInput, freshLife } from '../src/verifiedLife.ts';
 
 const STEP = 5;
-const EVENING = 18 * 60;
+// 18:20·19:20으로 옮긴 카드(src/data/lifeCardTimes.ts)까지 보도록 결산 전까지 민다
+const EVENING = 20 * 60;
 const later = (x: GameTime, y: GameTime) => compareTime(x, y) < 0 ? y : x;
 
 describe('새 판 생활 카드 시각 옮김 서버 재생', () => {
@@ -44,7 +46,7 @@ describe('새 판 생활 카드 시각 옮김 서버 재생', () => {
         expect(chooseCard(a, card.key, pick, t)).toBe(true);
         run = applyLifeInput(run, { kind: 'card', at: t, key: card.key, pick }, server, 0);
         expect(run.account.cards.find(c => c.key === card.key)?.choice).toBe(pick);
-        if (!isFirstWeekCard(a, card) && card.minute !== chapterLifeMinute(a.seed, world.calendar.dateOf(card.day))) {
+        if (!isFirstWeekCard(a, card) && !(card.card === COWORKER_DINNER_ID && card.day === a.startDay) && card.minute !== chapterLifeMinute(a.seed, world.calendar.dateOf(card.day))) {
           movedPicks.push(`${world.calendar.dateOf(card.day)}@${card.minute}`);
         }
         t = later(t, advance(t, lifeCardById(card.card)!.choices![pick].minutes ?? 0));
@@ -58,7 +60,12 @@ describe('새 판 생활 카드 시각 옮김 서버 재생', () => {
     const shown = (cards: typeof a.cards) => cards.map(c => [c.key, c.day, c.minute, c.choice ?? null, !!c.missed]);
     expect(shown(run.account.cards)).toEqual(shown(a.cards));
     expect(run.account.lifeCardLog).toEqual(a.lifeCardLog);
-    // 이 시드의 29세는 점심 내기(12:10) 날 두 번 생활 카드를 13:10으로 옮기고, 둘 다 고르는 카드다
-    expect(movedPicks).toEqual(['2026-07-31@790', '2026-12-07@790']);
+    // 이 시드의 29세는 근무 중에 뽑힌 카드를 글에 맞는 때로 옮긴다(src/data/lifeCardTimes.ts): 집 카드(「보일러가 멈췄다」,
+    // 「노트북과 커피」, 「바질의 근황」)는 19:20, 「친구의 이삿날」·「늘 드시던 걸로요?」·「계산대 옆 바질 화분」·
+    // 「2인분부터 됩니다」·「대학 친구들이 모인다」(금요일 저녁)는 18:20.
+    // 한 장에 한 번씩·안 본 카드 먼저(1회차 재주행 가4)로 뽑는 카드가 바뀌어 날짜가 달라졌다. 모두 고르는 카드다.
+    // 한 해에 고르게 뽑기(#50)로 묶음을 쉬기도 해서 옮긴 날이 가을·겨울까지 퍼졌다. 재직 판의 밖 카드는 점심에 뜨지 않아(#50) 03-23도 18:20이다
+    expect(movedPicks).toEqual(['2026-02-04@1160', '2026-03-23@1100', '2026-04-23@1100', '2026-06-29@1100', '2026-07-28@1160', '2026-08-18@1100',
+      '2026-09-04@1160', '2026-09-14@1100', '2026-11-12@1100', '2026-12-24@1100']);
   });
 });

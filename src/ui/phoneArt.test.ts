@@ -20,21 +20,24 @@ const h = (hh: number, mm = 0) => hh * 60 + mm;
 const SEASONS: SeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
 const PLACES: PlaceId[] = ['home', 'commute', 'office', 'commuteHome'];
 const SUNRISE: Record<SeasonId, number> = { spring: h(5), summer: h(5), autumn: h(5), winter: h(7, 30) };
-const DUSK: Record<SeasonId, number> = { spring: h(17, 50), summer: h(18, 40), autumn: h(17, 50), winter: h(16, 50) };
-type Slot = 'beforeSunrise' | 'day' | 'dusk' | 'night' | 'afterMidnight';
-const SLOTS: Slot[] = ['beforeSunrise', 'day', 'dusk', 'night', 'afterMidnight'];
+// 노을 시작과 끝 (src/data/scenes.ts DUSK). 낮빛 판과 밤 판은 노을 끝에서 바뀐다
+const DUSK_FROM: Record<SeasonId, number> = { spring: h(17, 50), summer: h(18, 40), autumn: h(17, 50), winter: h(16, 50) };
+const DUSK: Record<SeasonId, number> = { spring: h(18, 40), summer: h(19, 40), autumn: h(18, 40), winter: h(17, 40) };
+type Slot = 'beforeSunrise' | 'day' | 'dusk' | 'afterDusk' | 'night' | 'afterMidnight';
+const SLOTS: Slot[] = ['beforeSunrise', 'day', 'dusk', 'afterDusk', 'night', 'afterMidnight'];
 const minuteOf = (slot: Slot, season: SeasonId) => ({
-  beforeSunrise: SUNRISE[season] - 1, day: h(10), dusk: DUSK[season] + 40, night: h(22), afterMidnight: h(25),
+  beforeSunrise: SUNRISE[season] - 1, day: h(10), dusk: DUSK_FROM[season] + 40, afterDusk: DUSK[season] + 10, night: h(22), afterMidnight: h(25),
 })[slot];
 
 // 정한 규칙을 그대로 옮긴 기대 그림 표 (docs/art/v2-1/n1-n3-phone.md 「고르는 규칙」).
-// 창이 보이는 판은 그 순간 창밖과 같은 빛이다. 사무실 판은 사무실에서만 나온다
+// 창이 보이는 판은 그 순간 창밖과 같은 빛이다. 노을 동안은 낮빛 판이다. 사무실 판은 사무실에서만 나온다. 길의 휴대폰은 벤치 판이다
 function expected(family: PhoneArtFamily, place: PlaceId, slot: Slot, season: SeasonId): string {
   const winter = season === 'winter';
-  const day = slot === 'day';
+  const day = slot === 'day' || slot === 'dusk';
   const office = place === 'office';
   if (family === 'messages') {
-    if (office) return day ? 'lifeMessagesOffice' : 'lifeMessages';
+    if (office) return slot === 'day' ? 'lifeMessagesOffice' : 'lifeMessages';
+    if (place === 'commute' || place === 'commuteHome') return day ? 'lifeMessagesWayDay' : 'lifeMessagesWayNight';
     if (day) return winter ? 'lifeMessagesMorningWinter' : 'lifeMessagesMorning';
     return winter ? 'lifeMessagesHomeNightWinter' : 'lifeMessagesHomeNight';
   }
@@ -82,10 +85,19 @@ describe('휴대폰·고지서·명세서 그림 고르기', () => {
         expect(officeOnly.has(scene), `${family} ${label(c)} ${scene}`).toBe(false);
       }
     }
-    // 퇴근길 휴대폰은 집 규칙과 같다: 노을 전 아침 식탁(N1), 그 뒤 저녁·밤 식탁(N4)
-    expect(phoneSceneAt('lifeMessages', 'commuteHome', h(18, 10), 'summer')).toBe('lifeMessagesMorning');
-    expect(phoneSceneAt('lifeMessages', 'commuteHome', h(18, 10), 'spring')).toBe('lifeMessagesHomeNight');
-    expect(phoneSceneAt('lifeMessages', 'commuteHome', h(18, 10), 'winter')).toBe('lifeMessagesHomeNightWinter');
+    // 출근길·퇴근길 휴대폰은 집 식탁 대신 골목 벤치다: 노을 끝 전 낮빛 판, 그 뒤 밤 판. 계절을 가르지 않는다
+    expect(phoneSceneAt('lifeMessages', 'commuteHome', h(18, 10), 'summer')).toBe('lifeMessagesWayDay');
+    expect(phoneSceneAt('lifeMessages', 'commuteHome', h(18, 10), 'spring')).toBe('lifeMessagesWayDay');
+    expect(phoneSceneAt('lifeMessages', 'commuteHome', h(18, 40), 'spring')).toBe('lifeMessagesWayNight');
+    expect(phoneSceneAt('lifeMessages', 'commuteHome', h(18, 10), 'winter')).toBe('lifeMessagesWayNight');
+    expect(phoneSceneAt('lifeMessages', 'commute', h(7, 40), 'winter')).toBe('lifeMessagesWayDay');
+    expect(phoneSceneAt('lifeMessagesHome', 'commute', h(7, 40), 'autumn')).toBe('lifeMessagesWayDay');
+    // 벤치 그림은 길에서만, 집 식탁 그림은 길에서 나오지 않는다
+    for (const c of CASES) {
+      const scene = phoneSceneAt('lifeMessages', c.place, c.minute, c.season);
+      const way = c.place === 'commute' || c.place === 'commuteHome';
+      expect(scene.startsWith('lifeMessagesWay'), label(c)).toBe(way);
+    }
   });
 
   it('생활 카드는 이야기 카드와 같은 함수로 같은 판을 고르고, 설명은 그 판 것이다', () => {
@@ -100,9 +112,9 @@ describe('휴대폰·고지서·명세서 그림 고르기', () => {
     }
   });
 
-  it('은퇴 뒤 가을 거실(C10) 카드는 가을 집 낮에만 그 그림이고, 다른 계절·저녁·밤은 같은 규칙의 식탁(N1·N4)이다', () => {
+  it('은퇴 뒤 가을 거실(C10) 카드는 가을 집 낮(노을 끝 전)에만 그 그림이고, 다른 계절·노을 뒤·밤은 같은 규칙의 식탁(N1·N4)이다', () => {
     for (const c of CASES) {
-      const want = c.place === 'home' && c.season === 'autumn' && c.slot === 'day' ? 'lifeMessagesHome' : expected('messages', c.place, c.slot, c.season);
+      const want = c.place === 'home' && c.season === 'autumn' && (c.slot === 'day' || c.slot === 'dusk') ? 'lifeMessagesHome' : expected('messages', c.place, c.slot, c.season);
       expect(phoneArtScene(phoneArtAt(messagesHomeArt, c.place, c.minute, c.season)), label(c)).toBe(want);
     }
     // 67세 가을 대화 카드는 09:00에 열리지만, 금요일 장 마감까지 열려 있어 저녁에도 열 수 있다
@@ -111,13 +123,18 @@ describe('휴대폰·고지서·명세서 그림 고르기', () => {
     expect(phoneArtAt(messagesHomeArt, 'home', h(14), 'winter')).toBe(messagesMorningWinterArt);
   });
 
-  it('경계 시각: 해 뜨는 때, 그 계절 노을 시작, 사무실 휴대폰 17:30', () => {
+  it('경계 시각: 해 뜨는 때, 그 계절 노을 끝, 사무실 휴대폰 17:30', () => {
     for (const season of SEASONS) {
       const night = season === 'winter' ? 'lifeMessagesHomeNightWinter' : 'lifeMessagesHomeNight';
       expect(phoneSceneAt('lifeMessages', 'home', SUNRISE[season], season), `${season} 해 뜰 때`).not.toBe(night);
-      expect(phoneSceneAt('lifeMessages', 'home', DUSK[season] - 1, season), `${season} 노을 전`).not.toBe(night);
-      expect(phoneSceneAt('lifeMessages', 'home', DUSK[season], season), `${season} 노을`).toBe(night);
-      expect(phoneSceneAt('lifeFinance', 'home', DUSK[season], season), `${season} 노을 명세서`).toBe(season === 'winter' ? 'lifeFinanceWinter' : 'lifeFinance');
+      expect(phoneSceneAt('lifeMessages', 'home', DUSK_FROM[season], season), `${season} 노을 시작`).not.toBe(night);
+      expect(phoneSceneAt('lifeMessages', 'home', DUSK[season] - 1, season), `${season} 노을 끝 전`).not.toBe(night);
+      expect(phoneSceneAt('lifeMessages', 'home', DUSK[season], season), `${season} 노을 끝`).toBe(night);
+      expect(phoneSceneAt('lifeMessages', 'commuteHome', DUSK[season] - 1, season), `${season} 길 노을 끝 전`).toBe('lifeMessagesWayDay');
+      expect(phoneSceneAt('lifeMessages', 'commuteHome', DUSK[season], season), `${season} 길 노을 끝`).toBe('lifeMessagesWayNight');
+      expect(phoneSceneAt('lifeFinance', 'home', DUSK[season] - 1, season), `${season} 노을 끝 전 명세서`).toBe(season === 'winter' ? 'lifeFinanceMorningWinter' : 'lifeFinanceMorning');
+      expect(phoneSceneAt('lifeFinance', 'home', DUSK[season], season), `${season} 노을 끝 명세서`).toBe(season === 'winter' ? 'lifeFinanceWinter' : 'lifeFinance');
+      expect(phoneSceneAt('lifeBills', 'home', DUSK[season] - 1, season), `${season} 노을 끝 전 고지서`).toBe(season === 'winter' ? 'lifeBillsMorningWinter' : 'lifeBillsMorningWarm');
     }
     for (const minute of [h(8), h(17, 29)]) expect(phoneArtAt(messagesArt, 'office', minute, 'spring'), `${minute}`).toBe(messagesOfficeArt);
     expect(phoneArtAt(messagesArt, 'office', h(17, 30), 'spring')).toBe(messagesArt);
@@ -127,7 +144,7 @@ describe('휴대폰·고지서·명세서 그림 고르기', () => {
     expect(phoneArtAt(billsArt, 'home', h(5), 'spring')).toBe(billsMorningArt);
     expect(phoneSceneAt('lifeBills', 'home', h(7, 29), 'winter')).toBe('lifeBillsWinter');
     expect(phoneArtAt(billsArt, 'home', h(7, 30), 'winter')).toBe(billsMorningWinterArt);
-    // 고지서는 노을 전까지 낮빛 책상이다(예전에는 11:00 뒤 밤 책상이었다)
+    // 고지서는 노을 끝 전까지 낮빛 책상이다(예전에는 11:00 뒤 밤 책상, 그다음에는 노을 시작부터 밤 책상이었다)
     expect(phoneArtAt(billsArt, 'home', h(11), 'summer')).toBe(billsMorningArt);
     expect(phoneArtAt(billsArt, 'home', DUSK.summer - 1, 'summer')).toBe(billsMorningArt);
     expect(phoneArtAt(billsArt, 'home', DUSK.summer, 'summer')).toBe(billsArt);
@@ -148,7 +165,7 @@ describe('휴대폰·고지서·명세서 그림 고르기', () => {
     expect(phoneArtFamily(parkArt)).toBeUndefined();
     expect(phoneArtAt(parkArt, 'office', h(10), 'spring')).toBe(parkArt);
   });
-  it('판의 설명 글은 그 판이 나오는 어느 시각·날씨에도 맞는 말이다(낮 판은 노을 전까지, 날씨와 상관없이 나온다)', () => {
+  it('판의 설명 글은 그 판이 나오는 어느 시각·날씨에도 맞는 말이다(낮 판은 노을 끝 전까지, 날씨와 상관없이 나온다)', () => {
     const scenes = Object.values(PHONE_ART_SCENES).flat().filter(scene => timedIllustrations[scene]);
     expect(scenes.length).toBe(Object.keys(timedIllustrations).length);
     for (const scene of scenes) expect(timedIllustrations[scene], scene).not.toMatch(/아침|저녁|밤|새벽|노을|햇빛|햇살|맑은|비 오는|흐린/);

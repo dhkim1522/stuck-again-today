@@ -25,7 +25,10 @@ assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어�
 const height = width === 320 ? 568 : 844;
 const shots = resolve('out/lunch-bet-ui', String(width));
 // 카드마다 붙은 그림(2.1 K1). 점심 식당의 두 카드는 새 그림, 두 시와 20시 뒤의 메신저 카드는 휴대폰 그림이다
-const ART = { '오늘의 점심 내기': 'lunchBetPhones', '어느 종목으로 낼까': 'lunchBetPhones', '두 시의 순위': 'lifeMessagesOffice', '오늘의 꼴찌': 'lunchBetCoffee' };
+// 20시 결과 카드의 제목은 내 순위다(src/data/stories/lunchBet.ts의 result.title)
+const RESULT_TITLES = { 1: '오늘의 1등', 2: '오늘의 2등', 3: '오늘의 꼴찌' };
+const ART = { '오늘의 점심 내기': 'lunchBetPhones', '어느 종목으로 낼까': 'lunchBetPhones', '두 시의 순위': 'lifeMessagesOffice',
+  ...Object.fromEntries(Object.values(RESULT_TITLES).map(title => [title, 'lunchBetCoffee'])) };
 const options = '.blind-date-options';
 const controls = '.chapter-interlude-controls';
 const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';
@@ -92,10 +95,11 @@ try {
       await tap('자리로 돌아간다', options);
       await decoded(clock.day, 19 * 60 + 40, '집');
       await jump(clock.day, 20 * 60 + 4);
-      await card(route, 'result', '오늘의 꼴찌', '');
+      const resultTitle = await card(route, 'result', Object.values(RESULT_TITLES), '');
       const state = await progress();
       const result = state.bets.find(item => item.day === bet.day).result;
       assert.ok(result, '20:00 결과');
+      assert.equal(resultTitle, RESULT_TITLES[result.rank], '결과 카드 제목은 내 순위');
       assert.deepEqual(state.flows, result.paid ? [[bet.day, -9000]] : [], '커피값');
       await tap('휴대폰을 내려놓는다', options);
       const line = await poll(() => chrome.eval('document.querySelector(".guide.on")?.innerText'), '결과 한 줄');
@@ -115,7 +119,7 @@ try {
       await dismissIntervening(true);
       await sleep(800);
       const title = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
-      assert.notEqual(title, '오늘의 꼴찌', '빠진 날에는 결과 카드가 없다.');
+      assert.ok(!Object.values(RESULT_TITLES).includes(title), '빠진 날에는 결과 카드가 없다.');
       await chrome.shot(resolve(shots, `${route}-evening.png`));
     } else {
       // 장 끝 무렵에 세 번 한 기록을 심는다(두 번 꼴찌, 한 번 1등 → 「주로 내가 샀다」).
@@ -153,10 +157,13 @@ async function decoded(day, minute, place) {
 }
 
 /** 점심 내기 카드가 앞에 올 때까지 다른 창을 닫고, 배치를 재고 캡처한다. */
-async function card(route, name, title, text) {
+/** title은 제목 하나 또는 후보 목록이다. 열린 카드의 제목을 돌려준다 */
+async function card(route, name, titles, text) {
+  const wanted = [titles].flat();
+  let title;
   await poll(async () => {
     const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
-    if (top === title) return true;
+    if (wanted.includes(top)) { title = top; return true; }
     if (top && !seenTops.includes(top)) seenTops.push(top);
     // 속보는 「닫기」 글자 버튼만 있다. 관련 종목으로 넘어가지 않게 마지막 버튼을 누른다.
     const news = await chrome.eval(`(() => { const b = [...document.querySelectorAll('.news-actions button')].at(-1);
@@ -164,7 +171,7 @@ async function card(route, name, title, text) {
     if (news) { await press(news); await sleep(330); return false; }
     await dismissIntervening(Boolean(top));
     return false;
-  }, title + ' (앞에 열린 창: ' + seenTops.join(', ') + ')');
+  }, wanted.join('·') + ' (앞에 열린 창: ' + seenTops.join(', ') + ')');
   const body = await chrome.eval('document.querySelector(".scene-event-card[role=dialog]")?.innerText ?? ""');
   assert.ok(body.includes(text), `${title}: ${body}`);
   await checkLayout(chrome, `점심 내기 · ${title}`, {
@@ -176,6 +183,7 @@ async function card(route, name, title, text) {
   await expectCardArt(chrome, title, ART[title]);
   await chrome.shot(resolve(shots, `${route}-${name}.png`));
   console.log('  card', title);
+  return title;
 }
 
 async function open(url, age, date, bets) {

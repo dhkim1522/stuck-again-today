@@ -1,0 +1,132 @@
+// 새 판(life-v3) 생활 카드가 뜰 수 있는 때. 글이 장소나 때를 말하는 카드만 적는다. 적지 않은 카드(문자·고지서·입금처럼
+// 어디서 받아도 되는 소식)는 언제나 뜬다. 기존 판(life-v1·v2)은 읽지 않는다.
+// 추첨은 src/engine/account/lifeCardsV3Draw.ts, 판정은 src/engine/account/lifeCardTime.ts.
+// 결정 기록: handoff/features/v2-1-playthrough-fixes.md 「생활 카드 시각 창」
+
+/**
+ * office: 회사에서 일어나는 일. lunch: 점심시간. commute: 출퇴근 지하철·버스. home: 집에서. out: 밖에서(근무 중이 아닐 때).
+ * meal: 밖에서 먹는 끼니. dinner: 고르면 바로 나가는 저녁 약속. idleLunch: 일하지 않는 사람의 늦은 점심(「평일 낮 한 시 반」).
+ * daytime: 해가 떠 있는 낮에 밖에서 하는 일(놀이터·정자·벤치). 재직 판에는 그런 때가 없다.
+ */
+export type LifeCardTime = 'office' | 'lunch' | 'commute' | 'home' | 'out' | 'meal' | 'dinner' | 'idleLunch' | 'daytime';
+
+type Window = readonly [from: number, to: number];
+
+const h = (hour: number, minute = 0) => hour * 60 + minute;
+
+/**
+ * 때마다 카드가 뜰 수 있는 시각 [from, to) (그날 0시부터 센 분). 재직 중이면 평일 시간표(data/conditions.ts PLACES)를 따른다:
+ * 07:00 집, 07:30 출근길, 08:00~18:00 회사(12:00~13:00 점심), 18:00 퇴근길, 19:00 집. 재직하지 않으면 하루 내내 집이 기준이고,
+ * 밖에 나가는 일은 09:00~22:00에 있다.
+ * 재직 판의 밖(out)에는 점심 12:00~13:00을 넣지 않는다. 시계 옆이 「회사」인 때에 빨래방·미용실에 있으면 어긋난다(#50).
+ * 낮(daytime)의 끝 16:30은 40분짜리 장기 한 판이 11월의 해 지는 때(17시 15분쯤)보다 먼저 끝나게 잡은 것이다.
+ */
+export const LIFE_CARD_TIME_WINDOWS: Record<LifeCardTime, { employed: readonly Window[]; jobless: readonly Window[] }> = {
+  office: { employed: [[h(8), h(18)]], jobless: [] },
+  lunch: { employed: [[h(12), h(13)]], jobless: [[h(11, 30), h(14)]] },
+  commute: { employed: [[h(7, 30), h(8)], [h(18), h(19)]], jobless: [[h(9), h(22)]] },
+  home: { employed: [[h(7), h(7, 30)], [h(19), h(26)]], jobless: [[h(7), h(26)]] },
+  out: { employed: [[h(7, 30), h(8)], [h(18), h(22)]], jobless: [[h(9), h(22)]] },
+  meal: { employed: [[h(12), h(13)], [h(18), h(21)]], jobless: [[h(11, 30), h(14)], [h(18), h(21)]] },
+  dinner: { employed: [[h(18), h(21)]], jobless: [[h(17), h(21)]] },
+  idleLunch: { employed: [], jobless: [[h(13), h(14)]] },
+  daytime: { employed: [], jobless: [[h(10), h(16, 30)]] },
+};
+
+/** 카드 id → 뜰 수 있는 때와 그 이유(글의 어느 부분 때문인지) */
+export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }> = {
+  // 기존 카드 (LEGACY_CARD_RANGES)
+  meetup: { time: 'dinner', why: '"금요일 저녁, 고깃집". 「나간다」를 고르면 바로 90분을 쓴다' },
+  tip: { time: 'office', why: '"동료가 종목을 찍어 줬다". 회사에서 듣는다' },
+  phone: { time: 'commute', why: '"퇴근길 지하철에서 졸다가". 저녁 후보 시각(18:20)이 퇴근길이다' },
+  kickboard: { time: 'out', why: '공유 킥보드를 타다 넘어졌다. 근무 중에는 타지 않는다' },
+  chicken: { time: 'home', why: '"치킨을 시켰다". 집에서 시켜 먹는다' },
+  'gas-bill': { time: 'home', why: '종이 고지서 그림(밤의 집 책상). 집에서 우편함의 고지서를 본다' },
+  'electric-bill': { time: 'home', why: '종이 고지서 그림(밤의 집 책상). 집에서 우편함의 고지서를 본다' },
+  beef: { time: 'meal', why: '"소고기를 사 먹었다". 밖에서 먹는 끼니' },
+  umbrella: { time: 'out', why: '"지금 손에는 없다". 비 오는 길에서 산다' },
+  'boss-birthday': { time: 'office', why: '"팀에서 선물 값을 모은다". 사무실의 봉투' },
+  'dinner-canceled': { time: 'office', why: '회식 취소는 회사에서 듣는다' },
+  // 새 카드 (LIFE_CARDS_V3)
+  'friend-moving': { time: 'commute', why: '「간다」를 고르면 바로 90분 짐을 나른다. 재직 판은 근무 중이 아닌 퇴근길(18:20)에 받는다' },
+  'empty-kimchi-box': { time: 'home', why: '"싱크대 밑에서 다섯 개가 나왔다"' },
+  'gym-pass': { time: 'out', why: '"집 앞 헬스장"을 지나며 본다. "지나간다"를 고른다' },
+  'landlord-boiler': { time: 'home', why: '집 보일러가 멈춘 것을 집에서 안다' },
+  'laundromat-sock': { time: 'out', why: '빨래방 건조기 앞' },
+  'snow-slip-young': { time: 'out', why: '"골목에서 크게 미끄러졌다"' },
+  'cafe-regular': { time: 'out', why: '단골 카페 계산대 앞' },
+  'basil-pot': { time: 'out', why: '"마트 계산대 옆"' },
+  'basil-after': { time: 'home', why: '집에서 키운 바질을 본다' },
+  'laptop-coffee': { time: 'home', why: '내 노트북에 커피를 쏟는다. 회사 자리가 아니다' },
+  'gray-hair': { time: 'home', why: '"거울 앞에서"' },
+  'robot-delivery': { time: 'home', why: '배달 로봇이 집 1층에 와 있다' },
+  'new-hire-mistake': { time: 'office', why: '신입의 전 직원 메일' },
+  'new-hire-thanks': { time: 'office', why: '"책상에 비타민 음료가 놓여 있다"' },
+  'new-hire-cat': { time: 'office', why: '"사내 게시판 인기 글"' },
+  'envelope-round': { time: 'office', why: '"사내 게시판에 경조사 알림"' },
+  'hair-dye': { time: 'out', why: '"미용실에서 염색을 권한다"' },
+  'reading-glasses': { time: 'meal', why: '"식당 메뉴판"' },
+  'auto-taxi': { time: 'out', why: '비가 와서 택시를 불렀다. 근무 중에는 타지 않는다' },
+  'washer-broke': { time: 'home', why: '집 세탁기와 기사님' },
+  'used-washer-walks': { time: 'home', why: '세탁기가 "문 앞까지 왔다"' },
+  'new-washer-song': { time: 'home', why: '빨래 끝날 때마다 노래하는 세탁기' },
+  'guitar-flyer': { time: 'home', why: '"우편함에 기타 교실 전단"' },
+  'acronym-meeting': { time: 'office', why: '"신입이 회의에서"' },
+  'molar-crack': { time: 'home', why: '"오징어를 씹다가". 집에서 먹는 주전부리' },
+  'implant-done': { time: 'out', why: '"치과를 나와서"' },
+  'house-robot-trial': { time: 'home', why: '집에 온 전단' },
+  'robot-fridge': { time: 'home', why: '"냉장고에 물과 로봇의 쪽지만"' },
+  'seat-offer': { time: 'commute', why: '"지하철에서 학생이 일어나"' },
+  'snow-slip-old': { time: 'out', why: '"골목에서 미끄러졌다"' },
+  'potato-box': { time: 'home', why: '집에 온 감자 상자' },
+  'center-timetable': { time: 'home', why: '"우편함에 복지관 안내문"' },
+  'senior-gate': { time: 'commute', why: '"개찰구에서"' },
+  'pill-box': { time: 'home', why: '요일 약통을 집에서 채운다' },
+  'park-exercise': { time: 'out', why: '공원의 체조 모임' },
+  'exercise-youngest': { time: 'out', why: '체조 모임에서 듣는다' },
+  'driverless-bus': { time: 'out', why: '마을버스로 뛰어간다' },
+  'fridge-quiet': { time: 'home', why: '집 냉장고' },
+  'fridge-still-runs': { time: 'home', why: '집 냉장고' },
+  'talking-fridge': { time: 'home', why: '집 냉장고' },
+  'old-phone': { time: 'home', why: '"짐 상자에서"' },
+  'friend-grandkids': { time: 'out', why: '친구가 마주 앉아 사진을 넘겨 보여 준다' },
+  'tv-volume': { time: 'home', why: '집 텔레비전' },
+  'weekday-lunch': { time: 'idleLunch', why: '"평일 낮 한 시 반에 점심을". 일하지 않는 날의 늦은 점심' },
+  'library-card': { time: 'out', why: '"동네 도서관에서"' },
+  'two-servings': { time: 'meal', why: '"전골집 앞에서"' },
+  'christmas-cake': { time: 'out', why: '"빵집 앞에 줄이 길다"' },
+  'ginkgo-shoes': { time: 'out', why: '"은행나무 길"을 걷고 가게에 들어선다' },
+  'spring-one-tree': { time: 'lunch', why: '"점심시간이면 그 앞에 줄을 서서"' },
+  'blood-donation': { time: 'out', why: '"건물 앞에 헌혈 버스". 근무 중이 아니라 출퇴근길에 지나간다' },
+  'desk-chocolate': { time: 'office', why: '"자리에 초콜릿이 놓여 있다"' },
+  // 늦은 나이 카드 (docs/game-2.0/revamp/stories/11-late-life-cards.md 7절)
+  'tasting-robot': { time: 'out', why: '"마트 시식 로봇". 장을 보러 나간 자리다' },
+  'sleep-order': { time: 'home', why: '"졸다 깨니 텔레비전에". 집 안의 일이다' },
+  'song-contest': { time: 'out', why: '"주민센터 강당에서". 고르면 그 자리에서 40분·20분을 쓴다' },
+  'flyer-face': { time: 'out', why: '"반찬 가게 사장님이". 가게 앞에서 받는 부탁이다' },
+  'job-blank': { time: 'out', why: '"역 앞에서 설문 조사에". 길에서 겪는 일이다' },
+  'jump-rope-note': { time: 'home', why: '"현관문에 쪽지가". 집에서 본다' },
+  'doorstep-cat': { time: 'home', why: '"문 앞 택배 상자 위에". 집 현관 앞이다' },
+  'friend-cast': { time: 'out', why: '「가 본다」를 고르면 바로 친구 집에 가서 60분을 쓴다' },
+  'paper-plane': { time: 'daytime', why: '"놀이터에서 아이가". 해가 있는 낮에 놀이터에서 겪는다' },
+  'janggi-coffee': { time: 'daytime', why: '"정자에서 장기 두던". 해가 있는 낮에 그 자리에서 40분·20분을 쓴다' },
+  'free-tissue': { time: 'out', why: '"상가 2층에서". 길에서 본 줄이다' },
+  'crossing-flag': { time: 'idleLunch', why: '"하굣길 한 시간". 낮 한 시쯤에 뜨고 고르면 바로 60분을 쓴다' },
+  'short-two-thousand': { time: 'out', why: '"계산대 앞사람". 가게에서 줄을 서 있다' },
+  'vending-two': { time: 'daytime', why: '"자판기에서", "옆 벤치에". 해가 있는 낮에 밖에서 겪는다' },
+  'retro-menu': { time: 'meal', why: '"식당에". 끼니때 밖에서 본다' },
+  'wave-stranger': { time: 'out', why: '"길에서 누가". 밖에서 마주친다' },
+  'alumni-talk': { time: 'lunch', why: '"화상으로 30분". 고르면 점심시간에 바로 30분을 쓴다' },
+  'young-man': { time: 'meal', why: '"시장 국숫집". 끼니때 밖에서 겪는다' },
+  'exit-three': { time: 'out', why: '"3번 출구에 서 있다". 약속 장소에 나와 있다' },
+  'phone-face-down': { time: 'out', why: '"커피를 산다". 친구와 카페에 앉아 있다' },
+  'moving-rice-cake': { time: 'home', why: '"옆집에서 가져왔다". 집에서 받는다' },
+  'photo-booth': { time: 'out', why: '"사진 기계가 묻는다". 밖의 무인 사진 기계 앞이다' },
+  // 45세 가을·연말 카드 (docs/game-2.0/revamp/stories/13-midlife-cards.md 6절)
+  'leaf-robot': { time: 'out', why: '"낙엽 청소 로봇이 내 앞에서". 길에서 겪는 일이다' },
+  'laundry-coat': { time: 'out', why: '"찾으러 간다"가 그 자리에서 20분을 쓴다. 근무 중에는 뜨지 않는다' },
+  'fish-bread': { time: 'out', why: '"골목에 붕어빵 트럭이". 길에서 사는 간식이다' },
+  'self-review': { time: 'office', why: '"적어 내라고 한다". 자리에서 쓰는 서류다' },
+  'wish-tree': { time: 'office', why: '"회사 로비에 트리가". 일터 안이다' },
+  'fire-alarm': { time: 'home', why: '"복도에 나와 보니". 집에서 겪는 일이다' },
+};

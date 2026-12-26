@@ -3,7 +3,7 @@ import { STOCKS } from '../data/stocks.ts';
 import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar } from './calendar.ts';
-import { advance, sleep, type GameTime } from './clock.ts';
+import { advance, compareTime, sleep, type GameTime } from './clock.ts';
 import { createEventSource } from './events.ts';
 import {
   applyEmploymentAction, carryEmployment, careerWorkplaceMatches, closingEmploymentSalary, employmentMode,
@@ -13,8 +13,8 @@ import {
 import { loadAccount, newAccount, saveAccount, sync } from './player.ts';
 import { World } from './world.ts';
 
-function setup(seed = 'employment', age = 29) {
-  const world = new World({ calendar: new Calendar('2026-01-02', []), seed, stocks: [STOCKS[0]!], events: createEventSource() });
+function setup(seed = 'employment', age = 29, lifeMarketSeed?: string) {
+  const world = new World({ calendar: new Calendar('2026-01-02', [], lifeMarketSeed), seed, stocks: [STOCKS[0]!], events: createEventSource() });
   const account = newAccount(world, '2026-01-02');
   account.lifeEventAge = age;
   account.lifeEventDays = world.calendar.indexOf('2026-12-31') + 1;
@@ -157,6 +157,79 @@ describe('direct hiring', () => {
     const openings = employmentView(account, world, refreshed, deadline).openings;
     expect(openings.length).toBeGreaterThan(2);
     expect(openings.some(item => item.id === opening.id)).toBe(false);
+  });
+});
+
+describe('new story runs (life-v3)', () => {
+  const V3 = 'life-v3:employment-test';
+
+  it.each([['예전 판', undefined, [1, 1, 1]], ['새 판', V3, [1, 2, 3]]] as const)(
+    '%s: 같은 날 여러 곳에 지원하면 면접 연락 날짜는 %j거래일 뒤', (_, market, gaps) => {
+      const { world, account, deadline, at, apply } = setup('employment', 29, market);
+      const day = at('2026-01-05');
+      const openings = employmentView(account, world, day, deadline).openings.slice(0, 3);
+      expect(openings).toHaveLength(3);
+      for (const opening of openings) expect(apply(day, { kind: 'apply', id: opening.id })).toBeDefined();
+      const ready = employmentView(account, world, day, deadline).applications.map(item => item.readyAt);
+      expect(ready.map(time => time.day - day.day)).toEqual(gaps);
+      expect(ready.every(time => time.minute === TIME.wakeMinute)).toBe(true);
+      // 연락이 오는 날마다 면접 연락 카드는 한 장씩이다
+      if (market) {
+        for (const [index, time] of ready.entries()) {
+          const events = employmentView(account, world, time, deadline).events.filter(item => item.kind === 'interview' && compareTime(item.from, time) === 0);
+          expect(events.map(item => item.id)).toEqual([openings[index]!.id]);
+        }
+      }
+    });
+
+  it('새 판: 다음 날 연락이 이미 잡혀 있으면 다음 날 지원한 곳도 그다음 거래일로 민다', () => {
+    const { world, account, deadline, at, apply } = setup('employment', 29, V3);
+    const day = at('2026-01-05');
+    const [first, second] = employmentView(account, world, day, deadline).openings;
+    apply(day, { kind: 'apply', id: first!.id });
+    apply(day, { kind: 'apply', id: second!.id });
+    const next = { day: day.day + 1, minute: TIME.afterClose };
+    const third = employmentView(account, world, next, deadline).openings[0]!;
+    expect(apply(next, { kind: 'apply', id: third.id })).toBeDefined();
+    const ready = employmentView(account, world, next, deadline).applications.map(item => item.readyAt.day - day.day);
+    expect(ready).toEqual([1, 2, 3]);
+  });
+
+  it('새 판: 면접 연락을 더 잡을 날이 장 안에 남지 않으면 공고를 보이지 않는다', () => {
+    const { world, account, deadline, apply } = setup('employment', 29, V3);
+    // 공고는 장 마감 6거래일 전까지 보이고, 면접 연락은 마감 5거래일 전까지만 잡는다. 이날은 연락할 날이 둘뿐이다
+    const day = { day: deadline.day - 7, minute: TIME.afterClose };
+    let openings = employmentView(account, world, day, deadline).openings;
+    let applied = 0;
+    while (openings.length) {
+      expect(apply(day, { kind: 'apply', id: openings[0]!.id })).toBeDefined();
+      applied++;
+      openings = employmentView(account, world, day, deadline).openings;
+    }
+    const ready = employmentView(account, world, day, deadline).applications.map(item => item.readyAt.day);
+    expect(applied).toBe(2);
+    expect(ready).toEqual([deadline.day - 6, deadline.day - 5]);
+    for (const application of employmentView(account, world, day, deadline).applications) {
+      expect(compareTime(application.readyAt, application.deadline)).toBeLessThan(0);
+    }
+  });
+
+  it.each([['예전 판', undefined], ['새 판', V3]] as const)('%s: 한 제안을 수락하면 남은 지원은 새 판에서만 거둔다', (_, market) => {
+    const { world, account, deadline, at, apply } = setup('employment', 29, market);
+    const day = at('2026-01-20');
+    const [first, second] = employmentView(account, world, day, deadline).openings;
+    apply(day, { kind: 'apply', id: first!.id });
+    apply(day, { kind: 'apply', id: second!.id });
+    for (let n = 0; n < 5; n++) recordEmploymentAchievement(account, world, day, deadline, 'audit', `audit-${n}`);
+    const scout = employmentView(account, world, day, deadline).events.find(item => item.kind === 'scout')!;
+    expect(apply(day, { kind: 'accept', id: scout.id })).toBeDefined();
+    const statuses = employmentView(account, world, day, deadline).applications
+      .filter(item => item.id !== scout.id).map(item => item.status);
+    expect(statuses).toEqual(market ? ['withdrawn', 'withdrawn'] : ['applied', 'applied']);
+    if (market) {
+      expect(employmentView(account, world, at('2026-01-23'), deadline).events).toEqual([]);
+      expect(account.employment!.applications.find(item => item.id === first!.id)?.decidedDate).toBe('2026-01-20');
+    }
   });
 });
 

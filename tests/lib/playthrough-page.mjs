@@ -83,6 +83,12 @@ export function scanScreen() {
     const src = img.currentSrc || img.src;
     return { file: src.split('/').pop().split('?')[0], ready: img.complete && img.naturalWidth > 0 };
   });
+  // 도착 컷(세 번째 컷)은 원화 대신 새 장의 아침 방 장면을 그린다. 그림이 없다고 오인하지 않게 장면 이름을 적는다.
+  const interludeArt = copy => {
+    const pictures = art(document.querySelector('.chapter-interlude-pictures') ?? copy);
+    const room = document.querySelector('.chapter-interlude canvas#scene');
+    return room && vis(room) ? [...pictures, { file: `scene:${room.getAttribute('aria-label') ?? ''}`, ready: true }] : pictures;
+  };
   const closeLabels = ['결산 닫기', '복귀 요약 닫기', '지난 소식 닫기', '속보 닫기', '뉴스 닫기', '생활 이야기 닫기',
     '알림 닫기', '새 세상 알림 닫기', '생활 카드 닫기'];
 
@@ -176,7 +182,7 @@ export function scanScreen() {
     if (copy && vis(copy)) {
       out.overlays.push({ type: 'interlude', title: '', text: clean(copy.innerText),
         opts: [], closes: [], controls: [...document.querySelectorAll('.chapter-interlude-controls button')].map(b => btn(b, 'ctl')),
-        overflow: overflow(document.querySelector('.chapter-interlude')), art: art(document.querySelector('.chapter-interlude-pictures') ?? copy) });
+        overflow: overflow(document.querySelector('.chapter-interlude')), art: interludeArt(copy) });
     }
   }
   // 마지막 화면

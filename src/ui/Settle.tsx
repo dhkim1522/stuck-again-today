@@ -233,7 +233,8 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
               {won(Math.abs(rec.pnl))}
               <small>원</small>
             </span>
-            {!firstRumor && <span className={`t11 ${tone(rec.pnl)}`}>{!chapterEdition && '어제보다 '}{pct(rec.pnlRate)}</span>}
+            {/* 전날 총자산이 0 이하면(파산 정리 결산 등) 손익률을 잴 기준이 없어 비율을 숨긴다 */}
+            {!firstRumor && rec.before > 0 && <span className={`t11 ${tone(rec.pnl)}`}>{!chapterEdition && '어제보다 '}{pct(rec.pnlRate)}</span>}
           </div>
           {waiting.map(({ schedule }) => <AnnouncementPending key={schedule.notice.id}
             schedule={schedule} subject={stockOf(schedule.stock).name} />)}

@@ -2,7 +2,7 @@ import { applyEmploymentAction, carryEmployment, isEmploymentAction, retireEmplo
 import { initializeRecovery, confirmRecoveryClose, completeRecoveryEvening } from '../../src/engine/recovery.ts';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { lifeCardById } from '../../src/data/lifeCardCatalog.ts';
-import { carryLifeCardLog, notePartner } from '../../src/engine/account/lifeCardLog.ts';
+import { carryLifeCardLog, noteBridgeTimes, notePartner } from '../../src/engine/account/lifeCardLog.ts';
 import { datingNow } from '../../src/engine/datingNow.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
 import { MILESTONES } from '../../src/data/milestones.ts';
@@ -13,7 +13,7 @@ import { hourlyJobReceipt } from '../../src/engine/hourlyJobReceipt.ts';
 import { canStartHourlyJob, completeHourlyJob } from '../../src/engine/hourlySideJob.ts';
 import { SIDE_JOBS, type SideJobKind } from '../../src/data/sideJobs.ts';
 import { TIME } from '../../src/data/time.ts';
-import { nextDailyStop } from '../../src/engine/dailyStop.ts';
+import { nextDailyStop, nightStoryStop } from '../../src/engine/dailyStop.ts';
 import { STOCKS } from '../../src/data/stocks.ts';
 import { blindDateFactId, blindDateMissedWindows, blindDateWindows, isBlindDateOption, isBlindDateStep,
   resolveBlindDateChoice, weekendAfter } from '../../src/engine/blindDateWindows.ts';
@@ -24,7 +24,7 @@ import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import { careerWindow, isCareerChoice, missedCareerHandover, recordCareerDecision, resolveCareerChoice } from '../../src/engine/careerStory.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
-import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, outfitWardrobeAfter, storyAutoFacts, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
+import { applyBundleEffect, attendedCoworkerDinner, bridgeCardTimes, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, outfitWardrobeAfter, storyAutoFacts, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeInput, type LifeStorySet } from '../../src/engine/lifeVerification.ts';
 import { isRomanceFollowUp, isVersionedRomanceChoice } from '../../src/engine/romanceRelationships.ts';
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
@@ -99,7 +99,7 @@ export function validInput(v: unknown): v is LifeInput {
       new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
     case 'speed': return fields('speed') && speed(v.speed) ||
       fields('speed', 'migration') && v.speed === 2 && v.migration === true;
-    case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true;
+    case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true || fields('nightStory') && v.nightStory === true;
     case 'beginSideJob': return fields('job') && (v.job === 'designatedDrive' || v.job === 'shopShift');
     case 'finishSideJob': return fields('elapsedMs') && typeof v.elapsedMs === 'number' &&
       Number.isSafeInteger(v.elapsedMs) && !!hourlyJobReceipt(at as unknown as GameTime, v.elapsedMs);
@@ -234,6 +234,13 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       if (input.kind === 'sleep' && input.weekendAlternative) {
         if (weekendAfter(world.calendar, at.day).from.day !== at.day) reject();
         selectedWeekend = true;
+      }
+      if (input.kind === 'sleep' && input.nightStory) {
+        // 새 판의 잠자기는 그날 밤 이야기 카드가 남았으면 그 시각까지만 간다(클라이언트 ui/game.ts goToNightStory)
+        const stop = nightStoryStop(storyAccount(), world, at, deadline, run.stories);
+        if (!stop) return reject();
+        to = stop.at;
+        break;
       }
       to = cap(sleep(at), deadline);
       break;
@@ -393,6 +400,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   recordMissed(to);
   // 새 판의 「지금 사귀는 중」은 입력마다 이야기 기록을 다 적은 뒤 바꾼다. 클라이언트(chapterPlay.ts persist)와 같은 자리다
   notePartner(a, world.calendar, datingNow(run.stories));
+  noteBridgeTimes(a, world.calendar, bridgeCardTimes(a.lifeEventAge!, storyAccount(), deadline, run.stories, world.calendar));
   if (compareTime(to, at) || nextSpeed !== run.speed || input.kind === 'finishSideJob') {
     run.clock = to;
     const sideJobSceneMs = (input.kind === 'designatedDrive' || input.kind === 'shopShift') && input.animated

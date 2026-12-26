@@ -40,17 +40,20 @@ import {
   THREE_DAYS_CARD_VARIANTS, THREE_DAYS_CARDS, THREE_DAYS_CLIP_TEXTS, THREE_DAYS_CLIPS, THREE_DAYS_ENDINGS,
 } from './threeDays.ts';
 import { PROOF_ROOM_CARDS, PROOF_ROOM_CLIPS } from './proofRoom.ts';
+import { COPY_FIX_CARD_VARIANTS, COPY_FIX_CLIP_TEXTS } from './copyFixes.ts';
+import { BRIDGE_CARD_VARIANTS, BRIDGE_CARDS, BRIDGE_RAIN_DATES } from './bridge.ts';
+import { RUNNING_CLEAR_DATES } from '../romanceStoryCopy.ts';
 
-export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'limited-draw' | 'three-days' | 'retire-offer' | 'proof-room';
+export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'limited-draw' | 'three-days' | 'retire-offer' | 'proof-room' | 'bridge';
 
 export const STORY_CARDS = {
   ...RETURNED_CARDS, ...PASSBOOK_CARDS, ...LIMITED_DRAW_CARDS, ...THREE_DAYS_CARDS, ...EARLY_RETIREMENT_CARDS,
-  ...PROOF_ROOM_CARDS,
+  ...PROOF_ROOM_CARDS, ...BRIDGE_CARDS,
 } as const;
 
 /** 새 이야기가 기존 묶음 카드(연애·생활)의 문장을 바꾸는 변형. life-v3 판에서만 카드의 `variants` 뒤에 더한다. */
 export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = mergeVariants(
-  RETURNED_CARD_VARIANTS, THREE_DAYS_CARD_VARIANTS, EARLY_RETIREMENT_CARD_VARIANTS,
+  RETURNED_CARD_VARIANTS, THREE_DAYS_CARD_VARIANTS, EARLY_RETIREMENT_CARD_VARIANTS, COPY_FIX_CARD_VARIANTS, BRIDGE_CARD_VARIANTS,
 );
 
 function mergeVariants(...sets: readonly Readonly<Record<string, readonly StoryVariant[]>>[]) {
@@ -64,7 +67,7 @@ function mergeVariants(...sets: readonly Readonly<Record<string, readonly StoryV
  * 변형 문장은 life-v3 판에서만 기록되므로 예전 판의 컷은 그대로다.
  */
 export const STORY_CLIP_TEXTS: Readonly<Record<string, string>> = {
-  ...RETURNED_CLIP_TEXTS, ...THREE_DAYS_CLIP_TEXTS, ...EARLY_RETIREMENT_CLIP_TEXTS,
+  ...RETURNED_CLIP_TEXTS, ...THREE_DAYS_CLIP_TEXTS, ...EARLY_RETIREMENT_CLIP_TEXTS, ...COPY_FIX_CLIP_TEXTS,
 };
 
 /**
@@ -77,10 +80,10 @@ export function isShownFactText(text: string): boolean {
 }
 
 /** 대본이 비를 전제로 쓴 날. life-v3 판에서는 이 날의 날씨를 비로 둔다. 날씨는 시세에 쓰이지 않는다. */
-export const STORY_RAIN_DATES: readonly string[] = [...RETURNED_RAIN_DATES];
+export const STORY_RAIN_DATES: readonly string[] = [...RETURNED_RAIN_DATES, ...BRIDGE_RAIN_DATES];
 
 /** 대본이 맑은 하늘을 전제로 쓴 날. life-v3 판에서는 이 날을 맑음으로 둔다. 비 날짜와 겹치지 않는다. */
-export const STORY_CLEAR_DATES: readonly string[] = [...RETURNED_CLEAR_DATES];
+export const STORY_CLEAR_DATES: readonly string[] = [...RETURNED_CLEAR_DATES, ...RUNNING_CLEAR_DATES];
 
 /** 결혼식 주말 장소. 주말 경마 화면의 약속 알림이 「만남」 대신 「결혼식」이라고 쓴다. */
 export const STORY_WEDDING_PLACES: ReadonlySet<string> = new Set<string>([...RETURNED_WEDDING_PLACES]);

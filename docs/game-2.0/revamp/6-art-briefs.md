@@ -545,11 +545,11 @@
 | H7 | 겨울 맑은 날 사무실(08:00~16:50). 아침 빛은 게임이 덧입힌다. 흐림·비·눈·노을·밤은 W3~W6 | `dayOffice`와 같은 책상과 창. 창밖 나무만 잎 없는 겨울, 낮게 드는 옅은 햇빛 | `dayOffice.png` | 초록 잎, 쌓인 눈, 노을, 주가 그래프 | `scenes/dayOfficeWinter.png` |
 | O1 | 월말 표 카드 다섯 장(`career-month-end` 등)을 사무실 낮(해 뜬 뒤~17:30)에 열 때 | 사무실 책상 위의 출력한 표 몇 장과 계산기, 형광펜. H7·N2와 같은 책상 | `lifeBills.jpg`(물건), `lifeMessagesOffice.webp`(책상) | 켜진 스탠드, 야경, 읽히는 숫자와 글자 | `events/lifeSheetsOffice.webp` |
 | O2 | 명세서 그림 카드(야근 수당, 상여, 연말정산 환급 등)를 사무실 낮에 열 때 | 사무실 책상 위의 급여 봉투와 접힌 명세서. O1과 같은 책상 | `lifeFinance.jpg`(물건), `lifeMessagesOffice.webp` | 지폐, 켜진 스탠드, 야경, 숫자와 글자 | `events/lifeFinanceOffice.webp` |
-| O3 | 같은 카드를 집에서 해 뜬 뒤~노을 전에 열 때 | 낮빛이 드는 집 책상 위의 봉투와 명세서. 꺼진 스탠드. 받은 판(O3-1)에는 지폐와 서류 묶음, 끈 묶은 봉투, 도장이 있다 | `lifeFinance.jpg`, `lifeBillsMorningWarm.webp`(집 낮 책상) | 켜진 스탠드, 야경, 숫자와 글자 | `events/lifeFinanceMorning.webp` |
+| O3 | 같은 카드를 집에서 해 뜬 뒤~노을 끝 전에 열 때 | 낮빛이 드는 집 책상 위의 봉투와 명세서. 꺼진 스탠드. 받은 판(O3-1)에는 지폐와 서류 묶음, 끈 묶은 봉투, 도장이 있다 | `lifeFinance.jpg`, `lifeBillsMorningWarm.webp`(집 낮 책상) | 켜진 스탠드, 야경, 숫자와 글자 | `events/lifeFinanceMorning.webp` |
 | O4 | O3과 같은 때의 겨울(12~2월) | O3과 같은 책상과 물건. 창밖 나무만 잎 없는 겨울 가지 | O3 `lifeFinanceMorning.webp` | 초록 잎, 켜진 스탠드, 쌓인 눈 | `events/lifeFinanceMorningWinter.webp` |
-| O5 | 명세서 그림 카드를 집·출근길·퇴근길에서 노을 뒤부터 해 뜨기 전까지 열 때의 겨울 | `lifeFinance.jpg`와 같은 밤 책상. 켜진 스탠드, 창밖 나무만 겨울 | `lifeFinance.jpg`, O4 | 초록 잎, 햇빛 | `events/lifeFinanceWinter.webp` |
+| O5 | 명세서 그림 카드를 집·출근길·퇴근길에서 노을 끝 뒤부터 해 뜨기 전까지 열 때의 겨울 | `lifeFinance.jpg`와 같은 밤 책상. 켜진 스탠드, 창밖 나무만 겨울 | `lifeFinance.jpg`, O4 | 초록 잎, 햇빛 | `events/lifeFinanceWinter.webp` |
 | O6 | 고지서 그림 카드를 밤에 열 때의 겨울(11:00 뒤 사무실 포함) | `lifeBills.jpg`와 같은 책상과 고지서 두 장, 계산기. 창밖 나무만 겨울 | `lifeBills.jpg` | 초록 잎, 햇빛, 읽히는 숫자와 글자 | `events/lifeBillsWinter.webp` |
-| N4 | 휴대폰 그림 카드를 집에서 노을 시작부터 해 뜨기 전까지(자정 뒤 포함) 열 때. 해 뜨기 전 출근길 포함. 봄·여름·가을 | N1과 같은 부엌 식탁의 밤. 휴대폰 대화 화면과 김 나는 머그, 창밖 야경 | N1 `lifeMessagesMorning.webp` | 사무실 책상, 출입증, 햇빛 | `events/lifeMessagesHomeNight.webp` |
+| N4 | 휴대폰 그림 카드를 집에서 노을 끝부터 해 뜨기 전까지(자정 뒤 포함) 열 때. 봄·여름·가을. 출근길·퇴근길은 벤치 밤 판(2026-12-26) | N1과 같은 부엌 식탁의 밤. 휴대폰 대화 화면과 김 나는 머그, 창밖 야경 | N1 `lifeMessagesMorning.webp` | 사무실 책상, 출입증, 햇빛 | `events/lifeMessagesHomeNight.webp` |
 | N4-2 | N4의 겨울 | N4와 같은 그림. 창밖 나무만 잎 없는 겨울 가지 | N4 | 초록 잎, 쌓인 눈 | `events/lifeMessagesHomeNightWinter.webp` |
 
 - **연결 (2026-12-26).** 10장을 모두 붙였다. H1~H6, O1~O3은 첫 판(-1)이고, H7은 첫 판 H7-1에서 산 위 전망탑이 빠져 탑을 되살린 H7-2를 쓴다. H1~H7은 [skyArt.ts](../../../src/ui/skyArt.ts) `SKY_ART`의 `winter: true` 줄이고, 파일이 빠지면 지금 그림(`homeNight`·`homeDusk`·`wakeMorning`·`dayOffice`와 각 투룸 판)에 지금 빛이 나온다. 창 자리는 원본과 같아 비·눈 덧그림(`ONE_ROOM_GLASS`·`TWO_ROOM_GLASS`·`OFFICE_GLASS`)을 그대로 쓴다. 겨울 비 오는 아침은 D3(`wakeMorningRain`)을 그대로 쓰고, 파산 뒤 다시 산 아침 같은 이야기 장면은 바꾸지 않는다. 책상 아래로 보는 폰(13:30~13:50, 15:40~16:00)도 겨울 맑은 날이면 H7이다. O1은 [phoneArt.ts](../../../src/ui/phoneArt.ts)에서 월말 표 카드에만 쓰고, 진짜 고지서 카드는 사무실에서 열려도 지금 그림이다. O2·O3는 [lifeCardArt.ts](../../../src/ui/lifeCardArt.ts)가 카드를 연 때와 곳으로 고르고, 대체 글은 [lifeIllustrations.ts](../../../src/data/lifeIllustrations.ts) `timedIllustrations`에 있다. O3은 창밖이 초록 잎이라 겨울 집 낮에 열면 계절이 어긋난다(겨울 판은 아직 없다). 변환은 `npm run art:v21 -- H1-1 H2-1 H3-1 H4-1 H5-1 H6-1 H7-2 O1-1 O2-1 O3-1`이다. 이야기 카드의 H1-1·H2-1(통장 상자)과 이름이 같으니 원본은 `art-inbox/cards2/`에 둔다. 기록은 [D9~D12](../../art/v2-1/d9-d12-home-winter-dusk.md)와 [N1~N3](../../art/v2-1/n1-n3-phone.md).
@@ -600,7 +600,7 @@
 | K2-1 | 겨울 비 오는 아침 투룸 | `scenes/wakeMorningRainWinterTwo.png` |
 
 - **연결 (2026-12-26).** 21장을 모두 붙였다. 지금 그림은 그대로 두고 남은 때에 쓴다(`storeCounter`는 봄·여름·가을 비 오는 밤, `morningSubway`는 봄·가을 맑음, `morningSubwayCar`는 봄·가을 맑은 차 안, `specialMarginCall`은 봄·여름·가을 비 오는 밤). 편의점은 18:35~18:50의 하늘(`skyAt`)로 고르고 앞뒤 골목과 같은 하늘이다. 67세 가게 알바도 같은 함수(`storeCounterScene`)를 쓴다. 출근길 차 안은 이미 있는 낮 차 안 판(V3·V4·V6, 겨울 V7·V9·V10)을 다시 쓴다. 집 특별 장면은 하늘이 밤일 때만 나오고, 낮·노을에 넘어간 순간은 본 것으로 세지 않는다. 파일이 빠지면 지금 그림으로 물러난다(겨울 전철은 지금 그림·P2-1·P3-1). 규칙은 [scenes.ts](../../../src/data/scenes.ts)와 [skyArt.ts](../../../src/ui/skyArt.ts), 덧그림 창은 [sceneRedesign.ts](../../../src/ui/sceneRedesign.ts) `WEATHER_WINDOWS`·`RAIN_DRAWN`에 있다. 기대 그림 표 시험은 [weatherArt.test.ts](../../../src/ui/weatherArt.test.ts)다. 변환은 `npm run art:v21 -- T1-1 T2-2 T3-1 T4-2 T5-2 T6-2 P1-1 P2-1 P3-1 P4-1 P5-1 P6-1 M1-1 M2-1 M3-1 J1-1 B1-1 R1-1 R2-1 K1-1 K2-1`, 기록은 [하늘 판](../../art/v2-1/sky-alley-car.md)과 [D9~D12](../../art/v2-1/d9-d12-home-winter-dusk.md)에 있다.
-- **카드 그림도 같은 빛으로 (2026-12-26).** 고지서·명세서·휴대폰 카드는 사무실이면 창이 없는 O1(고지서·월말 표)·O2(명세서)와 사무실 휴대폰, 사무실이 아니면(집·출근길·퇴근길) 해 뜬 뒤~노을 전은 낮빛 판, 그 밖은 밤 판이다. 위 「겨울 방·사무실과 사무실 카드」의 「진짜 고지서 카드는 사무실에서 열려도 지금 그림」, 「퇴근길 휴대폰은 지금 그림」, 「O4는 지금 플레이에서 나오지 않는다」는 이 규칙으로 바뀌었다. 희망퇴직으로 나가는 날은 장면과 카드가 같은 장소 판정(`scenePlace`)을 쓴다. [N1~N3 기록](../../art/v2-1/n1-n3-phone.md#고르는-규칙)
+- **카드 그림도 같은 빛으로 (2026-12-26).** 고지서·명세서·휴대폰 카드는 사무실이면 창이 없는 O1(고지서·월말 표)·O2(명세서)와 사무실 휴대폰, 사무실이 아니면(집·출근길·퇴근길) 해 뜬 뒤~노을 끝 전은 낮빛 판, 그 밖은 밤 판이다. 처음에는 노을 시작에서 바꿨으나, 흐림·비·눈인 날 창은 노을 끝까지 흐린 낮이라 같은 날 노을 끝으로 옮겼다. 출근길·퇴근길의 휴대폰은 집 식탁 대신 골목 벤치의 낮빛 판·밤 판(`lifeMessagesWayDay`·`lifeMessagesWayNight`, 계절 구분 없음)이다([셋째 묶음 기록](../../art/v2-1/story-cards-third.md)). 위 「겨울 방·사무실과 사무실 카드」의 「진짜 고지서 카드는 사무실에서 열려도 지금 그림」, 「퇴근길 휴대폰은 지금 그림」, 「O4는 지금 플레이에서 나오지 않는다」는 이 규칙으로 바뀌었다. 희망퇴직으로 나가는 날은 장면과 카드가 같은 장소 판정(`scenePlace`)을 쓴다. [N1~N3 기록](../../art/v2-1/n1-n3-phone.md#고르는-규칙)
 - **눈 (2026-12-26).** 눈 오는 날이 맑은 날과 구별되도록 덧그리는 눈을 120송이(예전 64)로 늘리고 둘 중 하나를 2칸 송이로 했다. 캡처: [눈 390](../../screens/game-2.0/street/sky-snow-390.jpg) · [320](../../screens/game-2.0/street/sky-snow-320.jpg), 날씨 표 [편의점](../../screens/game-2.0/street/sky-weather-store-390.jpg) · [출근길](../../screens/game-2.0/street/sky-weather-morning-390.jpg) · [집](../../screens/game-2.0/street/sky-weather-home-390.jpg).
 
 ## 생활 카드 70장
@@ -719,3 +719,21 @@
 | `phone-face-down` | 먼저 보는 사람이 산다 | 카페 탁자 한가운데 엎어 놓은 전화기 두 대와 커피 두 잔. 한 대의 가장자리로 알림 불빛이 샌다. |
 | `moving-rice-cake` | 옆집에서 온 이사 떡 | 현관 신발장 위 꽃무늬 접시에 담긴 시루떡과 랩 위에 붙은 쪽지. |
 | `photo-booth` | 사진 기계의 제안 | 사진 기계 안의 빈 회전의자와 화면에 뜬 안내 창, 그 안에서 반짝이는 별 모양 버튼. 커튼 틈으로 복도 빛이 든다. |
+
+## 45세 생활 카드 8장 (2026-12-26)
+
+45세 가을과 연말에 새로 나오는 생활 카드 8장이다. 카드 글과 그림 설명(`draw`)은 [대본 13](stories/13-midlife-cards.md)에 있고, 카드 데이터(`src/data/lifeCardsV3.ts`)의 `draw`도 같다. 아래 표는 그 제목과 그림 설명을 옮긴 것이다. 크기·파일 자리·지킬 것은 [생활 카드 70장](#생활-카드-70장)과 같다.
+
+- 원화 8장이 모두 들어왔다(2026-12-26, [기록](../../art/v2-1/life-cards.md)). 원본은 `art-inbox/cards2/final45/<카드 id>.png`다. 메인이 기존 카드 그림과 나란히 놓고 비교해 채택했다.
+- 실제 카드 화면: [390](../../screens/game-2.0/life-cards/cards-age45-390.jpg)·[320](../../screens/game-2.0/life-cards/cards-age45-320.jpg).
+
+| 카드 | 제목 | 그릴 그림 |
+|---|---|---|
+| `leaf-robot` | 낙엽 한 장 | 가로수 밑 보도에 멈춰 선 낮은 청소 로봇과 그 앞에 남은 낙엽 한 장. 로봇 뒤는 쓸린 길, 앞은 낙엽이 깔린 길. |
+| `laundry-coat` | 세탁소의 겨울 외투 | 세탁소 옷걸이 줄에 비닐을 쓴 얇은 옷들 사이로 혼자 두꺼운 겨울 외투 한 벌. 옷걸이 목에 달린 번호표. |
+| `fish-bread` | 붕어빵 트럭 | 김이 오르는 붕어빵 틀과 선반 위의 종이봉투 하나. 봉투 입구로 붕어빵 꼬리 셋이 보인다. |
+| `self-review` | 올해 한 일 다섯 줄 | 모니터에 뜬 다섯 칸짜리 양식. 세 칸만 차 있고 넷째 칸에서 커서가 깜빡인다. 옆에 식은 커피. |
+| `wish-tree` | 로비의 소원 트리 | 로비의 작은 트리와 가지마다 걸린 색색의 카드. 옆 탁자에 빈 카드 묶음과 줄에 매인 펜. |
+| `year-spending` | 올해의 소비 1위 | 전화기 화면의 막대그래프. 가장 긴 막대 위에 삼각김밥 그림이 있고 화면 위쪽에서 색종이가 날린다. |
+| `old-me-mail` | 보낸 사람은 나 | 전화기 화면의 메일 목록. 맨 윗줄 하나만 굵고 그 옆에 작은 모래시계 표시가 붙어 있다. |
+| `fire-alarm` | 화재 경보 | 복도 천장에서 빨갛게 도는 경보등과 벽의 비상벨. 줄지어 닫힌 현관문 가운데 하나만 반쯤 열려 있다. |

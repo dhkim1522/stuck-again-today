@@ -1,7 +1,9 @@
 import { RECOVERY } from '../data/recovery.ts';
 import { RECOVERY_COPY as copy } from '../data/recoveryCopy.ts';
 import { recoveryStoryCopy as story } from '../data/recoveryStoryCopy.ts';
+import { REPAYING_LINE_RULES } from '../data/dailyLinesV3.ts';
 import { TIME } from '../data/time.ts';
+import { isNewStoryMarket } from '../engine/storyConditions.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
 import type { RecoveryEvent } from '../engine/recovery.ts';
@@ -43,6 +45,11 @@ function shortfallDetail(game: Game, at: GameTime): string | undefined {
   if (canDoActivity) return copy.shortfall.activity;
 }
 
+/** 새 판(life-v3)은 빚을 갚는 날의 결산 한 줄을 나8 「나·다」 묶음에서 고른다. 그 밖의 날과 기존 판은 고정 문장 */
+function repayingLine(game: Game, rec: DayRecord): string {
+  return isNewStoryMarket(game.world.calendar) && rec.lineRule && REPAYING_LINE_RULES.has(rec.lineRule) ? rec.line : story.ending.repaying;
+}
+
 export function recoverySettlementNotice(game: Game, at: GameTime, rec: DayRecord): SettlementNotice | undefined {
   const state = game.account.recovery;
   if (!state) return;
@@ -69,7 +76,7 @@ export function recoverySettlementNotice(game: Game, at: GameTime, rec: DayRecor
     return {
       phase: 'repaying', title: copy.repaying.title,
       detail: remaining ? copy.repaying.detail : copy.repaying.awaitingClose,
-      line: remaining ? story.ending.repaying : story.ending.repaidPending,
+      line: remaining ? repayingLine(game, rec) : story.ending.repaidPending,
       rows: [[copy.rows.remaining, `${won(remaining)}원`]],
     };
   }

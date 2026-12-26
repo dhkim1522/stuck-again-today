@@ -13,7 +13,17 @@ export type StaticStart = { afterStart: number } | { date: string } | { payday: 
  * - `threeDays` 사흘 첫날에서 n 거래일 뒤
  * - `rebuy` 첫날에서 `after` 거래일 뒤부터 처음 주식을 산 날에서 n 거래일 뒤
  */
-export type DynamicStart = { threeDays: number } | { rebuy: number; after: number };
+export type DynamicStart = { threeDays: number } | { rebuy: number; after: number } | BridgeStart;
+/**
+ * 큰일 뒤의 빈자리를 잇는 장면(`src/data/stories/bridge.ts`). 반대매매·파산·퇴사·재기·희망퇴직 공고처럼 계좌의 사건에서 날을 센다.
+ * 여는 날과 닫는 판정은 `src/engine/bridgeStory.ts`가 정한다. `date`는 날이 정해진 장면의 그 나이 날짜, `latest`는 밀려도 열 수 있는 마지막 날이다.
+ */
+export interface BridgeStart {
+  bridge: 'margin-night' | 'tell' | 'tell-after' | 'first-weekday' | 'two-months' | 'paid-off' | 'umbrella' | 'jian' |
+    'notice-dinner' | 'notice-stay';
+  date?: string;
+  latest?: string;
+}
 export type Start = StaticStart | DynamicStart;
 type ResultKind = 'choice' | 'activity' | 'result';
 
@@ -69,8 +79,10 @@ export interface StoryVariant {
   place?: StoryPlace;
   /** 바뀐 본문의 다음 날 판. 카드의 다음 날 판 위에 겹친다. */
   nextDay?: StoryNextDay;
+  /** 바뀐 본문에 맞는 건너뛰기 알림(`BundleCard.warning`) */
+  warning?: string;
   hide?: readonly string[];
-  choices?: Readonly<Record<string, { label?: string; fact?: string }>>;
+  choices?: Readonly<Record<string, { label?: string; fact?: string; selected?: string; kind?: ResultKind; minutes?: number }>>;
   /** 카드가 열리는 날을 옮긴다. 맞는 변형 중 마지막 것을 쓴다. 옮긴 카드는 월급날 조건과 개인판 문장을 쓰지 않는다. */
   start?: Start;
   minute?: number;
@@ -89,14 +101,16 @@ export interface BundleCard {
   untilMinute?: number;
   title: string;
   text: string;
-  art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' |
+  /** none은 그림 없이 글만 보인다(맞는 그림이 없는 변형) */
+  art: 'none' | 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' |
     'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion' | 'reunion-invite' |
     'running-notice' | 'reunion-old-photos' | 'commute' | 'blind-date-meet' | 'wedding' | 'queue-shop' |
     'returned-night-message' | 'returned-rain-park' | 'returned-table-alert' | 'returned-bus-stop' | 'returned-umbrella-left' |
     'returned-empty-seat' | 'returned-park-again' | 'returned-key-rain' | 'retire-offer-meeting' | 'retire-offer-box' | 'retire-offer-night' |
     'passbook-box' | 'proof-room-feed' | 'messages-home' | 'returned-key-clear' | 'returned-board-autumn' |
     'returned-empty-seat-diner' | 'returned-cafe-window' | 'passbook-drawer' | 'proof-room-silent' | 'limited-queue-summer' |
-    'three-days-warehouse' | 'three-days-handover' | 'limited-shoe-box' | 'limited-watch-box';
+    'three-days-warehouse' | 'three-days-handover' | 'limited-shoe-box' | 'limited-watch-box' |
+    'bridge-umbrella-sill' | 'retire-offer-pantry' | 'retire-offer-notice-monitor';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];
   excludes?: readonly string[];

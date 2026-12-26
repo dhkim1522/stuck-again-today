@@ -72,6 +72,8 @@ export interface DailyLineRule {
     special?: string[];
     /** 날씨 (conditions.ts). 하나라도 맞으면 된다 */
     weather?: string[];
+    /** 계절 (conditions.ts SEASONS). 하나라도 맞으면 된다. 새 판(dailyLinesV3.ts)만 쓴다 */
+    season?: string[];
   };
   lines: string[];
 }
@@ -814,7 +816,7 @@ export const DAILY_LINES: DailyLineRule[] = [
   },
 ];
 
-/** 은퇴 이후의 결산에는 일터와 급여가 등장하지 않는 한 줄을 쓴다. */
+/** 은퇴 이후의 결산에는 일터와 급여가 등장하지 않는 한 줄을 쓴다. 기존 판(life-v1·v2)만 쓴다. 새 판은 dailyLinesV3.ts의 RETIRED_DAILY_LINES_V3 */
 export const RETIRED_DAILY_LINES: DailyLineRule[] = [
   { id: 'retired-loss', note: '손실', priority: 1, chance: 1, when: { pnlMax: 0 },
     lines: ['차트가 미끄럼틀이었다. 나만 안 신났다.', '수업료를 냈다. 학기가 좀 길다.', '계좌가 아프다. 나도 조금 아프다.'] },

@@ -17,6 +17,7 @@ import { drawLifeIcon } from './pixel.ts';
 import { useLeave } from './motion.ts';
 import { ActionButton, ActionRow } from './UiChrome.tsx';
 import { lifeCardArt, type LifeCardMoment } from './lifeCardArt.ts';
+import { LIFE_CARD_SHORTFALL, lifeChoicesShort } from './lifeCardShortfall.ts';
 
 function Money({ label, cash }: { label: string; cash: number }) {
   return (
@@ -35,6 +36,7 @@ export function LifeCardModal({
   preview = false,
   dismissible = false,
   artAt,
+  cash,
 }: {
   onChoose: (i: 0 | 1) => void;
   t: GameTime;
@@ -42,11 +44,15 @@ export function LifeCardModal({
   onClose: () => void;
   preview?: boolean;
   dismissible?: boolean;
-  /** 카드를 연 때와 곳. 명세서 그림은 이것으로 사무실 낮·집의 낮 판을 고른다 */
+  /** 카드를 연 때와 곳. 휴대폰·고지서·명세서 그림은 이것으로 판을 고르고, newStory(새 판 life-v3)면 그 판의 글과 그림을 읽는다(lifeCardById) */
   artAt?: LifeCardMoment;
+  /** 보유 현금. 주면 그보다 많이 나가는 선택지를 막는다(lifeChoicesShort) */
+  cash?: number;
 }) {
-  const card = lifeCardById(shown.card)!;
-  const { title, text } = cardText(shown, (id) => stockOf(id).name);
+  // 새 판 여부는 그림이 받는 artAt 하나로만 들어온다(글·그림이 서로 다른 판을 읽지 않게)
+  const newStory = !!artAt?.newStory;
+  const card = lifeCardById(shown.card, newStory)!;
+  const { title, text } = cardText(shown, (id) => stockOf(id).name, newStory);
   // 고른 선택지 (고르는 카드). 이미 골랐던 카드면 그 결과부터
   const [picked, setPicked] = useState<number | null>(shown.pending ? null : (shown.choice ?? null));
   const [failedArt, setFailedArt] = useState<string>();
@@ -69,6 +75,8 @@ export function LifeCardModal({
   const fill = (s: string) => s.replaceAll('{stock}', shown.stock ? stockOf(shown.stock).name : '');
   const [leaving, close] = useLeave(onClose, shown);
   const showCosts = card.choices?.some((choice) => choice.cash !== 0);
+  const short = card.choices && cash !== undefined && !preview ? lifeChoicesShort(card.choices, cash) : [];
+  const underfunded = picked == null && short.some(Boolean);
   const actions = card.choices && picked == null ? (
     <LifeChoiceActions choices={card.choices.map((choice, i) => ({
       key: choice.label,
@@ -78,6 +86,7 @@ export function LifeCardModal({
         ? signedChoiceWon(choice.cash, card.choices!.map(other => other.cash))
         : undefined,
       detailTone: tone(choice.cash) || 'sub',
+      disabled: short[i],
       onClick: () => choose(i as 0 | 1),
     }))} />
   ) : (
@@ -104,6 +113,7 @@ export function LifeCardModal({
         </div>
       </div>}>
       {hasArt && art && <img className="life-illustration" src={illustration} alt={art.alt} decoding="async" onError={() => setFailedArt(illustration)} />}
+      {underfunded && <p className="t9 warn-t">{LIFE_CARD_SHORTFALL}</p>}
       {!card.choices && card.cash != null && <Money label={card.label ?? (card.cash < 0 ? '나간 돈' : '들어온 돈')} cash={card.cash} />}
       {ch && ch.cash !== 0 && <Money label={ch.cash < 0 ? '나간 돈' : '들어온 돈'} cash={ch.cash} />}
       {ch && ch.cash === 0 && ch.effect === 'watchTip' && shown.stock && (

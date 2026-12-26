@@ -5,12 +5,13 @@ import { lifeCardById } from '../../src/data/lifeCardCatalog.ts';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { seededLifeMarketsV3 } from '../../src/data/lifeMarkets.ts';
 import { RUNNING_DATING } from '../../src/data/romanceStoryCopy.ts';
-import { carryLifeCardLog, notePartner } from '../../src/engine/account/lifeCardLog.ts';
+import { carryLifeCardLog, noteBridgeTimes, notePartner } from '../../src/engine/account/lifeCardLog.ts';
 import { chapterDeadline, LIFE_AGES } from '../../src/engine/chapterLife.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, type GameTime } from '../../src/engine/clock.ts';
 import { datingNow } from '../../src/engine/datingNow.ts';
+import { bridgeCardTimes } from '../../src/engine/lifeStoryBundle.ts';
 import { carryEmployment, retireEmployment } from '../../src/engine/employment.ts';
 import { chooseCard, newAccount, pendingCards, sellForChapterTransition, sync, type Account } from '../../src/engine/player.ts';
 import { initializeRecovery } from '../../src/engine/recovery.ts';
@@ -71,6 +72,8 @@ describe('새 판 생활 카드 서버 재생', () => {
           t = cap(advance(t, lifeCardById(card.card)!.choices![pick].minutes ?? 0), deadline);
           sync(a, world, t);
           notePartner(a, world.calendar, datingNow(facts));
+          // 다 카드 때도 같은 자리에서 적는다(chapterPlay.ts persist)
+          noteBridgeTimes(a, world.calendar, bridgeCardTimes(age, a, deadline, run.stories, world.calendar));
         }
       }
       sync(a, world, deadline);
@@ -79,7 +82,8 @@ describe('새 판 생활 카드 서버 재생', () => {
       sync(run.account, server, deadline);
       expect(run.account.cards.map(c => [c.key, c.choice ?? null, !!c.missed])).toEqual(a.cards.map(c => [c.key, c.choice ?? null, !!c.missed]));
       expect(run.account.lifeCardLog).toEqual(a.lifeCardLog);
-      expect(a.lifeCardLog!.here.length).toBeGreaterThan(30);
+      // 한 장에 같은 카드는 한 번(1회차 재주행 가4)이라 이 시드는 29~67세에 34·40·32·28·26장이 뜬다
+      expect(a.lifeCardLog!.here.length).toBeGreaterThan(20);
       anniversary += a.lifeCardLog!.here.filter(e => e.card === 'anniversary-alert').length;
       run = applyLifeInput(run, { kind: 'settle', at: deadline, expectedCash: settled.account.cash }, server, 0, markets);
       retireEmployment(settled.account, world.calendar, deadline);

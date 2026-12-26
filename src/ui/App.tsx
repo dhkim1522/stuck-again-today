@@ -56,7 +56,7 @@ import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
 import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, hasBundleWeekend, romanceRaceNotices } from './lifeStoryBundle.ts';
-import { chooseLifeStoryCard, isLifeStoryDismissed, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryChoice } from './lifeStoryCards.ts';
+import { chooseLifeStoryCard, isLifeStoryDismissed, lifeCardPlace, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { WeekendRace } from './WeekendRace.tsx';
 import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
@@ -82,7 +82,8 @@ import { sourceDayNews } from './marketNews.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
 import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
-import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
+import { shortPlace } from './hudPlace.ts';
+import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToNightStory, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, hasVariantArt, paintPixelScene, preparePixelDesign, PXScenes, SHOWN_SCENES, textWidth } from './pixel.ts';
 import { play, playFor, playOnce, unlock } from './sound.ts';
 import { reducedMotion, useLeave } from './motion.ts';
@@ -655,10 +656,6 @@ function devFriend(): FriendStart | null {
 
 /** 화면 확인용 -tut.<단계>: 첫날 따라 하기의 그 단계 말풍선을 띄운 채 (예: #0805-open-discover-tut.pick-still). -tut만이면 화면 상태대로 */
 const devTut = devFlags.find((f) => /^tut\.\w+$/.test(f))?.slice(4) as StepId | undefined;
-
-/** 시계 첫 줄의 장소는 4자까지 (아이콘이 셋이라 시계가 좁다, 시안 friends.src.html #hud-long). 장면표에 짧은 이름(label)이 없을 때 */
-const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
-export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].length > 4 ? [...p].slice(0, 4).join('') : p);
 
 export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   game: Game;
@@ -1535,7 +1532,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   };
   // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 퇴근길과 같은 하늘 규칙의 골목(아침·낮·노을·밤, pickStreetScene)이고,
   // 차 안 판과 특별 장면, 18:35~18:50의 편의점은 쓰지 않는다
-  const storyPlace = storyOpen ? openedStory?.place : undefined;
+  // 생활 카드도 같은 자리 규칙: 집 시간에 열린 바깥 카드는 「동네」 골목(lifeCardPlace)
+  const storyPlace = storyOpen ? openedStory?.place : card && !card.preview ? lifeCardPlace(game, card.card, cond.place) : undefined;
   const sceneAfter = (c: TodayConditions) =>
     (storyPlace?.street ? pickStreetScene(c)?.scene : undefined) ?? variantScene(pickScene(c, SHOWN_SCENES, variants, moment)?.scene ?? 'homeNight', c.place);
   const sceneName = sceneAfter(cond);
@@ -1682,9 +1680,11 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   useLayoutEffect(() => {
     if (!chapterDate || anim || choice || ffShow) return;
     // Keep the HUD in sync with the schedule even between canvas frames.
+    // 자리 글도 시각과 같은 분에 바꾼다. 19:00에 집 카드가 열리는 분에 그림 틀을 기다리면 시계만 19:00이고 자리는 「퇴근길」로 남았다
     if (clockRef.current) clockRef.current.textContent = formatMinute(t.minute);
+    if (placeRef.current) placeRef.current.textContent = shortPlace(place);
     if (dateRef.current) dateRef.current.textContent = clockDateLabel(chapterDate);
-  }, [chapterDate, t.minute, anim, choice, ffShow, raceOpen]);
+  }, [chapterDate, t.minute, place, anim, choice, ffShow, raceOpen]);
   const ffRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
   const nightRef = useRef<HTMLDivElement>(null);
@@ -1852,6 +1852,19 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     prev.current = now(game);
     setT(prev.current);
   };
+  /**
+   * 그날 밤 이야기 카드가 남았으면 자지 않고 그 시각까지만 가서 연다. 닫은 뒤 다시 누르면 아침으로(주말 고르기도 그때).
+   * 평일 잠자기, 주말 창의 잠자기·주말 자리, 경마장 가기가 모두 이것을 먼저 본다
+   */
+  const openNightStory = (day: number) => {
+    const story = goToNightStory(game, day);
+    if (!story) return false;
+    setWeekendDay(null);
+    watched.current = story;
+    prev.current = story;
+    setT(story);
+    return true;
+  };
   const startSleep = (weekendPlace?: WeekendPlace) => {
     const from = goToSleep(game, { day: t.day, weekendPlace,
       weekendAppointment: !!weekendPlace && hasBundleWeekend(game, now(game)) });
@@ -1860,6 +1873,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const chooseWeekend = async (place?: WeekendPlace) => {
     if (decidingStory.current) return;
     setEmploymentError(false);
+    if (openNightStory(now(game).day)) return;
     if (place === 'weekend-work') {
       if (!weekendWork) return;
       decidingStory.current = true;
@@ -1921,6 +1935,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (at.day !== t.day) return;
     setFocusRacePlace(false);
     setEmploymentError(false);
+    if (openNightStory(at.day)) return;
     if (canChooseWeekend(game, at) || employmentForGame(game, at)?.canWorkWeekend || blindDateWeekend(game, at) || bundleWeekendOptions(game, at).length) setWeekendDay(at.day);
     else startSleep();
   };
@@ -1960,6 +1975,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const openWeekendRace = () => {
     const at = now(game);
     if (decidingStory.current || at.day !== weekendDay || !canRaceWeekend(game, at)) return;
+    // 잠자기와 같이, 그날 밤 이야기 카드가 남았으면 경마장 대신 그 시각까지만 가서 연다
+    if (openNightStory(at.day)) return;
     void preparePixelDesign(wakeScene(at.day + 1));
     setRaceDay(at.day);
   };
@@ -2625,7 +2642,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       {fork && <ForkCard fork={fork} onChoose={(pick) => decide({ kind: 'fork', id: fork.id, pick })} />}
       {card && !lifeCardExpired && (
         <LifeCardModal key={card.key} t={t} shown={card} preview={card.preview}
+          // 그림이 보는 자리는 시계 옆 자리와 같은 cond.place다. 집 시간에 밖(「동네」, lifeCardPlace)에서 연 카드도 home이라 사무실 판이 나오지 않는다
           artAt={{ place: cond.place, minute: t.minute, season: cond.season, newStory: isNewStoryMarket(game.world.calendar) }}
+          cash={isNewStoryMarket(game.world.calendar) ? game.account.cash : undefined}
           dismissible={chapterEdition && !!card.pending && !card.preview}
           onChoose={(pick) => decide({ kind: 'card', key: card.key, pick })}
           onClose={() => {

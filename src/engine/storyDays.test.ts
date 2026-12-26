@@ -162,6 +162,7 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
     let roomHeld = 0;
     let movedDays = 0;
     let clear = 0;
+    let runs = 0;
     let yields = 0;
     for (let bankrupt = entryDay + 5; bankrupt < deadline.day; bankrupt++) {
       const account = employed(run, age, bankrupt);
@@ -182,6 +183,11 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
       }
       for (const open of openings.filter(item => rainy.has(item.step))) {
         expect(STORY_RAIN_DATES, `${where} ${open.step}`).toContain(calendar.dateOf(open.day));
+      }
+      // 맑은 노을의 달리기 모임 안내는 사흘에 밀리지 않고 맑음으로 정해 둔 07-13에 열린다
+      for (const open of openings.filter(item => item.step === 'running-offer')) {
+        runs++;
+        expect([calendar.dateOf(open.day), STORY_CLEAR_DATES.includes(calendar.dateOf(open.day))], where).toEqual(['2026-07-13', true]);
       }
       // 맑은 밤의 공원 입구(R5c)는 밀린 판에서도 맑음으로 정해 둔 날에 열린다
       for (const open of openings.filter(item => item.step === 'returned-again')) {
@@ -219,6 +225,7 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
     }
     expect(opened).toBeGreaterThan(0);
     expect(clear > 0, `${age}세 R5c`).toBe(age === 35);
+    expect(runs > 0, `${age}세 달리기 모임`).toBe(age === 29);
     expect(yields > 0, `${age}세 아버지의 전화`).toBe(age === 45);
     if (age !== 29) expect(movedDays).toBeGreaterThan(0);
     if (room) expect(roomHeld).toBe(THREE_DAYS_SPAN);

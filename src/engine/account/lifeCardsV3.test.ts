@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { HOLIDAYS } from '../../data/holidays.ts';
 import { seededLifeMarketsV3 } from '../../data/lifeMarkets.ts';
-import { LIFE_CARDS_V3 } from '../../data/lifeCardsV3.ts';
+import { LIFE_CARD_TENURE_DAYS, LIFE_CARDS_V3 } from '../../data/lifeCardsV3.ts';
+import { FIRST_EMPLOYER } from '../../data/employment.ts';
 import { REUNION_DATING_FACTS, RUNNING_DATING_FACTS, RUNNING_ENDED } from '../../data/romanceStoryCopy.ts';
-import { blindDateFactId, blindDateRelationship } from '../blindDateWindows.ts';
+import { blindDateFactId, blindDateRelationship, retirementWalkOpenings } from '../blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from '../chapterLife.ts';
 import { openChapterMarket } from '../chapterMarket.ts';
 import { datingNow, RETURNED_AGAIN, RETURNED_PARTNER_ENDED } from '../datingNow.ts';
@@ -12,8 +13,14 @@ import { newAccount, sync, type Account, type GameWorld } from '../player.ts';
 import { canStartRelationship } from '../romanceRelationships.ts';
 import { carryLifeCardLog, type LifeCardLog } from './lifeCardLog.ts';
 import { chooseCard } from './lifeCards.ts';
-import { drawNewStoryCard, followUpLeadDays, MAX_SHOWS_PER_AGE, newStoryCandidates, newStoryPool } from './lifeCardsV3Draw.ts';
+import {
+  drawNewStoryCard, followUpLeadDays, joinedDayThisAge, MAX_SHOWS_PER_AGE, newStoryBlockOpens, newStoryCandidates, newStoryChanceDay,
+  newStoryPool,
+} from './lifeCardsV3Draw.ts';
 import { runLifeCards } from '../../tools/lifeCardRun.ts';
+import { LIFE_CARD_TIMES } from '../../data/lifeCardTimes.ts';
+import { lifeCardTimeFits } from './lifeCardTime.ts';
+import { conditionsFor } from './valuation.ts';
 
 const SEED = '0123456789abcdef0123456789abcdef';
 const MORNING = 9 * 60;
@@ -334,7 +341,93 @@ describe('지금 사귀는 중', () => {
   });
 });
 
+describe('근속 한 달 카드(1회차 재주행 가5)', () => {
+  const MONTH_CARDS = ['overtime-pay', 'tip', 'bonus', 'tax-refund'];
+  it('명세서·성과급·「지난번에도」 카드는 근속 한 달 조건이 있다', () => {
+    const pool = new Map(newStoryPool().map(e => [e.card.id, e]));
+    for (const id of MONTH_CARDS) expect(pool.get(id)?.tenure, id).toBe('month');
+  });
+
+  /** 그 카드가 후보에 드는 첫날과 입사한 날 사이의 달력 날 */
+  const firstGap = (a: Account, world: GameWorld, last: number, id: string, joined: number) => {
+    const days = daysOf(a, world, last, id, joined);
+    return days.length ? world.calendar.epochDayOf(days[0]!) - world.calendar.epochDayOf(joined) : undefined;
+  };
+
+  it('29세 첫 직장은 장의 첫날이 입사한 날이고, 야근 수당은 30일 뒤부터 뜬다', () => {
+    const { a, world, last } = setup(29);
+    expect(joinedDayThisAge(a)).toBe(a.startDay);
+    const gap = firstGap(a, world, last, 'overtime-pay', a.startDay)!;
+    expect(gap).toBeGreaterThanOrEqual(LIFE_CARD_TENURE_DAYS);
+    expect(gap).toBeLessThan(LIFE_CARD_TENURE_DAYS + 5);
+  });
+
+  it('나이 중간에 옮긴 직장은 옮긴 날부터 30일을 센다. 앞 나이부터 다닌 직장은 바로 뜬다', () => {
+    const before = setup(35);
+    expect(joinedDayThisAge(before.a)).toBeUndefined();
+    expect(daysOf(before.a, before.world, before.last, 'overtime-pay', before.a.startDay, before.a.startDay + 2).length).toBeGreaterThan(0);
+    const { a, world, last } = setup(35);
+    const joined = a.startDay + 40;
+    a.employment = { version: 1, applications: [], completedTradingDays: 0, history: [
+      { mode: 'unemployed', age: 35, at: { day: a.startDay + 20, minute: 600 }, date: world.calendar.dateOf(a.startDay + 20) },
+      { mode: 'employed', employer: { ...FIRST_EMPLOYER, id: 'next-office' }, age: 35, at: { day: joined, minute: 600 },
+        date: world.calendar.dateOf(joined) },
+    ] } as unknown as Account['employment'];
+    expect(joinedDayThisAge(a)).toBe(joined);
+    expect(firstGap(a, world, last, 'overtime-pay', joined)).toBeGreaterThanOrEqual(LIFE_CARD_TENURE_DAYS);
+    // 근속 조건이 없는 재직 카드는 옮긴 날부터 뜬다
+    expect(daysOf(a, world, last, 'wrong-chat', joined, joined + 2).length).toBeGreaterThan(0);
+  });
+});
+
+describe('안 나온 카드부터, 한 나이에 한 번(1회차 재주행 가4)', () => {
+  it('앞선 나이에 본 카드는 오늘 뽑을 수 있는 안 본 카드가 있으면 뽑히지 않는다', () => {
+    const { a, world, last } = setup(45);
+    let checked = 0;
+    for (let day = a.startDay + 3; day <= last && checked < 20; day += 7) {
+      const t = { day, minute: MORNING };
+      a.lifeCardLog = { seen: [], picked: [], here: [] };
+      const all = newStoryCandidates(a, world, t);
+      // 그날만의 카드가 있는 날은 그 카드가 먼저다
+      if (all.length < 2 || all.some(c => c.always)) continue;
+      // 하나만 빼고 모두 본 카드로 둔다: 남은 한 장이 뽑힌다
+      const keep = all[checked % all.length]!;
+      a.lifeCardLog = { seen: all.filter(c => c !== keep).map(c => c.id), picked: [], here: [] };
+      expect(drawNewStoryCard(a, world, t)?.id, world.calendar.dateOf(day)).toBe(keep.id);
+      // 모두 봤으면 본 카드에서 다시 뽑는다
+      a.lifeCardLog = { seen: all.map(c => c.id), picked: [], here: [] };
+      expect(all.map(c => c.id)).toContain(drawNewStoryCard(a, world, t)?.id);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+
+  it('그날만의 카드(명절·연말·환급)가 아니면 한 나이에 한 번이다', () => {
+    const { a, world, last } = setup(45);
+    a.lifeCardLog!.here.push({ card: 'chicken', day: a.startDay });
+    expect(daysOf(a, world, last, 'chicken')).toEqual([]);
+    const festival = setup(29);
+    const days = daysOf(festival.a, festival.world, festival.last, 'festival');
+    expect(days.length).toBeGreaterThan(0);
+    festival.a.lifeCardLog!.here.push({ card: 'festival', day: days[0]! });
+    expect(daysOf(festival.a, festival.world, festival.last, 'festival', days[0]! + 100).length).toBeGreaterThan(0);
+  });
+});
+
 describe('새 판 한 인생', () => {
+  it('한 인생에서 같은 카드는 그날만의 카드가 아니면 한 나이에 한 번이다', () => {
+    const pool = new Map(newStoryPool().map(e => [e.card.id, e]));
+    for (const seed of ['fedcba9876543210fedcba9876543210', SEED]) {
+      const run = runLifeCards(seededLifeMarketsV3(seed), seed, { forkYes: 0.5, dating: () => true });
+      for (const r of run) {
+        const counts = new Map<string, number>();
+        for (const e of r.account.lifeCardLog!.here) counts.set(e.card, (counts.get(e.card) ?? 0) + 1);
+        for (const [id, n] of counts) if (pool.get(id) && !pool.get(id)!.card.always)
+          expect(n, `${seed} ${r.age}세 ${id}`).toBe(1);
+      }
+    }
+  });
+
   it('한 나이에 같은 카드는 세 번 이하, 한 번 카드는 규칙대로 뜬다', () => {
     const once = new Map(newStoryPool().filter(e => e.once).map(e => [e.card.id, e.once!]));
     for (const seed of ['fedcba9876543210fedcba9876543210']) {
@@ -369,5 +462,233 @@ describe('새 판 한 인생', () => {
     expect(reopened.lifeCardLog!.here.length).toBeGreaterThan(30);
     expect(reopened.lifeCardLog).toEqual(one.a.lifeCardLog);
     expect(reopened.cash).toBe(one.a.cash);
+  });
+});
+
+describe('55·67세 늦은 나이 카드(#50)', () => {
+  const monthOf = (world: GameWorld, day: number) => Number(world.calendar.dateOf(day).slice(5, 7));
+  const firstDayIn = (a: Account, world: GameWorld, last: number, month: number) => {
+    for (let day = a.startDay; day <= last; day++) if (monthOf(world, day) === month) return day;
+    throw new Error(`${month}월이 없다`);
+  };
+
+  it('텃밭의 뒤 카드는 「신청한다」를 고른 판에만 40~65거래일 뒤에 열린다', () => {
+    const follow = LIFE_CARDS_V3.find(c => c.id === 'garden-stranger')!.follows!;
+    expect(follow).toEqual({ card: 'garden-plot', choice: 0, span: 'chapter', minDays: 40, maxDays: 65 });
+    const none = setup(55);
+    expect(daysOf(none.a, none.world, none.last, 'garden-stranger')).toEqual([]);
+    for (const choice of [0, 1] as const) {
+      const { a, world, last } = setup(55);
+      const day = firstDayIn(a, world, last, 3) + 5;
+      a.lifeCardLog!.here.push({ card: 'garden-plot', day, choice, chosen: day });
+      const days = daysOf(a, world, last, 'garden-stranger');
+      if (choice === 1) {
+        expect(days).toEqual([]);
+        continue;
+      }
+      expect(days.length).toBeGreaterThan(0);
+      expect(Math.min(...days)).toBeGreaterThanOrEqual(day + 40);
+      expect(Math.max(...days)).toBeLessThanOrEqual(day + 65);
+    }
+  });
+
+  it('텃밭 카드는 3~4월에만 뜨고 뒤 카드가 뜰 거래일이 남는다', () => {
+    const { a, world, last } = setup(55);
+    const days = daysOf(a, world, last, 'garden-plot');
+    expect(days.length).toBeGreaterThan(0);
+    for (const day of days) expect([3, 4]).toContain(monthOf(world, day));
+  });
+
+  it.each(['exit-three', 'phone-face-down', 'moving-rice-cake', 'photo-booth'])(
+    '%s: 55·67세에 뜨고, 55세에 봤으면 67세에는 다시 뜨지 않는다', id => {
+      for (const age of [55, 67]) {
+        const fresh = setup(age);
+        expect(daysOf(fresh.a, fresh.world, fresh.last, id).length, String(age)).toBeGreaterThan(0);
+      }
+      const from = setup(55);
+      from.a.lifeCardLog!.here.push({ card: id, day: from.a.startDay + 30, choice: 0, chosen: from.a.startDay + 30 });
+      const next = setup(67);
+      carryLifeCardLog(from.a, next.a, next.world.calendar, false);
+      expect(daysOf(next.a, next.world, next.last, id)).toEqual([]);
+    });
+
+  it.each([
+    ['paper-plane', [3, 4, 5, 6, 7, 8, 9, 10, 11]],
+    ['janggi-coffee', [3, 4, 5, 6, 7, 8, 9, 10, 11]],
+    ['vending-two', [3, 4, 5, 6, 7, 8, 9, 10, 11]],
+    ['crossing-flag', [3, 4, 5, 6, 9, 10, 11, 12]],
+  ] as const)('%s: 정한 달의 비·눈이 오지 않는 날에만 뜬다', (id, months) => {
+    const { a, world, last } = setup(67);
+    const shown = new Set(daysOf(a, world, last, id));
+    let wet = 0;
+    for (let day = a.startDay; day <= last; day++) {
+      const { weather } = conditionsFor(a, world, { day, minute: MORNING });
+      const fits = (months as readonly number[]).includes(monthOf(world, day)) && (weather === 'clear' || weather === 'cloudy');
+      if (!fits) expect(shown.has(day), `${world.calendar.dateOf(day)} ${weather}`).toBe(false);
+      if ((months as readonly number[]).includes(monthOf(world, day)) && !fits) wet++;
+    }
+    expect(shown.size).toBeGreaterThan(0);
+    // 정한 달 안에도 비·눈이 와서 빠지는 날이 있다
+    expect(wet).toBeGreaterThan(0);
+  });
+
+  it('해 있는 낮(daytime) 카드는 일하지 않는 판의 10:00~16:30에만 맞는다', () => {
+    for (const id of ['paper-plane', 'janggi-coffee', 'vending-two']) {
+      expect(LIFE_CARD_TIMES[id]?.time, id).toBe('daytime');
+      expect(lifeCardTimeFits(id, 9 * 60 + 59, false), id).toBe(false);
+      expect(lifeCardTimeFits(id, 10 * 60, false), id).toBe(true);
+      expect(lifeCardTimeFits(id, 16 * 60 + 29, false), id).toBe(true);
+      expect(lifeCardTimeFits(id, 16 * 60 + 30, false), id).toBe(false);
+      expect(lifeCardTimeFits(id, 18 * 60 + 20, false), id).toBe(false);
+    }
+  });
+});
+
+describe('45세 가을·연말 카드(#50, 13-midlife-cards)', () => {
+  const monthOf = (world: GameWorld, day: number) => Number(world.calendar.dateOf(day).slice(5, 7));
+  const leave = (a: Account, world: GameWorld, mode: 'employed' | 'unemployed', day = a.startDay) => {
+    const t = { day, minute: MORNING };
+    a.employment = { version: 1, applications: [], completedTradingDays: 0,
+      history: [{ mode, age: a.lifeEventAge, at: t, date: world.calendar.dateOf(t.day) } as never] };
+  };
+  const CARDS = [
+    ['leaf-robot', [10, 11], 'out'],
+    ['laundry-coat', [10, 11], 'out'],
+    ['fish-bread', [11, 12], 'out'],
+    ['self-review', [11, 12], 'office'],
+    ['wish-tree', [12], 'office'],
+    ['year-spending', [12], undefined],
+    ['old-me-mail', [7, 8, 9, 10, 11, 12], undefined],
+    ['fire-alarm', [7, 8, 9, 10, 11, 12], 'home'],
+  ] as const;
+
+  it.each(CARDS)('%s: 45세의 정한 달에만 후보에 들고, 뜨는 때가 정해져 있다', (id, months, time) => {
+    const card = LIFE_CARDS_V3.find(c => c.id === id)!;
+    expect(card.ages).toEqual([45]);
+    expect(card.once).toBe('chapter');
+    expect(LIFE_CARD_TIMES[id]?.time).toBe(time);
+    const { a, world, last } = setup(45);
+    const days = daysOf(a, world, last, id);
+    expect(days.length).toBeGreaterThan(0);
+    for (const day of days) expect(months as readonly number[], world.calendar.dateOf(day)).toContain(monthOf(world, day));
+    for (const age of [35, 55]) {
+      const other = setup(age);
+      expect(daysOf(other.a, other.world, other.last, id), String(age)).toEqual([]);
+    }
+  });
+
+  it('낙엽 카드는 비·눈이 오는 날에는 뜨지 않는다', () => {
+    const { a, world, last } = setup(45);
+    const shown = daysOf(a, world, last, 'leaf-robot');
+    for (const day of shown) expect(['clear', 'cloudy']).toContain(conditionsFor(a, world, { day, minute: MORNING }).weather);
+  });
+
+  it('직장 카드 2장은 그만둔 판에 뜨지 않고, 나머지 6장은 그만둔 판에도 뜬다', () => {
+    const off = setup(45);
+    leave(off.a, off.world, 'unemployed');
+    for (const [id] of CARDS) {
+      const days = daysOf(off.a, off.world, off.last, id);
+      if (id === 'self-review' || id === 'wish-tree') expect(days, id).toEqual([]);
+      else expect(days.length, id).toBeGreaterThan(0);
+    }
+  });
+
+  it('「올해 한 일」은 그해에 직장을 옮긴 판에 뜨지 않고, 소원 트리는 뜬다', () => {
+    const moved = setup(45);
+    leave(moved.a, moved.world, 'employed', moved.a.startDay + 20);
+    expect(daysOf(moved.a, moved.world, moved.last, 'self-review')).toEqual([]);
+    expect(daysOf(moved.a, moved.world, moved.last, 'wish-tree').length).toBeGreaterThan(0);
+  });
+
+  it('밖(out)의 카드는 재직 판에서 근무 시간에 맞지 않고, 그만둔 판에서는 낮에도 맞는다', () => {
+    for (const id of ['leaf-robot', 'laundry-coat', 'fish-bread']) {
+      expect(lifeCardTimeFits(id, 7 * 60 + 40, true), id).toBe(true);
+      expect(lifeCardTimeFits(id, 12 * 60 + 30, true), id).toBe(false);
+      expect(lifeCardTimeFits(id, 18 * 60 + 20, true), id).toBe(true);
+      expect(lifeCardTimeFits(id, 12 * 60 + 30, false), id).toBe(true);
+    }
+    expect(lifeCardTimeFits('fire-alarm', 12 * 60 + 30, true)).toBe(false);
+    expect(lifeCardTimeFits('fire-alarm', 19 * 60 + 30, true)).toBe(true);
+    expect(lifeCardTimeFits('self-review', 12 * 60 + 30, true)).toBe(true);
+    expect(lifeCardTimeFits('self-review', 19 * 60 + 30, true)).toBe(false);
+  });
+});
+
+describe('한 해에 고르게 뽑기(#50)', () => {
+  const pool = new Map(newStoryPool().map(e => [e.card.id, e]));
+
+  it('여러 시드의 한 인생에서 카드 없는 기간이 길지 않고 빈 달이 없다', () => {
+    for (const seed of [SEED, 'fedcba9876543210fedcba9876543210']) {
+      const run = runLifeCards(seededLifeMarketsV3(seed), seed, { forkYes: 0.5, dating: () => true });
+      for (const r of run) {
+        // 55세 산책(회사에 다니는 판 19:00, 떠난 판 09:00)이 열릴 수 있는 날에는 그 앞뒤 60분에 생활 카드를 띄우지 않는다(#50)
+        const walks = retirementWalkOpenings(r.age, r.startDay, chapterDeadline(r.world.calendar, r.startDay), r.world.calendar);
+        expect(walks.length > 0, `${seed} ${r.age}세 산책`).toBe(r.age === 55);
+        for (const walk of walks) {
+          for (const c of r.account.cards.filter(c => c.day === walk.day)) {
+            expect(Math.abs(c.minute - walk.minute), `${seed} ${c.card} ${r.world.calendar.dateOf(c.day)}`).toBeGreaterThanOrEqual(60);
+          }
+        }
+        const days = r.account.lifeCardLog!.here.filter(e => pool.has(e.card)).map(e => e.day - r.startDay);
+        let gap = 0;
+        let prev = -1;
+        for (const day of [...days, r.days]) {
+          gap = Math.max(gap, day - prev - 1);
+          prev = day;
+        }
+        // 45세도 가을·연말 카드(13-midlife-cards)가 들어와 다른 나이와 같은 기준이다(측정: handoff/features/v2-1-playthrough-fixes.md)
+        expect(gap, `${seed} ${r.age}세`).toBeLessThanOrEqual(20);
+        const months = new Map<string, number>();
+        // 장의 마지막 달(다음 해 1월)은 며칠뿐이라 뺀다
+        for (let o = 0; o < r.days - 10; o++) months.set(r.world.calendar.dateOf(r.startDay + o).slice(0, 7), 0);
+        for (const day of days) {
+          const month = r.world.calendar.dateOf(r.startDay + day).slice(0, 7);
+          if (months.has(month)) months.set(month, months.get(month)! + 1);
+        }
+        for (const [month, n] of months) expect(n, `${seed} ${r.age}세 ${month}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('두 묶음을 내리 쉬면 다음 묶음에는 띄운다', () => {
+    const { a, world } = setup(29);
+    const blockStart = a.startDay + 10;
+    expect(newStoryBlockOpens(a, world, blockStart, 5)).toBe(true);
+    // 앞 묶음에 카드가 떴으면 남은 카드와 기간으로 정한다. 같은 상태면 같은 답이다
+    a.lifeCardLog!.here.push({ card: 'umbrella', day: blockStart - 2 });
+    const first = newStoryBlockOpens(a, world, blockStart, 5);
+    expect(newStoryBlockOpens(a, world, blockStart, 5)).toBe(first);
+    // 묶음 안에서 뜬 카드는 그 묶음의 답을 바꾸지 않는다
+    a.lifeCardLog!.here.push({ card: 'tip', day: blockStart + 1 });
+    expect(newStoryBlockOpens(a, world, blockStart, 5)).toBe(first);
+  });
+
+  it('뽑을 카드가 없으면 쉬고, 달이 곧 끝나는 카드가 남았으면 띄운다', () => {
+    const { a, world, last } = setup(55);
+    const monthOf = (day: number) => Number(world.calendar.dateOf(day).slice(5, 7));
+    // 4월 끝 무렵의 묶음: 그 뒤 열 거래일 안에 3·4월이 끝난다
+    let blockStart = a.startDay;
+    while (!(monthOf(blockStart) === 4 && monthOf(blockStart + 10) !== 4)) blockStart += 5;
+    expect(blockStart).toBeLessThan(last);
+    const everythingElse = newStoryPool().map(e => e.card.id).filter(id => id !== 'garden-plot');
+    a.lifeCardLog!.here.push(...everythingElse.map(card => ({ card, day: blockStart - 1 })));
+    expect(newStoryBlockOpens(a, world, blockStart, 5)).toBe(true);
+    a.lifeCardLog!.here.push({ card: 'garden-plot', day: blockStart - 1 });
+    expect(newStoryBlockOpens(a, world, blockStart, 5)).toBe(false);
+  });
+
+  it('비 오는 날은 비 카드가 뜰 날로 먼저 잡고, 그날은 비 카드를 먼저 뽑는다', () => {
+    const { a, world, last } = setup(29);
+    let rainy: number | undefined;
+    for (let day = a.startDay; day <= last && rainy === undefined; day++)
+      if (conditionsFor(a, world, { day, minute: MORNING }).weather === 'rain' &&
+        newStoryCandidates(a, world, { day, minute: MORNING }).some(c => c.id === 'umbrella')) rainy = day;
+    expect(rainy).toBeDefined();
+    expect(newStoryChanceDay(a, world, rainy!, rainy!)).toBe(true);
+    const card = drawNewStoryCard(a, world, { day: rainy!, minute: MORNING })!;
+    expect(card.when?.weather, card.id).toContain('rain');
+    // 비 카드를 이미 본 나이에는 그날을 따로 잡지 않는다
+    a.lifeCardLog!.here.push(...newStoryPool().filter(e => e.card.when?.weather).map(e => ({ card: e.card.id, day: a.startDay })));
+    expect(newStoryChanceDay(a, world, rainy!, rainy!)).toBe(false);
   });
 });

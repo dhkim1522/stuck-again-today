@@ -41,6 +41,18 @@ function choiceFixture(): ChapterProgress {
   return result.next;
 }
 
+describe('직업 지원 저장 읽기', () => {
+  it.each(['declined', 'expired', 'withdrawn', 'unknown'])('지원 상태 %s를 저장에서 읽는다(withdrawn은 새 판에서 다른 제안을 수락해 거둔 지원)', status => {
+    const { p } = playingFixture();
+    const time = { day: 1, minute: TIME.wakeMinute };
+    const application = { id: 'application:28:0:hanbit', employer: { id: 'hanbit', name: '한빛 유통' }, minSalary: 3_000_000,
+      maxSalary: 3_200_000, age: 28, experience: 0, source: 'direct', status, appliedAt: { day: 0, minute: 600 },
+      appliedDate: '2026-01-12', readyAt: time, deadline: time, deadlineDate: '2026-01-13', decidedDate: '2026-01-12' };
+    const account = { ...p.account, employment: { version: 1, completedTradingDays: 0, history: [], applications: [application] } };
+    expect(isChapterProgress({ ...p, account })).toBe(status !== 'unknown');
+  });
+});
+
 describe('옷차림 저장 읽기', () => {
   it.each([
     ['puffer', 'headset', 'jeans'],

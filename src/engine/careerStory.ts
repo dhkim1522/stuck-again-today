@@ -4,6 +4,7 @@ import type { Account, GameWorld } from './account/state.ts';
 import { careerWorkplaceMatches, isEmployed, recordEmploymentAchievement, rememberCareerWorkplace } from './employment.ts';
 import type { Calendar } from './calendar.ts';
 import { advance, compareTime, playerStart, type GameTime } from './clock.ts';
+import { isNewStoryMarket } from './storyConditions.ts';
 
 export const CAREER_STORY_ID = 'career';
 export const CAREER_PERSON_ID = 'career-coworker';
@@ -70,7 +71,7 @@ export function careerContactChoice(id: string): CareerContactChoice | undefined
 
 const datesByCalendar = new WeakMap<Calendar, Map<string, Window>>();
 
-function datedWindow(calendar: Calendar, start: number, datesOfYear: { from: string; until: string }) {
+function datedWindow(calendar: Calendar, start: number, datesOfYear: { from: string; until: string }, fromMinute: number = TIME.wakeMinute) {
   let dates = datesByCalendar.get(calendar);
   if (!dates) {
     dates = new Map();
@@ -78,13 +79,14 @@ function datedWindow(calendar: Calendar, start: number, datesOfYear: { from: str
   }
   const year = calendar.dateOf(start).slice(0, 4);
   const first = `${year}-${datesOfYear.from}`;
-  const stored = dates.get(first);
+  const key = `${first}:${fromMinute}`;
+  const stored = dates.get(key);
   if (stored) return stored;
   const window = {
-    from: playerStart(calendar, first),
+    from: { ...playerStart(calendar, first), minute: fromMinute },
     until: playerStart(calendar, `${year}-${datesOfYear.until}`),
   };
-  dates.set(first, window);
+  dates.set(key, window);
   return window;
 }
 
@@ -97,7 +99,9 @@ export function careerWindow(
   const encounteredCoworker = Object.values(COWORKER_IDS).some(id => ids.includes(id));
   const workedWithCoworker = (within?: string) => Object.values(COWORKER_IDS).some(id => hasLocalFact(id, within));
   if (age === 29 || age === 35 || age === 45) {
-    const window = datedWindow(calendar, start, CAREER_SCHEDULE.work[age]);
+    // 새 판에서는 월말 일이 첫날 아침 집이 아니라 장이 끝난 뒤 회사에서 열린다
+    const window = datedWindow(calendar, start, CAREER_SCHEDULE.work[age],
+      isNewStoryMarket(calendar) ? CAREER_SCHEDULE.workMinute : TIME.wakeMinute);
     if (window.from.day < start || compareTime(window.until, deadline) > 0) return;
     if (age === 29 && !Object.values(FIRST_WORK_IDS).some(id => ids.includes(id))) {
       return { step: 'career-month-end', ...window };

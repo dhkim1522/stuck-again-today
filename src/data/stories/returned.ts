@@ -391,7 +391,7 @@ export const RETURNED_CARDS = {
     ...at(45, '03-03', 18 * 60, 4), art: 'messages',
     when: { all: [`${RETURNED_JIAN}*`, JIAN_ENDED] },
     title: '모임에서 온 청첩장',
-    text: '달리기 모임 단체 문자로 청첩장이 왔다. 모임에서 만난 두 사람이 토요일에 결혼한다. 보낸 사람은 지안이다.',
+    text: '달리기 모임 단체 문자로 청첩장이 왔다. 모임 회원 둘이 토요일에 결혼한다. 문자를 돌린 사람은 연락 담당 지안이다.',
     variants: [{
       when: RETURNED_AGAIN, art: 'wedding',
       text: '지안의 메시지다. “달리기 모임 두 사람이 이번 토요일에 결혼한대. 청첩장 두 장 받아 놨어. 같이 가자.”',

@@ -21,6 +21,8 @@ npx vitest run tests/ui-playthrough-monitor.test.mjs     # 감시 규칙 단위 
 | `--from <파일>` | `saves/<나이>.json`(IndexedDB 전체)을 넣고 그 장 첫날부터 다시 시작한다 |
 | `--width 320\|390` | 화면 폭. 320은 출력 폴더 끝에 `-320`이 붙는다 |
 | `--seed <32자리>` | 각본의 씨앗 대신 쓴다 |
+| `--out <폴더>` | 기록을 `out/playthrough` 대신 이 폴더 아래 `<각본>/`에 쓴다. 이미 있는 기록을 덮지 않고 다시 돌릴 때 쓴다 |
+| `--build <폴더>` | `out/chapters` 대신 이 폴더의 빌드(`vite build --mode chapters --outDir <폴더>`)로 돈다. 다른 재생이 돌고 있는 동안 시험 빌드를 따로 돌릴 때 쓴다 |
 | `--ui-speed <배>` | 연출(애니메이션·`setTimeout`)만 빠르게. 기본 10. 게임 시계와 무관 |
 | `--selftest` | 첫날 09시에 일부러 180분을 한 번에 밀어 감시가 멈추는지 본다. 멈추면 성공(종료 코드 0) |
 

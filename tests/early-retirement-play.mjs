@@ -3,7 +3,8 @@
 // exit: 가을에 회사가 살아나는 판. 면담에서 신청서를 받고 마감 전날 밤에 신청한다(확인 창) → 일정의 다가오는 위로금 → 4월 30일 상자 하나 →
 //       그날 결산의 위로금 줄과 오늘의 한 줄 → 자산의 이번 달 수입 → 5월 월급 없음 → 10월 막내 문자 → 55→67 전환 컷.
 // stay: 가을에 회사가 기우는 판. 신청서를 서랍에 넣는다 → 2차 공고 → 55→67 전환 컷(남은 판의 숨은 기록).
-// morning: 신청서를 받은 판이 마감 전날 21시 전에 잠든다 → 마감 날 07:36에 처음 연 카드가 「마감 날」·휴대폰 그림이고,
+// morning: 신청서를 받은 판이 마감 전날 21시 전에 잠자기를 누른다 → 21:00 「마감 전날 밤」에서 멈춘다 → 고르지 않은 채 게임을 닫았다가 →
+//          마감 날 07:36에 다시 연 카드가 「마감 날」·출퇴근길 벤치 그림이고,
 //          새로고침해 다시 열어도 같다 → 서랍에 넣는다.
 // life-v3 시장의 55세 저장(첫 장날)을 심고 「이어하기」로 연다. 배속은 1, 카드마다 캡처한다.
 // STORY_WIDTH=320이면 320×568, 기본은 390×844다. STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고,
@@ -15,7 +16,7 @@ import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
-import { expectCardArt } from './lib/story-art.mjs';
+import { expectCardArt, settleScene } from './lib/story-art.mjs';
 
 const ROUTES = ['exit', 'stay', 'morning'];
 const requested = process.argv.slice(2).length ? process.argv.slice(2) : ROUTES;
@@ -28,8 +29,11 @@ const width = Number(process.env.STORY_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어야 한다.');
 const height = width === 320 ? 568 : 844;
 const shots = resolve('out/early-retirement-ui', String(width));
-// 카드마다 붙은 그림(2.1 G1·G3). 표에 없는 카드는 예전 그림이라 보지 않는다
-const ART = { 'retire-offer-meeting': 'retireOfferMeeting', 'retire-offer-decide': 'retireOfferNight', 'retire-offer-last-day': 'retireOfferBox' };
+// 카드마다 붙은 그림(2.1 G1·G3, 셋째 묶음의 탕비실·공고). 표에 없는 카드는 예전 그림이라 보지 않는다. 검사 판에는 후배 기록이 없다
+const ART = {
+  'retire-offer-rumor': 'retireOfferPantry', 'retire-offer-notice': 'retireOfferNoticeMonitor',
+  'retire-offer-meeting': 'retireOfferMeeting', 'retire-offer-decide': 'retireOfferNight', 'retire-offer-last-day': 'retireOfferBox',
+};
 const options = '.blind-date-options';
 const controls = '.chapter-interlude-controls';
 const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';
@@ -83,16 +87,18 @@ try {
     await open(url, 55, [], null, runSeed);
     for (const [step, title, label, id] of OPENING) await choose(route, step, title, label, id);
     if (route === 'morning') {
-      // 마감 전날 20:30에 잠든다. 카드는 21:00에 열리므로 그날 밤에는 보지 못한다.
+      // 마감 전날 20:30에 잠자기를 누르면 21:00 카드 시각에서 멈춘다(goToNightStory). 카드를 고르지 않은 채 게임을 닫고
+      // 마감 날 07:36에 다시 열면, 닫지 않은 카드가 그날 글(「마감 날」)로 열린다
       const decide = (await progress()).windows.find(window => window.step === 'retire-offer-decide');
       await jump(decide.from.day, 20 * 60 + 30);
       await reach((await progress()).dates.eve);
       await tap('잠자기', '.play-surface', () => dismissIntervening(true));
-      await poll(async () => {
-        const { clock } = await progress();
-        return clock.day === decide.from.day + 1;
-      }, '마감 날 아침');
+      await poll(async () => await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText') === '마감 전날 밤',
+        '잠자기 앞의 마감 전날 밤');
+      const stopped = await chrome.eval('document.querySelector(".hud .crow span")?.innerText');
+      assert.match(stopped, /^21:0\d$/, '잠자기는 21:00 카드 시각에서 멈춘다');
       await jump(decide.from.day + 1, 7 * 60 + 36);
+      await reopen();
       const card = async () => {
         await poll(async () => {
           const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
@@ -102,14 +108,16 @@ try {
         }, '마감 날 카드');
         const text = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] .scene-event-content")?.innerText');
         assert.ok(text.includes('마감은 오늘 여섯 시다.') && !text.includes('내일') && !text.includes('{위로금}'), text);
-        // 3월 07:36 출근길이라 아침 휴대폰 그림이다(phoneArt.ts)
-        await expectCardArt(chrome, '마감 날', 'lifeMessagesMorning');
+        // 3월 07:36 출근길이라 출퇴근길 벤치의 낮빛 판이다(phoneArt.ts, docs/art/v2-1/story-cards-third.md)
+        await expectCardArt(chrome, '마감 날', 'lifeMessagesWayDay');
       };
       await card();
       await checkLayout(chrome, '희망퇴직 · 마감 날', {
         root: '.scene-event-card[role="dialog"]', targets: ['h1', options],
         touch: ['.ui-header button', `${options} button`], scroll: ['.scene-event-content'],
       });
+      // 새로 연 뒤라 장면이 다 그려진 다음에 찍는다
+      await settleScene(chrome, '마감 날');
       await chrome.shot(resolve(shots, `${route}-retire-offer-decide-0320.png`));
       await reopen();
       await card();

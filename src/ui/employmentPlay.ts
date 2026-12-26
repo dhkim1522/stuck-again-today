@@ -4,6 +4,7 @@ import { EMPLOYMENT_COPY as copy } from '../data/employmentCopy.ts';
 import { TIME } from '../data/time.ts';
 import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
 import { employmentView, type EmploymentApplication } from '../engine/employment.ts';
+import { isNewStoryMarket } from '../engine/storyConditions.ts';
 import { retireOfferForfeitNotice } from './earlyRetirement.ts';
 import { choiceWon, won } from './format.ts';
 import { commitEmployment, now, type Game } from './game.ts';
@@ -65,7 +66,7 @@ export function employmentCards(game: Game, at: GameTime): LifeStoryCardDetails[
       id: `employment:${kind}:${id}`,
       from, answerBy: deadline,
       title: interview ? `${employer} 면접 연락` : scout ? `${employer} 스카우트 제안` : `${employer} 최종 합격`,
-      text: interview ? copy.interviewText : !scout ? copy.offerText
+      text: interview ? copy.interviewText : !scout ? (isNewStoryMarket(game.world.calendar) ? copy.offerTextV3 : copy.offerText)
         : application.contribution === 'audit' ? copy.auditScoutText : copy.scoutText,
       details: [
         { label: '월 실수령', value: interview ? employmentRange(application.minSalary, application.maxSalary) : choiceWon(application.offerSalary!), emphasis: true },

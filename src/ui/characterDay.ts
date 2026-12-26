@@ -4,6 +4,7 @@ import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { TIME } from '../data/time.ts';
 import { isEmployed } from '../engine/employment.ts';
+import { isNewStoryMarket } from '../engine/storyConditions.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { cardText, dailyRecord, lifeFollowUp, type Account, type GameWorld } from '../engine/player.ts';
 import { STOCK_BY_ID, todayPnl } from './market.ts';
@@ -35,9 +36,10 @@ export function characterDay(account: Account, world: GameWorld, t: GameTime) {
 
   const choice = account.cards.slice().reverse().find(c => !c.pending && !c.missed &&
     (c.chosenDay ?? c.day) === t.day && (c.chosenDay !== undefined || c.minute <= t.minute));
-  const card = choice && lifeCardById(choice.card);
+  const newStory = isNewStoryMarket(world.calendar);
+  const card = choice && lifeCardById(choice.card, newStory);
   const lifeLine = choice && card
-    ? (choice.choice === undefined ? cardText(choice, id => STOCK_BY_ID.get(id)?.name ?? id).text : card.choices?.[choice.choice]?.after)
+    ? (choice.choice === undefined ? cardText(choice, id => STOCK_BY_ID.get(id)?.name ?? id, newStory).text : card.choices?.[choice.choice]?.after)
     : undefined;
 
   const followUp = record?.lifeFollowUp ?? lifeFollowUp(account, t.day);

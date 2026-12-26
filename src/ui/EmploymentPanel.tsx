@@ -53,6 +53,8 @@ function applicationStatus(game: Game, application: EmploymentApplication): {
     }
     case 'declined':
       return { label: '거절', detail: `${employmentDate(decidedDate ?? appliedDate, age !== game.life?.age)} ${offerSalary ? '제안' : '면접 요청'} 거절` };
+    case 'withdrawn':
+      return { label: '지원 취소', detail: `${employmentDate(decidedDate ?? appliedDate, age !== game.life?.age)} 다른 회사 입사 확정` };
     case 'expired':
       return { label: '기한 만료', detail: `${employmentDate(decidedDate ?? deadlineDate, age !== game.life?.age)} ${offerSalary ? '수락' : '답변'} 기한 만료` };
   }

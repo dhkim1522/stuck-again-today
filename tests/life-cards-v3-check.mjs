@@ -45,6 +45,11 @@ const CASES = [
   // #50 새 카드(대본 11-late-life-cards.md): 글이 가장 긴 카드들과 해 있는 낮(daytime) 카드. 그림 파일이 아직 없으면 도트 대체 그림이다
   { name: 'age55-new', age: 55, pick: ['friend-medal', 'phone-face-down', 'moving-rice-cake', 'photo-booth', 'retro-menu', 'wave-stranger'] },
   { name: 'age67-new', age: 67, pick: ['sleep-order', 'moving-rice-cake', 'song-contest', 'phone-face-down'] },
+  // 13-midlife-cards: 45세 가을·연말 카드. 글이 가장 긴 old-me-mail, 집(fire-alarm)·바깥(fish-bread 등)·근무(self-review, wish-tree) 시간 카드
+  { name: 'age45-longest', age: 45, pick: ['old-me-mail'] },
+  { name: 'age45-new', age: 45, pick: ['fire-alarm', 'year-spending'] },
+  { name: 'age45-out', age: 45, pick: ['laundry-coat', 'leaf-robot', 'fish-bread'] },
+  { name: 'age45-office', age: 45, pick: ['self-review', 'wish-tree'] },
   { name: 'age67-daytime', age: 67, pick: v3Times(67, ['daytime']), place: '동네' },
   { name: 'age67-home', age: 67, pick: v3Times(67, ['home']), place: '집' },
   // 기존 판 저장: 기존 카드가 지금처럼 뜨고, 새 판 기록(lifeCardLog)은 생기지 않는다

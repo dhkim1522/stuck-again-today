@@ -16,6 +16,7 @@
 
 ## 그림
 
+- 그림·에셋·화면 시안·렌더링 설계와 제작은 모두 Codex 디자인 세션에 맡긴다([TEAM.md](TEAM.md)). 아래 항목은 요청문에 담을 기준이자 기존 도트 코드를 확인하는 방법이다.
 - 새 그림을 그리기 전에 `docs/pixel/ART_RULES.md`의 기준 그림(`dayAlley`, `nightRain`)을 뽑아서 본다. 시안의 구도·빛·분위기는 기준 그림에 맞춰 정하고 그 판단을 결과에 남긴다. 고칠 때는 전후를 나란히 보여 준다.
 - 목표 레퍼런스는 `docs/references/dot_design*`(사용자가 고름, 커밋하지 않음). 예전 수채화 시안(`docs/art/`)과 `scene-a-*.js`는 기록용.
 - **장면은 도트, 이벤트 그림은 수채화 (확정, 2026-11-13).** 이벤트 한 컷은 `docs/watercolor/`의 `wc.js`로 그린다(기준 그림 `scene-event-window.js`, 규칙은 ART_RULES.md "이벤트 한 컷"). 확인은 `node docs/watercolor/build.cjs` 후 `out/test.html?still#<장면>@<초>`를 크롬으로 캡처.

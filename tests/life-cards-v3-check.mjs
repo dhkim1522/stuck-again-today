@@ -161,6 +161,7 @@ try {
       const logged = test.version === 'v2' ? '!p.account.lifeCardLog'
         : `p.account.lifeCardLog?.here?.some(e => e.card === ${JSON.stringify(card.id)} && e.day === ${fixture.day} && e.choice === 1)`;
       await waitFor(`${readProgress()}.then(p => ${chosen} && ${logged} && p)`, `${card.id} 고른 기록`);
+      if (test.version !== 'v2') await afterChoice(test.name, card, 1);
     } else {
       assert.ok(await page.eval(`${query(modal + ' .money')}?.textContent.includes(${JSON.stringify(card.label)})`), `${card.id} 돈 줄`);
       await tap(`${modal} .ui-action`, '확인');
@@ -222,6 +223,8 @@ async function reopenAfterRefresh(test, fixture, card, title) {
   await waitFor(`${readProgress()}.then(p => p?.account?.cards?.some(c => c.key === ${JSON.stringify(fixture.key)} && c.choice === 1))`, `${card.id} 고른 기록`);
   const after = await page.eval(cardFlows);
   assert.equal(after - before, card.choices[1].cash ? 1 : 0, `${card.id}: 고른 돈 한 번`);
+  // 고른 뒤 같은 창의 뒷글을 보는 중에 새로고침한다(1안). 저장은 고를 때 한 번이다
+  await waitFor(`${query(modal)}?.textContent.includes(${JSON.stringify(card.choices[1].after)})`, `${card.id}: 고른 뒤 뒷글`);
   await reload();
   assert.equal(await page.eval(cardOpen), false, `${test.name}: 고른 카드는 새로고침 뒤 다시 열리지 않음`);
   assert.equal(await page.eval(cardFlows), after, `${card.id}: 새로고침 뒤 돈이 다시 나가지 않음`);
@@ -235,6 +238,24 @@ async function reopenAfterRefresh(test, fixture, card, title) {
   assert.ok(left.flows <= 1, `${card.id}: 날이 지나도 돈은 한 번 이하 (${left.flows})`);
   await page.eval('sessionStorage.removeItem("lifeCardsTime")');
   console.log(`${test.name}: ${fixture.age}세 ${card.id} ${fixture.date} ${fixture.time} 새로고침 뒤 다시 열림 → X·알림 → 일정에서 고름(돈 ${after - before}번) → 하루 뒤 ${left.card?.missed ? '저절로 정함' : left.card?.pending ? '남음' : '정함'}, 돈 ${left.flows}번`);
+}
+
+/** 1안: 고른 뒤 같은 창이 그 선택의 뒷글과 「확인」으로 바뀐다. 닫히기 전에는 시계 표시가 고른 때에 머문다 */
+async function afterChoice(name, card, pick) {
+  const text = card.choices[pick].after.replaceAll('{stock}', '');
+  await waitFor(`${query(modal + ' .txt')}?.textContent.startsWith(${JSON.stringify(text.split('{stock}')[0].slice(0, 12))})`, `${card.id}: 고른 뒤 뒷글`);
+  assert.equal(await page.eval(`[...document.querySelectorAll(${JSON.stringify(modal + ' .ui-action')})].map(b => b.textContent.trim()).join('|')`), '확인', `${card.id}: 뒷글 창의 버튼`);
+  // 검사의 가짜 시계를 5분 앞으로 보낸다. 뒷글을 보는 동안 시계 표시는 고른 때에 머물고, 닫은 뒤에 시간 연출과 함께 간다
+  const clock = await page.eval(`${query('.hud .clock .crow > span')}?.textContent.trim()`);
+  const real = await page.eval('Date.now()');
+  await page.eval(`sessionStorage.lifeCardsTime = ${real + 5 * 60 * 1000}`);
+  await sleep(1_500);
+  assert.equal(await page.eval(`${query('.hud .clock .crow > span')}?.textContent.trim()`), clock, `${card.id}: 뒷글을 보는 동안 시계 표시`);
+  await shot(name + '-after');
+  await tap(`${modal} .ui-action`, '확인');
+  await waitFor(`!${query(modal)}`, `${card.id}: 뒷글 창 닫힘`);
+  await waitFor(`${query('.hud .clock .crow > span')}?.textContent.trim() !== ${JSON.stringify(clock)}`, `${card.id}: 닫은 뒤 시계`);
+  await page.eval(`sessionStorage.lifeCardsTime = ${real}`);
 }
 
 async function enter(test) {

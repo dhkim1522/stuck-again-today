@@ -152,9 +152,18 @@ try {
     } else if (route === 'tell35') {
       await open(url, { age: 35, date: '2032-06-09', facts: JIAN, account: { events: [bankrupt35], cash: -1_000_000 } });
       await choose(route, 'bridge-tell-35', '파산했다고 말한다', 'bridge-tell-35:tell');
-      const { ids } = await progress();
+      const { ids, facts } = await progress();
       assert.ok(ids.includes('bridge-tell-with-jian:35') && ids.some(id => id.startsWith('bridge-tell-at-35:')), ids.join(' '));
+      // 1안(2026-12-26 비교 시안): 고른 뒤 같은 창이 고른 기록의 글과 「확인」 하나로 바뀐다. 그 화면에서 새로고침해도
+      // 기록은 고를 때 한 번이고 카드는 다시 열리지 않는다
+      const told = facts.find(fact => fact.id === 'bridge-tell-35:tell').text;
+      await poll(() => chrome.eval(`(d => d?.querySelector('.txt')?.textContent === ${JSON.stringify(told)} &&
+        [...d.querySelectorAll('.ui-action')].map(b => b.textContent.trim()).join('|') === '확인')(document.querySelector('.scene-event-card[role=dialog]'))`), '고른 뒤 뒷글과 확인');
+      await chrome.shot(resolve(shots, `${route}-bridge-tell-35-after.png`));
       await reopen();
+      await sleep(1500);
+      assert.equal(await chrome.eval(`[...document.querySelectorAll('.scene-event-card[role=dialog] h1')].some(h => h.innerText === '요즘 말이 없다는 메시지')`), false, '새로고침 뒤 고른 이야기 카드가 다시 열렸다');
+      assert.equal((await progress()).ids.filter(id => id === 'bridge-tell-35:tell').length, 1, '새로고침 뒤 고른 기록은 하나');
       await choose(route, 'bridge-tell-after-35', '먹었다고 답한다', 'bridge-tell-after-35:seen');
     } else if (route === 'quit35') {
       await open(url, { age: 35, date: '2032-06-09', account: { employment: [employed29, { mode: 'unemployed', age: 35, date: '2032-06-09' }] } });
@@ -233,6 +242,7 @@ try {
       await poll(async () => (await progress()).ids.includes('blind-date-housing-follow-up-quote'), 'blind-date-housing-follow-up-quote');
       const fact = (await progress()).facts.find(item => item.id === 'blind-date-housing-follow-up-quote');
       assert.equal(fact.text, '견적을 끝까지 봤다. 살림을 못 줄여 각자 집을 갱신하기로 했다.');
+      await closeAfter('집을 알아본 뒤');
     } else if (route === 'housing45night') {
       await open(url, { age: 45, date: '2042-03-31', facts: [...BLIND, ['blind-date-april-yes', 'blind-date', 45, '2042-04-01'],
         ['blind-date-housing-view', 'blind-date', 45, '2042-04-01']] });
@@ -298,6 +308,7 @@ try {
           await tap('산책을 제안한다', options);
           await poll(async () => (await progress()).ids.includes('blind-date-retirement-walk'), 'blind-date-retirement-walk');
           assert.equal((await progress()).facts.find(fact => fact.id === 'blind-date-retirement-walk').text, '금요일 오전에 함께 산책하기로 했다.');
+          await closeAfter('출근 없는 아침');
           await jump(await dayOf('2052-05-03'), 9 * 60 + 4);
           await reach('2052-05-03');
           assert.ok(await chrome.eval(`document.querySelector('.hud')?.textContent.includes('5월 3일 금')`), '산책 날은 5월 3일 금요일');
@@ -307,6 +318,7 @@ try {
           await tap('같이 걷는다', options);
           await poll(async () => (await progress()).ids.includes('blind-date-retirement-walk-walk'), 'blind-date-retirement-walk-walk');
           assert.equal((await progress()).facts.find(fact => fact.id === 'blind-date-retirement-walk-walk').text, '회사를 나온 뒤 함께 동네를 걸었다.');
+          await closeAfter('같이 동네 한 바퀴');
           console.log('  selected blind-date-retirement-walk → blind-date-retirement-walk-walk');
         } else if (jian) {
           await choose(route, 'running-retirement', '다음에 한다', 'running-retirement:defer', text => {
@@ -399,8 +411,21 @@ async function choose(route, step, label, id, check, title, pick) {
   if (pick) await tap(target, options).then(pick);
   else await tap(target, options);
   if (id) await poll(async () => (await progress()).ids.includes(id), id);
-  else await poll(() => chrome.eval(`![...document.querySelectorAll('.scene-event-card[role=dialog] h1')].some(h => h.innerText === ${JSON.stringify(title ?? window.title)})`), step + ' 닫힘');
+  // 1안(2026-12-26 비교 시안): 기록을 남긴 선택은 같은 창에 그 글과 「확인」이 남는다. 닫아야 시간 연출과 다음 시각으로 간다.
+  // 다2(bridge-tell-35)는 그 화면에서 새로고침하는 경로를 따로 본다
+  if (id && step !== 'bridge-tell-35') await closeAfter(title ?? window.title);
+  if (!id) await poll(() => chrome.eval(`![...document.querySelectorAll('.scene-event-card[role=dialog] h1')].some(h => h.innerText === ${JSON.stringify(title ?? window.title)})`), step + ' 닫힘');
   console.log('  selected', id ?? `${step} · ${target}`);
+}
+
+/** 고른 뒤 같은 창에 남은 글(1안)이 있으면 「확인」으로 닫는다. 숨은 기록은 글 없이 창이 바로 닫힌다 */
+async function closeAfter(title) {
+  const open = `[...document.querySelectorAll('.scene-event-card[role=dialog]')].find(d => d.querySelector('h1')?.innerText === ${JSON.stringify(title)})`;
+  await poll(() => chrome.eval(`(d => !d || [...d.querySelectorAll('.ui-action')].map(b => b.textContent.trim()).join('|') === '확인')(${open})`), title + ' 뒷글');
+  if (await chrome.eval(`!!${open}`)) {
+    await tap('확인', '.scene-event-card[role=dialog]');
+    await poll(() => chrome.eval(`!${open}`), title + ' 뒷글 닫힘');
+  }
 }
 
 async function showCard(route, step, title, artKey, check) {

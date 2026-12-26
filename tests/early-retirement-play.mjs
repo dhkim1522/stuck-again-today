@@ -330,7 +330,18 @@ async function choose(route, step, title, label, id, check, pick) {
   if (pick) await tap(label, options).then(pick);
   else await tap(label, options);
   await poll(async () => (await progress()).ids.includes(id), id);
+  await closeAfter(title);
   console.log('  selected', id);
+}
+
+/** 1안(2026-12-26 비교 시안): 고른 뒤 같은 창에 남은 글과 「확인」이 있으면 닫는다. 닫아야 시간 연출과 다음 시각으로 간다 */
+async function closeAfter(title) {
+  const open = `[...document.querySelectorAll('.scene-event-card[role=dialog]')].find(d => d.querySelector('h1')?.innerText === ${JSON.stringify(title)})`;
+  await poll(() => chrome.eval(`(d => !d || [...d.querySelectorAll('.ui-action')].map(b => b.textContent.trim()).join('|') === '확인')(${open})`), title + ' 뒷글');
+  if (await chrome.eval(`!!${open}`)) {
+    await tap('확인', '.scene-event-card[role=dialog]');
+    await poll(() => chrome.eval(`!${open}`), title + ' 뒷글 닫힘');
+  }
 }
 
 /** 장 마감 뒤 전환 컷을 끝까지 넘기며 문장을 모으고, 다음 나이의 아침으로 들어간다. */

@@ -56,7 +56,7 @@ import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
 import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, hasBundleWeekend, romanceRaceNotices } from './lifeStoryBundle.ts';
-import { cardAtOfficeDesk, chooseLifeStoryCard, isLifeStoryDismissed, lifeCardPlace, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryChoice } from './lifeStoryCards.ts';
+import { cardAtOfficeDesk, chooseLifeStoryCard, isLifeStoryDismissed, lifeCardPlace, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryCardDetails, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { WeekendRace } from './WeekendRace.tsx';
 import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
@@ -83,6 +83,7 @@ import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './new
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
 import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
 import { shortPlace } from './hudPlace.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToNightStory, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, hasVariantArt, paintPixelScene, preparePixelDesign, PXScenes, SHOWN_SCENES, textWidth } from './pixel.ts';
 import { play, playFor, playOnce, unlock } from './sound.ts';
@@ -995,10 +996,15 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const [pendingStory, setPendingStory] = useState(false);
   const [employmentError, setEmploymentError] = useState(false);
   const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
+  // 1안(고른 뒤 같은 창에 뒷글, 2026-12-26 비교 시안): 새 판은 고른 선택을 저장한 뒤 창을 닫지 않고 그 선택의 뒷글(after)과 「확인」을 보인다.
+  // 시간·돈 연출(showReceipt)은 「확인」으로 닫을 때 나온다. 그동안 시계 표시를 고른 때에 두고 결산·다른 카드를 띄우지 않는다.
+  // 저장은 고를 때 한 번이라, 뒷글을 보는 중에 새로고침하면 카드는 다시 열리지 않고 돈·시간도 다시 들지 않는다(연출만 빠진다)
+  const heldReceipt = useRef<ChoiceReceipt | null>(null);
+  const [storyAfter, setStoryAfter] = useState<{ key: string; card: LifeStoryCardDetails; text: string; receipt: ChoiceReceipt; openInvestment: boolean } | null>(null);
   const storyCandidates = lifeStoryCardCandidates(game, t);
   const openedStory = storyCandidates.find(details => lifeStoryEventKey(details) === story);
   const nextStory = storyCandidates.find(details => !isLifeStoryDismissed(game, details));
-  const storyOpen = story != null && (!!openedStory || pendingStory);
+  const storyOpen = story != null && (!!openedStory || pendingStory || storyAfter?.key === story);
   const lifeCardExpired = chapterEdition && !!card?.pending && !card.preview &&
     !lifeChoices.some(candidate => candidate.key === card.key);
   const weekendAppointment = weekendOpen ? blindDateWeekend(game, t) : undefined;
@@ -1259,7 +1265,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     // 카드는 고른 상태 그대로 뒤에 남고, 결산을 닫으면 같은 카드와 초점으로 돌아온다. 카드를 저장하는 중이면 끝난 뒤에 띄운다.
     if (card) {
       const deadline = game.life?.deadline;
-      if (deciding.current || decidingStory.current || placingOrder.current || ordering || !deadline ||
+      if (deciding.current || decidingStory.current || heldReceipt.current || placingOrder.current || ordering || !deadline ||
         note || settings || fw || chapterPanel || ffShow || compareTime(now(game), deadline) >= 0) return;
       showSettlement();
       return;
@@ -1475,7 +1481,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (raceOpen || raceSummaryOpen || shiftBusy) return;
     const id = setInterval(() => {
       // 생활 선택의 영수증에서 출발과 도착 사이 소식을 먼저 모은다.
-      if (!deciding.current && !game.designatedDrive && !game.confirmingDesignatedDrive && !pendingSideJobScene(game)) setT(tick(game));
+      if (!deciding.current && !heldReceipt.current && !game.designatedDrive && !game.confirmingDesignatedDrive && !pendingSideJobScene(game)) setT(tick(game));
     }, 1000);
     return () => clearInterval(id);
   }, [game, raceOpen, raceSummaryOpen, shiftBusy]);
@@ -2270,7 +2276,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       setRecoverySaving(false);
     }
   };
-  useLayoutEffect(() => () => { deciding.current = false; }, [game]);
+  useLayoutEffect(() => () => { deciding.current = false; heldReceipt.current = null; }, [game]);
   const clearLifeAlert = (key: string) => {
     setAlert(current => current?.lifeKey === key ? null : current);
   };
@@ -2328,6 +2334,13 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     try {
       const result = game.commands ? await game.commands.decide(decision) : commitLifeDecision(game, decision);
       if (!deciding.current) return;
+      const shown = lifeView;
+      if (result && decision.kind === 'card' && shown && shown !== firstDayDinner && isNewStoryMarket(game.world.calendar) &&
+        lifeCardById(shown.card, true)?.choices?.[decision.pick]?.after) {
+        heldReceipt.current = result;
+        setCard({ ...shown, pending: false, choice: decision.pick });
+        return;
+      }
       closeLifeCard();
       setFork(null);
       leaveLife(!result);
@@ -2356,6 +2369,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
         setT(tick(game));
         return;
       }
+      if (result?.after && isNewStoryMarket(game.world.calendar)) {
+        heldReceipt.current = result;
+        setStoryAfter({ key: story!, card: openedStory, text: result.after, receipt: result,
+          openInvestment: 'openInvestment' in result && !!result.openInvestment });
+        return;
+      }
       setStory(null);
       leaveLife(!result);
       if (result) {
@@ -2373,6 +2392,19 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     } finally {
       decidingStory.current = false;
       setPendingStory(false);
+    }
+  };
+  const finishStoryAfter = () => {
+    if (!storyAfter) return;
+    heldReceipt.current = null;
+    setStoryAfter(null);
+    setStory(null);
+    leaveLife(false);
+    showReceipt(storyAfter.receipt);
+    if (storyAfter.openInvestment) {
+      setTab('mine');
+      setView({ kind: 'list' });
+      setOpen(true);
     }
   };
   const storyForAlert = !ordering && !guideCovered
@@ -2695,10 +2727,18 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
           // 그림이 보는 자리는 시계 옆 자리와 같은 cond.place다. 집 시간에 밖(「동네」, lifeCardPlace)에서 연 카드도 home이라 사무실 판이 나오지 않는다
           artAt={{ place: cond.place, minute: t.minute, season: cond.season, newStory: isNewStoryMarket(game.world.calendar) }}
           cash={isNewStoryMarket(game.world.calendar) ? game.account.cash : undefined}
-          dismissible={chapterEdition && !!card.pending && !card.preview}
+          dismissible={chapterEdition && !card.preview && (!!card.pending || !!heldReceipt.current)}
           onChoose={(pick) => decide({ kind: 'card', key: card.key, pick })}
           onClose={() => {
             if (deciding.current) return;
+            const held = heldReceipt.current;
+            if (held) {
+              heldReceipt.current = null;
+              closeLifeCard();
+              leaveLife(false);
+              showReceipt(held);
+              return;
+            }
             if (card === firstDayDinner && !card.pending) setFirstDayPhase(game, 'settle');
             if (chapterEdition && card.pending && !card.preview) showLifeAlert(card);
             closeLifeCard();
@@ -2836,8 +2876,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       {driveReceipt && !shiftScene &&
         <SideJobCompletion kind="designatedDrive" amount={driveReceipt.cash} minute={driveReceipt.to.minute}
           minutes={driveReceipt.minutes} pending={driveSaving} onConfirm={() => void confirmDesignatedDrive()} />}
-      {storyOpen && openedStory && <BlindDateCard key={story!} card={openedStory} pending={pendingStory} cash={game.account.cash}
-        feedback={employmentError ? EMPLOYMENT_COPY.retry : undefined} onChoose={choice => void chooseStory(choice)} onDismiss={dismissStory} />}
+      {storyOpen && (storyAfter?.card ?? openedStory) && <BlindDateCard key={story!} card={storyAfter?.card ?? openedStory!} pending={pendingStory}
+        cash={game.account.cash} after={storyAfter?.text}
+        feedback={employmentError ? EMPLOYMENT_COPY.retry : undefined} onChoose={choice => void chooseStory(choice)}
+        onDismiss={storyAfter ? finishStoryAfter : dismissStory} />}
       {weekendOpen && (
         <WeekendPlaceCard
           nextDay={WEEKDAY_NAMES[weekday(game.world.calendar.epochDayOf(t.day + 1))]!}

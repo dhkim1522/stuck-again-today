@@ -2,6 +2,7 @@
 //   npx tsx src/tools/life-card-supply.ts [시드 수, 기본 8]
 //   나눠 돌리기(한 번에 1분 안): --seeds 0-2 [--retire] --save <폴더>, 다 모은 뒤 --report <폴더>
 //   --retire: 55세에 희망퇴직을 신청해 4월 30일에 나가는 판(67세는 돌리지 않는다)
+//   --jobless45: 45세 첫날부터 그만두기를 눌러 그 나이를 무직으로 지내는 판(45세만 센다. 13-midlife-cards 남은 문제 1)
 // 카드 묶음(5거래일)마다 많아야 한 장을 뽑고, 남은 카드와 기간을 견주어 쉬기도 한다(#50). 그날만의 카드(명절·연말·환급)가 아니면
 // 한 나이에 한 번이고 안 나온 카드를 먼저 뽑는다.
 // 세는 것:
@@ -14,7 +15,8 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { chapterLifeBlock } from '../engine/chapterEvents.ts';
-import { noteRetireOfferApplication } from '../engine/employment.ts';
+import { chapterDeadline } from '../engine/chapterLife.ts';
+import { applyEmploymentAction, isEmployed, noteRetireOfferApplication } from '../engine/employment.ts';
 import { newStoryCandidates, newStoryPool } from '../engine/account/lifeCardsV3Draw.ts';
 import { Rng } from '../engine/rng.ts';
 import { runLifeCards } from './lifeCardRun.ts';
@@ -25,6 +27,7 @@ const flag = (name: string) => {
   return i < 0 ? undefined : args[i + 1];
 };
 const retire = args.includes('--retire');
+const jobless45 = args.includes('--jobless45');
 const saveDir = flag('--save');
 const reportDir = flag('--report');
 const count = Number(args.find(arg => /^\d+$/.test(arg)) ?? 8);
@@ -43,17 +46,21 @@ function measure(index: number): Row[] {
   const pool = new Map(newStoryPool().map(entry => [entry.card.id, entry]));
   const eligible = new Map<number, number[]>();
   const run = runLifeCards(seededLifeMarketsV3(seed), seed, {
-    ages: retire ? 4 : undefined,
+    ages: retire ? 4 : jobless45 ? 3 : undefined,
     forkYes: 0.5,
     dating: before => Rng.of('life-card-supply-dating', seed, before.lifeEventAge!).next() < 0.5,
     beforeDay: (a, world, day, age) => {
       if (retire && age === 55 && day === a.startDay) noteRetireOfferApplication(a, { day, minute: 9 * 60 });
+      // 게임의 그만두기와 같은 길로 낸다. 받아 주는 첫 시각에 내고, 그만둔 뒤에는 다시 내지 않는다
+      if (jobless45 && age === 45 && isEmployed(a) && !a.employment?.pending) {
+        applyEmploymentAction(a, world, { day, minute: 9 * 60 }, chapterDeadline(world.calendar, a.startDay), { kind: 'resign' });
+      }
       const list = eligible.get(age) ?? [];
       list.push(newStoryCandidates(a, world, { day, minute: 9 * 60 }).length);
       eligible.set(age, list);
     },
   });
-  return run.filter(r => !retire || r.age === 55).map(r => {
+  return run.filter(r => retire ? r.age === 55 : jobless45 ? r.age === 45 : true).map(r => {
     const log = r.account.lifeCardLog!;
     const shown = log.here.filter(e => pool.has(e.card));
     const blocks = new Set<number>();
@@ -75,7 +82,7 @@ function measure(index: number): Row[] {
       month[m] = (month[m] ?? 0) + 1;
     }
     return {
-      key: retire ? '55 희망퇴직' : r.age === 55 ? '55 재직' : String(r.age),
+      key: retire ? '55 희망퇴직' : jobless45 ? '45 무직' : r.age === 55 ? '55 재직' : r.age === 45 ? '45 재직' : String(r.age),
       pool: newStoryPool().filter(entry => entry.ages.includes(r.age) && entry.card.weight > 0).length,
       blocks: blocks.size,
       shown: shown.length,
@@ -93,7 +100,7 @@ function measure(index: number): Row[] {
 function report(perSeed: Row[][], label: string) {
   const rows = new Map<string, Row[]>();
   for (const list of perSeed) for (const row of list) rows.set(row.key, [...rows.get(row.key) ?? [], row]);
-  const order = ['29', '35', '45', '55 재직', '55 희망퇴직', '67'];
+  const order = ['29', '35', '45 재직', '45 무직', '55 재직', '55 희망퇴직', '67'];
   const keys = [...rows.keys()].sort((a, b) => order.indexOf(a) - order.indexOf(b));
   const range = (values: number[]) => {
     const lo = Math.min(...values);
@@ -137,9 +144,10 @@ if (reportDir) {
     perSeed.push(rows);
     if (saveDir) {
       mkdirSync(saveDir, { recursive: true });
-      writeFileSync(join(saveDir, `${retire ? 'retire' : 'main'}-${String(i).padStart(2, '0')}.json`), JSON.stringify(rows));
+      writeFileSync(join(saveDir, `${retire ? 'retire' : jobless45 ? 'jobless45' : 'main'}-${String(i).padStart(2, '0')}.json`), JSON.stringify(rows));
     }
   }
-  if (!saveDir) report(perSeed, `시드 ${perSeed.length}개 (${seedOf(from)} 외)${retire ? ', 55세 희망퇴직' : ''}`);
-  else console.log(`저장: ${saveDir} (시드 ${from}~${to}${retire ? ', 희망퇴직' : ''})`);
+  const mode = retire ? ', 55세 희망퇴직' : jobless45 ? ', 45세 무직' : '';
+  if (!saveDir) report(perSeed, `시드 ${perSeed.length}개 (${seedOf(from)} 외)${mode}`);
+  else console.log(`저장: ${saveDir} (시드 ${from}~${to}${mode})`);
 }

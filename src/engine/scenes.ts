@@ -1,6 +1,6 @@
 // 장면 고르기: 오늘의 조건 → 장면 목록(src/data/scenes.ts)에서 하나. 그림은 다루지 않고 이름만 고른다.
 
-import { DUSK, SCENES, SUNRISE, type SceneRule, type SkyId } from '../data/scenes.ts';
+import { DUSK, SCENES, STORE_COUNTER, STORE_MINUTES, SUNRISE, type SceneRule, type SkyId } from '../data/scenes.ts';
 import type { SeasonId, WeatherId } from '../data/conditions.ts';
 import type { TodayConditions } from './conditions.ts';
 
@@ -62,4 +62,17 @@ const STREET_SCENES = SCENES.filter(rule => rule.place === 'commuteHome' && !rul
  */
 export function pickStreetScene(c: TodayConditions): SceneRule | undefined {
   return pickScene({ ...c, place: 'commuteHome' }, STREET_SCENES);
+}
+
+/**
+ * 그 순간의 편의점 계산대 판 이름 (퇴근길 편의점 줄과 같은 표 STORE_COUNTER). 67세 가게 알바(src/ui/ShiftScene.tsx)처럼
+ * 18:35~18:50 밖의 시각에도 유리문 밖을 그 계절·날씨·하늘에 맞춘다. stuck이면 물린 날 판(…Bad)
+ */
+export function storeCounterScene(season: SeasonId, weather: WeatherId, minute: number, stuck = false): string {
+  const sky = skyAt(season, weather, minute);
+  // 맑은 날 노을 판(Dusk)이 낮 하늘도 받는 것은 여름 18:35~18:40 때문이다. 그보다 이른 낮에는 맑아도 낮 판(Day)이다
+  const lookWeather = weather === 'clear' && sky === 'day' && minute < STORE_MINUTES[0] ? 'cloudy' : weather;
+  const [seasonTag, , looks] = STORE_COUNTER.find(([, seasons]) => seasons.includes(season))!;
+  const look = looks.find(([, w, skies]) => w.includes(lookWeather) && (!skies || skies.includes(sky)));
+  return `storeCounter${seasonTag}${look?.[0] ?? ''}${stuck ? 'Bad' : ''}`;
 }

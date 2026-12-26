@@ -37,6 +37,7 @@ export const timedIllustrations: Record<string, string> = {
   lifeBillsWinter: '잎 진 나무가 보이는 밤 창가 책상 위에 펼쳐진 고지서 두 장과 계산기',
   lifeBillsMorningWarm: '아침빛이 드는 창가 책상 위에 펼쳐진 고지서 두 장과 계산기',
   lifeBillsMorningWinter: '잎 진 나무가 보이는 아침 창가 책상 위에 펼쳐진 고지서 두 장과 계산기',
+  lifeSheetsOffice: '사무실 책상 위에 놓인 표 두 장과 연필, 계산기',
   lifeFinanceOffice: '사무실 책상 위에 놓인 봉투와 명세서',
   lifeFinanceMorning: '햇빛이 드는 방 책상 위에 놓인 지폐와 서류 묶음, 봉투, 도장',
   lifeFinanceMorningWinter: '잎 진 나무가 보이는 햇빛 드는 방 책상 위의 지폐와 서류 묶음, 봉투, 도장',

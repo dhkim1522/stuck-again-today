@@ -27,25 +27,24 @@ const minuteOf = (slot: Slot, season: SeasonId) => ({
   beforeSunrise: SUNRISE[season] - 1, day: h(10), dusk: DUSK[season] + 40, night: h(22), afterMidnight: h(25),
 })[slot];
 
-// 정한 규칙을 그대로 옮긴 기대 그림 표 (docs/art/v2-1/n1-n3-phone.md 「고르는 규칙」)
-function expected(family: PhoneArtFamily, place: PlaceId, slot: Slot, season: SeasonId, sheets = false): string {
+// 정한 규칙을 그대로 옮긴 기대 그림 표 (docs/art/v2-1/n1-n3-phone.md 「고르는 규칙」).
+// 창이 보이는 판은 그 순간 창밖과 같은 빛이다. 사무실 판은 사무실에서만 나온다
+function expected(family: PhoneArtFamily, place: PlaceId, slot: Slot, season: SeasonId): string {
   const winter = season === 'winter';
   const day = slot === 'day';
+  const office = place === 'office';
   if (family === 'messages') {
-    if (place === 'office') return day ? 'lifeMessagesOffice' : 'lifeMessages';
-    if (place === 'commuteHome') return 'lifeMessages';
+    if (office) return day ? 'lifeMessagesOffice' : 'lifeMessages';
     if (day) return winter ? 'lifeMessagesMorningWinter' : 'lifeMessagesMorning';
-    // 집은 노을부터 해 뜨기 전까지, 출근길은 해 뜨기 전(자정 뒤 포함)에만 저녁·밤 식탁(N4)
-    if (place === 'home' || slot === 'beforeSunrise' || slot === 'afterMidnight') return winter ? 'lifeMessagesHomeNightWinter' : 'lifeMessagesHomeNight';
-    return 'lifeMessages';
+    return winter ? 'lifeMessagesHomeNightWinter' : 'lifeMessagesHomeNight';
   }
   if (family === 'bills') {
-    if (sheets && place === 'office' && day) return 'lifeSheetsOffice';
+    if (office) return 'lifeSheetsOffice';
     if (day) return winter ? 'lifeBillsMorningWinter' : 'lifeBillsMorningWarm';
     return winter ? 'lifeBillsWinter' : 'lifeBills';
   }
-  if (place === 'office' && day) return 'lifeFinanceOffice';
-  if (place === 'home' && day) return winter ? 'lifeFinanceMorningWinter' : 'lifeFinanceMorning';
+  if (office) return 'lifeFinanceOffice';
+  if (day) return winter ? 'lifeFinanceMorningWinter' : 'lifeFinanceMorning';
   return winter ? 'lifeFinanceWinter' : 'lifeFinance';
 }
 
@@ -74,10 +73,19 @@ describe('휴대폰·고지서·명세서 그림 고르기', () => {
     }
   });
 
-  it('월말 표 카드(sheets)는 사무실 낮에만 사무실 책상의 월말 표(O1)이고 그 밖은 고지서 표와 같다', () => {
-    for (const c of CASES) {
-      expect(phoneArtScene(phoneArtAt(billsArt, c.place, c.minute, c.season, true)), label(c)).toBe(expected('bills', c.place, c.slot, c.season, true));
+  it('사무실 책상 그림(N2·저녁 사무실 책상·O1·O2)은 사무실이 아닌 곳에서 나오지 않는다', () => {
+    const officeOnly = new Set(['lifeMessagesOffice', 'lifeMessages', 'lifeSheetsOffice', 'lifeFinanceOffice']);
+    for (const family of Object.keys(PHONE_ART_SCENES) as PhoneArtFamily[]) {
+      for (const c of CASES) {
+        if (c.place === 'office') continue;
+        const scene = phoneArtScene(phoneArtAt(STORY_ART[family], c.place, c.minute, c.season))!;
+        expect(officeOnly.has(scene), `${family} ${label(c)} ${scene}`).toBe(false);
+      }
     }
+    // 퇴근길 휴대폰은 집 규칙과 같다: 노을 전 아침 식탁(N1), 그 뒤 저녁·밤 식탁(N4)
+    expect(phoneSceneAt('lifeMessages', 'commuteHome', h(18, 10), 'summer')).toBe('lifeMessagesMorning');
+    expect(phoneSceneAt('lifeMessages', 'commuteHome', h(18, 10), 'spring')).toBe('lifeMessagesHomeNight');
+    expect(phoneSceneAt('lifeMessages', 'commuteHome', h(18, 10), 'winter')).toBe('lifeMessagesHomeNightWinter');
   });
 
   it('생활 카드는 이야기 카드와 같은 함수로 같은 판을 고르고, 설명은 그 판 것이다', () => {
@@ -103,7 +111,7 @@ describe('휴대폰·고지서·명세서 그림 고르기', () => {
     expect(phoneArtAt(messagesHomeArt, 'home', h(14), 'winter')).toBe(messagesMorningWinterArt);
   });
 
-  it('경계 시각: 해 뜨는 때, 그 계절 노을 시작, 사무실 17:30, 고지서 11:00', () => {
+  it('경계 시각: 해 뜨는 때, 그 계절 노을 시작, 사무실 휴대폰 17:30', () => {
     for (const season of SEASONS) {
       const night = season === 'winter' ? 'lifeMessagesHomeNightWinter' : 'lifeMessagesHomeNight';
       expect(phoneSceneAt('lifeMessages', 'home', SUNRISE[season], season), `${season} 해 뜰 때`).not.toBe(night);
@@ -119,8 +127,10 @@ describe('휴대폰·고지서·명세서 그림 고르기', () => {
     expect(phoneArtAt(billsArt, 'home', h(5), 'spring')).toBe(billsMorningArt);
     expect(phoneSceneAt('lifeBills', 'home', h(7, 29), 'winter')).toBe('lifeBillsWinter');
     expect(phoneArtAt(billsArt, 'home', h(7, 30), 'winter')).toBe(billsMorningWinterArt);
-    expect(phoneArtAt(billsArt, 'office', h(10, 59), 'summer')).toBe(billsMorningArt);
-    expect(phoneArtAt(billsArt, 'office', h(11), 'summer')).toBe(billsArt);
+    // 고지서는 노을 전까지 낮빛 책상이다(예전에는 11:00 뒤 밤 책상이었다)
+    expect(phoneArtAt(billsArt, 'home', h(11), 'summer')).toBe(billsMorningArt);
+    expect(phoneArtAt(billsArt, 'home', DUSK.summer - 1, 'summer')).toBe(billsMorningArt);
+    expect(phoneArtAt(billsArt, 'home', DUSK.summer, 'summer')).toBe(billsArt);
     expect(billsMorningArt).not.toBe(blankBillsArt);
   });
 

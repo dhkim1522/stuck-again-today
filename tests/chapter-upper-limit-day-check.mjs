@@ -39,7 +39,8 @@ const CASES = [
   { id: 'carNight', moment: true, seasons: ['winter'], weathers: ['clear'], car: true, minute: DUSK, commute: 'carNightWinter' },
   { id: 'carNightWarm', moment: true, seasons: ['spring', 'autumn'], weathers: ['clear'], car: true, minute: NIGHT, commute: 'carNight' },
 ].filter((item) => !only || only.includes(item.id));
-const HOME_ASSET = 'specialJackpot';
+// 집의 밤은 큰 수익 장면이다. 겨울은 잎 진 창밖의 겨울 판 J1이다
+const homeAsset = (item) => item.seasons.every((season) => season === 'winter') ? 'specialJackpotWinter' : 'specialJackpot';
 const HOLD_MS = 4000;
 
 // 격리된 fixture 문서에서 돈다. 조건에 맞는 상한가 날을 찾아 전날 그 종목을 사 둔 계좌를 저장한다
@@ -178,7 +179,7 @@ const built = (name) => {
 const candidates = {
   specialLimitUp: built('specialLimitUp'), specialLimitUpDusk: built('specialLimitUpDusk'), specialLimitUpWinter: built('specialLimitUpWinter'), nightClear: built('nightClear'), duskAlley: built('duskAlley'), dayAlley: built('dayAlley'),
   dayAlleyCloudy: built('dayAlleyCloudy'), carDusk: built('carDusk'), nightRain: built('nightRain'),
-  dayAlleyRain: built('dayAlleyRain'), nightRainWinter: built('nightRainWinter'), carNight: built('carNight'), carNightWinter: built('carNightWinter'), specialJackpot: built('specialJackpot'), homeNight: built('homeNight'),
+  dayAlleyRain: built('dayAlleyRain'), nightRainWinter: built('nightRainWinter'), carNight: built('carNight'), carNightWinter: built('carNightWinter'), specialJackpot: built('specialJackpot'), specialJackpotWinter: built('specialJackpotWinter'), homeNight: built('homeNight'),
   nightClearCar: '/assets/designated-driver-night-clear.webp',
 };
 
@@ -186,7 +187,7 @@ const runs = [];
 for (const item of CASES) {
   for (const [width, height] of SIZES) {
     runs.push({ item, width, height, place: 'commute', minute: item.minute, expect: item.commute });
-    if (item.home) runs.push({ item, width, height, place: 'home', minute: HOME, expect: HOME_ASSET });
+    if (item.home) runs.push({ item, width, height, place: 'home', minute: HOME, expect: homeAsset(item) });
   }
 }
 if (!only || only.includes('delay')) {

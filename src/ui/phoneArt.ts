@@ -43,9 +43,7 @@ for (const [family, scenes] of Object.entries(PHONE_ART_SCENES) as [PhoneArtFami
 }
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
-/** 고지서가 아침 책상(N3)으로 보이는 끝 시각 */
-const BILLS_MORNING_TO = h(11);
-/** 사무실 휴대폰(N2)·월말 표(O1)·명세서(O2)가 낮빛인 끝 시각. 그 뒤 사무실은 저녁 그림이다 */
+/** 사무실 휴대폰(N2)이 낮빛인 끝 시각. 그 뒤 사무실 휴대폰은 저녁 사무실 책상(지금 그림)이다 */
 const OFFICE_DAY_TO = h(17, 30);
 
 /** 그림 주소의 장면 이름. 휴대폰·고지서·명세서 갈래가 아니면 undefined다 */
@@ -62,51 +60,48 @@ export function phoneArtFamily(url: string | undefined): PhoneArtFamily | undefi
 /**
  * 장면 이름(scene)의 갈래에서 연 때와 곳에 맞는 판을 고른다. 갈래가 아닌 그림은 그대로 돌려준다.
  * 해 뜨는 시각은 장면의 하늘과 같은 SUNRISE 표(봄·여름·가을 05:00, 겨울 07:30), 노을 시작은 DUSK 표(봄·가을 17:50, 여름 18:40, 겨울 16:50)다.
- * 해 뜨기 전과 자정 뒤(24시 넘은 분)는 밤이다. 무직이거나 은퇴했으면 부르는 쪽이 장소를 집으로 넘긴다.
- * - 휴대폰: 사무실은 해 뜬 뒤~17:30 사무실 책상(N2), 그 밖은 저녁 사무실 책상(지금 그림). 퇴근길도 지금 그림.
- *   집·출근길은 해 뜬 뒤~노을 전 아침 식탁(N1). 집은 노을부터 해 뜨기 전까지(자정 뒤 포함), 출근길은 해 뜨기 전에 저녁·밤 식탁(N4).
- *   은퇴 뒤 가을 거실(C10, lifeMessagesHome) 카드는 가을 집 낮에만 그 그림이고, 그 밖의 때는 같은 규칙의 N1·N4다.
- * - 고지서: 해 뜬 뒤~11:00 아침 책상(N3), 그 밖은 밤 책상(지금 그림). sheets는 고지서 그림을 빌려 쓰는 월말 표 카드
- *   (src/data/careerStory.ts)다. 사무실에서 해 뜬 뒤 17:30 전이면 사무실 책상의 월말 표(O1)다. 진짜 고지서 카드는 sheets가 아니다.
- * - 명세서: 사무실 낮(해 뜬 뒤~17:30) 사무실 책상(O2), 집에서 해 뜬 뒤~노을 전 낮빛 책상(O3), 그 밖(밤·퇴근길 등)은 밤 책상(지금 그림).
- * 겨울(12~2월)이면 아침 식탁·아침 책상·저녁 식탁·밤 책상·집 낮 명세서는 잎 진 창밖의 겨울 판(N1-3, N3-5, N4-2, O6, O5, O4)이다.
+ * 해 뜨기 전과 자정 뒤(24시 넘은 분)는 밤이다. 장소는 장면과 같은 판정(scenePlace, src/ui/earlyRetirement.ts)으로 부르는 쪽이 넘긴다.
+ * 창이 보이는 판은 그 순간 창밖과 같은 빛이어야 한다. 그래서 사무실이 아니면(집·출근길·퇴근길) 해 뜬 뒤~노을 전은 낮빛 판, 그 밖은 밤 판이다.
+ * - 휴대폰: 사무실은 해 뜬 뒤~17:30 사무실 책상(N2), 그 밖은 저녁 사무실 책상(지금 그림). 사무실이 아니면 낮빛 아침 식탁(N1), 밤은 저녁·밤 식탁(N4).
+ *   사무실 책상 그림은 사무실에서만 나온다. 은퇴 뒤 가을 거실(C10, lifeMessagesHome) 카드는 가을 집 낮에만 그 그림이고, 그 밖의 때는 같은 규칙의 N1·N4다.
+ * - 고지서: 사무실이면 시각과 상관없이 창이 없는 사무실 책상의 표(O1). 사무실이 아니면 낮빛 아침 책상(N3-4), 밤은 밤 책상(지금 그림).
+ *   고지서 그림을 빌려 쓰는 월말 표 카드(src/data/careerStory.ts)도 같은 규칙이다.
+ * - 명세서: 사무실이면 시각과 상관없이 사무실 책상(O2). 사무실이 아니면 낮빛 책상(O3), 밤은 밤 책상(지금 그림).
+ * 겨울(12~2월)이면 아침 식탁·아침 책상·저녁 식탁·밤 책상·낮 명세서는 잎 진 창밖의 겨울 판(N1-3, N3-5, N4-2, O6, O4, O5)이다.
  * 판 그림 파일이 없으면 겨울 판은 그 계절 판으로, 그 밖은 지금 그림으로 물러난다.
  */
-export function phoneSceneAt(scene: string, place: PlaceId, minute: number, season: SeasonId, sheets = false): string {
+export function phoneSceneAt(scene: string, place: PlaceId, minute: number, season: SeasonId): string {
   const family = familyOf.get(scene);
   if (!family) return scene;
   const morning = minute >= SUNRISE[season] && minute < 24 * 60;
   const beforeDusk = morning && minute < DUSK[season][0];
-  const officeDay = place === 'office' && morning && minute < OFFICE_DAY_TO;
+  const office = place === 'office';
   const winter = season === 'winter';
   const pick = (warm: string, cold: string, fallback: string) => {
     const want = winter && urlOf(cold) ? cold : warm;
     return urlOf(want) ? want : fallback;
   };
   if (family === 'finance') {
-    if (officeDay) return pick('lifeFinanceOffice', 'lifeFinanceOffice', pick('lifeFinance', 'lifeFinanceWinter', 'lifeFinance'));
-    if (place === 'home' && beforeDusk) return pick('lifeFinanceMorning', 'lifeFinanceMorningWinter', pick('lifeFinance', 'lifeFinanceWinter', 'lifeFinance'));
-    return pick('lifeFinance', 'lifeFinanceWinter', 'lifeFinance');
+    const night = pick('lifeFinance', 'lifeFinanceWinter', 'lifeFinance');
+    if (office) return pick('lifeFinanceOffice', 'lifeFinanceOffice', night);
+    return beforeDusk ? pick('lifeFinanceMorning', 'lifeFinanceMorningWinter', night) : night;
   }
   if (family === 'bills') {
-    if (sheets && officeDay && urlOf('lifeSheetsOffice')) return 'lifeSheetsOffice';
-    if (morning && minute < BILLS_MORNING_TO) return pick('lifeBillsMorningWarm', 'lifeBillsMorningWinter', 'lifeBills');
-    return pick('lifeBills', 'lifeBillsWinter', 'lifeBills');
+    if (office && urlOf('lifeSheetsOffice')) return 'lifeSheetsOffice';
+    return beforeDusk ? pick('lifeBillsMorningWarm', 'lifeBillsMorningWinter', 'lifeBills') : pick('lifeBills', 'lifeBillsWinter', 'lifeBills');
   }
-  if (place === 'office') return officeDay ? 'lifeMessagesOffice' : 'lifeMessages';
-  if (place !== 'home' && place !== 'commute') return 'lifeMessages';
+  if (office) return morning && minute < OFFICE_DAY_TO ? 'lifeMessagesOffice' : 'lifeMessages';
   if (beforeDusk) {
     if (scene === 'lifeMessagesHome' && place === 'home' && season === 'autumn') return scene;
     return pick('lifeMessagesMorning', 'lifeMessagesMorningWinter', 'lifeMessages');
   }
-  if (place === 'home' || !morning) return pick('lifeMessagesHomeNight', 'lifeMessagesHomeNightWinter', 'lifeMessages');
-  return 'lifeMessages';
+  return pick('lifeMessagesHomeNight', 'lifeMessagesHomeNightWinter', 'lifeMessages');
 }
 
 /** 이야기 카드의 그림 주소로 고른다(phoneSceneAt). 휴대폰·고지서·명세서가 아닌 그림은 그대로 돌려준다 */
-export function phoneArtAt(url: string, place: PlaceId, minute: number, season: SeasonId, sheets = false): string {
+export function phoneArtAt(url: string, place: PlaceId, minute: number, season: SeasonId): string {
   const scene = sceneOfUrl.get(url);
   if (!scene) return url;
-  const picked = phoneSceneAt(scene, place, minute, season, sheets);
+  const picked = phoneSceneAt(scene, place, minute, season);
   return picked === scene ? url : urlOf(picked) ?? url;
 }

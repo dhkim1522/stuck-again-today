@@ -100,9 +100,11 @@ describe('집에 있는 낮', () => {
     expect(homeAsset(h(19), 'spring', 'clear').asset).toBe('homeNight');
   });
 
-  it('특별 장면은 낮에도 먼저고, 출근하는 사람의 평일 낮 장소는 그대로다', () => {
-    expect(homeAsset(h(14), 'spring', 'clear', false, 'bigLoss').scene).toBe('specialBigLoss');
-    expect(homeAsset(h(14), 'winter', 'snow', false, 'marginCall').scene).toBe('specialMarginCall');
+  it('밤 그림인 집 특별 장면은 하늘이 밤일 때만 나오고, 출근하는 사람의 평일 낮 장소는 그대로다', () => {
+    expect(homeAsset(h(14), 'spring', 'clear', false, 'bigLoss').scene).toBe('homeDay');
+    expect(homeAsset(h(21), 'spring', 'clear', false, 'bigLoss').scene).toBe('specialBigLoss');
+    expect(homeAsset(h(14), 'winter', 'snow', false, 'marginCall')).toEqual({ scene: 'homeDaySnow', asset: 'homeDayCloudyWinter' });
+    expect(homeAsset(h(21), 'winter', 'snow', false, 'marginCall').scene).toBe('specialMarginCallSnow');
     for (const minute of [h(7, 40), h(10), h(14), h(18, 10)]) {
       const rule = pickScene(cond(minute, 'spring', 'clear', false));
       expect(rule?.place, `${minute}`).not.toBe('home');

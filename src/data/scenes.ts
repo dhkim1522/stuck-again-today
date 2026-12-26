@@ -98,6 +98,27 @@ const WARM: SeasonId[] = ['spring', 'summer', 'autumn'];
 const ALL_SEASONS: SeasonId[] = [...WARM, 'winter'];
 /** 골목 계절 판의 이름 (밤 골목과 같다). 가을은 은행잎 특별일에만 Autumn이 붙는다 */
 const STREET_SEASON: Record<SeasonId, string> = { spring: 'Spring', summer: 'Summer', autumn: '', winter: 'Winter' };
+/** 퇴근길 편의점 계산대가 나오는 시각 [from, to) */
+export const STORE_MINUTES: [number, number] = [h(18, 35), h(18, 50)];
+/** 편의점 유리문 밖의 판: [이름의 하늘·날씨, 날씨, 하늘(없으면 아무 때나)] */
+type StoreLook = [tag: string, weather: WeatherId[], sky?: SkyId[]];
+/** 봄·여름·가을. 맑은 날은 노을(여름 18:35~18:40의 낮도 노을 판), 노을이 끝나면 밤이다. 흐림·비는 골목처럼 노을 끝까지 낮이다 */
+const STORE_WARM: StoreLook[] = [
+  ['Dusk', ['clear'], ['day', 'dusk']],
+  ['Night', ['clear', 'cloudy'], NIGHT],
+  ['Day', ['cloudy'], ['day']],
+  ['DayRain', ['rain'], ['day']],
+  ['Rain', ['rain'], NIGHT],
+];
+/**
+ * 퇴근길 편의점 계산대의 판 [이름의 계절, 계절, 판] (2.1 그림 T1-1~T6-2, 연결 표 src/ui/skyArt.ts). 장면 줄과 67세 가게 알바(src/ui/ShiftScene.tsx)가 함께 쓴다.
+ * 겨울 18:35는 노을(16:50~17:40)이 끝난 밤이라 하늘을 가르지 않는다. 봄·가을은 이름에 계절을 붙이지 않는다(가게 안이 같다)
+ */
+export const STORE_COUNTER: [seasonTag: string, season: SeasonId[], looks: StoreLook[]][] = [
+  ['', ['spring', 'autumn'], STORE_WARM],
+  ['Summer', ['summer'], STORE_WARM],
+  ['Winter', ['winter'], [['Night', ['clear', 'cloudy']], ['Snow', ['snow']], ['Rain', ['rain']]]],
+];
 /**
  * 해 뜬 뒤 낮과 노을의 골목 (2.1 그림 L1~L11, 설명서 docs/game-2.0/revamp/6-art-briefs.md). 퇴근길과 거리 카드가 함께 쓴다.
  * [이름 앞부분, 하늘, 날씨, 계절, 해 뜬 뒤~09:00만]. 노을은 맑은 날에만 있고, 흐림·비·눈은 노을이 끝날 때까지 낮 골목이다.
@@ -114,7 +135,7 @@ const DAY_STREETS: [string, SkyId, WeatherId, SeasonId[], boolean][] = [
 ];
 /**
  * 밤 골목처럼 물린 날(Bad), 은행잎(Autumn), 연말(Xmas) 판의 이름을 붙인다. 특별일 줄은 계절 조건 없이 그날로만 가린다
- * (은행잎은 늘 가을, 연말은 늘 겨울). 그래야 18:35~18:50 편의점(시각·계절, 물린 날은 셋)과 점수가 같아 위에 있는 편의점이 이긴다.
+ * (은행잎은 늘 가을, 연말은 늘 겨울). 18:35~18:50 편의점(시각·계절·날씨, 물린 날은 넷)은 이 줄들보다 조건이 많거나 같고 위에 있어 늘 이긴다.
  * 같은 점수면 먼저 나온 줄이 이기므로 특별일 줄을 평소 줄보다 앞에 둔다
  */
 const dayStreetRules = (): SceneRule[] => DAY_STREETS.flatMap(([name, sky, weather, seasons, morning]) => seasons.flatMap(season => {
@@ -154,16 +175,42 @@ export const SCENES: SceneRule[] = [
     scene, place: 'home', moment: ['payday'], weather, ...(season ? { season } : {}), ...(art ? { art } : {}), sky: NIGHT,
     minutes: [[h(12), h(30)]], card: [27, 146], cardCap: '월급 들어온 밤',
   })),
-  { scene: 'specialBigLoss', place: 'home', moment: ['bigLoss'], card: [27, 162], cardCap: '밤, 천장' },
-  // 대박 날(+7%)과 상한가 날의 집은 같은 치킨 그림이다
-  { scene: 'specialJackpot', place: 'home', moment: ['bigWin', 'upperDay'], card: [0, 82], cardCap: '치킨 시킨 밤' },
-  { scene: 'specialMarginCall', place: 'home', moment: ['marginCall'], card: [14, 196], cardCap: '컵라면 저녁' },
+  // 크게 물린 날·대박 날·반대매매 날·파산한 밤의 집은 밤 그림이라 월급날처럼 그 순간의 하늘이 밤(노을 끝 뒤)일 때만 나온다.
+  // 집에 있는 낮과 노을(무직·은퇴한 낮, 여름 19:00~19:40)과 07:00 아침 방에는 평소 방이 나오고, 그때는 그 특별 장면을 본 것으로 세지 않는다
+  { scene: 'specialBigLoss', place: 'home', moment: ['bigLoss'], sky: NIGHT, minutes: [[h(12), h(30)]], card: [27, 162], cardCap: '밤, 천장' },
+  // 대박 날(+7%)과 상한가 날의 집은 같은 치킨 그림이다. 겨울은 잎 진 창밖의 겨울밤 판(J1-1)이고, 눈·비는 그 창 안에 덧그린다
+  ...([
+    ['specialJackpot', WARM, undefined],
+    ['specialJackpotSnow', undefined, ['snow']],
+    ['specialJackpotRainWinter', ['winter'], ['rain']],
+    ['specialJackpotWinter', ['winter'], undefined],
+  ] as [string, SeasonId[] | undefined, WeatherId[] | undefined][]).map(([scene, season, weather]): SceneRule => ({
+    scene, place: 'home', moment: ['bigWin', 'upperDay'], ...(season ? { season } : {}), ...(weather ? { weather } : {}),
+    sky: NIGHT, minutes: [[h(12), h(30)]], card: [0, 82], cardCap: '치킨 시킨 밤',
+  })),
+  // 반대매매 날 밤의 책상. 비 오는 봄·여름·가을 밤은 기존 원화, 비 안 오는 밤은 M1-1, 겨울밤은 M2-1(눈은 창 안에 덧그린다), 겨울 비 밤은 M3-1
+  ...([
+    ['specialMarginCall', WARM, ['rain']],
+    ['specialMarginCallClear', WARM, ['clear', 'cloudy']],
+    ['specialMarginCallSnow', undefined, ['snow']],
+    ['specialMarginCallRainWinter', ['winter'], ['rain']],
+    ['specialMarginCallWinter', ['winter'], ['clear', 'cloudy']],
+  ] as [string, SeasonId[] | undefined, WeatherId[]][]).map(([scene, season, weather]): SceneRule => ({
+    scene, place: 'home', moment: ['marginCall'], ...(season ? { season } : {}), weather,
+    sky: NIGHT, minutes: [[h(12), h(30)]], card: [14, 196], cardCap: '컵라면 저녁',
+  })),
   // 재기 기록(src/engine/recovery.ts)의 파산한 밤과 처음 다시 산 뒤의 아침. 원룸 책상(homeNight와 같은 방)이라 투룸에서는 평소 장면이다.
-  // 파산한 밤은 놓치지 않게 비·눈 오는 밤에도 나오고 창에 날씨만 덧그린다. 다시 산 아침은 햇빛 그림이라 맑거나 흐린 아침까지 미룬다
-  { scene: 'specialBankrupt', place: 'home', moment: ['bankrupt'], baseOnly: true },
-  { scene: 'specialBankruptRain', place: 'home', moment: ['bankrupt'], weather: ['rain'], baseOnly: true },
-  { scene: 'specialBankruptSnow', place: 'home', moment: ['bankrupt'], weather: ['snow'], baseOnly: true },
-  { scene: 'specialRebuy', place: 'home', moment: ['rebuy'], minutes: [[h(7), h(7, 30)]], weather: ['clear', 'cloudy'], baseOnly: true },
+  // 파산한 밤은 놓치지 않게 비·눈 오는 밤에도 나오고 창에 날씨만 덧그린다. 겨울밤은 잎 진 창밖의 겨울 판(B1-1)이고 비·눈도 그 창에 덧그린다.
+  // 눈 줄을 겨울 줄보다 위에 둬서 같은 점수면 눈이 이긴다
+  { scene: 'specialBankrupt', place: 'home', moment: ['bankrupt'], sky: NIGHT, minutes: [[h(12), h(30)]], baseOnly: true },
+  { scene: 'specialBankruptRain', place: 'home', moment: ['bankrupt'], weather: ['rain'], sky: NIGHT, minutes: [[h(12), h(30)]], baseOnly: true },
+  { scene: 'specialBankruptSnow', place: 'home', moment: ['bankrupt'], weather: ['snow'], sky: NIGHT, minutes: [[h(12), h(30)]], baseOnly: true },
+  { scene: 'specialBankruptRainWinter', place: 'home', moment: ['bankrupt'], season: ['winter'], weather: ['rain'], sky: NIGHT, minutes: [[h(12), h(30)]], baseOnly: true },
+  { scene: 'specialBankruptWinter', place: 'home', moment: ['bankrupt'], season: ['winter'], sky: NIGHT, minutes: [[h(12), h(30)]], baseOnly: true },
+  // 다시 산 아침은 맑거나 흐린 아침까지 미룬다. 봄·여름·가을 맑은 아침은 해 든 기존 원화, 흐린 아침은 R2-1, 겨울(07:00~07:30은 해 뜨기 전)은 R1-1
+  { scene: 'specialRebuy', place: 'home', moment: ['rebuy'], minutes: [[h(7), h(7, 30)]], season: WARM, weather: ['clear'], baseOnly: true },
+  { scene: 'specialRebuyCloudy', place: 'home', moment: ['rebuy'], minutes: [[h(7), h(7, 30)]], season: WARM, weather: ['cloudy'], baseOnly: true },
+  { scene: 'specialRebuyWinter', place: 'home', moment: ['rebuy'], minutes: [[h(7), h(7, 30)]], season: ['winter'], weather: ['clear', 'cloudy'], baseOnly: true },
   // 집: 아침은 이불 속 1인칭, 저녁부터는 방 안 책상
   { scene: 'homeNight', place: 'home', focus: -456 },
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },
@@ -185,7 +232,8 @@ export const SCENES: SceneRule[] = [
   // 집의 겨울 (2026-11-15): 창밖 지붕에 눈과 유리의 성에, 바닥의 전기난로(밤), 초록 겨울 이불(아침), 책상 위 귤. 눈 오는 날은 흐린 하늘에 눈이 내린다.
   // 눈 줄을 겨울 줄보다 위에 둬서 같은 점수면 눈이 이긴다. 투룸은 게임이 이름 뒤에 Two를 붙인다(homeNightSnowTwo 등, 모두 그려 두었다)
   // 2.1 원화는 겨울밤 방(H1·H2)과 해 뜨기 전 겨울 새벽 방(H5·H6)이다. 겨울 비 오는 밤과 겨울 눈 오는 아침은 그 판의 창 안에 비·눈을 덧그린다(이름의 Rain·Snow).
-  // 겨울 비 오는 아침은 위의 비 오는 아침 방(wakeMorningRain)이 이긴다
+  // 겨울 비 오는 아침은 잎 진 창밖의 비 오는 아침 방(2.1 그림 K1·K2)이고 빗줄기는 창 안에 덧그린다. 시각·계절·날씨 세 조건이라 비 오는 아침 방(wakeMorningRain)을 이긴다
+  { scene: 'wakeMorningRainWinter', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['winter'], weather: ['rain'], focus: -536 },
   { scene: 'homeNightSnow', place: 'home', weather: ['snow'], focus: -456 },
   { scene: 'homeNightRainWinter', place: 'home', season: ['winter'], weather: ['rain'], focus: -456 },
   { scene: 'homeNightWinter', place: 'home', season: ['winter'], focus: -456 },
@@ -213,16 +261,29 @@ export const SCENES: SceneRule[] = [
   // 1인칭 출근길 (2026-11-15, docs/pixel/scene-subway-grip.js): 막 올라탄 만원 전철 안, 손잡이를 잡고 폰을 본다. 출근길 뒤쪽 15분(07:40의 기본 장면 확인과 겹치지 않게).
   // 비·눈 오는 날은 밖에서 잡은 전철 판이 그대로다(창밖 날씨를 따로 그리지 않아서). 차를 산 사람은 차 안 출근길 컷(…Car)이 나온다
   // 봄은 창밖 둑길의 벚나무와 스치는 꽃잎, 여름은 반팔(맨팔)·소나기구름·앞사람의 손풍기 (2026-11-16). 기본 판은 가을
-  { scene: 'subwayGripSpring', place: 'commute', label: '출근길', minutes: [[h(7, 45), h(8)]], season: ['spring'], weather: ['clear', 'cloudy'], focus: -306, card: [14, 90] },
-  { scene: 'subwayGripSummer', place: 'commute', label: '출근길', minutes: [[h(7, 45), h(8)]], season: ['summer'], weather: ['clear', 'cloudy'], focus: -306, card: [14, 90] },
-  { scene: 'subwayGrip', place: 'commute', label: '출근길', minutes: [[h(7, 45), h(8)]], season: ['autumn'], weather: ['clear', 'cloudy'], focus: -306, card: [14, 90] },
-  { scene: 'subwayGripWinter', place: 'commute', label: '출근길', minutes: [[h(7, 45), h(8)]], season: ['winter'], weather: ['clear', 'cloudy'], focus: -306, card: [14, 90] },
+  // 흐린 날은 이름에 Cloudy를 넣는다. 걸어서 가는 사람의 그림은 같은 전철 안이고, 차를 산 사람은 그 날씨의 차 안 낮 판이다(src/ui/skyArt.ts)
+  ...(['clear', 'cloudy'] as WeatherId[]).flatMap(weather => ([['Spring', 'spring'], ['Summer', 'summer'], ['', 'autumn'], ['Winter', 'winter']] as [string, SeasonId][]).map(([tag, season]): SceneRule => ({
+    scene: `subwayGrip${weather === 'cloudy' ? 'Cloudy' : ''}${tag}`, place: 'commute', label: '출근길', minutes: [[h(7, 45), h(8)]], season: [season], weather: [weather], focus: -306, card: [14, 90],
+  }))),
   { scene: 'morningSubway', place: 'commute', label: '출근길', focus: -306 },
   { scene: 'morningSubwaySnow', place: 'commute', label: '출근길', weather: ['snow'], focus: -306 },          // 눈 오는 아침(겨울 옷)
   { scene: 'morningSubwayWinter', place: 'commute', label: '출근길', season: ['winter'], focus: -306 },      // 겨울 옷
   { scene: 'morningSubwaySpring', place: 'commute', label: '출근길', season: ['spring'], focus: -306 },      // 봄 (2026-11-15): 강 건너 둑길의 벚나무, 날리는 꽃잎
   { scene: 'morningSubwayRainSummer', place: 'commute', label: '출근길', season: ['summer'], weather: ['rain'], focus: -306 },   // 장마 (2026-11-16): 잿빛 하늘, 불어난 강, 뒤로 흐르는 비, 김 서린 창, 접은 우산. 차를 산 사람은 비 오는 아침의 차 안(…Car)
   { scene: 'morningSubwaySummer', place: 'commute', label: '출근길', season: ['summer'], focus: -306 },
+  // 흐림·비 오는 아침의 전철 창밖 (2.1 그림 P2-1·P3-1, 겨울은 잎 진 나무의 P5-1·P6-1, src/ui/skyArt.ts). 계절과 날씨 두 조건이라 계절 판을 이긴다.
+  // 봄은 이름의 Spring으로 꽃잎을, 은행잎 철은 Autumn으로 은행잎을 창 안에 덧그린다. 은행잎 줄은 같은 점수의 가을 줄보다 위에 둔다.
+  // 겨울 맑은 아침(morningSubwayWinter)은 잎 진 새벽노을 판(P4-1), 눈 오는 아침(morningSubwaySnow)은 겨울 흐린 판에 눈을 덧그린다
+  ...([
+    ['Cloudy', 'cloudy'],
+    ['Rain', 'rain'],
+  ] as [string, WeatherId][]).flatMap(([tag, weather]): SceneRule[] => [
+    { scene: `morningSubway${tag}Spring`, place: 'commute', label: '출근길', season: ['spring'], weather: [weather], focus: -306 },
+    ...(weather === 'rain' ? [] : [{ scene: `morningSubway${tag}Summer`, place: 'commute' as const, label: '출근길', season: ['summer'] as SeasonId[], weather: [weather], focus: -306 }]),
+    { scene: `morningSubway${tag}Autumn`, place: 'commute', label: '출근길', special: ['ginkgo'], weather: [weather], focus: -306 },
+    { scene: `morningSubway${tag}`, place: 'commute', label: '출근길', season: ['autumn'], weather: [weather], focus: -306 },
+    { scene: `morningSubway${tag}Winter`, place: 'commute', label: '출근길', season: ['winter'], weather: [weather], focus: -306 },
+  ]),
   // 가을 은행나무 (10-20~11-10, 특별일 ginkgo): 둑길 은행나무 줄. 차를 산 사람은 같은 둑길이 보이는 차 안 가을 판(이름 뒤 Car, 2026-11-16)
   { scene: 'morningSubwayAutumn', place: 'commute', label: '출근길', special: ['ginkgo'], focus: -306 },
   // 회사: 책상(아침·한낮·노을로 빛이 바뀐다), 가끔 화장실 칸
@@ -270,14 +331,12 @@ export const SCENES: SceneRule[] = [
   { scene: 'nightOfficeSnowWinter', place: 'office', minutes: [[DUSK.winter[1], h(18)]], season: ['winter'], weather: ['snow'], focus: -556 },
   // 퇴근길: 편의점 앞. 맑은 저녁이 기본이고 비 오는 날은 우산. 물린 날은 삼각김밥 하나
   // 1인칭 편의점 계산대 (2026-11-15, docs/pixel/scene-store-counter.js): 퇴근길에 들른 편의점, 점원이 삼각김밥을 찍는 동안 폰으로 종가를 본다. 15분(결산 카드가 그날 저녁 장면으로 삼는 18:30은 피했다).
-  // 물린 날은 삼각김밥 하나(…Bad), 겨울은 흰 패딩 소매(…Winter). 가게 안이라 날씨 판은 없다(비 오는 봄·겨울 밤처럼 조건이 둘인 거리 판과 같은 점수라 위에 둔다). 차를 산 사람도 같은 컷
-  // 여름은 맨팔·아이스바·계산대 뒤의 탁상 선풍기(…Summer, 2026-11-16). 봄은 가게 안이라 기본 판 그대로
-  { scene: 'storeCounterSummer', place: 'commuteHome', label: '편의점', minutes: [[h(18, 35), h(18, 50)]], season: ['summer'], card: [27, 240], cardCap: '퇴근길 편의점' },
-  { scene: 'storeCounterSummerBad', place: 'commuteHome', label: '편의점', minutes: [[h(18, 35), h(18, 50)]], season: ['summer'], account: ['stuck'], card: [27, 240], cardCap: '퇴근길 편의점' },
-  { scene: 'storeCounter', place: 'commuteHome', label: '편의점', minutes: [[h(18, 35), h(18, 50)]], season: ['spring', 'autumn'], card: [27, 240], cardCap: '퇴근길 편의점' },
-  { scene: 'storeCounterBad', place: 'commuteHome', label: '편의점', minutes: [[h(18, 35), h(18, 50)]], season: ['spring', 'autumn'], account: ['stuck'], card: [27, 240], cardCap: '퇴근길 편의점' },
-  { scene: 'storeCounterWinter', place: 'commuteHome', label: '편의점', minutes: [[h(18, 35), h(18, 50)]], season: ['winter'], card: [27, 240], cardCap: '퇴근길 편의점' },
-  { scene: 'storeCounterWinterBad', place: 'commuteHome', label: '편의점', minutes: [[h(18, 35), h(18, 50)]], season: ['winter'], account: ['stuck'], card: [27, 240], cardCap: '퇴근길 편의점' },
+  // 유리문 밖은 그 순간의 하늘과 날씨다(아래 STORE_COUNTER, 2.1 그림 T1-1~T6-2). 이름은 storeCounter + 계절 + 하늘·날씨 + 물린 날 Bad.
+  // 시각·계절·날씨 세 조건(물린 날은 넷)이라 같은 때의 골목 줄을 이기고, 같은 점수인 연말 물린 날 골목보다 위에 있어 편의점이 나온다. 차를 산 사람도 같은 컷
+  ...STORE_COUNTER.flatMap(([seasonTag, season, looks]) => looks.flatMap(([tag, weather, sky]) => [false, true].map((stuck): SceneRule => ({
+    scene: `storeCounter${seasonTag}${tag}${stuck ? 'Bad' : ''}`, place: 'commuteHome', label: '편의점', minutes: [STORE_MINUTES], season, weather,
+    ...(sky ? { sky } : {}), ...(stuck ? { account: ['stuck'] as AccountMoodId[] } : {}), card: [27, 240], cardCap: '퇴근길 편의점',
+  })))),
   { scene: 'nightClear', place: 'commuteHome', label: '퇴근길', focus: -452 },
   { scene: 'nightClearBad', place: 'commuteHome', label: '퇴근길', sky: NIGHT, account: ['stuck'], focus: -452 },
   { scene: 'nightRain', place: 'commuteHome', label: '퇴근길', sky: NIGHT, weather: ['rain'], focus: -452 },

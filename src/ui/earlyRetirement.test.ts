@@ -1,6 +1,7 @@
 // 이야기 7 「55세 희망퇴직」을 실제 게임 세션으로 고르고, 저장된 입력을 서버 재생에 넣어 같은 기록과 돈이 되는지 본다.
 // 나이 전환 컷·엔딩·소개팅 상대 카드처럼 화면이 고르는 문장도 갈래별로 확인한다.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import billsArt from '../assets/events/lifeBills.jpg';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { MONEY } from '../data/money.ts';
@@ -34,7 +35,8 @@ const { lifeStoryEnding } = await import('./lifeStoryEnding.ts');
 const { dailyAttention } = await import('./DailyAttention.tsx');
 const { monthBudget } = await import('./budget.ts');
 const { won } = await import('./format.ts');
-const { lastWorkdayConditions, leavingOnRetireOffer, morningAfterRetireOffer, upcomingSalary } = await import('./earlyRetirement.ts');
+const { lastWorkdayConditions, leavingOnRetireOffer, morningAfterRetireOffer, scenePlace, upcomingSalary } = await import('./earlyRetirement.ts');
+const { phoneArtAt, phoneArtScene } = await import('./phoneArt.ts');
 const { INTERLUDE_ART } = await import('../data/chapterInterludeClips.ts');
 
 // 서버 재생 모듈은 워커 전용 타입(http.ts)을 끌어와 화면 쪽 tsc에 넣을 수 없다. 쓰는 두 함수만 좁은 모양으로 받는다.
@@ -178,6 +180,11 @@ describe('세션과 서버 재생', () => {
     };
     expect(conditionsFor(run.game.account, run.world, run.time('04-30', 17 * 60 + 34)).place).toBe('home');
     expect([evening(17 * 60 + 34), evening(18 * 60 + 30)]).toEqual(['office', 'commuteHome']);
+    // 카드 그림(휴대폰·고지서·명세서)도 장면과 같은 장소 판정을 쓴다. 다음 날부터는 집이다
+    const place = (date: string, minute: number) => scenePlace(run.game.account, run.time(date, minute));
+    expect([place('04-30', 17 * 60 + 34), place('04-30', 18 * 60 + 30), place('04-30', 19 * 60), place('05-01', 10 * 60)])
+      .toEqual(['office', 'commuteHome', 'home', 'home']);
+    expect(phoneArtScene(phoneArtAt(billsArt, place('04-30', 17 * 60 + 34), 17 * 60 + 34, 'spring'))).toBe('lifeSheetsOffice');
     const exitChange = run.game.account.employment!.history.at(-1)!;
     expect(exitChange.retireOffer).toBe(true);
     expect(morningAfterRetireOffer(exitChange)).toBe(run.time('05-01').day);

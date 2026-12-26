@@ -2282,5 +2282,257 @@
     "assets": {
       "src/assets/events/lifeMessagesHomeNightWinter.webp": "a21fda936246ca3a6ba359917052895e6a84d7cbfcbf52df48dad7435b8788fc"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "63359811c27214639518a7a8fe7f150a30860b40895e8f9b91ff2a9684713ced",
+    "assets": {
+      "src/assets/redesign/scenes/storeCounterNight.png": "25e937dc575d93aa04eca59ff789b32c1ead0b4c8ec9fb4d783c5038401922ec"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "191b78b0d05a0f94fbec7aa1bc4f52d213d85d019a35f66ff7ee859aacca43fc",
+    "assets": {
+      "src/assets/redesign/scenes/storeCounterDusk.png": "fca1ebb23b710201dc9aba4a4117ce9b8e4482c8c6509c53f0ac116b7679178e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "e3b7d9fcafdda5fb5c6accc426defb178ac0c6fbd45bfc485a24787eae1a089d",
+    "assets": {
+      "src/assets/redesign/scenes/storeCounterDay.png": "f14eb390ce7d851ff1c605309a85abea8c19bae7d3cd93811782b40b65900908"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "412ffbd9a1d630c9b3b94a4eff45d3c4a3b976fd2427175206b0716006f4fe7f",
+    "assets": {
+      "src/assets/redesign/scenes/storeCounterDayRain.png": "ffd51c81a218f6455b9cb199a3b8225aa50a0e31718047cc2353224467156445"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "fedafe2e614a741b130133ea1ebcb4a46fb4a283f5259429dfb49db756bbace8",
+    "assets": {
+      "src/assets/redesign/scenes/storeCounterNightWinter.png": "c76dacfbd07ec9939eba9aafb8affb2d2ad1fdeecbee2bc8ca398dbc6b5a6d7a"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "c192fe0aac364570e5edcda2fa4bb64e0433645af3784b00c4b739ec4fa9fa2a",
+    "assets": {
+      "src/assets/redesign/scenes/storeCounterRainWinter.png": "bbe8709ea03a4a03c86618c6bb595109079f4bb99397a429842439825832b2e4"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "c6f4d593cb6e9e3f23e9d6ba9dd12a98e8765ee1193426ff4f367195c0466089",
+    "assets": {
+      "src/assets/redesign/scenes/morningSubwayClearSummer.png": "de650a718775e8542cf6c48f5ea675425b6adf1b4dbda90e103a2847b426cfec"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "92857b5264a0e1b3f35e98bf53bfb8998674e288dafc91f94bcb2931b4a7a975",
+    "assets": {
+      "src/assets/redesign/scenes/morningSubwayCloudy.png": "882225b2b70f8fc0e7c8ffd3ced7b2def026dffc507634a0128f00852c75ae12"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "ac7afebb001bc6dc0d08db5bc6a96dcc511ce7fc1461217046cf07d0962b1cd0",
+    "assets": {
+      "src/assets/redesign/scenes/morningSubwayRain.png": "e49101af51bf7b20259aa69e1f6ea4a95b7e1049e0afd7a68b8ff9ef892cda2f"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "db9128d8ebf3827509dc2192de0b09c6c3d6d5123c0f539035a2e14e07c7eb74",
+    "assets": {
+      "src/assets/redesign/scenes/morningSubwayClearWinter.png": "a9e80fbb937d60ef29071d7cd2a18c3e5272a67a26c194c02f3fcd0a2df8eb06"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "88db28fa67959d998a9c09536c83a36fddd59354e586a570c444e2e757deefab",
+    "assets": {
+      "src/assets/redesign/scenes/morningSubwayCloudyWinter.png": "b3edb0a6c91282c0dfdc02789ce48e21c1a2ef93777a23a8cfc271508f8527a6"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "b9b4e1ceb241c5a4fcdeefdc5ad8902a220ddc2b0d32aa9a83aee3c48808322c",
+    "assets": {
+      "src/assets/redesign/scenes/morningSubwayRainWinter.png": "986e5e27d5cbcee02b3d728df5651add96b14c4cecb84b019bf626c9fd36e50e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "1648800c578d32c4fcb5766d3f476b6d5a15c7cf4fc3fa66c51cf663ffc4fc98",
+    "assets": {
+      "src/assets/redesign/scenes/specialMarginCallClear.png": "7bf63034bae04b99d5941961c698740880ae5bcc7de8782a4255bdfc432e8e87"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "57d13302dde84ee95ce2793cb5eeb023a3a9ed95edced62d777c194f9f9c35eb",
+    "assets": {
+      "src/assets/redesign/scenes/specialMarginCallWinter.png": "ce68c068aec7913a84822f73375c9fa0139cab6babf6d4d4475285786a6f8338"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "2d74db684285f014c8250aa4def8b394a2ec0f5fb67a5ba1caaba5919206455f",
+    "assets": {
+      "src/assets/redesign/scenes/specialMarginCallRainWinter.png": "12ac80234f75709166c9a70aa355125ad956a24e322e8f53d20262a7ed134649"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "b1f9426ac1f744ef1c74cef96dde8f43e4bf133ad643313c5b5c3ecbc0774615",
+    "assets": {
+      "src/assets/redesign/scenes/specialJackpotWinter.png": "26faafef36ea990afdf412d378cb78249c357a7c5a265586d313ffb942cbbaa2"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "7312ece2b5dd59fad1c47ff17076180329b9323ebbebbf936530b297a78babc5",
+    "assets": {
+      "src/assets/redesign/scenes/specialBankruptWinter.png": "93d117a5e8cd3f41081f71a75798963675d6ec15ec0a27c5033898a5bbdd0ddc"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "bc9ffde65c5bf97cb7027d269d0c629f0e2d5dd69c9e653d358de5a40469b48d",
+    "assets": {
+      "src/assets/redesign/scenes/specialRebuyWinter.png": "7cbfa905374a7dc2e682c577fc0539d8661894f0565dd0a6018544201240fe7c"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/sky-alley-car.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/sky-390.jpg",
+    "originalSha256": "66474e1cd776b4f6cdc9d1eb5c5e6ea9a8bab3f87fb53690fd16e41caa7e746c",
+    "assets": {
+      "src/assets/redesign/scenes/specialRebuyCloudy.png": "17a75f63cfaf9186af7efca510f6946bf4e663315ccdf0f1dacfd5885fe106f6"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "4af4b1eff3b916f760c84363952c7e383b9b962dfcad6d48234fb0fbc233ad8b",
+    "assets": {
+      "src/assets/redesign/scenes/wakeMorningRainWinter.png": "4a36cd6e0acc359c7fc201833d15edb1c5b2843a5618ced53b650e7b8c3e5e96"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "0dc24cacf33abad98bdd0390daf78312e7c3ea1c45f19b898514f75eeaf350f3",
+    "assets": {
+      "src/assets/redesign/scenes/wakeMorningRainWinterTwo.png": "6bc90e752f3be0c01cb836f5329a8a02efb9342da3c01ddee9e4496a8c2bd798"
+    }
   }
 ]

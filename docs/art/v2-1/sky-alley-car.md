@@ -80,17 +80,52 @@
 - 하늘이 맞지 않아 특별 장면 줄이 빠지면 그날은 특별 장면으로 남지 않아 결산 카드 사진도 평소 장면(18:30 퇴근길)이다.
 - 월급날(`specialPayday`, 급여봉투와 도시락, 비 오는 밤 창)은 퇴근길에서 집의 밤으로 옮겼다. 비 오는 밤에는 지금 원화, 비 안 오는 밤은 S1-1, 눈 오는 밤은 S1-1에 창 안 눈. S1-1 파일이 빠지면 비 오는 밤에만 나온다. 투룸도 책상만 보이는 컷이라 같은 그림이다. 07:00 월급 알림과 퇴근길은 평소 장면이다. 상한가·큰 손실 같은 다른 때와 겹치면 예전 순서(파산·상한가·반대매매·큰 손실·큰 수익·다시 사기·월급날)를 따른다.
 
+## 창밖의 시각·날씨가 앞뒤 장면과 이어지게 (2026-12-26)
+
+ImageGen 원화를 메인이 지금 그림과 나란히, 창 부분을 확대해 비교한 뒤 채택했다. 원본의 집·담·가로등(편의점), 건물·전망탑·난간·실내 자리(전철), 방의 가구는 그대로이고 창밖의 하늘·날씨·계절만 다르다. T2-1·T4-1·T5-1·T6-1은 창밖 집 모양이 달라져 쓰지 않았다.
+
+| 원본 | 원본 크기 | 원본 SHA-256 | 파일 (바이트) | 나오는 때 |
+|---|---|---|---|---|
+| T1-1 | 852×1846 | `63359811c27214639518a7a8fe7f150a30860b40895e8f9b91ff2a9684713ced` | `src/assets/redesign/scenes/storeCounterNight.png` (457,508) | 봄·여름·가을 퇴근길 편의점, 맑음·흐림 밤 |
+| T2-2 | 852×1846 | `191b78b0d05a0f94fbec7aa1bc4f52d213d85d019a35f66ff7ee859aacca43fc` | `src/assets/redesign/scenes/storeCounterDusk.png` (449,492) | 봄·여름·가을 편의점, 맑은 노을(여름 맑은 날 18:35~18:40 포함) |
+| T3-1 | 853×1844 | `e3b7d9fcafdda5fb5c6accc426defb178ac0c6fbd45bfc485a24787eae1a089d` | `src/assets/redesign/scenes/storeCounterDay.png` (449,777) | 봄·여름·가을 편의점, 흐린 낮(여름은 노을 끝 전) |
+| T4-2 | 853×1844 | `412ffbd9a1d630c9b3b94a4eff45d3c4a3b976fd2427175206b0716006f4fe7f` | `src/assets/redesign/scenes/storeCounterDayRain.png` (449,227) | 봄·여름·가을 편의점, 비 오는 낮. 유리문에 빗줄기가 그려져 있다 |
+| T5-2 | 852×1846 | `fedafe2e614a741b130133ea1ebcb4a46fb4a283f5259429dfb49db756bbace8` | `src/assets/redesign/scenes/storeCounterNightWinter.png` (435,082) | 겨울 편의점 밤(맑음·흐림·눈). 눈은 유리문 안에 덧그린다 |
+| T6-2 | 852×1846 | `c192fe0aac364570e5edcda2fa4bb64e0433645af3784b00c4b739ec4fa9fa2a` | `src/assets/redesign/scenes/storeCounterRainWinter.png` (437,173) | 겨울 편의점, 비 오는 밤. 빗줄기가 그려져 있다 |
+| P1-1 | 853×1844 | `c6f4d593cb6e9e3f23e9d6ba9dd12a98e8765ee1193426ff4f367195c0466089` | `src/assets/redesign/scenes/morningSubwayClearSummer.png` (542,854) | 출근길 전철, 여름 맑은 아침 |
+| P2-1 | 852×1846 | `92857b5264a0e1b3f35e98bf53bfb8998674e288dafc91f94bcb2931b4a7a975` | `src/assets/redesign/scenes/morningSubwayCloudy.png` (517,415) | 출근길 전철, 봄·여름·가을 흐린 아침 |
+| P3-1 | 852×1846 | `ac7afebb001bc6dc0d08db5bc6a96dcc511ce7fc1461217046cf07d0962b1cd0` | `src/assets/redesign/scenes/morningSubwayRain.png` (513,299) | 출근길 전철, 봄·여름·가을 비 오는 아침. 빗줄기가 그려져 있다 |
+| P4-1 | 853×1844 | `db9128d8ebf3827509dc2192de0b09c6c3d6d5123c0f539035a2e14e07c7eb74` | `src/assets/redesign/scenes/morningSubwayClearWinter.png` (518,518) | 출근길 전철, 겨울 맑은 새벽노을 |
+| P5-1 | 852×1846 | `88db28fa67959d998a9c09536c83a36fddd59354e586a570c444e2e757deefab` | `src/assets/redesign/scenes/morningSubwayCloudyWinter.png` (500,068) | 출근길 전철, 겨울 흐림과 눈(눈은 창 안에 덧그린다) |
+| P6-1 | 853×1844 | `b9b4e1ceb241c5a4fcdeefdc5ad8902a220ddc2b0d32aa9a83aee3c48808322c` | `src/assets/redesign/scenes/morningSubwayRainWinter.png` (498,002) | 출근길 전철, 겨울 비. 빗줄기가 그려져 있다 |
+| M1-1 | 852×1846 | `1648800c578d32c4fcb5766d3f476b6d5a15c7cf4fc3fa66c51cf663ffc4fc98` | `src/assets/redesign/scenes/specialMarginCallClear.png` (470,789) | 반대매매 밤 집, 봄·여름·가을 비 안 오는 밤 |
+| M2-1 | 852×1846 | `57d13302dde84ee95ce2793cb5eeb023a3a9ed95edced62d777c194f9f9c35eb` | `src/assets/redesign/scenes/specialMarginCallWinter.png` (503,578) | 반대매매 밤 집, 겨울 맑음·흐림·눈(눈은 창 안에 덧그린다) |
+| M3-1 | 852×1846 | `2d74db684285f014c8250aa4def8b394a2ec0f5fb67a5ba1caaba5919206455f` | `src/assets/redesign/scenes/specialMarginCallRainWinter.png` (497,594) | 반대매매 밤 집, 겨울 비. 빗줄기가 그려져 있다 |
+| J1-1 | 852×1846 | `b1f9426ac1f744ef1c74cef96dde8f43e4bf133ad643313c5b5c3ecbc0774615` | `src/assets/redesign/scenes/specialJackpotWinter.png` (492,704) | 큰 수익·상한가 날 밤 집, 겨울(눈·비는 창 안에 덧그린다) |
+| B1-1 | 853×1844 | `7312ece2b5dd59fad1c47ff17076180329b9323ebbebbf936530b297a78babc5` | `src/assets/redesign/scenes/specialBankruptWinter.png` (399,280) | 파산한 밤 원룸, 겨울(눈·비는 창 안에 덧그린다) |
+| R1-1 | 852×1846 | `bc9ffde65c5bf97cb7027d269d0c629f0e2d5dd69c9e653d358de5a40469b48d` | `src/assets/redesign/scenes/specialRebuyWinter.png` (405,910) | 다시 산 아침, 겨울 해 뜨기 전 |
+| R2-1 | 852×1846 | `66474e1cd776b4f6cdc9d1eb5c5e6ea9a8bab3f87fb53690fd16e41caa7e746c` | `src/assets/redesign/scenes/specialRebuyCloudy.png` (468,301) | 다시 산 아침, 봄·여름·가을 흐림 |
+
+- 변환: `npm run art:v21 -- T1-1 T2-2 T3-1 T4-2 T5-2 T6-2 P1-1 P2-1 P3-1 P4-1 P5-1 P6-1 M1-1 M2-1 M3-1 J1-1 B1-1 R1-1 R2-1`.
+- 지금 그림은 그대로 둔다. `storeCounter`는 봄·여름·가을 비 오는 밤, `morningSubway`(새벽노을)는 봄·가을 맑은 아침, `morningSubwayCar`(강변 다리)는 봄·가을 맑은 아침의 차 안, `specialMarginCall`은 봄·여름·가을 비 오는 밤, `specialJackpot`·`specialBankrupt`는 봄·여름·가을 밤, `specialRebuy`는 봄·여름·가을 맑은 아침이다.
+- 편의점(`STORE_COUNTER`, src/data/scenes.ts): 18:35~18:50의 하늘(`skyAt`)로 고른다. 맑은 날 노을은 T2, 노을이 끝나면 T1, 흐린 날은 노을 끝까지 T3 다음 T1, 비 오는 날은 노을 끝까지 T4 다음 원본이다. 여름 맑은 날 18:35~18:40은 골목이 아직 낮이지만 노을 판(T2)으로 당겨 본다. 겨울은 해가 진 뒤라 T5(맑음·흐림·눈)와 T6(비)다. 물린 날(`…Bad`)과 차를 산 사람도 같은 그림이다. 67세 가게 알바도 같은 표로 그 시각의 판을 고른다(18:35보다 이른 맑은 낮은 T3).
+- 출근길 07:30~08:00: 해가 떠 있다(겨울 일출 07:30). 걸으면 전철 P1~P6과 원본, 차를 샀으면 낮 차 안(V3·V4·V6, 겨울 V7·V9·V10)과 원본 강변 다리다. 손잡이 장면(07:45, `subwayGrip`)의 차 안도 같은 날씨 판이다.
+- 밤의 집 특별 장면(큰 손실·큰 수익·상한가·반대매매·파산)은 하늘이 밤일 때만 나온다. 해가 남은 시각에는 그 시각의 평소 방이고, 그 순간은 특별 장면으로 세지 않는다(월급날과 같다). 결산 사진 자리는 원본과 같다.
+- 창 자리(`WEATHER_WINDOWS`, 390×844 좌표): 편의점 유리문 `STORE_GLASS`, 전철 창 `SUBWAY_GLASS`, 반대매매 창 `MARGIN_GLASS`, 겨울 대박·파산 판은 원룸 창. T4·T6·P3·P6·M3과 원본 편의점은 빗줄기가 그려져 있어 `RAIN_DRAWN`이다.
+- 제품 크기(390×844)로 줄이면 원본 `storeCounter`는 계산대 모서리의 계단이 2~3칸 더 굵다. 새 판은 이미 쓰는 2.1 골목(L3)과 같은 고른 알갱이다. 반 크기로 줄였다 키우는 방법도 시험했지만 차이가 작아 쓰지 않았다.
+
 ## 덧그림
 
 - 꽃잎·낙엽·비·눈은 장면 캔버스에 그려 HUD 뒤에 깔린다. 골목은 하늘과 골목 전체, 차와 방은 창 자리(`WEATHER_WINDOWS`)에만 그린다. 창 자리를 모르는 실내 특별 장면에는 그리지 않는다.
 - 비가 그려진 원화(L2·L6·L9·L10·`nightRain`, V4·`nightClearCar.png`, 월급날 책상, 겨울 비 차 안 V10·V11, 비 오는 사무실 W2·W4)에는 비를 덧그리지 않는다. 비 젖은 아침 방은 물방울만 있어 창 안에 빗줄기를 그린다.
-- 눈송이는 기존 눈 색에 바탕 잉크색 그늘 한 칸을 아래·오른쪽에 둔다. 셋 중 하나는 2칸 송이다. L4의 밝은 흐린 하늘에서도 보인다.
+- 눈송이는 기존 눈 색에 바탕 잉크색 그늘 한 칸을 아래·오른쪽에 둔다. 한 판에 120송이(예전 64), 둘 중 하나는 2칸 송이다(예전 셋 중 하나). L4의 밝은 흐린 하늘에서도 보인다. 집 밤 창에서 8송이쯤이던 눈이 15송이쯤 보이는 정도로 맞췄다. 골목은 가벼운 눈이고 폭설로 보이지 않는다. 사무실 창은 좁아 여전히 옅다. 150송이부터는 송이 자리를 정하는 격자가 줄무늬로 보일 수 있어 120에서 멈췄다. 비교: [눈 오는 날과 맑은 날, 집·골목·사무실 390](../../screens/game-2.0/street/sky-snow-390.jpg) · [320](../../screens/game-2.0/street/sky-snow-320.jpg)
 - 연말 꼬마전구는 원화마다 처마 자리(390×844 좌표)를 따로 둔다. L3·L4·L10·L11·L7은 편의점 차양 앞단, `dayAlley`는 조금 아래·오른쪽, L9·`nightRain`은 차양이 위·오른쪽이라 그 자리, 겨울 차 안(V5, V7~V11)은 창밖 왼쪽 집 처마에 작게 건다. 처마를 맞출 수 없는 판(여름 차 안 같은 다른 차, 파일이 빠져 물러난 그림)에는 그리지 않는다.
 
 ## 확인
 
 - `npx vitest run src/ui/skyScenes.test.ts`: 네 계절 × 네 날씨 × 05:00~26:00(10분 간격)에서 걷는 퇴근길·차 안 퇴근길·거리 카드(평소·물린 날)와 원룸·투룸 집(07:30 뒤)이 같은 하늘(낮·노을·밤)인지, 은행잎·연말 특별일, 빠진 원화 목록, 물러나기, 쓰지 않는 `nightRainCar`.
+- `npx vitest run src/ui/weatherArt.test.ts`: 편의점(14줄 × 18:35~18:49 × 평소·물린 날 × 걷기·차)·전철·차 안·손잡이 장면·특별 장면·다시 산 아침·겨울 비 아침 방의 장면 × 계절 × 날씨 × 시각 기대 그림 표, 편의점 하늘이 앞뒤 골목과 같은지, 가게 알바가 같은 고르기를 쓰는지, 겨울 판에 덧입힘이 없는지, 덧그림 창과 `RAIN_DRAWN`.
 - `npx vitest run src/engine/streetScene.test.ts src/engine/scenes.test.ts src/ui/sceneRedesign.test.ts src/ui/homeDay.test.ts`: 경계 시각과 특별 장면.
 - `npm run build:chapters` 뒤 `node tests/chapter-upper-limit-day-check.mjs`(상한가 날 노을·여름 낮·흐림·밤·겨울·비·자가용 퇴근길과 집), `node tests/asset-quality-play.mjs`(비 오는 겨울밤 차 창은 덧그림 없이 원화의 비, 맑은 겨울밤 차 V5, 눈 오는 밤 차 창의 눈).
-- 캡처: [집·걷는 퇴근길·차 안의 낮·노을·밤 390](../../screens/game-2.0/street/sky-390.jpg), [상한가·월급날·연말·눈 390](../../screens/game-2.0/street/sky-special-390.jpg)(다시 찍기 `node docs/screens/game-2.0/street/sky-capture.mjs`), [검수 기록](../../../handoff/features/v2-1-art-1.md)
+- 캡처: [집·걷는 퇴근길·차 안의 낮·노을·밤 390](../../screens/game-2.0/street/sky-390.jpg), [상한가·월급날·연말·눈 390](../../screens/game-2.0/street/sky-special-390.jpg), [편의점](../../screens/game-2.0/street/sky-weather-store-390.jpg)·[출근길](../../screens/game-2.0/street/sky-weather-morning-390.jpg)·[집 특별 장면과 비 오는 겨울 아침](../../screens/game-2.0/street/sky-weather-home-390.jpg)의 날씨·계절 표(다시 찍기 `node docs/screens/game-2.0/street/sky-capture.mjs`), [검수 기록](../../../handoff/features/v2-1-art-1.md)
 - 원화를 같은 이름으로 다시 받으면 `npm run art:v21 -- L3-1 V1-1`처럼 다시 넣는다. 이 기록과 그림 출처 목록의 해시가 함께 바뀐다. 그 뒤 위 검사와 `npm run test:assets`를 다시 돌린다.

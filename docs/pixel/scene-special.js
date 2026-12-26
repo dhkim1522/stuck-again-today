@@ -454,4 +454,8 @@
   root.PXScenes.specialPaydayWinterCar = { w: W, h: H, draw: car(payday, true) };
   root.PXScenes.specialBigLoss = { w: W, h: H, draw: bigLoss };
   root.PXScenes.specialJackpot = { w: W, h: H, draw: jackpot };
+  // 겨울의 대박 날 치킨(원화 J1-1, 눈·비는 창 안에 덧그린다). 결산 카드 사진이 이 이름을 찾는다
+  root.PXScenes.specialJackpotWinter = { w: W, h: H, draw: winter(jackpot) };
+  root.PXScenes.specialJackpotSnow = { w: W, h: H, draw: winter(jackpot) };
+  root.PXScenes.specialJackpotRainWinter = { w: W, h: H, draw: winter(jackpot) };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

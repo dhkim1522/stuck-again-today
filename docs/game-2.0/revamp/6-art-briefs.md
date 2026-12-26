@@ -570,6 +570,38 @@
 - **쓰는 때의 근거.** 사무실은 08:00~18:00이고 야근은 시간을 건너뛰어 사무실이 밤에 나오지 않는다. 밤의 사무실은 겨울 노을이 끝난 뒤 20분뿐이라 W6은 겨울 창밖으로 그리고 다른 계절에는 쓰지 않는다. 봄·가을 노을(17:50~)은 지금 저물녘 빛을 그대로 쓰고, 여름은 사무실 시간에 노을이 없다. 아침 빛(08:00~11:00)은 어느 계절이나 해 뜬 뒤라 그대로다.
 - **연결 (2026-12-26).** 6장을 모두 붙였다. W1은 첫 판 W1-1, W2~W6은 둘째 판 W2-2~W6-2다. 첫 판을 버린 까닭은 겨울 네 장(W3-1~W6-1)에서 산 위 전망탑이 사라진 것과, W2-1의 물방울이 만화처럼 크고 처마의 흰 선이 눈처럼 보인 것이다. [skyArt.ts](../../../src/ui/skyArt.ts) `SKY_ART`에 있고(겨울 판은 `winter: true`), 장면 규칙은 [scenes.ts](../../../src/data/scenes.ts)의 사무실 날씨 줄(조건 2개)이 계절 줄·은행잎 줄(조건 1개)을 이긴다. W2·W4는 빗줄기와 작은 물방울이 그려져 [sceneRedesign.ts](../../../src/ui/sceneRedesign.ts) `RAIN_DRAWN`에 있고, 눈 오는 날은 W3 위에 눈을, 겨울밤(W6)에는 그날의 비·눈을 `OFFICE_GLASS` 창 안에 덧그린다(원화 여덟 장 모두 같은 창 자리다). 흐림·비·눈 판(W1~W4)에는 아침·저물녘 햇빛이 붙지 않고, 노을빛이 그려진 W5와 밤인 W6에는 저물녘 빛을 겹쳐 얹지 않는다(`sceneTint`). 파일이 빠지면 봄·여름·가을 판은 지금 `dayOffice`, 겨울 판은 H7, 그것도 없으면 `dayOffice`가 나오고 비·눈은 창 안에, 저물녘 빛은 그림 위에 덧입힌다. 변환은 `npm run art:v21 -- W1-1 W2-2 W3-2 W4-2 W5-2 W6-2`다. 날씨별 캡처는 `node docs/screens/game-2.0/street/sky-capture.mjs`의 `sky-office-390.jpg`다.
 
+## 창밖이 앞뒤 장면과 이어지는 판 21장 (2026-12-26)
+
+독립 검수에서 편의점은 늘 비 오는 밤, 출근 전철은 늘 새벽, 차 안·반대매매·대박·파산·다시 산 아침은 계절과 날씨를 가리지 않는다는 결함이 나왔다. 원본 그림을 참조로 넣고 실내 자리와 창밖 건물·담·가로등은 그대로 둔 채 하늘·창밖 나무·방의 빛만 바꾼 판이다. 메인이 원본과 나란히, 창 부분은 확대해 비교해 채택했다. 창밖 집 모양이 달라진 편의점 첫 판(T2-1·T4-1·T5-1·T6-1)은 쓰지 않는다.
+
+| 번호 | 쓰는 때 | 파일 |
+|---|---|---|
+| T1-1 | 봄·여름·가을 편의점, 맑음·흐림 밤 | `scenes/storeCounterNight.png` |
+| T2-2 | 봄·여름·가을 편의점, 맑은 노을(여름 맑은 날 18:35~18:40 포함) | `scenes/storeCounterDusk.png` |
+| T3-1 | 봄·여름·가을 편의점, 흐린 낮(여름은 노을이 끝나기 전) | `scenes/storeCounterDay.png` |
+| T4-2 | 봄·여름·가을 편의점, 비 오는 낮(빗줄기가 그려져 있다) | `scenes/storeCounterDayRain.png` |
+| T5-2 | 겨울 편의점 밤, 맑음·흐림·눈(눈은 유리문 안에 덧그린다) | `scenes/storeCounterNightWinter.png` |
+| T6-2 | 겨울 편의점, 비 오는 밤 | `scenes/storeCounterRainWinter.png` |
+| P1-1 | 출근 전철, 여름 맑음 | `scenes/morningSubwayClearSummer.png` |
+| P2-1 | 출근 전철, 봄·여름·가을 흐림 | `scenes/morningSubwayCloudy.png` |
+| P3-1 | 출근 전철, 봄·여름·가을 비 | `scenes/morningSubwayRain.png` |
+| P4-1 | 출근 전철, 겨울 맑음(새벽노을) | `scenes/morningSubwayClearWinter.png` |
+| P5-1 | 출근 전철, 겨울 흐림과 눈(눈은 창 안에 덧그린다) | `scenes/morningSubwayCloudyWinter.png` |
+| P6-1 | 출근 전철, 겨울 비 | `scenes/morningSubwayRainWinter.png` |
+| M1-1 | 반대매매 밤, 봄·여름·가을 비 안 오는 밤 | `scenes/specialMarginCallClear.png` |
+| M2-1 | 반대매매 밤, 겨울 맑음·흐림·눈 | `scenes/specialMarginCallWinter.png` |
+| M3-1 | 반대매매 밤, 겨울 비 | `scenes/specialMarginCallRainWinter.png` |
+| J1-1 | 큰 수익·상한가 날 밤, 겨울(눈·비는 창 안에 덧그린다) | `scenes/specialJackpotWinter.png` |
+| B1-1 | 파산한 밤, 겨울(눈·비는 창 안에 덧그린다) | `scenes/specialBankruptWinter.png` |
+| R1-1 | 다시 산 아침, 겨울(해 뜨기 전) | `scenes/specialRebuyWinter.png` |
+| R2-1 | 다시 산 아침, 봄·여름·가을 흐림 | `scenes/specialRebuyCloudy.png` |
+| K1-1 | 겨울 비 오는 아침 원룸(07:00~07:30) | `scenes/wakeMorningRainWinter.png` |
+| K2-1 | 겨울 비 오는 아침 투룸 | `scenes/wakeMorningRainWinterTwo.png` |
+
+- **연결 (2026-12-26).** 21장을 모두 붙였다. 지금 그림은 그대로 두고 남은 때에 쓴다(`storeCounter`는 봄·여름·가을 비 오는 밤, `morningSubway`는 봄·가을 맑음, `morningSubwayCar`는 봄·가을 맑은 차 안, `specialMarginCall`은 봄·여름·가을 비 오는 밤). 편의점은 18:35~18:50의 하늘(`skyAt`)로 고르고 앞뒤 골목과 같은 하늘이다. 67세 가게 알바도 같은 함수(`storeCounterScene`)를 쓴다. 출근길 차 안은 이미 있는 낮 차 안 판(V3·V4·V6, 겨울 V7·V9·V10)을 다시 쓴다. 집 특별 장면은 하늘이 밤일 때만 나오고, 낮·노을에 넘어간 순간은 본 것으로 세지 않는다. 파일이 빠지면 지금 그림으로 물러난다(겨울 전철은 지금 그림·P2-1·P3-1). 규칙은 [scenes.ts](../../../src/data/scenes.ts)와 [skyArt.ts](../../../src/ui/skyArt.ts), 덧그림 창은 [sceneRedesign.ts](../../../src/ui/sceneRedesign.ts) `WEATHER_WINDOWS`·`RAIN_DRAWN`에 있다. 기대 그림 표 시험은 [weatherArt.test.ts](../../../src/ui/weatherArt.test.ts)다. 변환은 `npm run art:v21 -- T1-1 T2-2 T3-1 T4-2 T5-2 T6-2 P1-1 P2-1 P3-1 P4-1 P5-1 P6-1 M1-1 M2-1 M3-1 J1-1 B1-1 R1-1 R2-1 K1-1 K2-1`, 기록은 [하늘 판](../../art/v2-1/sky-alley-car.md)과 [D9~D12](../../art/v2-1/d9-d12-home-winter-dusk.md)에 있다.
+- **카드 그림도 같은 빛으로 (2026-12-26).** 고지서·명세서·휴대폰 카드는 사무실이면 창이 없는 O1(고지서·월말 표)·O2(명세서)와 사무실 휴대폰, 사무실이 아니면(집·출근길·퇴근길) 해 뜬 뒤~노을 전은 낮빛 판, 그 밖은 밤 판이다. 위 「겨울 방·사무실과 사무실 카드」의 「진짜 고지서 카드는 사무실에서 열려도 지금 그림」, 「퇴근길 휴대폰은 지금 그림」, 「O4는 지금 플레이에서 나오지 않는다」는 이 규칙으로 바뀌었다. 희망퇴직으로 나가는 날은 장면과 카드가 같은 장소 판정(`scenePlace`)을 쓴다. [N1~N3 기록](../../art/v2-1/n1-n3-phone.md#고르는-규칙)
+- **눈 (2026-12-26).** 눈 오는 날이 맑은 날과 구별되도록 덧그리는 눈을 120송이(예전 64)로 늘리고 둘 중 하나를 2칸 송이로 했다. 캡처: [눈 390](../../screens/game-2.0/street/sky-snow-390.jpg) · [320](../../screens/game-2.0/street/sky-snow-320.jpg), 날씨 표 [편의점](../../screens/game-2.0/street/sky-weather-store-390.jpg) · [출근길](../../screens/game-2.0/street/sky-weather-morning-390.jpg) · [집](../../screens/game-2.0/street/sky-weather-home-390.jpg).
+
 ## 생활 카드 70장
 
 나이마다 새로 나오는 생활 카드다. 70장 모두 원화가 들어와 연결됐다(2026-12-26, [기록](../../art/v2-1/life-cards.md)). 한 번에 다 만들 필요가 없다. 위에서부터 만들면 29세가 먼저 채워진다.

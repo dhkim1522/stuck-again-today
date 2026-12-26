@@ -1,3 +1,4 @@
+import type { WeatherId } from '../data/conditions.ts';
 import type { SideJobKind } from '../data/sideJobs.ts';
 import { SIDE_JOB_WAGES } from '../data/sideJobWages.ts';
 import { advance } from '../engine/clock.ts';
@@ -24,11 +25,11 @@ export function hourlyShiftFrame(elapsedMs: number, fromMinute: number, duration
   };
 }
 
-export function paintShift(ctx: CanvasRenderingContext2D, kind: SideJobKind, rain: boolean, index: number, durationMs: number): void {
+export function paintShift(ctx: CanvasRenderingContext2D, kind: SideJobKind, weather: WeatherId, index: number, durationMs: number): void {
   ctx.clearRect(0, 0, SHIFT_ART.width, SHIFT_ART.height);
   const seconds = index / FPS;
-  if (kind === 'designatedDrive') drawDrive(ctx, seconds, rain);
-  else drawShop(ctx, seconds, durationMs / 1000);
+  if (kind === 'designatedDrive') drawDrive(ctx, seconds, weather === 'rain');
+  else drawShop(ctx, seconds, durationMs / 1000, weather);
 }
 
 // 승인 시안의 좌표를 원본 390×844 그림에 고정한다. 가장자리와 거울은 움직임을 받지 않는다.
@@ -113,7 +114,8 @@ function drawWindshieldRain(ctx: CanvasRenderingContext2D, seconds: number): voi
   ctx.restore();
 }
 
-function drawShop(ctx: CanvasRenderingContext2D, seconds: number, duration: number): void {
+// 편의점 계산대 그림(storeCounter와 2.1 그림 T1~T6)의 유리문은 모두 같은 자리다. 비 오는 날은 빗줄기, 눈 오는 날은 눈송이가 유리 너머로 내린다
+function drawShop(ctx: CanvasRenderingContext2D, seconds: number, duration: number, weather: WeatherId): void {
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(5, 31);
@@ -122,11 +124,23 @@ function drawShop(ctx: CanvasRenderingContext2D, seconds: number, duration: numb
   ctx.lineTo(5, 406);
   ctx.closePath();
   ctx.clip();
-  for (let i = 0; i < 28; i++) {
-    const x = 7 + i * 37 % 96;
-    const y = 31 + (i * 91 + Math.floor(seconds * (23 + i % 4 * 7))) % 375;
-    ctx.fillStyle = i % 3 ? 'rgba(164,202,229,.28)' : 'rgba(237,206,159,.29)';
-    ctx.fillRect(x, y, 2, 4 + i % 4 * 2);
+  if (weather === 'rain') {
+    for (let i = 0; i < 28; i++) {
+      const x = 7 + i * 37 % 96;
+      const y = 31 + (i * 91 + Math.floor(seconds * (23 + i % 4 * 7))) % 375;
+      ctx.fillStyle = i % 3 ? 'rgba(164,202,229,.28)' : 'rgba(237,206,159,.29)';
+      ctx.fillRect(x, y, 2, 4 + i % 4 * 2);
+    }
+  } else if (weather === 'snow') {
+    for (let i = 0; i < 26; i++) {
+      const size = i % 3 ? 2 : 3;
+      const x = 7 + (i * 37 + Math.round(Math.sin(seconds * .9 + i) * 3)) % 96;
+      const y = 31 + (i * 91 + Math.floor(seconds * (9 + i % 4 * 3))) % 375;
+      ctx.fillStyle = '#191f3140';
+      ctx.fillRect(x + 1, y + 1, size, size);
+      ctx.fillStyle = '#e2ecffd9';
+      ctx.fillRect(x, y, size, size);
+    }
   }
   ctx.restore();
 

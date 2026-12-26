@@ -2,8 +2,7 @@ import type { StoryPlace } from '../data/lifeStoryBundle.ts';
 import { isCareerChoice, isCareerStep, type CareerChoice, type CareerStep } from '../engine/careerStory.ts';
 import { isBlindDateOption, type BlindDateChoice } from '../engine/blindDateWindows.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
-import { placeAt, seasonOf } from '../engine/conditions.ts';
-import { isEmployed } from '../engine/employment.ts';
+import { seasonOf } from '../engine/conditions.ts';
 import { LUNCH_MID_STOP } from '../engine/lunchBet.ts';
 import { isBundleChoice, isBundleStep, type BundleChoice, type BundleStep } from '../engine/lifeStoryBundle.ts';
 import {
@@ -13,6 +12,7 @@ import { careerCardDetails, careerUrgent, chooseCareerCard, nextCareerMinute } f
 import { chooseEmploymentCard, employmentCards, type EmploymentCardId, type EmploymentCardChoice } from './employmentPlay.ts';
 import type { Game } from './game.ts';
 import { phoneArtAt, phoneArtFamily } from './phoneArt.ts';
+import { scenePlace } from './earlyRetirement.ts';
 import { bundleCardDetails, chooseBundleCard, nextBundleMinute } from './lifeStoryBundle.ts';
 import {
   chooseLunchCard, isLunchCard, isLunchCardChoice, lunchCardDetails, nextLunchMinute, type LunchCardChoice, type LunchCardId,
@@ -78,11 +78,11 @@ export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCard
   const lunch = lunchCardDetails(game, at);
   if (lunch && !(lunch.id === LUNCH_MID_STOP && others.length)) others.push(lunch);
   // 휴대폰·고지서·명세서 그림은 지금 시각과 장소의 판(아침 식탁·사무실 책상·저녁 식탁·밤 책상, 겨울 판)으로 바꾼다(src/ui/phoneArt.ts).
-  // 생활 카드도 같은 함수로 고른다(src/ui/lifeCardArt.ts). 월말 표 카드는 사무실 낮에 사무실 책상의 월말 표다
-  const place = isEmployed(game.account) ? placeAt(at.minute).id : 'home';
+  // 생활 카드도 같은 함수로 고른다(src/ui/lifeCardArt.ts). 장소는 장면과 같은 판정(scenePlace)이다
+  const place = scenePlace(game.account, at);
   const season = seasonOf(game.world.calendar.dateOf(at.day));
   return others
-    .map(card => card.art && phoneArtFamily(card.art) ? { ...card, art: phoneArtAt(card.art, place, at.minute, season, isCareerStep(card.id)) } : card)
+    .map(card => card.art && phoneArtFamily(card.art) ? { ...card, art: phoneArtAt(card.art, place, at.minute, season) } : card)
     .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareTime(b.from, a.from));
 }
 

@@ -115,12 +115,15 @@ describe('상한가 날의 원화', () => {
     }
   });
 
-  it('집에 오면 날씨·계절·차와 상관없이 치킨 그림이 이어진다', () => {
+  it('밤에 집에 오면 차와 상관없이 치킨 그림이 이어진다 (겨울은 잎 진 창밖의 겨울밤 판 J1-1에 눈·비를 덧그린다)', () => {
     for (const season of SEASONS) {
-      for (const weather of ['clear', 'cloudy', 'rain', 'snow'] as const) {
+      // 눈은 겨울에만 온다
+      for (const weather of season === 'winter' ? ['clear', 'cloudy', 'rain', 'snow'] as const : ['clear', 'cloudy', 'rain'] as const) {
         for (const car of [false, true]) {
+          const winter = season === 'winter';
+          const scene = !winter ? 'specialJackpot' : weather === 'snow' ? 'specialJackpotSnow' : weather === 'rain' ? 'specialJackpotRainWinter' : 'specialJackpotWinter';
           expect(upperDayAsset(HOME, season, weather, car), `${season} ${weather} ${car}`)
-            .toEqual({ scene: 'specialJackpot', moment: true, asset: 'specialJackpot' });
+            .toEqual({ scene, moment: true, asset: winter ? 'specialJackpotWinter' : 'specialJackpot' });
         }
       }
     }
@@ -131,7 +134,8 @@ describe('상한가 날의 원화', () => {
     const at = (minute: number, moment: string) => pickScene(cond(minute, 'summer', 'clear'), SHOWN_SCENES, {}, moment)?.scene;
     expect(at(HOME, 'bigWin')).toBe('specialJackpot');
     expect(at(HOME, 'bigLoss')).toBe('specialBigLoss');
-    expect(at(HOME, 'marginCall')).toBe('specialMarginCall');
+    // 반대매매 책상은 비 오는 밤이 원본이고, 비가 안 오는 밤은 M1-1이다
+    expect(at(HOME, 'marginCall')).toBe('specialMarginCallClear');
     expect(at(COMMUTE, 'bigWin')).toBe('dayAlleySummer');
     expect(at(19 * 60 - 5, 'bigWin')).toBe('duskAlleySummer');
   });

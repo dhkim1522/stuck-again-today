@@ -144,6 +144,9 @@ const WAKE = 7 * 60 + 4;
 const CASES = [
   { id: 'rain-morning', chapter: 2, minute: WAKE, weather: 'rain', expect: 'wakeMorningRain' },
   { id: 'rain-morning-two', chapter: 2, minute: WAKE, weather: 'rain', two: true, expect: 'wakeMorningTwoRain' },
+  // 겨울 비 아침은 잎 진 창밖의 비 오는 방 K1·K2다
+  { id: 'rain-morning-winter', chapter: 5, minute: WAKE, weather: 'rain', season: 'winter', expect: 'wakeMorningRainWinter' },
+  { id: 'rain-morning-winter-two', chapter: 5, minute: WAKE, weather: 'rain', season: 'winter', two: true, expect: 'wakeMorningRainWinterTwo' },
   { id: 'rain-morning-autumn', chapter: 2, minute: WAKE, weather: 'rain', season: 'autumn', expect: 'wakeMorningRain' },
   // 겨울(12~2월) 해 뜨기 전(07:30)의 아침 방은 새벽 방 H5·H6이다. chapter 2의 기본 날짜는 1월이다
   { id: 'clear-morning', chapter: 2, minute: WAKE, weather: 'clear', expect: 'wakeMorningWinter' },
@@ -186,7 +189,7 @@ const SIZES = process.env.HOME_SCENES_SIZES === '390' ? [[390, 844]] : [[390, 84
 
 const assets = await readdir(resolve(build, 'assets'));
 const built = (name) => assets.find((f) => new RegExp(`^${name}-[\\w-]+\\.png$`).test(f));
-const candidates = Object.fromEntries(['wakeMorning', 'wakeMorningTwo', 'wakeMorningRain', 'wakeMorningTwoRain', 'homeNight', 'homeNightTwo',
+const candidates = Object.fromEntries(['wakeMorning', 'wakeMorningTwo', 'wakeMorningRain', 'wakeMorningTwoRain', 'wakeMorningRainWinter', 'wakeMorningRainWinterTwo', 'homeNight', 'homeNightTwo',
   'homeDay', 'homeDayTwo', 'homeDayCloudy', 'homeDayCloudyTwo', 'homeDayCloudyWinter', 'homeDayCloudyWinterTwo', 'homeDayWinter', 'homeDayWinterTwo', 'homeDusk', 'homeDuskTwo',
   'wakeMorningWinter', 'wakeMorningWinterTwo', 'homeNightWinter', 'homeNightWinterTwo', 'homeDuskWinter', 'homeDuskWinterTwo']
   .map((name) => [name, built(name)]).filter(([, file]) => file).map(([name, file]) => [name, '/assets/' + file]));

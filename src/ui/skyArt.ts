@@ -1,4 +1,5 @@
-// 골목·차 안·겨울 방·날씨별 사무실과 하늘에 맞춘 특별 장면의 하늘 판 원화 (2.1 그림 L3~L11, V1~V11, D13·D14, H1~H7, W1~W6, A1-5·A1-6, S1-1,
+// 골목·차 안·겨울 방·날씨별 사무실·편의점·출근길 전철과 하늘에 맞춘 특별 장면의 하늘 판 원화 (2.1 그림 L3~L11, V1~V11, D13·D14, H1~H7, W1~W6, A1-5·A1-6, S1-1,
+// T1~T6, P1~P6, M1~M3, J1, B1, R1·R2, K1·K2,
 // 설명서 docs/game-2.0/revamp/6-art-briefs.md, 연결 기록 docs/art/v2-1/sky-alley-car.md).
 // 장면 이름(src/data/scenes.ts의 dayAlley·duskAlley·night… 와 차 안의 …Car)을 앞에서부터 처음 맞는 줄의 원화에 잇는다.
 // 원화 파일이 없으면 fallback(같은 하늘에 가까운 그림)으로 물러난다. 이 표는 그림을 불러오지 않아 검사(test:assets)도 읽는다.
@@ -84,6 +85,42 @@ export const SKY_ART: readonly SkyArt[] = [
   // 겨울의 흐림·비·눈 낮 방 (원룸 D13, 투룸 D14)
   { scenes: /^homeDay(?:CloudyWinter|RainWinter|Snow).*Two$/, asset: 'homeDayCloudyWinterTwo', original: 'D14-1', winter: true, fallback: 'homeDayCloudyTwo' },
   { scenes: /^homeDay(?:CloudyWinter|RainWinter|Snow)/, asset: 'homeDayCloudyWinter', original: 'D13-1', winter: true, fallback: 'homeDayCloudy' },
+  // 겨울 비 오는 아침 방 (원룸 K1, 투룸 K2). 창밖이 잎 진 겨울이고 빗줄기는 창 안에 덧그린다
+  { scenes: /^wakeMorningRainWinter.*Two$/, asset: 'wakeMorningRainWinterTwo', original: 'K2-1', winter: true, fallback: 'wakeMorningTwoRain' },
+  { scenes: /^wakeMorningRainWinter/, asset: 'wakeMorningRainWinter', original: 'K1-1', winter: true, fallback: 'wakeMorningRain' },
+  // 퇴근길 편의점 계산대 (src/data/scenes.ts의 STORE_COUNTER). 모두 같은 가게, 같은 유리문에 문밖만 다르다. 봄·여름·가을 비 오는 밤은 기존 storeCounter 원화다.
+  // 맑은 노을(T2-2), 흐린 낮(T3-1), 비 오는 낮(T4-2), 맑거나 흐린 밤(T1-1), 겨울밤(T5-2, 눈은 유리 안에 덧그린다), 겨울 비 밤(T6-2). 비 판은 빗줄기가 그려졌다
+  { scenes: /^storeCounter(?:Summer)?Dusk/, asset: 'storeCounterDusk', original: 'T2-2', fallback: 'storeCounterNight' },
+  { scenes: /^storeCounter(?:Summer)?DayRain/, asset: 'storeCounterDayRain', original: 'T4-2', fallback: 'storeCounterDay' },
+  { scenes: /^storeCounter(?:Summer)?Day/, asset: 'storeCounterDay', original: 'T3-1', fallback: 'storeCounter' },
+  { scenes: /^storeCounter(?:Summer)?Night/, asset: 'storeCounterNight', original: 'T1-1', fallback: 'storeCounter' },
+  { scenes: /^storeCounterWinterRain/, asset: 'storeCounterRainWinter', original: 'T6-2', winter: true, fallback: 'storeCounter' },
+  { scenes: /^storeCounterWinter/, asset: 'storeCounterNightWinter', original: 'T5-2', winter: true, fallback: 'storeCounterNight' },
+  // 차를 산 사람의 출근길(…Car)은 퇴근길과 같은 차의 낮 판이다(겨울 07:30부터는 해가 떠 있다). 봄·가을 맑은 아침만 기존 강변 다리 원화(morningSubwayCar)다
+  { scenes: /^(?:morningSubway|subwayGrip)(?:CloudyWinter|Snow).*Car$/, asset: 'carDayCloudyWinter', original: 'V9-1', winter: true, fallback: 'carDayCloudy' },
+  { scenes: /^(?:morningSubway|subwayGrip)RainWinter.*Car$/, asset: 'carDayRainWinter', original: 'V10-1', winter: true, fallback: 'carDayRain' },
+  { scenes: /^(?:morningSubway|subwayGrip)Winter.*Car$/, asset: 'carDayWinter', original: 'V7-1', winter: true, fallback: 'carDay' },
+  { scenes: /^(?:morningSubway|subwayGrip)Cloudy.*Car$/, asset: 'carDayCloudy', original: 'V6-1', fallback: 'carDay' },
+  { scenes: /^(?:morningSubway|subwayGrip)Rain.*Car$/, asset: 'carDayRain', original: 'V4-1', fallback: 'carDay' },
+  { scenes: /^(?:morningSubway|subwayGrip)Summer.*Car$/, asset: 'carDay', original: 'V3-1', fallback: 'nightClearCar' },
+  // 출근길 전철 창밖. 봄·가을 맑은 아침은 기존 새벽노을 원화(morningSubway)다. 맑은 여름(P1-1), 흐림(P2-1), 비(P3-1)는 봄·여름·가을이고,
+  // 겨울은 잎 진 나무의 맑은 새벽노을(P4-1), 흐림·눈(P5-1, 눈은 창 안에 덧그린다), 비(P6-1)다. 겨울 판 파일이 없으면 같은 날씨의 봄·여름·가을 판으로 물러난다
+  { scenes: /^morningSubway(?:CloudyWinter|Snow)(?!.*Car$)/, asset: 'morningSubwayCloudyWinter', original: 'P5-1', winter: true, fallback: 'morningSubwayCloudy' },
+  { scenes: /^morningSubwayRainWinter(?!.*Car$)/, asset: 'morningSubwayRainWinter', original: 'P6-1', winter: true, fallback: 'morningSubwayRain' },
+  { scenes: /^morningSubwayWinter(?!.*Car$)/, asset: 'morningSubwayClearWinter', original: 'P4-1', winter: true, fallback: 'morningSubway' },
+  { scenes: /^morningSubwayCloudy(?!.*Car$)/, asset: 'morningSubwayCloudy', original: 'P2-1', fallback: 'morningSubway' },
+  { scenes: /^morningSubwayRain(?!.*Car$)/, asset: 'morningSubwayRain', original: 'P3-1', fallback: 'morningSubway' },
+  { scenes: /^morningSubwaySummer(?!.*Car$)/, asset: 'morningSubwayClearSummer', original: 'P1-1', fallback: 'morningSubway' },
+  // 밤의 집 특별 장면 (src/data/scenes.ts, 하늘이 밤일 때만). 반대매매 날 책상은 비 안 오는 밤(M1-1), 겨울밤(M2-1, 눈은 창 안에 덧그린다), 겨울 비 밤(M3-1)이다.
+  // 대박 날 치킨과 파산한 밤의 겨울은 잎 진 창밖의 겨울밤 판(J1-1·B1-1)이고, 눈·비는 그 창 안에 덧그린다
+  { scenes: /^specialMarginCallClear/, asset: 'specialMarginCallClear', original: 'M1-1', fallback: 'specialMarginCall' },
+  { scenes: /^specialMarginCall(?:Winter|Snow)/, asset: 'specialMarginCallWinter', original: 'M2-1', winter: true, fallback: 'specialMarginCallClear' },
+  { scenes: /^specialMarginCallRainWinter/, asset: 'specialMarginCallRainWinter', original: 'M3-1', winter: true, fallback: 'specialMarginCall' },
+  { scenes: /^specialJackpot(?:Winter|Snow|RainWinter)/, asset: 'specialJackpotWinter', original: 'J1-1', winter: true, fallback: 'specialJackpot' },
+  { scenes: /^specialBankrupt(?:Winter|RainWinter|Snow)/, asset: 'specialBankruptWinter', original: 'B1-1', winter: true, fallback: 'specialBankrupt' },
+  // 처음 다시 산 뒤의 아침: 봄·여름·가을 흐린 아침(R2-1)과 해 뜨기 전 겨울 아침(R1-1). 맑은 아침은 기존 specialRebuy 원화다
+  { scenes: /^specialRebuyCloudy/, asset: 'specialRebuyCloudy', original: 'R2-1', fallback: 'specialRebuy' },
+  { scenes: /^specialRebuyWinter/, asset: 'specialRebuyWinter', original: 'R1-1', winter: true, fallback: 'specialRebuy' },
 ];
 
 /** 이 장면이 하늘 판 표의 어느 줄인가 */

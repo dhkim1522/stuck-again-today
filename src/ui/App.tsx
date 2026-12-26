@@ -64,7 +64,7 @@ import { canDriveTonight } from './designatedDriver.ts';
 import { EveningLife, type EveningAction } from './EveningLife.tsx';
 import { canChooseRecoveryEvening, canReviewRecoveryClose, eveningWorkTonight, overtimeOfferOpen, recoveryCloseEvent, recoveryMorning, sameEveningResult, unreadBankruptcyClose } from './recoveryPlay.ts';
 import { SideJobCompletion } from './SideJobCompletion.tsx';
-import { lastWorkdayConditions, leavingOnRetireOffer, morningAfterRetireOffer, OFFICE_UNTIL, RETIRE_OFFER_LAST_DAY, retireOfferEmployer } from './earlyRetirement.ts';
+import { lastWorkdayConditions, morningAfterRetireOffer, OFFICE_UNTIL, RETIRE_OFFER_LAST_DAY, retireOfferEmployer, onWorkSchedule } from './earlyRetirement.ts';
 import { SceneClock } from './SceneClock.tsx';
 import { ShiftScene } from './ShiftScene.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
@@ -1499,7 +1499,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const employed = isEmployed(game.account);
   // 희망퇴직으로 나간 날은 평소 퇴근 시간표(회사 → 퇴근길 → 집)를 따르고, 「상자 하나」가 열려 있는 동안은 저물녘 회사에 머문다.
   const lastDayOpen = storyOpen && openedStory?.id === RETIRE_OFFER_LAST_DAY;
-  const workSchedule = employed || lastDayOpen || leavingOnRetireOffer(game.account, t);
+  const workSchedule = lastDayOpen || onWorkSchedule(game.account, t);
   const sceneAt = lastDayOpen && t.minute >= OFFICE_UNTIL ? { day: t.day, minute: OFFICE_UNTIL - 1 } : t;
   const sceneConditions = conditionsFor(game.account, game.world, sceneAt);
   const cond = !workSchedule ? { ...sceneConditions, place: 'home' as const, placeName: '집' }
@@ -1524,12 +1524,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     return tail && (PXScenes[`${n}${tail}`] || hasVariantArt(n, tail, at)) ? `${n}${tail}` : n;
   };
   const homeScene = (n: string) => variantScene(n, 'home');
-  /** 잠들기 연출과 경마 뒤의 아침 방: 깨는 날 비가 오면 비 오는 아침 방 (계절·눈은 지금처럼 기본 아침 방) */
+  /** 잠들기 연출과 경마 뒤의 아침 방: 깨는 날 07:00 집에서 고른 장면과 같다 (비 오는 방, 겨울 새벽 방, 겨울 비 오는 방 K1·K2) */
   const wakeScene = (day: number) => {
     const key = `${day}:${variants.home ?? ''}`;
     if (wakeCut.current?.key !== key) {
-      const rain = day >= 0 && conditionsFor(game.account, game.world, { day, minute: TIME.wakeMinute }).weather === 'rain';
-      wakeCut.current = { key, scene: homeScene(rain ? 'wakeMorningRain' : 'wakeMorning') };
+      const wake = day >= 0 ? pickScene({ ...conditionsFor(game.account, game.world, { day, minute: TIME.wakeMinute }), place: 'home', placeName: '집' }, SHOWN_SCENES, variants)?.scene : undefined;
+      wakeCut.current = { key, scene: homeScene(wake?.startsWith('wakeMorning') ? wake : 'wakeMorning') };
     }
     return wakeCut.current.scene;
   };
@@ -2760,9 +2760,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
           }} />
       )}
       {activeSideJob && game.commands && <ShiftScene key={activeSideJob.kind} active={activeSideJob} kind={activeSideJob.kind}
-        rain={cond.weather === 'rain'} date={clockDateLabel(game.world.calendar.dateOf(activeSideJob.from.day))}
+        season={cond.season} weather={cond.weather} date={clockDateLabel(game.world.calendar.dateOf(activeSideJob.from.day))}
         playStartSound={startedSideJob.current} onCheckpoint={game.commands.checkpointSideJob} onClockOut={finishActiveSideJob} />}
-      {shiftScene && <ShiftScene key="legacy" kind={shiftScene.kind} receipt={shiftScene.receipt} rain={cond.weather === 'rain'}
+      {shiftScene && <ShiftScene key="legacy" kind={shiftScene.kind} receipt={shiftScene.receipt} season={cond.season} weather={cond.weather}
         date={clockDateLabel(game.world.calendar.dateOf(shiftScene.receipt.from.day))} elapsedMs={shiftScene.elapsedMs} onDone={finishShiftScene} />}
       {driveReceipt && !shiftScene &&
         <SideJobCompletion kind="designatedDrive" amount={driveReceipt.cash} minute={driveReceipt.to.minute}

@@ -65,6 +65,17 @@ export const JOBS = [
   // 겨울 판: 명세서 집 낮(O4), 명세서 밤(O5), 고지서 밤(O6). 집의 저녁·밤 휴대폰(N4-1 봄·여름·가을, N4-2 겨울)
   redo(card('O4-1', 'lifeFinanceMorningWinter', 'phoneNight')), redo(card('O5-1', 'lifeFinanceWinter', 'phoneNight')), redo(card('O6-1', 'lifeBillsWinter', 'phoneNight')),
   redo(card('N4-1', 'lifeMessagesHomeNight', 'phoneNight')), redo(card('N4-2', 'lifeMessagesHomeNightWinter', 'phoneNight')),
+  // 날씨별 편의점 계산대(T1 맑거나 흐린 밤, T2 맑은 노을, T3 흐린 낮, T4 비 오는 낮, T5 겨울밤, T6 겨울 비 밤). T2~T6은 창밖 집·담·가로등을 원본에 맞춘 둘째 판이다(첫 판은 쓰지 않는다)
+  sky('T1-1', 'storeCounterNight'), sky('T2-2', 'storeCounterDusk'), sky('T3-1', 'storeCounterDay'), sky('T4-2', 'storeCounterDayRain'),
+  sky('T5-2', 'storeCounterNightWinter'), sky('T6-2', 'storeCounterRainWinter'),
+  // 출근길 전철 창밖: 맑은 여름 P1, 흐림 P2, 비 P3(봄·여름·가을), 겨울 맑음 P4, 겨울 흐림·눈 P5, 겨울 비 P6
+  sky('P1-1', 'morningSubwayClearSummer'), sky('P2-1', 'morningSubwayCloudy'), sky('P3-1', 'morningSubwayRain'),
+  sky('P4-1', 'morningSubwayClearWinter'), sky('P5-1', 'morningSubwayCloudyWinter'), sky('P6-1', 'morningSubwayRainWinter'),
+  // 밤의 특별 장면: 반대매매 비 안 오는 밤 M1, 겨울밤 M2, 겨울 비 밤 M3, 겨울의 대박 날 J1, 겨울의 파산한 밤 B1. 다시 산 아침의 겨울 R1, 흐림 R2
+  sky('M1-1', 'specialMarginCallClear'), sky('M2-1', 'specialMarginCallWinter'), sky('M3-1', 'specialMarginCallRainWinter'),
+  sky('J1-1', 'specialJackpotWinter'), sky('B1-1', 'specialBankruptWinter'), sky('R1-1', 'specialRebuyWinter'), sky('R2-1', 'specialRebuyCloudy'),
+  // 겨울 비 오는 아침 방: 원룸 K1, 투룸 K2
+  sky('K1-1', 'wakeMorningRainWinter', 'home'), sky('K2-1', 'wakeMorningRainWinterTwo', 'home'),
   { src: 'B4-1', group: 'race', asset: 'src/assets/weekend/racecourse-winter.webp', size: [390, 845], format: 'webp', quality: 86 },
   { src: 'B5-1', group: 'race', asset: 'src/assets/weekend/race-win-winter.webp', format: 'webp', quality: 86 },
   { src: 'B6-1', group: 'race', asset: 'src/assets/weekend/race-lose-winter.webp', format: 'webp', quality: 86 },

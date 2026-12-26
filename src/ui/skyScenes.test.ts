@@ -136,14 +136,15 @@ describe('집·골목·차 안의 하늘', () => {
     expect(at(h(17), 'winter', 'clear', 'home')).toMatchObject({ scene: 'homeDuskWinter', row: 'H3-1' });
     expect(at(h(17), 'winter', 'clear', 'home', true)).toMatchObject({ scene: 'homeDuskWinterTwo', row: 'H4-1' });
     expect(at(h(18), 'spring', 'clear', 'home').scene).toBe('homeDusk');
-    // 겨울 07:00~07:30은 해 뜨기 전 새벽 방 H5(투룸 H6). 맑음·흐림·눈이고 비 오는 아침은 비 오는 아침 방이다
+    // 겨울 07:00~07:30은 해 뜨기 전 새벽 방 H5(투룸 H6). 맑음·흐림·눈이고 비 오는 아침은 잎 진 창밖의 비 오는 아침 방 K1(투룸 K2)이다
     expect(SUNRISE.winter).toBe(h(7, 30));
     for (const weather of ['clear', 'cloudy', 'snow'] as WeatherId[]) {
       expect(at(h(7, 10), 'winter', weather, 'home').row, weather).toBe('H5-1');
       expect(at(h(7, 10), 'winter', weather, 'home', true).row, weather).toBe('H6-1');
     }
     expect(at(h(7, 10), 'winter', 'snow', 'home').scene).toBe('wakeMorningSnowWinter');
-    expect(at(h(7, 10), 'winter', 'rain', 'home').scene).toBe('wakeMorningRain');
+    expect(at(h(7, 10), 'winter', 'rain', 'home')).toMatchObject({ scene: 'wakeMorningRainWinter', row: 'K1-1' });
+    expect(at(h(7, 10), 'winter', 'rain', 'home', true)).toMatchObject({ scene: 'wakeMorningRainWinterTwo', row: 'K2-1' });
     expect(at(h(7, 10), 'spring', 'snow', 'home').scene).toBe('wakeMorningSnow');
     expect(at(h(7, 10), 'spring', 'clear', 'home').row).toBeUndefined();
     // 겨울의 맑은 사무실은 아침·낮·책상 아래 폰 모두 H7. 아침 빛은 원화에도 남고, 겨울 빛은 원화에는 덧입히지 않는다(흐림·비·눈·노을·밤은 아래 W1~W6)

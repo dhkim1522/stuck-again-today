@@ -36,7 +36,10 @@ describe('생활 카드 그림', () => {
     // 새 판 구독료는 휴대폰 그림이라, 집의 밤이면 저녁·밤 식탁(N4)이다
     expect(lifeCardArt(subscriptions, { ...at, newStory: true }))
       .toEqual({ url: eventImageUrl('lifeMessagesHomeNight'), alt: timedIllustrations.lifeMessagesHomeNight });
-    expect(lifeCardArt(subscriptions, { ...at, place: 'commuteHome', minute: 18 * 60 + 10, newStory: true })).toEqual(messages);
+    // 퇴근길도 집과 같은 규칙이다. 여름 18:10은 노을 전이라 아침 식탁(N1)이고 사무실 책상 그림은 나오지 않는다
+    expect(lifeCardArt(subscriptions, { ...at, place: 'commuteHome', minute: 18 * 60 + 10, newStory: true }))
+      .toEqual({ url: eventImageUrl('lifeMessagesMorning'), alt: timedIllustrations.lifeMessagesMorning });
+    expect(lifeCardArt(subscriptions, { ...at, place: 'office', minute: 18 * 60 + 10, newStory: true })).toEqual(messages);
     expect(lifeCardArt(subscriptions, at)).toEqual({ url: eventImageUrl('lifeBills'), alt: lifeIllustrations.subscriptions!.alt });
     expect(lifeCardArt(subscriptions)).toEqual(lifeCardArt(subscriptions, at));
     // 새 판에서만 그림을 바꾼 기존 카드는 지금 구독료 하나다. 다른 기존 카드는 새 판에서도 같은 그림이다

@@ -82,6 +82,12 @@ export function pixelDesignAsset(scene: string): string | undefined {
   return undefined;
 }
 
+/** 장면 이름의 원화 주소 (덧그림 없이 그림만 쓰는 화면용). 원화가 없으면 undefined */
+export function pixelDesignImage(scene: string): string | undefined {
+  const asset = pixelDesignAsset(scene);
+  return asset ? sceneImages.get(asset) : undefined;
+}
+
 /**
  * 게임 화면이 고르는 장면 목록: art 칸이 있는 줄(src/data/scenes.ts)은 그 원화 파일이 있을 때만 넣는다.
  * 그래서 상한가 노을 판(A1-5)·비 안 오는 월급날(S1-1) 파일이 빠지면 평소 장면이 나오고, 특별 장면도 본 것으로 세지 않는다
@@ -190,6 +196,13 @@ const OFFICE_GLASS: readonly Glass[] = [pane(0, 170, 32, 380), pane(54, 195, 118
 const CAR_GLASS: readonly Glass[] = [[[55, 165], [75, 150], [340, 138], [340, 162], [300, 168], [294, 180],
   [294, 215], [305, 226], [389, 226], [389, 515], [66, 523], [58, 500], [52, 280]]];
 
+// 편의점 계산대 유리문 (기존 storeCounter와 2.1 그림 T1-1~T6-2가 같은 자리다. 들어온 원화에 겹쳐 확인했다)
+const STORE_GLASS: readonly Glass[] = [[[5, 31], [113, 101], [106, 367], [5, 406]]];
+// 출근길 전철 창 (기존 morningSubway와 2.1 그림 P1-1~P6-1이 같은 자리다)
+const SUBWAY_GLASS: readonly Glass[] = [[[0, 220], [117, 225], [120, 348], [0, 359]]];
+// 반대매매 날 책상의 오른쪽 위 창 (2.1 그림 M1-1~M3-1). 아래쪽 스탠드 갓은 뺀다
+const MARGIN_GLASS: readonly Glass[] = [pane(140, 0, 389, 118)];
+
 const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   dayOffice: OFFICE_GLASS,
   // 겨울 사무실·겨울 방(2.1 그림 H1~H7)은 원본과 같은 방, 같은 창이다(들어온 원화에 겹쳐 확인했다)
@@ -213,9 +226,18 @@ const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   // 비 오는 아침 방은 맑은 아침 방과 창 자리가 같다
   wakeMorningRain: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
   wakeMorningTwoRain: [pane(19, 200, 68, 314), pane(327, 267, 350, 335), pane(358, 267, 371, 335)],
+  // 겨울 비 오는 아침 방(K1·K2)도 같은 창이다. 빗줄기가 흐려 창 안에 덧그린다
+  wakeMorningRainWinter: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
+  wakeMorningRainWinterTwo: [pane(19, 200, 68, 314), pane(327, 267, 350, 335), pane(358, 267, 371, 335)],
   homeNight: ONE_ROOM_GLASS,
   // 파산한 밤과 낮의 방은 homeNight와 같은 방, 같은 창이다
   specialBankrupt: ONE_ROOM_GLASS,
+  // 겨울의 파산한 밤(B1-1)과 대박 날 치킨(J1-1)도 같은 방, 같은 창이다
+  specialBankruptWinter: ONE_ROOM_GLASS,
+  specialJackpotWinter: ONE_ROOM_GLASS,
+  specialMarginCallClear: MARGIN_GLASS,
+  specialMarginCallWinter: MARGIN_GLASS,
+  specialMarginCallRainWinter: MARGIN_GLASS,
   homeDay: ONE_ROOM_GLASS,
   homeDayCloudy: ONE_ROOM_GLASS,
   // 겨울 낮 방과 노을 방(2.1 그림 D9~D12)도 같은 방, 같은 창이다
@@ -227,7 +249,20 @@ const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   homeDayWinterTwo: TWO_ROOM_GLASS,
   homeDuskTwo: TWO_ROOM_GLASS,
   subwayGrip: [[[190, 255], [389, 187], [389, 405], [190, 387]]],
-  morningSubway: [[[0, 220], [117, 225], [120, 348], [0, 359]]],
+  morningSubway: SUBWAY_GLASS,
+  morningSubwayClearSummer: SUBWAY_GLASS,
+  morningSubwayCloudy: SUBWAY_GLASS,
+  morningSubwayRain: SUBWAY_GLASS,
+  morningSubwayClearWinter: SUBWAY_GLASS,
+  morningSubwayCloudyWinter: SUBWAY_GLASS,
+  morningSubwayRainWinter: SUBWAY_GLASS,
+  storeCounter: STORE_GLASS,
+  storeCounterDusk: STORE_GLASS,
+  storeCounterDay: STORE_GLASS,
+  storeCounterDayRain: STORE_GLASS,
+  storeCounterNight: STORE_GLASS,
+  storeCounterNightWinter: STORE_GLASS,
+  storeCounterRainWinter: STORE_GLASS,
   morningSubwayCar: [[[22, 177], [51, 161], [348, 151], [348, 169], [295, 177], [286, 194],
     [287, 224], [389, 228], [389, 494], [118, 509], [42, 521], [24, 476], [12, 397], [13, 220]]],
   nightClearCar: [[[62, 168], [95, 152], [339, 135], [339, 160], [309, 171], [296, 182],
@@ -255,10 +290,12 @@ const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
 
 /**
  * 빗줄기·물웅덩이가 이미 그려진 원화. 비 덧그림을 얹으면 두 겹이 되어 뺀다(아침 방의 비 젖은 창은 물방울만 있어 창 안에 빗줄기를 덧그린다).
- * 겨울 비 차 안(V10·V11)도 V4·nightClearCar.png처럼 앞유리에 빗줄기와 물방울이 그려졌다
+ * 겨울 비 차 안(V10·V11)도 V4·nightClearCar.png처럼 앞유리에 빗줄기와 물방울이 그려졌다.
+ * 편의점(기존 storeCounter, T4-2, T6-2), 전철(P3-1, P6-1), 겨울 비 밤의 반대매매 책상(M3-1)도 빗줄기가 그려진 판이다
  */
 const RAIN_DRAWN = new Set(['morningAlleyRain', 'dayAlleyRain', 'dayAlleyRainWinter', 'nightRain', 'nightRainWinter',
-  'carDayRain', 'carNightRain', 'carDayRainWinter', 'carNightRainWinter', 'specialPayday', 'dayOfficeRain', 'dayOfficeRainWinter']);
+  'carDayRain', 'carNightRain', 'carDayRainWinter', 'carNightRainWinter', 'specialPayday', 'dayOfficeRain', 'dayOfficeRainWinter',
+  'storeCounter', 'storeCounterDayRain', 'storeCounterRainWinter', 'morningSubwayRain', 'morningSubwayRainWinter', 'specialMarginCallRainWinter']);
 
 /**
  * 연말(이름에 Xmas) 꼬마전구를 거는 처마: 원화마다 390×844 좌표의 [시작 x, y, 끝 x, y, 전구 수, 전구 크기(칸)].
@@ -306,17 +343,28 @@ function drawXmas(g: CanvasRenderingContext2D, asset: string, t: number): void {
   g.globalAlpha = 1;
 }
 
+/**
+ * 장면 이름(Snow·Rain·Spring·Autumn)과 원화로 날씨를 덧그리는 곳: 창 영역, 화면 전체('screen'), 그리지 않음(undefined).
+ * 하늘이 보이는 창 자리를 모르는 실내 특별 장면(월급날 책상 등)에는 날씨를 덧그리지 않는다. 창이 없는 골목은 화면 전체다
+ */
+export function weatherArea(scene: string, asset: string): readonly Glass[] | 'screen' | undefined {
+  const rain = /Rain/.test(scene) && !RAIN_DRAWN.has(asset);
+  const petals = /Spring/.test(scene) && !/Rain/.test(scene);
+  if (!/Snow/.test(scene) && !rain && !petals && !/Autumn/.test(scene)) return undefined;
+  const windows = WEATHER_WINDOWS[asset];
+  if (!windows && /^special/.test(asset)) return undefined;
+  return windows ?? 'screen';
+}
+
 function drawWeather(g: CanvasRenderingContext2D, scene: string, asset: string, t: number): void {
   const snow = /Snow/.test(scene);
   const rain = /Rain/.test(scene) && !RAIN_DRAWN.has(asset);
   const petals = /Spring/.test(scene) && !/Rain/.test(scene);
-  const leaves = /Autumn/.test(scene);
   if (/Xmas/.test(scene)) drawXmas(g, asset, t);
-  if (!snow && !rain && !petals && !leaves) return;
+  const area = weatherArea(scene, asset);
+  if (!area) return;
   const { width: w, height: h } = g.canvas;
-  const windows = WEATHER_WINDOWS[asset];
-  // 하늘이 보이는 창 자리를 모르는 실내 특별 장면(월급날 책상 등)에는 날씨를 덧그리지 않는다. 창이 없는 골목은 화면 전체다
-  if (!windows && /^special/.test(asset)) return;
+  const windows = area === 'screen' ? undefined : area;
   let bottom = h;
   if (windows) {
     const scaleX = w / 390;
@@ -336,15 +384,16 @@ function drawWeather(g: CanvasRenderingContext2D, scene: string, asset: string, 
     g.clip();
     bottom = Math.ceil(bottom * scaleY);
   }
-  const count = rain ? 112 : snow ? 64 : 26;
+  const count = rain ? 112 : snow ? 120 : 26;
   for (let i = 0; i < count; i++) {
     const speed = rain ? 91 + i % 7 * 6 : 9 + i % 5 * 3;
     const y = Math.floor((i * 71 + t * speed) % bottom);
     const sway = rain ? -y / 7 : Math.sin(t + i) * 6;
     const x = Math.floor((i * 41 + sway + w) % w);
     if (snow) {
-      // 눈송이는 아래·오른쪽에 바탕색 그늘 한 칸을 둬 흐린 겨울 낮(L4)의 밝은 하늘에서도 보이게 한다. 셋 중 하나는 2칸 송이
-      const size = i % 3 === 0 ? 2 : 1;
+      // 눈송이는 아래·오른쪽에 바탕색 그늘 한 칸을 둬 흐린 겨울 낮(L4)의 밝은 하늘에서도 보이게 한다.
+      // 집 밤 창처럼 좁은 창에서도 눈이 오는 것을 알아보게 120송이, 둘 중 하나는 2칸 송이다(1칸 도트는 그대로)
+      const size = i % 2 === 0 ? 2 : 1;
       g.fillStyle = '#191f3140';
       g.fillRect(x + 1, y + 1, size, size);
       g.fillStyle = '#e2ecffd9';

@@ -55,6 +55,17 @@
 - [원화 고르기](../../../src/ui/sceneRedesign.ts): `homeDayWinter`는 이미 겨울 창이라 겨울 빛을 덧입히지 않는다. 노을·낮처럼 시각에 따라 바뀌는 그림은 새 원화가 다 내려받아질 때까지 이전 프레임을 그대로 두고, 게임이 20분 뒤의 장면을 미리 받아 둔다. 늦게 받아져도 엉뚱한 그림이 깜빡이지 않는다.
 - 특별 장면, 주말 장소, 이야기 카드가 정한 장소, 잠들기 연출이 먼저다. 결산 공유 카드 사진은 도트 장면만 쓴다. 장면 고르기는 그림 이름만 정해 시세·저장·서버 재생과 life-v1·v2 판의 카드 추첨에는 영향이 없다.
 
+## 겨울 비 오는 아침 방 (2026-12-26)
+
+ImageGen 원화를 메인이 지금 그림(D3 `wakeMorningRain`, H5·H6)과 나란히 비교해 채택했다. 겨울 07:00~07:30에 비가 오면 잎 진 창밖의 비 오는 방이다. 물방울만 그려져 빗줄기는 창 안에 덧그린다. 다른 계절의 비 아침은 그대로 D3이다.
+
+| 원본 | 원본 크기 | 원본 SHA-256 | 파일 (바이트) | 나오는 때 |
+|---|---|---|---|---|
+| K1-1 | 852×1846 | `4af4b1eff3b916f760c84363952c7e383b9b962dfcad6d48234fb0fbc233ad8b` | `src/assets/redesign/scenes/wakeMorningRainWinter.png` (341,194) | 겨울 비 오는 아침 원룸(07:00~07:30). 빗줄기는 창 안에 덧그린다 |
+| K2-1 | 852×1846 | `0dc24cacf33abad98bdd0390daf78312e7c3ea1c45f19b898514f75eeaf350f3` | `src/assets/redesign/scenes/wakeMorningRainWinterTwo.png` (394,970) | 겨울 비 오는 아침 투룸(07:00~07:30). 빗줄기는 창 안에 덧그린다 |
+
+- 변환: `npm run art:v21 -- K1-1 K2-1`. 파일이 빠지면 D3(`wakeMorningRain`, 투룸 `wakeMorningTwoRain`)으로 물러난다.
+
 ## 확인
 
 - `npx vitest run src/ui/homeDay.test.ts src/ui/skyScenes.test.ts`: 계절마다 노을 시작 1분 전·시작·끝 1분 전·끝, 흐림·비·눈의 노을 끝, 겨울 낮·겨울 흐린 방과 투룸 이름, 집과 골목·차 안이 같은 하늘인지.

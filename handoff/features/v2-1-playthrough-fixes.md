@@ -316,7 +316,7 @@ node tests/life-playthrough.mjs --run <각본> --from ../stuck-again-v21-playthr
 | 67 | 23~27 → 38~42 | 143~172 → 0~8 | 38.9 → 14.9 |
 
 - 67세 12~2월은 3.6·3.8·3.4장. 55세 희망퇴직 1월은 2.8장(재직 3.9)으로 낮다: 신청 직후 `quietAfterBigEvent`가 걸리고 그 달에만 뜨는 재직 전용 카드(annual-leave-pay)가 있다.
-- 45세는 카드가 모자란다(53묶음에 30~32장). 11월 평균 1.3장이고 시드에 따라 0장, 가장 긴 공백이 32거래일인 시드가 있다. 카드를 더할지는 메인 결정.
+- 45세는 카드가 모자란다(53묶음에 30~32장). 11월 평균 1.3장이고 시드에 따라 0장, 가장 긴 공백이 32거래일인 시드가 있다. (대본 13으로 고침, 아래 「45세 가을·연말 카드」)
 
 ### [3] 장소와 말 맞추기
 
@@ -341,7 +341,7 @@ node tests/life-playthrough.mjs --run <각본> --from ../stuck-again-v21-playthr
 | 67 은퇴 (전) | 4 | 3~4 | 6~7 | 3~4 |
 | 67 은퇴 (후) | 4 | 3~4 | 4~5 | 3~4 |
 
-- 7번이 세 판(29세 시드0, 35세 시드0·1의 매일 거래, 30%) 있다. 모두 pnl-flat(14줄)이다. 적게 사고 매일 사고팔면 손익이 ±1% 안인 날이 87일까지 생기고, 판 날은 보유가 필요한 4줄이 빠지고 no-holdings는 거래 없는 날만 받아서 work-day(0.5)를 넘긴 날이 pnl-flat으로 간다. 사는 금액 60%에서는 모두 6 이하, 95%에서는 5 이하다. 문장을 더할지는 메인 결정.
+- 7번이 세 판(29세 시드0, 35세 시드0·1의 매일 거래, 30%) 있다. 모두 pnl-flat(14줄)이다. 적게 사고 매일 사고팔면 손익이 ±1% 안인 날이 87일까지 생기고, 판 날은 보유가 필요한 4줄이 빠지고 no-holdings는 거래 없는 날만 받아서 work-day(0.5)를 넘긴 날이 pnl-flat으로 간다. 사는 금액 60%에서는 모두 6 이하, 95%에서는 5 이하다. (대본 13의 pnl-flat 4줄로 고침, 아래)
 
 ### 브라우저 확인 (390·320)
 
@@ -354,6 +354,80 @@ node tests/life-playthrough.mjs --run <각본> --from ../stuck-again-v21-playthr
 - `npx tsc --noEmit` 통과, `npx vitest run` 136파일 1697개 통과, `npx tsx src/tools/market-fingerprint.ts check` life-v1·v2·v3 지문 같음, `npm run build:chapters` 통과.
 - `npm run server:test` 15파일 중 verifiedLifeNightStory 1개가 5초 시간 초과(다른 작업의 vitest가 함께 돌던 때), 그 파일만 다시 돌려 2개 통과(1.8초). 나머지 133개 통과.
 - 브라우저: life-cards-v3-check 전체(새 세 경우 포함)와 life-v3-evening-check가 390·320 모두 PASS.
+
+## 45세 가을·연말 카드와 잔잔한 날 4문장 (#50, 대본 13)
+
+대본 [13-midlife-cards.md](../../docs/game-2.0/revamp/stories/13-midlife-cards.md)(codex/v2.1)를 옮겼다. 맨 앞 「메인 결정」을 따랐다: old-me-mail·fire-alarm은 7~12월, fire-alarm의 둘째 버튼은 「문을 두드린다」. 글·금액·시간·조건·그림 설명은 대본 4·6절 그대로다. 모두 새 판(life-v3)만이다.
+
+### 카드 8장
+
+- [lifeCardsV3.ts](../../src/data/lifeCardsV3.ts)의 `MIDLIFE_45`. 모두 `ages: [45]`, 한 장에 한 번(`once: 'chapter'`, `cooldown: ONCE`).
+
+| 카드 | 달 | 조건 | 시각 |
+|---|---|---|---|
+| leaf-robot | 10~11 | 맑음·흐림 | out |
+| laundry-coat | 10~11 | | out |
+| fish-bread | 11~12 | | out |
+| self-review | 11~12 | 재직, 장 시작부터 같은 회사 | office |
+| wish-tree | 12 | 재직 | office |
+| year-spending | 12 | | 아무 때 |
+| old-me-mail | 7~12 | (무게 1) | 아무 때 |
+| fire-alarm | 7~12 | (무게 1) | home |
+
+- 시각은 [lifeCardTimes.ts](../../src/data/lifeCardTimes.ts)(대본 6절). 재직 판의 out은 출근길 07:30~08:00과 18~22시, 무직 판은 09~22시.
+- 그림: `src/assets/events/cards/<id>.webp`로 메인이 따로 넣는다. 지금은 8장 모두 도트 대체 그림(canvas.pic)이다. **그림이 들어오면 [lifeCardArt.test.ts](../../src/ui/lifeCardArt.test.ts)가 실패한다**: `art`가 있는 카드 24장 밖의 카드는 `lifeCardArt`가 없어야 한다고 본다. 자기 그림(webp)이 붙은 카드는 대체 글로 `draw`를 쓰므로 카드 데이터는 고칠 필요가 없고, 이 시험과 [life-cards-v3-check.mjs](../../tests/life-cards-v3-check.mjs)의 `artOf`(빌린 수채화·`art`만 본다)를 webp가 있는 카드도 그림으로 보게 고친다. 지금은 통과한다.
+- 시험([lifeCardsV3.test.ts](../../src/engine/account/lifeCardsV3.test.ts) 「45세 가을·연말 카드」): 카드마다 나이·한 번·시각, 45세 그 달에만 뜨고 35·55세에는 안 뜸, leaf-robot은 맑음·흐림만, 무직 판에는 self-review·wish-tree가 없고 나머지 6장은 뜸, 장 중간에 이직하면 self-review는 없고 wish-tree는 뜸, 재직·무직 시각 창. 「여러 시드의 한 인생」 시험에서 45세 예외(공백 35까지, 달 확인 생략)를 빼고 다른 나이와 같은 20 이하로 바꿨다.
+
+### 공급 측정 (시드 8개)
+
+- `npx tsx src/tools/life-card-supply.ts 8`(재직), `npx tsx src/tools/life-card-supply.ts 8 --jobless45`(무직 45세, 이번에 더함). 무직 판은 29·35세를 지나 45세 장 첫 순간에 실제 엔진 경로(`applyEmploymentAction`의 resign)로 그만두고 45세만 잰다. 전은 `27a82478`.
+
+| 판 | 뜬 카드 | 카드 없는 날 | 가장 긴 공백(거래일, 평균) |
+|---|---|---|---|
+| 45 재직 (전) | 30~32 | 0~63 | 15~25 (17.9) |
+| 45 재직 (후) | 35~38 | 0~9 | 14~18 (15.9) |
+| 45 무직 (전) | 23~25 | 44~90 | 17~33 (27.3) |
+| 45 무직 (후) | 27~31 | 4~30 | 14~18 (16.0) |
+
+달마다 뜬 카드(시드 평균):
+
+| 판 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 45 재직 (전) | 4.0 | 3.9 | 3.1 | 3.5 | 2.4 | 2.1 | 2.4 | 1.8 | 1.8 | 2.4 | 1.3 | 2.6 |
+| 45 재직 (후) | 4.9 | 3.9 | 3.1 | 3.5 | 2.4 | 2.1 | 2.8 | 2.4 | 1.9 | 3.4 | 2.4 | 4.3 |
+| 45 무직 (전) | 2.0 | 3.0 | 2.8 | 2.1 | 2.5 | 2.1 | 1.8 | 1.5 | 1.6 | 2.0 | 0.1 | 2.6 |
+| 45 무직 (후) | 3.0 | 3.0 | 2.8 | 2.1 | 2.5 | 2.1 | 2.4 | 2.0 | 1.6 | 3.1 | 1.4 | 3.0 |
+
+- 다른 나이(29·35·55·67)의 결과는 전후가 같다.
+- 1월이 늘어난 것은 장 전체 공급이 늘어 고르게 뽑기(`newStoryBlockOpens`)의 앞 묶음 판단이 바뀐 것으로 본다.
+- 무직 11월은 1.4장으로 아직 얇다(재직 판의 self-review가 빠지는 달).
+
+### 잔잔한 날 4문장
+
+- [dailyLinesV3.ts](../../src/data/dailyLinesV3.ts) `DAILY_LINES_V3_MORE['pnl-flat']`에 4줄, `DAILY_LINE_V3_LINE_RULES`에 4줄 모두 `needs: ['traded']`(오늘 사거나 판 날만). 재직 층에만 붙는다(무직·은퇴 층은 그대로).
+- 시험: [dailyLineV3.test.ts](../../src/engine/dailyLineV3.test.ts) 「잔잔한 날(pnl-flat)의 13-midlife-cards 4문장은…」, [content.test.ts](../../src/data/content.test.ts) 더한 문장 수 26+16+4+4.
+- 다시 잰 값(위 [4]와 같은 방법, 시드 셋, 사는 금액 현금 30%). 같은 문장 한 해 최대:
+
+| 판 | 주식 없음 | 보유만 | 매일 거래 | 섞음 |
+|---|---|---|---|---|
+| 재직 29·35·45·55 (전) | 5~6 | 4~6 | 6~7 | 4~5 |
+| 재직 29·35·45·55 (후) | 5~6 | 4~6 | 4~5 | 4~5 |
+| 무직 45·55 | 4~5 | 4~5 | 4~5 | 4~5 |
+| 67 은퇴 | 4 | 3~4 | 4~5 | 3~4 |
+
+- 7번은 없어졌다. 6번은 「주식 없음」의 no-holdings(35세 시드1)·work-day(45세 시드1, 55세 시드2)와 「보유만」의 pnl-flat(35세 시드1 「장과 비겼다. 승부는 다음 판으로.」)이다. 보유만 판은 거래가 없어 새 4줄을 받지 않는다.
+- 측정 도구의 67 은퇴 판은 현금 0에서 시작해 retired-minus-cash가 35~39번으로 잡혔다(측정 판 설정 문제). 은퇴 판에 현금 1억 5천만 원을 주고 다시 쟀다(위 표, 전후 같음). 무직·은퇴 층은 이번에 바꾸지 않았다.
+
+### 브라우저 확인 (390·320)
+
+- [life-cards-v3-check.mjs](../../tests/life-cards-v3-check.mjs)에 `age45-longest`(old-me-mail 07-23 17:00, 가장 긴 글), `age45-new`(fire-alarm 07-10 집), `age45-out`(leaf-robot 10-07 18:20 퇴근길), `age45-office`(self-review 11-19 15:40 회사)를 더했다. 두 폭 모두 글이 넘치지 않고 버튼 두 개가 한 줄이다. 캡처 `out/life-cards-v3/<폭>/age45-{longest,new,out,office}.png`.
+- 가장 긴 글은 old-me-mail의 고른 뒤 글(「안 연다」, 폭 47.5)이다. 이 글은 결산 화면의 오늘 한 줄에 뜨며 브라우저 캡처는 하지 않았다. 폭 50 이하는 content.test가 본다.
+
+### 검사 결과 (대본 13 반영 뒤)
+
+- `npx tsc --noEmit` 통과, `npx vitest run` 136파일 1710개 통과, `npm run server:test` 15파일 134개 통과, `npx tsx src/tools/market-fingerprint.ts check` life-v1·v2·v3 지문 같음, `npm run build:chapters` 통과.
+- 기존 판: dailyLineV3.test의 `DAILY_LINES` 지문과 v1·v2 결산 2060개 문장 지문이 같다. 기존 판 생활 카드 시험(lifeCardsLegacy)과 life-cards-v3-check의 `v2-resume`이 통과한다.
+- 브라우저: life-cards-v3-check 전체(새 45세 네 경우 포함)가 390·320 모두 PASS.
 
 ## 남은 문제
 
@@ -383,8 +457,9 @@ node tests/life-playthrough.mjs --run <각본> --from ../stuck-again-v21-playthr
   - art 병합 뒤 다시 볼 것: 낮(09:00·15:03) 생활 카드·55세 산책의 골목이 낮·날씨 판으로 나오는지.
 
 - **#50에서 남긴 것**:
-  - 45세 카드가 모자란다(53묶음에 30~32장, 11월 평균 1.3장). 55세 희망퇴직 1월 2.8장. 카드를 더할지는 메인 결정.
-  - 결산 문장 7번: 재직 판을 적게 사고(현금 30%) 매일 사고파는 판의 pnl-flat(14줄). 문장을 더할지는 메인 결정.
+  - 45세 카드 부족: 대본 13의 8장으로 고쳤다(재직 35~38장, 가장 긴 공백 평균 15.9). 무직 45세 11월은 평균 1.4장으로 아직 얇다. 55세 희망퇴직 1월 2.8장.
+  - 결산 문장 7번: 대본 13의 pnl-flat 4줄로 고쳤다(매일 거래 최대 5).
+  - 45세 새 카드 8장의 그림(`src/assets/events/cards/<id>.webp`)이 들어오면 lifeCardArt.test.ts와 life-cards-v3-check.mjs의 `artOf`가 실패한다(그림이 있는 카드를 도트로 기대함). 두 곳을 webp도 보게 고친다.
   - `overtimeToday`는 지금 흐름에서 결산 때 늘 거짓이다(야근이 20시 결산 뒤에 열림). work-day 1번 문장은 그래서 늘 조건을 통과한다.
   - 55세 산책 카드 그림(parkArt, `src/assets/weekend/park.png`)은 낮 공원이다. 저녁 대체 그림이 없다(그림 작업 담당 할 일). 기존 판 저녁 tea-walk도 같은 그림을 쓴다.
   - 「평일 오전」 말이 남은 곳(범위 밖, 고치지 않음): chapterInterludeClips.ts:295, earlyRetirement.ts:244·261, blindDateCards.ts:240 「혼자 보낼 오전을 생각했다.」
@@ -395,3 +470,4 @@ node tests/life-playthrough.mjs --run <각본> --from ../stuck-again-v21-playthr
 
 1. 독립 검수(후보 12·15 포함)를 이 브랜치의 빌드로 맡긴다.
 2. #50: art 브랜치 병합 뒤 새 카드 28장의 그림이 도트 대체 그림 대신 뜨는지 `tests/life-cards-v3-check.mjs`의 `age55-new`·`age67-new`·`age67-daytime`으로 다시 본다. draw 16장이 겹치면 대본 11의 10절 글을 따른다.
+3. 대본 13: 45세 카드 그림 8장이 들어오면 lifeCardArt.test.ts와 life-cards-v3-check.mjs의 `artOf`를 webp도 보게 고친 뒤 `age45-longest`·`age45-new`·`age45-out`·`age45-office`로 수채화가 뜨는지 본다.

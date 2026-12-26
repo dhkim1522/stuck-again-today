@@ -104,6 +104,16 @@ export function pauseOnOpen(g: Game): void {
   g.clock = { ...clock, game: { ...at }, real, paused: true };
 }
 
+/**
+ * 고른 결과를 읽는 동안 흐른 현실 시간을 시계에서 뺀다. 결과를 닫으면 고른 결과의 시각에서 잇는다.
+ * 저장하지 않는다(저장은 고른 순간 한 번). 읽다가 앱을 닫으면 다시 열 때 pauseOnOpen이 그 자리에서 멈춘다.
+ */
+export function skipReadingTime(g: Game, since: number, real = Date.now()): void {
+  if (g.clock.paused || busy(g, real) || real <= since) return;
+  g.clock = { ...g.clock, real: g.clock.real + (real - since) };
+  lastTick.delete(g);
+}
+
 /** 멈춘 자리에서 흐르지 않고 다시 간다 */
 function resumeHere(g: Game, real: number) {
   const { paused: _paused, onCard: _onCard, ...clock } = g.clock;

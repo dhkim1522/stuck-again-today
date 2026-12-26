@@ -3050,5 +3050,365 @@
     "assets": {
       "src/assets/events/cards/year-spending.webp": "8ac98b56fcdf1082fefa366565c2cfb9ac709cb0cc40d48207ed8c5418bd22aa"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "079fa1689a144664c0d9373fbfbc05bfc8410706d06183d8e995de947e4a829b",
+    "assets": {
+      "src/assets/redesign/scenes/placeBloodBus.png": "93def96579cbd80d4f1a329f6ae4e5dde9f2db2cf60e3302a845cc1990799619"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "de6e4c51bab5c9f3f96974a873718d02eb8513709d67d61b471fd52a4848da29",
+    "assets": {
+      "src/assets/redesign/scenes/placeCafe.png": "e5200f18de514110cf52fcd41e15ebd370b9d1092f1474d7392545ae79d39f5c"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "d67edc8a47c4ea6de7085aec1b16e8c601858f8abe4fa4528830b7865338eb4e",
+    "assets": {
+      "src/assets/redesign/scenes/placeClinic.png": "07c31eca85c34c80de012ffe92fb7aefb5b50a88cddd65c3b6700f117d2ef29b"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "1b6726049ff634705b6a43f928a66b4394187dfe57529f1c2789f1231bb32f3a",
+    "assets": {
+      "src/assets/redesign/scenes/placeContest.png": "5651b6e88145d7826019509e2faf9b4f9b90c45077ef520e5b448842c01d17ca"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "15d56f254171a4bdaa5fed57898c6c054d8323f243ee45c2e805e0128b0ce8e5",
+    "assets": {
+      "src/assets/redesign/scenes/placeDiner.png": "29af3ca2a7d274073103ede3fbea3933bc05037d7501efcf15112197a1bd0dfc"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "9ff823156ba33d7e463bd5df64d0a0f6918b600ea0e89d3d96847678095c61ac",
+    "assets": {
+      "src/assets/redesign/scenes/placeEmptyHome.png": "9449ceec30548109d25570f4b9916155a70038537c5709fa3209fd7be75bdeb2"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "5c414c9c05b81e0b2196ba1810b05772a6ddba7cf71b2317c0ced47c8f66b2ca",
+    "assets": {
+      "src/assets/redesign/scenes/placeFuneral.png": "9408ef7aed0c059d3d81d9d2387cc93182ec732bc80faceedde05416fe3b4c1d"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "1a9e47ca485cf42933d629725e114b29e66a51f98a42d4abb280895738ac4dbc",
+    "assets": {
+      "src/assets/redesign/scenes/placeGym.png": "5d1157a6cdc62f925e511b4011b745fb05d15d160f5424ef95505fc226d8f4b7"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "c9c865d0fc3f075bf99dbcef2f45a340c8d5e60b897172fbb7c18b9b409a827d",
+    "assets": {
+      "src/assets/redesign/scenes/placeHallway.png": "06684b3de6b58750383daa51fb13793a6d999b205d12ebca73ab6b95a4967912"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "2bbc8103ebca173904ca8e6228a9035840741a565829f568df4d0b07dd60f30e",
+    "assets": {
+      "src/assets/redesign/scenes/placeLaundry.png": "fe07159cec5752f65d19a6b5fc7e8e1052a790d3fcfc212e3810b2448cf7f281"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "2cde77235651036542f96a3e22fa486813d8a8f98690cd50b1e850225e6c7397",
+    "assets": {
+      "src/assets/redesign/scenes/placeLibrary.png": "11d3347bec55751a12e635010965158cc976cccbe9eecbad9578a1c32b45534c"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "a6bf20159f8c5fcef02cc026c212e4213d7e03ac339fbba85d92e1382a60a701",
+    "assets": {
+      "src/assets/redesign/scenes/placeMeeting.png": "b301b9171e6e1118dbafbe14731f0d5f81b51cc5083abd510840f7254fadb4a8"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "f578ac9e158178eee4ee0fa60e5bbc33de1258aff5267298b05429ca276c89dc",
+    "assets": {
+      "src/assets/redesign/scenes/placeMoving.png": "bf0efedda080ff520f80151b2d1dadb6e6d905d676f5fcedd4d7f9c7833724a6"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "6451f8769a6f47082e0750b8ba50c70ed52c169252d014a9fd43c722bf32dd9d",
+    "assets": {
+      "src/assets/redesign/scenes/placePromo.png": "4a6f4f7f6ab140067d0f45e21d20861bf4d6dfe60c6a4af1176732daa7571373"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "0e29ce45b4c52bc876ec436ca0cc051b82af8ada034b0f89a745b5fab79dccd5",
+    "assets": {
+      "src/assets/redesign/scenes/placeRestaurant.png": "ce2c20d4351cc266eeca5e4b30344d66904a3613eda0a47e26b88a6b15e5b0bd"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "90243d65a89c447b2b0e64e50776a9caaccec056d8f2576908bca754b1b1ab1c",
+    "assets": {
+      "src/assets/redesign/scenes/placeWedding.png": "66c499bbbbe1ae7783eda6f37fcd32a4f37841dd92e7f9a2f9b8bcac36f8dcb0"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "edb0010e825146aff24f4b02c0ffa6f5b6d0e751c9443d79992d2c46bf333295",
+    "assets": {
+      "src/assets/redesign/scenes/placeBlossom.png": "7944906473a4c0c7e8d2604f9bd32a55e9942b69113900906646606c9b8212e4"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "81964fcea1e8af399afeb564c68eea5d9d32e130e171212b1acc4a12e661c0e9",
+    "assets": {
+      "src/assets/redesign/scenes/placeBlossomCloudy.png": "13f990e49e398cdfae80d5339316e00f7399bff3e0c9b0c5ae80a457ac9516e1"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "c1c12ff503f66f2f3202a58a0c47adcd1e3e79b613a9b5c5d257d228d7013b9c",
+    "assets": {
+      "src/assets/redesign/scenes/placeCrossing.png": "bce2549077b7d7761de31873b0edabfe201aa4946cf0a40791230a19007deecb"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "67e4e05afa93e083f7acc34c4ea4ffc06813f7f47a65d4fec767154a01a76fbf",
+    "assets": {
+      "src/assets/redesign/scenes/placeCrossingCloudy.png": "83f9d0ef2d27eced692fb15b8ac98c5fe17ba6cb70b588706a35404d7a5f1e33"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "9bc3b94345ac74ec9b6a2f121e5cd71fc61ca4df59455671c0c5682f80e53d33",
+    "assets": {
+      "src/assets/redesign/scenes/placeCrossingWinter.png": "822ef3ec53e239a35cf6c5ebdfcb3c9ee9a904ab1d42c18e74ce3acc0b4ec06a"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "8bc6efa43708418b468a6cca6365b67e715792e2e311ee7af387854c2000fe45",
+    "assets": {
+      "src/assets/redesign/scenes/placeCrossingCloudyWinter.png": "c1f4e84b2a6161e07d97daa0f913fbc563986f6fdbb4454d94e8856940d848bc"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "7960d5bfcf49dd308263d0821d07319e267b138040294023b167d640714dfe67",
+    "assets": {
+      "src/assets/redesign/scenes/placeExit.png": "5fe4f48a2185ec4f4a4615d8986e7671381c3852a16f72322cccbd9492b42eca"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "92a4ff81beea994b0f1097ef78c53c4a76ccd49c284818a2473e970296ef33f3",
+    "assets": {
+      "src/assets/redesign/scenes/placeExitCloudy.png": "e7b21c8a544d21c5889c68c132d10d9020b4f8f48497080dbb1f0e320c07ed5b"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "70079f569ede7d73ddfe819518ed52151e86b95cf0c01032694549262f465abd",
+    "assets": {
+      "src/assets/redesign/scenes/placeExitWinter.png": "fcc0dff7c46923e179e3175143f3a08c834ee4ec5f1bd6fa8cd52cff94f833a1"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "882046f7cf186df25e0644d00c78dc686daac60465f3e93d6577002603779cd6",
+    "assets": {
+      "src/assets/redesign/scenes/placeExitCloudyWinter.png": "357cbfc4c9c105c664e5e2e8c2175f5280b1b3c93feb5054b96ff7f3ac9b7f3d"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "a19b182da7a21203bced878babb5fe6e043700996979ca70b8eaf5375c6f0105",
+    "assets": {
+      "src/assets/redesign/scenes/placePark.png": "193561ec87c0ea76d5abd314a08c10b9bfac64c6350f2afb2c355509a9f718d5"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "9aa1cae8dd1e3f70421d63bf7a614b0e1a5fc66e34921a5e872eb1036c5c93b3",
+    "assets": {
+      "src/assets/redesign/scenes/placeParkCloudy.png": "013abaaea2ed7cc276ff193af236b52318732eca0274cbf281dcd231ad424b4d"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "8c02894ddab318b772c66823947d3e7c954f74de22b124a0d2e4e766fdb6ca81",
+    "assets": {
+      "src/assets/redesign/scenes/placeParkWinter.png": "74a8a4e3d93e95efb8745e0ecc9bdf9c9b8560cac959aea83743c4c3efb1fbad"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/place-scenes.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/result-at-place/places-390.jpg",
+    "originalSha256": "d8fe276ef240ed2a4ea24500fc52657b124b756236903a811ed89afa3c452a2f",
+    "assets": {
+      "src/assets/redesign/scenes/placeParkCloudyWinter.png": "579cf893951a3e7dffb2d73a375302b775ba9075391897fe3e77b871a2a91862"
+    }
   }
 ]

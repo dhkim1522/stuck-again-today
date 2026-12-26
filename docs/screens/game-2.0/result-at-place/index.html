@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>그 장소에서 읽는 결과</title>
+<link rel="stylesheet" href="../../../../src/ui/style.css">
+<link rel="stylesheet" href="../../../../src/ui/console-ui.css">
+<link rel="stylesheet" href="../../../../src/ui/onboard.css">
+<link rel="stylesheet" href="../../../../src/ui/life-choice.css">
+<style>
+  .reading { position:absolute; inset:0; z-index:5; cursor:pointer; transition:opacity 180ms var(--ease-out); animation:arrive 280ms var(--ease-out) }
+  @keyframes arrive { from { opacity:0; transform:translateY(6px) } }
+  .reading.leaving { opacity:0 }
+  .reading:active { opacity:.8 }
+  .receipt { position:absolute; z-index:3; pointer-events:none }
+  .cue { align-self:flex-end; color:var(--sun); display:flex; margin-top:4px; animation:invite 1.6s var(--ease-out) infinite alternate }
+  @keyframes invite { to { transform:translateY(3px); opacity:.62 } }
+  @media (prefers-reduced-motion:reduce) {
+    .reading,.cue { transition:none; animation:none }
+  }
+</style>
+<div id="root"></div>
+<script src="preview.js"></script>
+</html>

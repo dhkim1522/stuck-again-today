@@ -18,7 +18,7 @@ import { missCards } from '../engine/account/lifeCards.ts';
 vi.stubGlobal('location', { hash: '' });
 const { playingSession } = await import('./chapterPlay.ts');
 const { newGame, now } = await import('./game.ts');
-const { pauseClock, pauseOnOpen, returnAway, shownChoices, tickPlay, wakeClock } = await import('./clockPause.ts');
+const { pauseClock, pauseOnOpen, returnAway, shownChoices, skipReadingTime, tickPlay, wakeClock } = await import('./clockPause.ts');
 const { backSummary, passedChoices } = await import('./back.ts');
 const { chooseLifeStoryCard } = await import('./lifeStoryCards.ts');
 
@@ -253,6 +253,19 @@ describe('새 판의 멈추는 시계 (ui/clockPause.ts)', () => {
     expect(run.game.clock).toMatchObject({ game: t, paused: true });
     expect(run.game.clock.real).toBe(1_000_000);
     expect(now(run.game)).toEqual(t);
+  });
+
+  it('고른 결과를 읽는 동안 흐른 현실 시간은 게임 시간에 들어가지 않는다', () => {
+    const run = scenario(seededLifeMarketsV3(SEED));
+    const { weekday } = run.days();
+    const t = { day: weekday, minute: 9 * 60 };
+    run.at(t);
+    const since = clockNow;
+    setReal(clockNow + 30 * MINUTE);
+    skipReadingTime(run.game, since);
+    expect(now(run.game)).toEqual(t);
+    setReal(clockNow + 5 * MINUTE);
+    expect(now(run.game)).toEqual({ day: weekday, minute: 9 * 60 + 5 });
   });
 
   it('지나간 생활 카드는 고르지 못한 일로 묶이고 그동안 있었던 일에 다시 적지 않는다', () => {

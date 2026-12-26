@@ -216,7 +216,7 @@ function twoMonths(age: number) {
     },
     variants: [{
       when: BRIDGE_BROKE,
-      text: '고지서 두 장 옆에서 계산기를 두드렸다. 나눌 돈이 없어 빼기만 했다. 답 앞에 빼기 표시가 붙었다.',
+      text: '고지서 두 장 옆에서 계산기를 두드렸다. 남은 돈이 없으니 나눌 것도 없다. 고지서 두 장만 더해 봤다.',
     }],
   } as const satisfies BundleCard;
 }

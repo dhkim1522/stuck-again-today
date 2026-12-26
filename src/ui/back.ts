@@ -10,6 +10,7 @@ import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { LUNCH_BET_CARD } from '../data/stories/lunchBet.ts';
 import { THREE_DAYS_DAWN_CARD, THREE_DAYS_OUTFIT_CARD } from '../engine/threeDays.ts';
 import { MONEY } from '../data/money.ts';
+import { TIME } from '../data/time.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
 import type { RaceResult } from '../data/weekendRace.ts';
 import { BUNDLE_CARD_LIST } from '../data/lifeStoryBundle.ts';
@@ -392,7 +393,9 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     ongoing: ongoingHeadline(a, cond.events.ongoing, news, to, game.world),
     line: line?.line ?? null,
     nextDay,
-    ok: away.race ? '확인' : weekend ? `${nextDay}요일 시작하기` : '하루 시작하기',
+    // 새 판의 자동 진행은 20:00 결산에서 멈춘다. 밤에 돌아왔으면 하루를 시작하는 것이 아니라 결산으로 이어진다
+    ok: away.race || (!weekend && to.minute >= TIME.afterClose && game.life && isNewStoryMarket(game.world.calendar))
+      ? '확인' : weekend ? `${nextDay}요일 시작하기` : '하루 시작하기',
   };
 }
 

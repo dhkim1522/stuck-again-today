@@ -44,7 +44,7 @@ import { getToken } from '../net/client.ts';
 import { firstMarket, loadChapterMarketFiles, nextLifeMarket, type ResolveChapterMarket } from './chapterMarketFiles.ts';
 import { applyOrder } from './gameCommands.ts';
 import { applyRecoveryClose, applyRecoveryEvening, unreadBankruptcyClose } from './recoveryPlay.ts';
-import { applyDailyStop } from './dailyPlay.ts';
+import { applyDailyStop, applyWatch } from './dailyPlay.ts';
 import { pauseOnOpen } from './clockPause.ts';
 import { applySkipToday } from './skipToday.ts';
 import { commitLifeDecision, newGame, now, pendingDriveReceipt, pendingSideJobScene, playState, touch, CHAPTER_SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
@@ -399,6 +399,9 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     },
     dailyStop: day => commitCommand(draft => applyDailyStop(draft, day),
       result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: CURRENT_LIFE_STORY_SET,
+        ...(result.legacyReunionMissed && { legacyReunionMissed: true as const }) })),
+    watch: (from, to) => commitCommand(draft => applyWatch(draft, from, to),
+      result => ({ kind: 'watch', at: result.from, to: result.to, watch: result.watch,
         ...(result.legacyReunionMissed && { legacyReunionMissed: true as const }) })),
     skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed),
       result => result.ok ? { kind: 'skip', at: result.from } : undefined),

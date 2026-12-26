@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { seededLifeMarketsV2, seededLifeMarketsV3 } from '../../src/data/lifeMarkets.ts';
 import { TIME } from '../../src/data/time.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
-import { applyLifeInput, checkClock, freshLife, pausableClock, type VerifiedLife } from '../src/verifiedLife.ts';
+import { nextDailyStop } from '../../src/engine/dailyStop.ts';
+import { applyLifeInput, checkClock, freshLife, pausableClock, validInput, type VerifiedLife } from '../src/verifiedLife.ts';
 
 const runSeed = '0123456789abcdef0123456789abcdef';
 const HOUR = 3_600_000;
@@ -75,5 +76,54 @@ describe('새 판의 멈추는 시계', () => {
     applyLifeInput(run, input, world, begin + 25 * MINUTE);
     // 출근은 08:00으로 옮기므로 기준은 받은 시각이 아니라 07:20이 됐을 현실 시각에서 잡는다
     expect(run.real).toBe(begin + 20 * MINUTE);
+  });
+});
+
+describe('지켜보기(새 판)', () => {
+  function atWork(generator: 'seeded-v2' | 'seeded-v3') {
+    const { run, world } = startRun(generator);
+    const received = begin + 50 * MINUTE;
+    applyLifeInput(run, { kind: 'work', at: later(run, 50) }, world, received);
+    return { run, world, received };
+  }
+
+  it('그날 다음 멈춤까지는 현실 시간을 기다리지 않고 넘긴다', () => {
+    const { run, world, received } = atWork('seeded-v3');
+    const stop = nextDailyStop(run.account, world, run.clock, { day: run.clock.day + 400, minute: 0 }, run.stories)!;
+    const input = { kind: 'watch', at: run.clock, to: stop.at, watch: [] } as const;
+    expect(validInput(input)).toBe(true);
+    checkClock(run, input, received + 2 * MINUTE);
+    applyLifeInput(run, input, world, received + 2 * MINUTE);
+    expect(run.clock).toEqual(stop.at);
+    expect(run.real).toBe(received + 2 * MINUTE);
+    // 넘긴 뒤에는 다시 현실 시간대로: 받은 뒤 게임 1분이 지났으면 1분 앞(+10초 허용)까지만
+    expect(() => checkClock(run, { kind: 'speed', speed: 2, at: later(run, 30) }, received + 3 * MINUTE)).toThrow();
+    checkClock(run, { kind: 'speed', speed: 2, at: later(run, 1) }, received + 3 * MINUTE);
+  });
+
+  it('멈출 자리보다 앞에서 서는 것은 받고, 멈출 자리를 넘는 것은 거부한다', () => {
+    const { run, world, received } = atWork('seeded-v3');
+    const stop = nextDailyStop(run.account, world, run.clock, { day: run.clock.day + 400, minute: 0 }, run.stories)!;
+    const short = { ...run, account: structuredClone(run.account), stories: [...run.stories] };
+    applyLifeInput(short, { kind: 'watch', at: run.clock, to: { day: stop.at.day, minute: stop.at.minute - 1 }, watch: [] }, world, received);
+    expect(short.clock).toEqual({ day: stop.at.day, minute: stop.at.minute - 1 });
+    if (stop.at.minute < TIME.afterClose) {
+      expect(() => applyLifeInput(run, { kind: 'watch', at: run.clock, to: { day: stop.at.day, minute: stop.at.minute + 1 }, watch: [] },
+        world, received)).toThrow();
+    }
+  });
+
+  it('다른 날이나 결산 뒤로는 넘기지 못한다', () => {
+    const at = { day: 3, minute: TIME.preOpen };
+    expect(validInput({ kind: 'watch', at, to: { day: 4, minute: TIME.preOpen + 1 }, watch: [] })).toBe(false);
+    expect(validInput({ kind: 'watch', at, to: at, watch: [] })).toBe(false);
+    expect(validInput({ kind: 'watch', at, to: { day: 3, minute: TIME.afterClose + 1 }, watch: [] })).toBe(false);
+    expect(validInput({ kind: 'watch', at, to: { day: 3, minute: TIME.afterClose }, watch: [] })).toBe(true);
+  });
+
+  it('예전 판(life-v2)은 지켜보기를 받지 않는다', () => {
+    const { run, world, received } = atWork('seeded-v2');
+    expect(() => applyLifeInput(run, { kind: 'watch', at: run.clock, to: { day: run.clock.day, minute: run.clock.minute + 1 }, watch: [] },
+      world, received)).toThrow();
   });
 });

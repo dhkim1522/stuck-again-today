@@ -7,9 +7,9 @@
   },
   {
     "id": "confirmation", "title": "취소와 실행", "component": "ConfirmationDialog", "source": "ConfirmationDialog.tsx",
-    "routes": {"새로 시작": "App.tsx", "게임 나가기": "ChapterMore.tsx", "퇴사": "EmploymentPanel.tsx", "희망퇴직 신청": "BlindDateCard.tsx", "구판 로그아웃": "Settings.tsx", "구판 친구 끊기": "Friends.tsx", "구판 친구 차단": "Friends.tsx"},
+    "routes": {"새로 시작": "App.tsx", "게임 나가기": "ChapterMore.tsx", "자동 진행 켜기": "ChapterMore.tsx", "퇴사": "EmploymentPanel.tsx", "희망퇴직 신청": "BlindDateCard.tsx", "구판 로그아웃": "Settings.tsx", "구판 친구 끊기": "Friends.tsx", "구판 친구 차단": "Friends.tsx"},
     "states": ["기본", "초점", "비활성", "처리 중", "오류"],
-    "differences": ["질문과 실행 문구", "나가기와 퇴사의 처리 중 상태와 실패 안내", "취소 후 돌아가는 위치", "퇴사 시 급여와 생활비 확인", "희망퇴직 신청 시 위로금과 퇴사일 확인", "구판의 닫기 연출"]
+    "differences": ["질문과 실행 문구", "나가기와 퇴사의 처리 중 상태와 실패 안내", "취소 후 돌아가는 위치", "퇴사 시 급여와 생활비 확인", "희망퇴직 신청 시 위로금과 퇴사일 확인", "자동 진행 켜기는 신용 매수가 열린 판에서만 반대매매 문장을 붙인다", "구판의 닫기 연출"]
   },
   {
     "id": "stock-detail", "title": "종목 상세", "component": "StockDetail", "source": "StockDetail.tsx",
@@ -85,9 +85,9 @@
   },
   {
     "id": "scene-action", "title": "장면 위 행동", "component": "SceneActionButton", "source": "UiChrome.tsx",
-    "routes": {"하루 장면": "App.tsx"},
+    "routes": {"하루 장면": "App.tsx", "지켜보기": "App.tsx"},
     "states": ["기본", "초점", "비활성"],
-    "differences": ["홀로 놓인 출근하기·잠자기는 장면 버튼 높이 56(--ui-scene-action-size)", "저녁 생활하기·잠자기는 나란히 놓인 작은 버튼 쌍이라 44를 유지한다(handoff/features/evening-preview.md에서 승인한 배치)"]
+    "differences": ["홀로 놓인 출근하기·잠자기는 장면 버튼 높이 56(--ui-scene-action-size)", "저녁 생활하기·잠자기는 나란히 놓인 작은 버튼 쌍이라 44를 유지한다(handoff/features/evening-preview.md에서 승인한 배치)", "지켜보기는 출근하기·잠자기와 같은 자리의 홀로 놓인 버튼이고, 새 판에서 주식을 가진 거래일 08:00~20:00에만 보이며 지켜보는 동안 숨는다(docs/screens/game-2.0/clock-rules/spec.md)"]
   },
   {
     "id": "speed", "title": "게임 배속 전환", "component": "SpeedSeg", "source": "SpeedSeg.tsx",

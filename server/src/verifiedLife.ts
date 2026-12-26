@@ -97,6 +97,14 @@ export function validInput(v: unknown): v is LifeInput {
       fields('watch', 'storySet', 'legacyReunionMissed') && v.storySet === CURRENT_LIFE_STORY_SET && v.legacyReunionMissed === true) &&
       Array.isArray(v.watch) && v.watch.length <= STOCKS.length &&
       new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
+    case 'watch': {
+      const to = v.to;
+      return (fields('to', 'watch') || fields('to', 'watch', 'legacyReunionMissed') && v.legacyReunionMissed === true) &&
+        object(to) && keys(to, ['day', 'minute']) && to.day === at.day && typeof to.minute === 'number' &&
+        to.minute > Number(at.minute) && to.minute <= TIME.afterClose &&
+        Array.isArray(v.watch) && v.watch.length <= STOCKS.length &&
+        new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
+    }
     case 'speed': return fields('speed') && speed(v.speed) ||
       fields('speed', 'migration') && v.speed === 2 && v.migration === true;
     case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true || fields('nightStory') && v.nightStory === true;
@@ -213,22 +221,27 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   let nextSpeed = run.speed;
   let selectedWeekend = false;
   switch (input.kind) {
-    case 'dailyStop': {
+    case 'dailyStop': case 'watch': {
+      // 지켜보기는 새 판에만 있다. 넘기는 끝은 dailyStop이 멈출 자리를 넘지 못한다
+      if (input.kind === 'watch' && !pausableClock(run)) return reject();
+      const storySet = input.kind === 'watch' ? CURRENT_LIFE_STORY_SET : input.storySet;
+      const legacyReunionMissed = 'legacyReunionMissed' in input && input.legacyReunionMissed === true;
       a.watch = [...input.watch];
       const reunionOpening = a.lifeEventAge === 35 && world.calendar.dateOf(at.day).slice(5) === REUNION_RELATIONSHIP_DATE;
       let facts = run.stories;
-      if (input.storySet === CURRENT_LIFE_STORY_SET) {
-        if (input.legacyReunionMissed && (!reunionOpening || !facts.includes('reunion-distance:yes'))) return reject();
+      if (storySet === CURRENT_LIFE_STORY_SET) {
+        if (legacyReunionMissed && (!reunionOpening || !facts.includes('reunion-distance:yes'))) return reject();
         if (reunionOpening) {
           // Older clients could save an expired card without sending an input, so the
           // two saves can differ on this single fact at the new opening time.
           facts = facts.filter(id => id !== REUNION_RELATIONSHIP_MISSED);
-          if (input.legacyReunionMissed) facts.push(REUNION_RELATIONSHIP_MISSED);
+          if (legacyReunionMissed) facts.push(REUNION_RELATIONSHIP_MISSED);
         }
       }
-      const stop = nextDailyStop(a, world, at, deadline, facts, input.storySet ?? 1);
+      const stop = nextDailyStop(a, world, at, deadline, facts, storySet ?? 1);
       if (!stop) return reject();
-      to = stop.at;
+      if (input.kind === 'watch' && compareTime(input.to, stop.at) > 0) return reject();
+      to = input.kind === 'watch' ? input.to : stop.at;
       break;
     }
     case 'speed': nextSpeed = input.speed; break;

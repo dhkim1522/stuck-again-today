@@ -24,6 +24,8 @@ export type LifeInput =
   | { kind: 'sleep'; at: GameTime; weekendAlternative?: true; nightStory?: true }
   | { kind: 'dailyStop'; at: GameTime; watch: string[]; storySet?: 2 | 3 | 4 }
   | { kind: 'dailyStop'; at: GameTime; watch: string[]; storySet: 5; legacyReunionMissed?: true }
+  // 지켜보기(새 판): 그날 다음 멈춤(dailyStop) 전까지 to로 넘긴다. 화면을 눌러 멈췄거나 급등락이면 그 전에 선다(ui/watch.ts)
+  | { kind: 'watch'; at: GameTime; to: GameTime; watch: string[]; legacyReunionMissed?: true }
   | { kind: 'speed'; at: GameTime; speed: number; migration?: never }
   | { kind: 'speed'; at: GameTime; speed: 2; migration: true }
   | { kind: 'buy'; at: GameTime; stock: string; qty: number; pay?: 'credit' }

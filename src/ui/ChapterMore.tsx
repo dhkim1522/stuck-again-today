@@ -14,12 +14,14 @@ import { CharacterWardrobe } from './CharacterWardrobe.tsx';
 import { characterAge, characterDay } from './characterDay.ts';
 import { ChapterSchedule } from './ChapterSchedule.tsx';
 import { keepTabInside } from './dialogFocus.ts';
-import type { Game } from './game.ts';
+import { save, type Game } from './game.ts';
+import { pausable } from './clockPause.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { NotebookSummary } from './Notebook.tsx';
 import type { NewsEntry } from './news.ts';
 import { usePanelSound } from './panelSound.ts';
 import { ChapterSettings } from './Settings.tsx';
+import { chapterTradeRules } from '../engine/account/orders.ts';
 import type { TestPaneProps } from './TestPanel.tsx';
 import { IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import { WardrobeShop, type WardrobeShopBrowse } from './WardrobeShop.tsx';
@@ -133,6 +135,17 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, onTab, onSc
   const restoreExitFocus = useRef(false);
   const leavingGame = useRef(false);
   const [exitState, setExitState] = useState<'ready' | 'saving' | 'failed'>('ready');
+  // 자동 진행(새 판에만): 켤 때만 확인 창을 거친다. 값은 판에 저장한다(clockPause.ts wakeClock)
+  const autoOffered = pausable(game);
+  const [autoPlay, setAutoPlayState] = useState(!!game.autoAdvance);
+  const [autoAsk, setAutoAsk] = useState(false);
+  const setAutoPlay = (on: boolean) => {
+    if (on) game.autoAdvance = true;
+    else delete game.autoAdvance;
+    save(game);
+    setAutoPlayState(on);
+  };
+  const creditOpen = chapterTradeRules(game.world.calendar, age).creditPurchase;
 
   useLayoutEffect(() => {
     if (!shopOpen) return;
@@ -241,7 +254,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, onTab, onSc
 
   return (<>
     <ChapterDialog label={shopOpen ? '상점' : wardrobeOpen ? '내 모습' : characterPanel?.kind === 'career' ? EMPLOYMENT_COPY.career : '메뉴'} closer={closer} onClose={onClose} fullScreen={wardrobeOpen}
-      onDismiss={exitOpen ? dismissExit : shopOpen ? () => shopCloser.current?.() : wardrobeOpen ? dismissWardrobe : characterPanel?.kind === 'career' ? () => careerCloser.current?.() : undefined}>
+      onDismiss={autoAsk ? () => setAutoAsk(false) : exitOpen ? dismissExit : shopOpen ? () => shopCloser.current?.() : wardrobeOpen ? dismissWardrobe : characterPanel?.kind === 'career' ? () => careerCloser.current?.() : undefined}>
       {close => characterPanel?.kind === 'career' ? <EmploymentPanel game={game} t={t} closer={careerCloser}
         onClose={() => setCharacterPanel(null)} /> : shopOpen ? <WardrobeShop age={age} game={game} closer={shopCloser} browse={shopBrowse}
         onClose={() => setCharacterPanel(null)} onOpenWardrobe={showWardrobe} /> : wardrobeOpen && day ? (
@@ -274,11 +287,26 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, onTab, onSc
             {key === 'schedule' && tab === 'schedule' && <ChapterSchedule game={game} t={t} stories={stories}
               onArticle={onScheduleArticle} onStock={onScheduleStock} onLife={onScheduleLife} />}
             {key === 'settings' && <ChapterSettings game={game} onSpeedChange={onSpeedChange}
+              autoPlay={autoOffered ? autoPlay : undefined} onAutoPlay={on => on ? setAutoAsk(true) : setAutoPlay(false)}
               exitButton={exitButton} onRequestExit={() => { setExitState('ready'); onExitChange(true); }} />}
           </div>
         ))}
       </>}
     </ChapterDialog>
+    {autoAsk && (
+      <ConfirmationDialog
+        placement="stage"
+        idPrefix={`${id}-auto`}
+        title="자동 진행을 켤까요?"
+        description={<>
+          앱을 닫아도 시간이 최대 하루 흘러요.<br />
+          그사이 생긴 일은 고르지 못하고 지나가요.
+          {creditOpen && <><br />신용으로 산 주식은 반대매매될 수 있어요.</>}
+        </>}
+        cancel={{ label: '취소', onClick: () => setAutoAsk(false) }}
+        confirm={{ label: '켜기', onClick: () => { setAutoPlay(true); setAutoAsk(false); } }}
+      />
+    )}
     {exitOpen && (
       <ConfirmationDialog
         placement="stage"

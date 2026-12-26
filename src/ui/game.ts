@@ -812,6 +812,14 @@ export function endFastForward(g: Game): GameTime | null {
   return t;
 }
 
+/** 지켜보기(watch.ts): 넘어가는 화면만 걷고 그때 화면 시각을 돌려준다. 시계는 서버에 보내는 입력(commands.watch)이 옮긴다 */
+export function dropFastForward(g: Game): GameTime | null {
+  if (!g.ff) return null;
+  const t = now(g);
+  g.ff = undefined;
+  return t;
+}
+
 /** 감기가 끝까지 왔나 */
 export function fastForwardDone(g: Game, realMs = Date.now()): boolean {
   return !!g.ff && g.ff.freeze == null && now(g, realMs).minute >= g.ff.to.minute;

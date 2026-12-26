@@ -36,6 +36,8 @@ export interface GameCommands {
   confirmRecoveryClose(expectedDay: number): Promise<boolean>;
   recoveryEvening(expectedDay: number, action: RecoveryEvening, animated?: boolean): Promise<ChoiceReceipt | undefined>;
   dailyStop(expectedDay: number): Promise<ReturnType<typeof import('./dailyPlay.ts').applyDailyStop>>;
+  /** 지켜보기 한 구간 (ui/watch.ts) */
+  watch(from: GameTime, to: GameTime): Promise<ReturnType<typeof import('./dailyPlay.ts').applyWatch>>;
   skipToday(expectedDay: number, confirmed: boolean): Promise<SkipTodayResult | undefined>;
 }
 

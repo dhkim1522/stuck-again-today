@@ -35,6 +35,7 @@ import { affectsOrder, newsCue, strongest, verdictOf } from './breaking.ts';
 import { canOpenChapterBreaking, inChapterBreakingQueue, nextChapterBreakingAt, recordChapterBreaking } from './chapterBreaking.ts';
 import { devCalls } from './calls.ts';
 import { isAway, totalNow, weekendAwayFor, type Away } from './back.ts';
+import { pauseClock, returnAway, tickPlay, wakeClock, type Woke } from './clockPause.ts';
 import { track } from './metrics.ts';
 import { recordDex, seedDex } from './dex.ts';
 import { markMoment, momentPhone, specialMoment, type Moment } from './moments.ts';
@@ -687,6 +688,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const completedShiftSound = useRef<ShiftPresentation>(undefined);
   const shiftBusy = !!(activeSideJob || shiftScene || driveReceipt || driveSaving || recoverySaving || shopResultOpen) ||
     pendingShopDay !== undefined;
+  // 새 판: 닫아 둔 동안 멈춰 있던 시계를 잇는다. 자동 진행이면 흐른 뒤에 (ui/clockPause.ts)
+  const [woke] = useState(() => shiftBusy ? undefined : wakeClock(game));
   const [t, setT] = useState<GameTime>(() => {
     if (activeSideJob) return activeSideJob.from;
     if (shiftScene) return shiftScene.receipt.to;
@@ -722,8 +725,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     return () => document.removeEventListener('visibilitychange', vis);
   }, [game]);
   const [away, setAway] = useState<Away | null>(() =>
-    shiftBusy ? null : weekendAwayFor(game, t) ??
-      (game.lastSeen && isAway(game.lastSeen.at, t) ? { from: game.lastSeen.at, fromTotal: game.lastSeen.total } : null),
+    shiftBusy ? null : weekendAwayFor(game, t) ?? returnAway(game, t, woke),
   );
   const [weekendDay, setWeekendDay] = useState<number | null>(null);
   const [raceDay, setRaceDay] = useState<number | null>(null);
@@ -749,16 +751,22 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   };
   useEffect(() => {
     const keep = () => save(game);
+    // 새 판은 앱을 닫거나 게임에서 나가면 시계가 멈춘다 (ui/clockPause.ts)
+    const leave = () => {
+      pauseClock(game);
+      save(game);
+    };
     const id = setInterval(keep, 15_000);
     // 친구에게 보이는 내 모습을 가끔 올린다 (친구 목록·메시지는 social이 따로 받는다)
     const share = () => shareMe();
     share();
     const sid = setInterval(share, 60_000);
-    window.addEventListener('pagehide', keep);
+    window.addEventListener('pagehide', leave);
     return () => {
       clearInterval(id);
       clearInterval(sid);
-      window.removeEventListener('pagehide', keep);
+      window.removeEventListener('pagehide', leave);
+      leave();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game]);
@@ -1108,10 +1116,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   }, [open, game]);
   const watched = useRef(t);
   const prev = useRef(t);
-  const returnToCurrentTime = useCallback(() => {
-    const last = game.lastSeen;
+  const returnToCurrentTime = useCallback((woke?: Woke) => {
     const at = tick(game);
-    if (last && isAway(last.at, at)) {
+    const back = returnAway(game, at, woke);
+    if (back) {
       // 비운 동안의 기사는 요약과 뉴스 탭으로 읽고, 장면은 돌아온 시각에서 이어 간다.
       watched.current = at;
       prev.current = at;
@@ -1122,7 +1130,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       setAway(current => {
         if (current && (!current.weekend || at.day === current.from.day + 1)) return current;
         if (weekend && at.day === weekend.from.day + 1) return weekend;
-        return { from: last.at, fromTotal: last.total };
+        return back;
       });
     }
     setT(at);
@@ -1131,10 +1139,11 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     const visibility = () => {
       if (raceOpen || raceSummaryOpen || shiftBusy || deciding.current || game.activeSideJob || game.designatedDrive || pendingSideJobScene(game)) return;
       if (document.hidden) {
+        pauseClock(game);
         save(game);
         return;
       }
-      returnToCurrentTime();
+      returnToCurrentTime(wakeClock(game));
     };
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
@@ -1475,7 +1484,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (raceOpen || raceSummaryOpen || shiftBusy) return;
     const id = setInterval(() => {
       // 생활 선택의 영수증에서 출발과 도착 사이 소식을 먼저 모은다.
-      if (!deciding.current && !game.designatedDrive && !game.confirmingDesignatedDrive && !pendingSideJobScene(game)) setT(tick(game));
+      if (!deciding.current && !game.designatedDrive && !game.confirmingDesignatedDrive && !pendingSideJobScene(game)) setT(tickPlay(game, !document.hidden));
     }, 1000);
     return () => clearInterval(id);
   }, [game, raceOpen, raceSummaryOpen, shiftBusy]);

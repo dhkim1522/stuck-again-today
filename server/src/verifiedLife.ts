@@ -25,7 +25,7 @@ import { careerWindow, isCareerChoice, missedCareerHandover, recordCareerDecisio
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
 import { applyBundleEffect, attendedCoworkerDinner, bridgeCardTimes, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, outfitWardrobeAfter, storyAutoFacts, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
-import { CURRENT_LIFE_STORY_SET, type LifeInput, type LifeStorySet } from '../../src/engine/lifeVerification.ts';
+import { CURRENT_LIFE_MARKET_GENERATOR, CURRENT_LIFE_STORY_SET, type LifeInput, type LifeStorySet } from '../../src/engine/lifeVerification.ts';
 import { isRomanceFollowUp, isVersionedRomanceChoice } from '../../src/engine/romanceRelationships.ts';
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
 import { raceWeekendWindow, settleWeekendRace, validRaceChoice } from '../../src/engine/weekendRace.ts';
@@ -133,6 +133,14 @@ export function verifiedLifeDeadline({ account }: VerifiedLife): GameTime {
 const linear = (at: GameTime) => at.day * (TIME.forcedSleepMinute - TIME.wakeMinute) + at.minute;
 const cap = (at: GameTime, end: GameTime) => compareTime(at, end) < 0 ? at : end;
 
+/**
+ * 새 판(life-v3, seeded-v3)의 시계는 앱을 닫거나 카드를 기다리는 동안 멈춘다(src/engine/clockRules.ts).
+ * 그래서 입력이 현실보다 늦은 것은 받고, 앞선 것만 거부한다. 예전 판은 앞뒤 모두 10초 안이어야 한다.
+ */
+export function pausableClock(run: Pick<VerifiedLife, 'marketGenerator'>): boolean {
+  return run.marketGenerator === CURRENT_LIFE_MARKET_GENERATOR;
+}
+
 /** Orders must reach the server at the recorded game clock (10s transport allowance).
  * Jump destinations are derived from the public controls. Preserve fractional clock skew
  * when changing anchors so repeated speed changes cannot accumulate the allowance. */
@@ -164,7 +172,7 @@ export function checkClock(run: VerifiedLife, input: LifeInput, now: number) {
   // action. Unlike an order it can arrive late: it moves no cash or game time.
   // inputReal below pins the new slope to that instant, never to receipt time.
   const difference = linear(at) - expected;
-  const delta = input.kind === 'clockUpgrade' || speedMigration ? difference : Math.abs(difference);
+  const delta = input.kind === 'clockUpgrade' || speedMigration || pausableClock(run) ? difference : Math.abs(difference);
   if (delta > 10_000 * run.speed / msPerMinute || (input.kind === 'settle' ? compareTime(at, deadline) !== 0 : compareTime(at, deadline) >= 0)) reject();
 }
 
@@ -401,11 +409,13 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   // 새 판의 「지금 사귀는 중」은 입력마다 이야기 기록을 다 적은 뒤 바꾼다. 클라이언트(chapterPlay.ts persist)와 같은 자리다
   notePartner(a, world.calendar, datingNow(run.stories));
   noteBridgeTimes(a, world.calendar, bridgeCardTimes(a.lifeEventAge!, storyAccount(), deadline, run.stories, world.calendar));
-  if (compareTime(to, at) || nextSpeed !== run.speed || input.kind === 'finishSideJob') {
+  // 새 판은 입력마다 받은 시각에 다시 맞춘다. 멈춰 있던 시간은 늦게 온 입력으로 받되, 쌓아 두었다가 앞당겨 쓸 수 없다.
+  const pausable = pausableClock(run);
+  if (pausable || compareTime(to, at) || nextSpeed !== run.speed || input.kind === 'finishSideJob') {
     run.clock = to;
     const sideJobSceneMs = (input.kind === 'designatedDrive' || input.kind === 'shopShift') && input.animated
       ? SIDE_JOBS[input.kind].sceneMs : 0;
-    run.real = input.kind === 'finishSideJob' ? now : inputReal + sideJobSceneMs;
+    run.real = input.kind === 'finishSideJob' ? now : (pausable ? Math.max(inputReal, now) : inputReal) + sideJobSceneMs;
     run.speed = nextSpeed;
   }
   return run;

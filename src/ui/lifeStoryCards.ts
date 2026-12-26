@@ -128,6 +128,19 @@ export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCard
     .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareTime(b.from, a.from));
 }
 
+/**
+ * at에 고를 수 있게 열려 있는 이야기 카드의 창 열쇠(lifeStoryWindowKey). 화면에 띄우는 때만 미루는 거름(집 밖의 집 카드,
+ * 점심 두 시 순위)은 빼지 않는다. 창이 정말 닫혔는지 볼 때 쓴다(ui/clockPause.ts)
+ */
+export function openLifeStoryWindows(game: Game, at: GameTime): string[] {
+  const career = careerCardDetails(game, at);
+  const blindDate = blindDateCardDetails(game, at);
+  const lunch = lunchCardDetails(game, at);
+  const cards: LifeStoryCardDetails[] = [...bundleCardDetails(game, at), ...employmentCards(game, at)];
+  for (const card of [career, blindDate, lunch]) if (card) cards.push(card);
+  return cards.filter(card => card.actions.length > 0 && !isLifeStoryDismissed(game, card)).map(lifeStoryWindowKey);
+}
+
 function isEmploymentCard(id: LifeStoryCardId): id is EmploymentCardId {
   return id.startsWith('employment:');
 }

@@ -65,8 +65,12 @@ interface Clock {
   game: GameTime;
   /** game 시각이었던 현실 시각 (ms) */
   real: number;
-  /** 현재 배속. 창을 닫아 둔 동안도 이 배속으로 흐른다. */
+  /** 현재 배속. 예전 판은 창을 닫아 둔 동안도 이 배속으로 흐른다. */
   speed: number;
+  /** 새 판(life-v3)에서 시계가 멈춰 있다(앱을 닫았거나 고를 카드가 닫히기 전). real은 멈춘 현실 시각 (src/engine/clockRules.ts) */
+  paused?: true;
+  /** 멈출 때 고를 카드가 화면에 떠 있었다: 자동 진행이어도 그 자리에서 잇는다 */
+  onCard?: true;
 }
 
 interface WeekendVisit {
@@ -128,6 +132,10 @@ export interface GuideState {
 }
 
 export interface Game {
+  /** 새 판(life-v3)의 「자동 진행」. 켜면 닫아 둔 동안 다음 20:00 결산까지 흐른다. 판마다 저장 */
+  autoAdvance?: true;
+  /** 고르지 않은 카드가 닫힐 시각이라 시계를 세웠다: 그 카드들의 열쇠 (저장하지 않는다, ui/clockPause.ts) */
+  heldFor?: string[];
   dailyArrival?: import('../engine/dailyStop.ts').DailyStop & { articles?: string[] };
   unreadRecoveryClose?: DayRecord;
   /** Departure of the completed drive whose receipt is still open. */
@@ -560,7 +568,7 @@ export function restoreSave(data: string): Game | null {
 export function playState(g: Game) {
   // 감는 중이면 지금 감긴 자리까지 (창을 닫으면 거기서 평소 배속으로 이어진다)
   const clock = g.ff ? { ...g.clock, game: now(g), real: Date.now() } : g.clock;
-  return { name: g.name, clock, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase, breaking: g.breaking, dailyArrival: g.dailyArrival, designatedDrive: g.designatedDrive, activeSideJob: g.activeSideJob, pendingShopDay: g.pendingShopDay, pendingDriveElapsedMs: g.pendingDriveElapsedMs, unreadRecoveryClose: g.unreadRecoveryClose };
+  return { name: g.name, clock, autoAdvance: g.autoAdvance, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase, breaking: g.breaking, dailyArrival: g.dailyArrival, designatedDrive: g.designatedDrive, activeSideJob: g.activeSideJob, pendingShopDay: g.pendingShopDay, pendingDriveElapsedMs: g.pendingDriveElapsedMs, unreadRecoveryClose: g.unreadRecoveryClose };
 }
 
 export function saveData(g: Game): string {
@@ -639,6 +647,7 @@ export function pendingSideJobScene(g: Game, real = Date.now()) {
 /** 지금 게임 시각 */
 export function now(g: Game, realMs = Date.now()): GameTime {
   if (g.activeSideJob) return g.clock.game;
+  if (g.clock.paused) return capTime(g, g.clock.game);
   if (g.ff) return capTime(g, ffAt(g.ff, realMs));
   if (frozenAt != null) {
     const at = { day: g.clock.game.day, minute: frozenAt + devWorkSkip };

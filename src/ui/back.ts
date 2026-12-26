@@ -16,11 +16,12 @@ import { BUNDLE_CARD_LIST } from '../data/lifeStoryBundle.ts';
 import { isShownFactText } from '../data/stories/index.ts';
 import { EARLY_RETIREMENT_COPY } from '../data/stories/earlyRetirement.ts';
 import { isBundleStep, isStoryAppointment } from '../engine/lifeStoryBundle.ts';
-import { storyWeekendResult } from './lifeStoryBundle.ts';
+import { bundleMissedFacts, storyWeekendResult } from './lifeStoryBundle.ts';
+import { missedCareerFact } from './careerStory.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday } from '../engine/calendar.ts';
 import type { OngoingStory } from '../engine/conditions.ts';
-import { conditionsFor, pickScreenLine, pickScreenLineV3, portfolio, type Account, type GameWorld, type LineSituation } from '../engine/player.ts';
+import { cardText, conditionsFor, pickScreenLine, pickScreenLineV3, portfolio, type Account, type GameWorld, type LineSituation } from '../engine/player.ts';
 import { quietAfterBigEvent } from '../engine/quietDays.ts';
 import { isNewStoryMarket } from '../engine/storyConditions.ts';
 import type { LineFact } from '../data/dailyLinesV3.ts';
@@ -44,6 +45,8 @@ export interface Away {
   weekend?: boolean;
   weekendPlace?: WeekendPlace;
   race?: RaceResult;
+  /** 새 판에서 닫아 둔 동안 시간이 흘렀다: 그때 판의 기록(life.facts) 수. 그 뒤에 놓친 이야기 카드를 고르지 못한 일로 묶는다 */
+  factsFrom?: number;
 }
 
 /** 장소를 고른 뒤 다시 열면, 다음 거래일에 한해 주말 요약을 복원한다. */
@@ -96,6 +99,8 @@ export interface BackSummary {
   /** 주말: 내 보유 종목과 관련된 소식 */
   watch: { stock: string; why: string; entry: NewsEntry }[];
   happened: ({ tag: string; kind: 'life'; text: string } | { kind: 'news'; entry: NewsEntry })[];
+  /** 새 판: 비운 사이 고르지 못하고 지나간 카드 (passedChoices). 예전 판은 늘 비어 있다 */
+  passed: string[];
   /** 보유·관심 종목에 남은 이야기에서 이미 공개된 소식 하나 */
   ongoing: BackStory | null;
   /** 맨 아래 한 줄 (dailyLines.ts의 on 묶음). 그 화면의 묶음이 없거나 맞는 것이 없으면 없음 */
@@ -180,6 +185,37 @@ export function ongoingHeadline(a: Account, stories: OngoingStory[], missed: New
   return { text: `${stockOf(story.stock).name} 관련 소식` };
 }
 
+/**
+ * 새 판(life-v3): 비운 사이(away.from 뒤로 to까지) 고르지 못하고 지나간 카드. 나온 순서대로.
+ * 생활 카드는 제목과 그 카드로 오간 돈("대학 동기 민수의 결혼식 -50,000원"), 이야기 카드는 판에 남는 놓침 기록의 문장.
+ * 이야기 카드는 닫아 둔 동안 시간이 흐른 복귀(away.factsFrom)에서만 센다. 예전 판은 늘 빈 목록이다
+ */
+export function passedChoices(game: Game, away: Away, to: GameTime): { text: string; card?: string; fact?: string }[] {
+  if (!game.life || !isNewStoryMarket(game.world.calendar)) return [];
+  const inGap = (t: GameTime) => compareTime(t, away.from) > 0 && compareTime(t, to) <= 0;
+  const a = game.account;
+  const cards = a.cards
+    .filter(card => card.missed && inGap(card) && lifeCardById(card.card, true))
+    .sort(compareTime)
+    .map(card => {
+      const title = cardText(card, id => stockOf(id).name, true).title.trim();
+      const paid = a.ledger.reduce((sum, e) => e.kind === 'card' && e.card === card.card && inGap(e) ? sum + e.amount : sum, 0);
+      return { text: paid ? `${title} ${paid < 0 ? '-' : '+'}${won(Math.abs(paid))}원` : title, card: card.card };
+    });
+  if (away.factsFrom === undefined) return cards;
+  // 기록에 이미 들어간 놓침과, 화면이 곧 기록할 놓침(BackView가 먼저 열린다)
+  const life = game.life;
+  const career = missedCareerFact(game, to);
+  const facts = [...life.facts.slice(away.factsFrom), ...bundleMissedFacts(game, to), ...(career ? [career] : [])];
+  const seen = new Set<string>();
+  const stories = facts.filter(fact => {
+    if (seen.has(fact.id) || fact.id.split(':')[1] !== 'missed' || fact.age !== life.age || !isShownFactText(fact.text)) return false;
+    seen.add(fact.id);
+    return true;
+  }).map(fact => ({ text: fact.text, fact: fact.id }));
+  return [...cards, ...stories];
+}
+
 export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   const a = game.account;
   const news = newsSince(away.from, to, game.world);
@@ -221,13 +257,16 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   const cashFlows: BackSummary['happened'] = [];
   const recordCash = game.life ? cashFlows : happened;
   const cardFlows: BackSummary['happened'] = [];
+  const passed = passedChoices(game, away, to);
+  const passedCards = new Set(passed.flatMap(x => x.card ?? []));
+  const passedFacts = new Set(passed.flatMap(x => x.fact ?? []));
   if (game.life && to.day > away.from.day) {
     const fromDate = game.world.calendar.dateOf(away.from.day);
     const toDate = game.world.calendar.dateOf(to.day);
     for (const fact of game.life.facts) {
       const [step, result] = fact.id.split(':');
       if (isShownFactText(fact.text) && fact.age === game.life.age && isStoryAppointment(fact.storyId) && fact.date > fromDate && fact.date <= toDate &&
-          (result === 'no' || result === 'missed') && isBundleStep(step) && BUNDLE_CARD_LIST[step].appointment) {
+          (result === 'no' || result === 'missed') && isBundleStep(step) && BUNDLE_CARD_LIST[step].appointment && !passedFacts.has(fact.id)) {
         cardFlows.push({ tag: '생활', kind: 'life', text: fact.text });
       }
     }
@@ -240,7 +279,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     if (e.kind === 'severance') recordCash.push({ tag: '생활', kind: 'life', text: EARLY_RETIREMENT_COPY.severance(`${won(e.amount)}원`) });
     if (e.kind === 'bonus') recordCash.push({ tag: '생활', kind: 'life', text: EARLY_RETIREMENT_COPY.bonus(`${won(e.amount)}원`) });
     if (e.kind === 'rent') recordCash.push({ tag: '생활', kind: 'life', text: `월세 -${won(-e.amount)}원` });
-    if (e.kind === 'card') {
+    if (e.kind === 'card' && !(e.card !== undefined && passedCards.has(e.card))) {
       const card = e.card === undefined ? undefined : lifeCardById(e.card);
       const label = card?.title.replaceAll('{stock}', '') ?? (e.card === 'blind-date' || e.card === LUNCH_BET_CARD || e.card === THREE_DAYS_DAWN_CARD || e.card === THREE_DAYS_OUTFIT_CARD ? e.note : undefined);
       if (label) (game.life ? cardFlows : happened).push({ tag: '생활', kind: 'life', text: `${label} ${e.amount < 0 ? '-' : '+'}${won(Math.abs(e.amount))}원` });
@@ -323,6 +362,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   if (away.race || away.weekendPlace === 'racecourse') facts.push('race');
   if (p.holdings.length > 0) facts.push('holding');
   if (p.holdings.some((h) => h.pnl < 0)) facts.push('holdingLoss');
+  if (passed.length > 0) facts.push('passed');
   const line = isNewStoryMarket(game.world.calendar)
     ? pickScreenLineV3(weekend ? 'weekend' : 'back', a.seed, backDate(to, game.world), { ...situation, season: cond.season, facts }, a.recentLines)
     : pickScreenLine(weekend ? 'weekend' : 'back', a.seed, backDate(to, game.world), situation, a.recentLines);
@@ -348,6 +388,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     movers,
     watch,
     happened: [...cashFlows, ...cardFlows, ...happened].slice(0, 4),
+    passed: passed.map(x => x.text),
     ongoing: ongoingHeadline(a, cond.events.ongoing, news, to, game.world),
     line: line?.line ?? null,
     nextDay,

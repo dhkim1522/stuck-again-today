@@ -42,7 +42,8 @@ export type LineFact =
   | 'appliedToday' // 오늘 일자리에 지원했다
   | 'shopShift' // 지난 결산 뒤 가게 알바를 했다 (67세 재기 저녁)
   | 'overtimeToday' // 결산하는 날 야근했다 (account.employment.overtimeDay, 12-more-daily-lines 9절)
-  | 'race'; // 이번 주말에 경마장을 골랐다 (주말 요약)
+  | 'race' // 이번 주말에 경마장을 골랐다 (주말 요약)
+  | 'passed'; // 비운 사이 고르지 못하고 지나간 카드가 있다 (복귀 요약, ui/back.ts passedChoices)
 
 export interface DailyLineRuleV3 extends DailyLineRule {
   /** 모두 참이어야 쓰는 사실 */
@@ -254,7 +255,7 @@ export const DAILY_LINE_V3_LINE_RULES: Record<string, Pick<DailyLineRuleV3, 'nee
   '장기 투자자가 되기로 했다. 방금.': { needs: ['holding'] },
   '팔지 않으면 잃은 게 아니다. 아마도.': { needs: ['holding'] },
   '내일 오르면 된다. 내일은 늘 있다.': { needs: ['holding'] },
-  '비운 사이 아무것도 안 변했다. 평단도.': { needs: ['holding'] },
+  '비운 사이 아무것도 안 변했다. 평단도.': { needs: ['holding'], unless: ['passed'] },
   // 일터 없는 판
   '조금 내렸다. 내일 볼 이유가 생겼다.': { needs: ['holding'] },
   '오늘 산 주식과 벌써 서먹하다.': { needs: ['holding'] },

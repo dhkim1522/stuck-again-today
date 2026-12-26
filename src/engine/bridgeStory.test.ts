@@ -323,6 +323,19 @@ describe('다7 지안과의 평범한 날', () => {
     expect(spring.minute).toBe(18 * 60 + 20);
     expect(spring.date.slice(5) >= '04-26' && spring.date.slice(5) <= '05-07').toBe(true);
   });
+
+  it('29세 가을 첫 장은 「오늘 모임 공지」와 「저녁 뭐 먹었어?」라 그날 23:00에 닫는다. 다음 장은 사흘 열어 둔다', () => {
+    const c29 = chapter(29);
+    const run = play(c29, c29.base, JIAN);
+    const [first, second] = run.shown;
+    const firstDay = c29.calendar.indexOf(first!.date);
+    const secondDay = c29.calendar.indexOf(second!.date);
+    const windows = (day: number, minute: number) => bridges(c29, c29.base, JIAN, { day, minute });
+    expect(windows(firstDay, first!.minute).find(item => item.step === 'bridge-jian-autumn-1')!.until)
+      .toEqual({ day: firstDay, minute: 23 * 60 });
+    expect(windows(secondDay, second!.minute).find(item => item.step === 'bridge-jian-autumn-2')!.until)
+      .toEqual({ day: secondDay + 3, minute: 23 * 60 });
+  });
 });
 
 describe('다8 희망퇴직 공고 다음 날 저녁', () => {

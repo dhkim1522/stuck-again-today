@@ -117,7 +117,7 @@ function tell(age: number) {
         when: BLIND,
         text: '이 사람의 메시지다. “요즘 답이 늦으셔서요. 제가 뭘 잘못했나 세 번 생각했어요. 무슨 일 있으세요?”',
         choices: {
-          tell: { fact: '파산했다고 답했다. 답은 한참 뒤에 왔다. “말씀해 주셔서 고마워요. 저녁은 드셨어요?”' },
+          tell: { fact: '파산했다고 답했다. 답은 한참 뒤에 왔다. “말씀해 주셔서 고마워요. 식사는 하셨어요?”' },
           hide: { fact: '바빴다고 답했다. 이 사람이 답했다. “그럼 다행이에요. 제 잘못은 아니네요.”' },
         },
       },
@@ -157,7 +157,7 @@ function tellAfter(age: number) {
       },
       {
         when: { all: [hid, BLIND] },
-        text: '이 사람의 메시지다. “바쁘시다 해서 연락을 줄였어요. 너무 줄였나 싶어 다시 보냅니다. 저녁은 드셨어요?”',
+        text: '이 사람의 메시지다. “바쁘시다 해서 연락을 줄였어요. 너무 줄였나 싶어 다시 보냅니다. 식사는 하셨어요?”',
       },
     ],
   } as const satisfies BundleCard;
@@ -297,7 +297,7 @@ export const BRIDGE_CARDS = {
   },
   // 다7. 지안과 사귀는 판의 평범한 날
   'bridge-jian-autumn-1': {
-    ...story, age: 29, start: { bridge: 'jian', date: '09-15' }, minute: minute(19, 10), days: 3, untilMinute: late,
+    ...story, age: 29, start: { bridge: 'jian', date: '09-15' }, minute: minute(19, 10), days: 0, untilMinute: late,
     art: 'messages', missed: jianMissed,
     title: '두 번 쓴 이름',
     text: '지안이다. “오늘 모임 공지 올리다가 네 이름을 두 번 썼어. 한 번은 지웠다. 저녁 뭐 먹었어?”',
@@ -320,7 +320,7 @@ export const BRIDGE_CARDS = {
     ...story, age: 35, start: { bridge: 'jian', date: '04-26', latest: '05-07' }, minute: minute(18, 20), days: 3, untilMinute: late,
     art: 'messages', missed: jianMissed,
     title: '두고 온 우산',
-    text: '지안이다. “지난번에 우산 두고 갔더라. 현관에 걸어 둘게. 다음 달은 주말마다 대회 준비라 얼굴 보기 힘들겠다.”',
+    text: '지안이다. “지난번에 우산 두고 갔더라. 현관에 걸어 둘게. 오월은 주말마다 대회 준비라 얼굴 보기 힘들겠다.”',
     choices: {
       first: { label: '괜찮다고 답한다', fact: '괜찮다고 답했다. 지안이 답했다. “괜찮다는 말이 제일 안 괜찮던데.”' },
       second: { label: '서운하다고 답한다', fact: '서운하다고 답했다. 지안이 답했다. “나도. 유월에 뛰자.”' },
@@ -336,7 +336,7 @@ export const BRIDGE_CARDS = {
     text: '희망퇴직 신청 마감이 지났고 나는 그대로 출근한다. 정하면 말해 달라던 지안에게는 아직 말하지 않았다.',
     missed: '회사에 남는다는 말은 전하지 못했다.',
     choices: {
-      told: { label: '남는다고 보낸다', fact: '회사에 남는다고 보냈다. 지안이 답했다. “알았어. 말해 줬으니 됐어. 저녁은 먹었어?”' },
+      told: { label: '남는다고 보낸다', fact: '회사에 남는다고 보냈다. 지안이 답했다. “알았어. 말해 줬으니 됐어. 밥은 먹었어?”' },
     },
     variants: [
       {
@@ -369,7 +369,7 @@ export const BRIDGE_CARD_VARIANTS = {
   ],
   'reunion-retirement': [{
     when: { all: ['@retire-offer:exited', bridgeNoticeWith('haewon'), { any: BRIDGE_NOTICE_HEARD }] },
-    text: '어제가 마지막 출근이었다. 정하면 말하라던 해원에게 소식을 전할까.',
+    text: '4월 30일이 마지막 출근이었다. 정하면 말하라던 해원에게 소식을 전할까.',
   }],
 } as const satisfies Record<string, readonly StoryVariant[]>;
 

@@ -452,8 +452,17 @@ describe('나간 판의 은퇴 소식', () => {
     if (!running) return expect(windows.map(window => window.step)).toContain('running-retirement');
     expect(c.calendar.dateOf(running.from.day).slice(5)).toBe('05-01');
     expect(running.from.minute).toBe(18 * 60 + 15);
-    expect(running.card.text).toBe('어제가 마지막 출근이었다. 지안에게 희망퇴직했다는 이야기를 전할까.');
-    expect(running.card.choices.send!.fact).toBe('지안에게 어제 회사를 나왔다고 전했다.');
+    expect(running.card.text).toBe('4월 30일이 마지막 출근이었다. 지안에게 희망퇴직했다는 이야기를 전할까.');
+    expect(running.card.choices.send!.fact).toBe('지안에게 회사를 나왔다고 전했다.');
+  });
+
+  it('나간 판의 마지막 출근은 판마다 4월 30일이라 05-01 뒤 사흘 안에 열어도 본문이 맞다', () => {
+    for (const seed of [REBOUND, SLUMP]) {
+      const c = play(seed, EXIT, { until: '05-01' });
+      const exits = c.account.employment?.history.filter(change => change.retireOffer) ?? [];
+      expect(exits.map(change => change.date.slice(5))).toEqual(['04-30']);
+      expect(c.calendar.indexOf(exits[0]!.date)).toBeGreaterThanOrEqual(0);
+    }
   });
 });
 

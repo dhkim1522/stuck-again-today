@@ -316,7 +316,7 @@ describe('소개팅 상대 카드', () => {
     run.at(morning);
     const card = blindDateCardDetails(run.game, morning);
     expect(card?.title).toBe('출근 없는 첫 아침');
-    expect(card?.text).toContain('어제가 마지막 출근이었다.');
+    expect(card?.text).toContain('4월 30일이 마지막 출근이었다.');
   });
 });
 

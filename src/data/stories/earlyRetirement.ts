@@ -218,18 +218,18 @@ export const EARLY_RETIREMENT_CARD_VARIANTS = {
   'running-retirement': [{
     ...moved, minute: 18 * 60 + 15, days: 3,
     title: '지안에게 전할 소식',
-    text: '어제가 마지막 출근이었다. 지안에게 희망퇴직했다는 이야기를 전할까.',
+    text: '4월 30일이 마지막 출근이었다. 지안에게 희망퇴직했다는 이야기를 전할까.',
     choices: {
-      send: { label: '퇴직 소식을 전한다', fact: '지안에게 어제 회사를 나왔다고 전했다.' },
+      send: { label: '퇴직 소식을 전한다', fact: '지안에게 회사를 나왔다고 전했다.' },
       defer: { label: '다음에 한다', fact: '지안에게 퇴직 소식을 전하는 일은 다음으로 미뤘다.' },
     },
   }],
   'reunion-retirement': [{
     ...moved, minute: 18 * 60 + 30, days: 3,
     title: '해원에게 전할 소식',
-    text: '어제가 마지막 출근이었다. 예전에 서로의 일 이야기를 나눴던 해원이 떠오른다.',
+    text: '4월 30일이 마지막 출근이었다. 예전에 서로의 일 이야기를 나눴던 해원이 떠오른다.',
     choices: {
-      send: { label: '퇴직 소식을 전한다', fact: '해원에게 어제 회사를 나왔다고 전했다.' },
+      send: { label: '퇴직 소식을 전한다', fact: '해원에게 회사를 나왔다고 전했다.' },
       defer: { label: '다음에 한다', fact: '해원에게 퇴직 소식을 전하는 일은 다음으로 미뤘다.' },
     },
   }],
@@ -241,8 +241,8 @@ export const EARLY_RETIREMENT_BLIND_DATE = {
   walkDate: '05-03',
   retirement: {
     title: '출근 없는 첫 아침',
-    text: '어제가 마지막 출근이었다. 평일 오전이 비었다. 함께 동네를 한 바퀴 걸어 볼까.',
-    messageText: '어제가 마지막 출근이었다. 오랜만에 연락해 볼까.',
+    text: '4월 30일이 마지막 출근이었다. 평일 오전이 비었다. 함께 동네를 한 바퀴 걸어 볼까.',
+    messageText: '4월 30일이 마지막 출근이었다. 오랜만에 연락해 볼까.',
     choices: {
       walk: { label: '산책을 제안한다', fact: '회사를 나온 다음 날 함께 산책하기로 했다.' },
       message: { label: '퇴직 소식을 전한다', fact: '퇴직 소식을 전하고 짧게 안부를 주고받았다.' },
@@ -254,10 +254,13 @@ export const EARLY_RETIREMENT_BLIND_DATE = {
   walkMissed: '산책을 약속했지만 그날 함께 걷지 못했다.',
 } as const;
 
-/** 4절 전환 컷. 나간 판에서 바뀐 결과 문장 → 컷 문장 */
+/**
+ * 4절 전환 컷. 나간 판에서 바뀐 결과 문장 → 컷 문장.
+ * 지안·해원의 두 줄은 결과 문장이 컷과 같아도 남긴다. 기록의 기본 컷이 「마지막 월급을 받았다고 전했다」라서다.
+ */
 export const EARLY_RETIREMENT_CLIP_TEXTS = {
-  '지안에게 어제 회사를 나왔다고 전했다.': '지안에게 회사를 나왔다고 전했다.',
-  '해원에게 어제 회사를 나왔다고 전했다.': '해원에게 회사를 나왔다고 전했다.',
+  '지안에게 회사를 나왔다고 전했다.': '지안에게 회사를 나왔다고 전했다.',
+  '해원에게 회사를 나왔다고 전했다.': '해원에게 회사를 나왔다고 전했다.',
   [EARLY_RETIREMENT_BLIND_DATE.walk]: '회사를 나온 뒤 오랫동안 만난 사람과 평일 오전에 동네를 걸었다.',
   [EARLY_RETIREMENT_BLIND_DATE.retirement.choices.message.fact]: '퇴직 소식을 전한 뒤 짧게 안부를 주고받았다.',
 } as const;

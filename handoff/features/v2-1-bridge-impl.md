@@ -37,7 +37,15 @@
 | `ea5c2337` | 나1·나2·나3·나5·나6 글 |
 | `47c560e4` | 다1~다9 카드, 계획과 창 잇기, 다6 비 날짜 |
 | `93638e48` | 엔진 시험 30개([bridgeStory.test.ts](../../src/engine/bridgeStory.test.ts)), 서버 재생 시험 3개([verifiedLifeBridge.test.ts](../../server/test/verifiedLifeBridge.test.ts)) |
-| 이 문서와 함께 | 브라우저 재생 검사 [tests/bridge-scenes-play.mjs](../../tests/bridge-scenes-play.mjs) |
+| `7a1cd060` | 브라우저 재생 검사 [tests/bridge-scenes-play.mjs](../../tests/bridge-scenes-play.mjs) |
+| `0dd6d301` | `codex/v2.1-playthrough-fixes`(`fffa1f94`)를 `--no-ff`로 받음. 충돌 없음 |
+| `5f458d91` | 다7·다8 제목, 다6·다8 창을 그날 밤으로 |
+| `613fa559` | 다 카드 때 기록과 점심 내기·생활 카드 잇기, 시험 [bridgeLink.test.ts](../../src/engine/bridgeLink.test.ts) |
+| `f8f34e5b` | 나1 「집을 알아본 뒤」 놓침 글(새 판만) |
+| `d0c8ea8f` | [tests/employment-play.mjs](../../tests/employment-play.mjs)를 면접 연락 하루 한 곳 규칙에 맞춤 |
+| `35917518` | 생활 카드 서버 재생 시험([verifiedLifeCards.test.ts](../../server/test/verifiedLifeCards.test.ts))의 클라이언트 쪽도 다 카드 때를 같은 자리에서 적음 |
+| `dd70ef9a` | 취업 재생 검사가 지난 저장 시계 대신 화면 날짜(HUD)로 연락일·수락일을 확인 |
+| (이 커밋) | 메인이 정한 날짜에 기대지 않는 글: 다2 소개팅 상대, 다8 뒤 지안, 다7 가을 첫 장의 창, 다7 봄, 나간 판의 05-01 카드 |
 
 ## 대본·지시와 달라진 점
 
@@ -48,38 +56,80 @@
 - 다5는 결산 기록으로 판정하고 나이마다 한 번이다. 유예만 풀린 판(`cleared`)은 열지 않는다.
 - 다3은 18시대 다른 카드와 겹치면 닫는다. 투자자 전환도 퇴사로 본다.
 - 다1은 그 나이에 파산한 뒤로는 뜨지 않는다.
-- 다7
-  - 밀리면 「화요일」이라는 요일 표현이 그날과 어긋날 수 있다.
+- 다7 제목은 「두 번 쓴 이름」이다. 밀리면 「화요일」이 그날과 어긋나서 바꿨다.
   - 혼자인 판은 모든 판에 숨은 `:closed`를 남긴다.
-- 다8은 퇴사로 정해진 판(`leaving`)과 공고를 놓친 판에서는 열지 않는다.
+- 다8은 퇴사로 정해진 판(`leaving`)과 공고를 놓친 판에서는 열지 않는다. 제목은 「공고를 본 뒤의 저녁」, 놓침은 「공고를 본 뒤의 저녁은 그냥 지나갔다.」다.
+- 다6(`days: 3 → 0`), 다8(`days: 2 → 0`), 다7 가을 첫 장(`days: 3 → 0`)은 연 날 23:00에 닫는다. 다7 가을 첫 장은 「오늘 모임 공지」와 「저녁 뭐 먹었어?」가 그날 저녁의 말이다. 「비가 그쳤다」와 식탁에 앉은 저녁은 다음 날 열면 사실과 달라진다. 대본 8의 두 표에 「창」 행을 더했다. 8-bridge-scenes.md의 절 제목 「다8. 55세, 희망퇴직 공고를 본 다음 날」은 카드가 열리는 날을 말하는 설명이라 그대로 뒀다.
 - 공통
   - 한 나이에 같은 사건이 두 번이면 첫 번째만 본다.
   - 하루 한 편을 셀 때 「바쁜 날」은 실제로 열릴 카드만 센다.
   - 돌아온 사람 기간은 날짜로 정해 둔다.
   - 장기 부재로 시계가 한 번에 건너뛰면 지난 창은 놓침으로 남는다.
 
-## 병합 때 이을 조건 (`codex/v2.1-fixes`와 겹침)
+## 규칙 브랜치와 이은 조건 (`codex/v2.1-playthrough-fixes` `fffa1f94`까지)
 
-- 가3(점심 내기 빈도): 다 카드가 있는 날은 점심 내기를 쉰다. 판정은 `bridgeCardDays`([lifeStoryBundle.ts](../../src/engine/lifeStoryBundle.ts))에 있다. 그쪽의 `lunchBet`이 이 함수를 읽게 잇는다.
-- 가2(큰 사건 뒤 쉬는 기간): 쉬는 기간에도 다 카드는 뜬다. 쉬는 기간 판정이 묶음 카드 전체를 막으면 bridge 카드는 예외로 둔다.
-- 나1의 놓침 글은 [blindDateWindows.ts](../../src/engine/blindDateWindows.ts) 123줄에 있다(「함께 살 집에 대한 결정을 내리지 못했다.」). 그쪽 담당 파일이라 손대지 않았다. 새 판 글로 바꿔야 한다.
-- 옛 글이 남은 곳: [src/data/weekend.ts](../../src/data/weekend.ts) 96줄
+- 다 카드 때 기록
+  - `bridgeCardTimes`([lifeStoryBundle.ts](../../src/engine/lifeStoryBundle.ts))가 열린 다 카드의 시각과, 결산 기록이 없어 아직 정해지지 않은 다4·다5의 후보 시각(`bridgePlan`의 `pending`)을 돌려준다. `bridgeCardDays`는 그 날만 모은다.
+  - 입력마다 클라이언트([chapterPlay.ts](../../src/ui/chapterPlay.ts) `persist`)와 서버([verifiedLife.ts](../../server/src/verifiedLife.ts) `applyLifeInput`)가 `notePartner` 바로 뒤의 같은 자리에서 `noteBridgeTimes`([lifeCardLog.ts](../../src/engine/account/lifeCardLog.ts))로 `lifeCardLog.bridge`에 적는다. 오늘까지의 기록은 남기고 오늘부터를 새로 쓴다. 새 판만 적는다.
+- 가3 점심 내기: `isLunchScheduled`([lunchBet.ts](../../src/engine/lunchBet.ts))가 그날 bridge 기록이 있으면 쉰다. 그 묶음의 다음 내기 날은 그대로 열린다.
+- 생활 카드 자리: `storyOpenings`([lifeCards.ts](../../src/engine/account/lifeCards.ts))가 bridge 시각 앞뒤 60분을 피한다. 생활 카드 시각(11:00~17:00, 12:20·18:20·19:20)과 다 카드 시각(18:30·19:10·19:30·21:10·21:30)이 겹치는 18:20·19:20 자리가 빠진다. 다4의 사건 뒤 자리도 같은 기록으로 피한다.
+- 가2 큰 사건 뒤 쉬는 기간: 쉬는 기간 판정(`quietAfterBigEvent`)은 무작위 생활 카드, 점심 제안, 결산 한 줄에서만 쓰고 다 카드 창은 보지 않는다. 그래서 쉬는 기간에도 다 카드는 뜬다.
+- 시험([bridgeLink.test.ts](../../src/engine/bridgeLink.test.ts) 8개, [verifiedLifeBridge.test.ts](../../server/test/verifiedLifeBridge.test.ts) 반대매매 판의 기록 단언): 반대매매 날(다1, 조용한 날, 점심·생활 카드 없음), 파산 뒤 첫 주(다2가 점심 날과 겹치는 날), 45세 다 갚은 날(결산 전 후보 시각으로 점심을 쉬고, 돈이 넉넉해 닫혀도 그날 기록은 남는다).
+- 남는 한계
+  - 잠자기처럼 한 입력이 여러 날을 건너뛰는 중에 생긴 사건은 다음 입력에서 적힌다. `notePartner`와 같은 한계다.
+  - 다1의 날은 원래 반대매매 규칙이 점심도 막는다.
+- 나1 놓침 글: 새 판만 「함께 살 집은 정하지 못했다. 계약은 각자 집으로 이어졌다.」(대본 9 나1)이다([blindDateWindows.ts](../../src/engine/blindDateWindows.ts) `MISSED_V3`). 나이 전환 컷은 `COPY_FIX_CLIP_TEXTS`로 같은 문장이다. 서버는 기록 id만 쓰므로 재생은 그대로다.
+- [src/data/weekend.ts](../../src/data/weekend.ts) 96줄 `returned-wedding` 결과는 대본 3 R7(3-returned.md 450줄)의 「가, 나, 사, 파」 결과와 같다. 다른 결말은 [returned.ts](../../src/data/stories/returned.ts)의 변형이 고른다. 고칠 것이 없다.
+
+## 날짜에 기대던 글 (메인 결정)
+
+밀리거나 열린 채 며칠 지나도 맞게 메인이 정한 글이다. 대본 7·8도 같은 글로 맞췄다.
+
+| 위치 | 전 | 후 |
+|---|---|---|
+| 다2 `bridge-tell` 소개팅 상대 결과, 다2 뒤 숨긴 판 본문(bridge.ts) | 「저녁은 드셨어요?」 | 「식사는 하셨어요?」 |
+| 다8 뒤 `bridge-notice-stay` 지안 결과 | 「저녁은 먹었어?」 | 「밥은 먹었어?」 |
+| 다7 `bridge-jian-autumn-1` | `days: 3` | `days: 0`(그날 밤). 글은 그대로 |
+| 다7 봄 `bridge-jian-spring` | 「다음 달은 주말마다」 | 「오월은 주말마다」. 5월로 밀려도 답 「유월에 뛰자」와 맞는다 |
+| 나간 판의 05-01 카드(`running-retirement`, `reunion-retirement`, 소개팅 상대 `retirement`, bridge.ts `reunion-retirement` 변형) | 「어제가 마지막 출근이었다.」, 지안·해원 결과의 「어제」 | 「4월 30일이 마지막 출근이었다.」, 결과에서 「어제」를 뺐다 |
+| blindDateWindows.ts `housing` 놓침 | 4월에는 집에 관한 결정을 내리지 않았다. | 그대로 둔다 |
+
+- 마지막 출근은 판마다 4월 30일이다. 55세 장은 늘 2052년이고 그날은 화요일 거래일이다(`holidays.ts`에 2052년 휴일 없음). 퇴직은 `retireOfferStep`이 `exitDay`(그해 04-30) 17:30에만 일으킨다. [earlyRetirement.test.ts](../../src/engine/earlyRetirement.test.ts) 「나간 판의 마지막 출근은 판마다 4월 30일」이 두 형편의 판에서 확인한다.
+- `EARLY_RETIREMENT_CLIP_TEXTS`의 지안·해원 두 줄은 결과 문장과 컷이 같아졌어도 남긴다. 그 기록의 기본 컷이 「마지막 월급을 받았다고 전했다」(`chapterInterludeClips.ts`)라서, 지우면 나간 판의 컷이 거짓이 된다.
 
 ## 검수 상태
 
-- 브라우저 검사: `npm run build:chapters` 뒤 `node tests/bridge-scenes-play.mjs`와 `STORY_WIDTH=320 node tests/bridge-scenes-play.mjs`를 돌린다. 17개 경로가 390과 320에서 통과한다. 일부 경로만 돌리면 `report-<경로>.json`에 따로 남는다. 캡처와 줄 수 기록은 `out/bridge-scenes-ui/<폭>/`(`report.json`)에 남는다.
+- 브라우저 검사: `npm run build:chapters` 뒤 `node tests/bridge-scenes-play.mjs`와 `STORY_WIDTH=320 node tests/bridge-scenes-play.mjs`를 돌린다. 20개 경로가 390과 320에서 통과한다. 일부 경로만 돌리면 `report-<경로>.json`에 따로 남는다. 캡처와 줄 수 기록은 `out/bridge-scenes-ui/<폭>/`(`report.json`)에 남는다.
   - 다1은 20시 뒤 잠자기가 21:30 카드에서 멈추는 것까지 본다(`dailyStop`의 밤 이야기 멈춤).
   - 다2는 숨은 기록, 이어하기 뒤 다2 뒤까지 본다.
   - 다9는 두 줄의 본문 줄 수를 잰다.
   - 나2는 회상, 45→55 전환 컷, 67세 엔딩과 일대기 줄 수를 잰다.
+  - 날짜에 기대던 글: `jian29`는 다7 가을 첫 장의 본문과 그날 밤 닫힘, `spring35`는 「오월은」, `blind45`는 소개팅 상대의 다2 답, `stay55jian`·`exit55jian`은 지안의 다8 답과 05-01 「4월 30일이 마지막 출근이었다.」를 본다. `exit55`는 해원 판의 같은 글을 본다.
 - 나6
   - 빈 계좌의 아침은 `tests/three-days-play.mjs call`이 두 폭에서 본다.
   - 최종 합격 글은 이 검사의 `offer35` 경로가 본다. 결과를 기다리는 지원 하나를 심고, 그날 아침에 뜨는 카드의 글을 단언한다.
-  - `tests/employment-play.mjs`는 시작 커밋(`eb409440`) 빌드에서도 「면접 요청」 단계에서 실패한다. 두 번째 지원처의 연락일이 하루 늦게 잡혀 「지원 완료」로 남는다. 이번 변경과 무관한 기존 실패라 고치지 않았다.
-- 전체 검사(이 문서의 커밋 기준): `npx tsc --noEmit` 통과, `npx vitest run` 129파일 1616개 통과, `market-fingerprint check` 통과(life-v1·v2·v3 지문 같음), `npm run server:test` 16파일 136개 통과, `npm run test:assets` 통과, `npm run build:chapters` 통과.
+- `tests/employment-play.mjs`의 기존 실패는 검사가 낡은 것이었다. `52749e99`(「새 판의 이직: 면접 연락은 하루 한 곳」, [v2-1-playthrough-fixes.md](v2-1-playthrough-fixes.md))부터 새 판은 직접 지원의 면접 연락이 하루 한 곳이고(`employment.ts` `interviewContact`), 둘째 지원처는 다음 거래일에 연락한다. 검사는 두 곳 모두 같은 아침에 「면접 요청」이 되기를 기대했다. 이제 연락일이 첫 지원부터 하루씩 이어지는지, 둘째 곳이 그날까지 「지원 완료 · 연락 … 예정」으로 남는지, 그날 09:00에 「면접 요청」이 되는지를 단언한다. 게임 코드는 바꾸지 않았다.
+  - 검사의 날짜 확인도 낡았다. 저장된 `play.clock.game`은 마지막 기준점(면접처럼 시계를 옮기는 입력 때만 갱신)이라 지금 날짜가 아니다. 지금 날짜는 화면 위 시계(`.hud .clock > .sub`, 예 「3월 5일 화」)로 읽는다.
+  - 45세처럼 연락이 하루씩 이어지면 앞선 합격의 발표 시각이 이미 지나 있다. 그때는 시계를 되돌리지 않고 지금 수락하며, 수락일이 발표일 이후 답변 기한(`offerDays`) 안인지와 입사가 수락 다음 거래일인지를 단언한다. 발표 시각 전이면 발표일 당일 수락을 그대로 단언한다.
+- 전체 검사(이 문서의 커밋 기준): 아래 「전체 검사 결과」에 적는다.
+### 전체 검사 결과
+
+| 검사 | 결과 |
+|---|---|
+| `npx tsc --noEmit` | 통과 |
+| `npx vitest run` | 138파일 1722개 통과 |
+| `npm run server:test` | 16파일 136개 통과 |
+| `npx tsx src/tools/market-fingerprint.ts check` | life-v1·v2·v3 지문이 모두 같다 |
+| `npm run test:assets` | 11개 통과 |
+| `npm run build:chapters` | 통과 |
+| `tests/bridge-scenes-play.mjs` 390·320 | 20개 경로 통과(390은 17개 전체 뒤 새 경로·단언을 더한 5개를 따로 돌림) |
+| `tests/friday-night-story-play.mjs` 390·320 | 통과 |
+| `tests/life-cards-v3-check.mjs` 390·320 | 통과 |
+| `tests/employment-play.mjs` 390·320 | 12개 구간 모두 통과 |
 
 ## 다음에 할 일
 
-1. 메인이 `codex/v2.1-fixes`와 병합할 때 위 「병합 때 이을 조건」을 잇는다.
-2. 독립 tester가 17개 경로와 실제 연속 플레이로 다 카드의 빈도·겹침을 본다.
+1. `codex/v2.1-playthrough-fixes`의 #50 나머지를 메인이 다시 합친다. 합친 뒤 [bridgeLink.test.ts](../../src/engine/bridgeLink.test.ts)와 `life-cards-v3-check`를 다시 돌린다.
+2. 독립 tester가 20개 경로와 실제 연속 플레이로 다 카드의 빈도·겹침을 본다.
 3. 다4의 두 경우는 엔진 시험으로만 확인했고 화면은 보지 않았다. 하나는 돈이 넉넉해 닫히는 판이고, 하나는 남은 돈이 0 아래인 판의 글(「답 앞에 빼기 표시가 붙었다」)이다.
+4. 메인이 정할 글: 나간 판의 소개팅 상대 카드(`EARLY_RETIREMENT_BLIND_DATE.retirement`)는 05-01 07:00부터 05-03 09:00까지 열린다. 05-02에 열면 제목 「출근 없는 첫 아침」이 그날과 맞지 않는다. 산책을 고른 결과의 「다음 날」도 산책 날(05-03 금)과 읽기에 따라 어긋난다. 이번 범위 밖이라 바꾸지 않았다.

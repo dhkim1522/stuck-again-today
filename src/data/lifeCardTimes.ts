@@ -122,4 +122,11 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   'phone-face-down': { time: 'out', why: '"커피를 산다". 친구와 카페에 앉아 있다' },
   'moving-rice-cake': { time: 'home', why: '"옆집에서 가져왔다". 집에서 받는다' },
   'photo-booth': { time: 'out', why: '"사진 기계가 묻는다". 밖의 무인 사진 기계 앞이다' },
+  // 45세 가을·연말 카드 (docs/game-2.0/revamp/stories/13-midlife-cards.md 6절)
+  'leaf-robot': { time: 'out', why: '"낙엽 청소 로봇이 내 앞에서". 길에서 겪는 일이다' },
+  'laundry-coat': { time: 'out', why: '"찾으러 간다"가 그 자리에서 20분을 쓴다. 근무 중에는 뜨지 않는다' },
+  'fish-bread': { time: 'out', why: '"골목에 붕어빵 트럭이". 길에서 사는 간식이다' },
+  'self-review': { time: 'office', why: '"적어 내라고 한다". 자리에서 쓰는 서류다' },
+  'wish-tree': { time: 'office', why: '"회사 로비에 트리가". 일터 안이다' },
+  'fire-alarm': { time: 'home', why: '"복도에 나와 보니". 집에서 겪는 일이다' },
 };

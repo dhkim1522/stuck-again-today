@@ -231,4 +231,20 @@ describe('재직 판의 새 문장(#50, 12-more-daily-lines)', () => {
     expect(pick(['employed', 'overtimeToday'])).not.toContain(line);
     expect(pick(['employed', 'cardToday'])).not.toContain(line);
   });
+
+  it('잔잔한 날(pnl-flat)의 13-midlife-cards 4문장은 오늘 사거나 판 날에만 나온다', () => {
+    const fresh = [
+      '오늘 제일 많이 움직인 건 내 엄지다.',
+      '숙제는 해 갔는데 검사를 안 한 기분이다.',
+      '분명히 눌렀다. 계좌는 못 본 척한다.',
+      '주문했는데 자랑할 것도 숨길 것도 없다.',
+    ];
+    for (const line of fresh) expect(DAILY_LINES_V3_MORE['pnl-flat'], line).toContain(line);
+    const flat = dailyLineRulesV3(true).find((r) => r.id === 'pnl-flat')!;
+    const only: DailyLineRuleV3 = { ...flat, chance: 1 };
+    const pick = (facts: LineFact[]) => Array.from({ length: 80 }, (_, i) => pickLineV3([only], SEED, `2027-06-${i}`, { ...plain, facts }, [])!.line);
+    const traded = pick(['employed', 'traded']);
+    for (const line of fresh) expect(traded, line).toContain(line);
+    for (const line of fresh) expect(pick(['employed']), line).not.toContain(line);
+  });
 });

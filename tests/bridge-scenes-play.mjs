@@ -3,6 +3,7 @@
 // (나1·나2·나3·나5, 대본 9-copy-fixes.md)을 out/chapters 빌드에서 실제로 눌러 본다(먼저 `npm run build:chapters`).
 // 나6의 빈 계좌의 아침은 tests/three-days-play.mjs가 본다.
 // running29: 29세 달리기 모집 카드 끝의 날짜 문장(나3).
+// slowArt29: 29세 소개팅 연락에 답한 판. 저녁 장면 그림이 오지 않아도 「같이 차 마시기」가 그 저녁 안에 열리고 놓침으로 남지 않는다.
 // jian29: 29세 지안과 사귀는 판의 09-15·10-20 화요일(다7).
 // spring35: 35세 예약할 수 없는 주총 카드(나5) → 04-26 두고 온 우산(다7).
 // margin35: 35세 혼자인 판의 반대매매 날. 20시 뒤 잠자기가 21:30 엄마 메시지에서 멈춘다(다1) → 전화를 건다.
@@ -36,7 +37,7 @@ import { launch, sleep } from './lib/chrome.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 import { expectCardArt, settleScene } from './lib/story-art.mjs';
 
-const ROUTES = ['running29', 'jian29', 'spring35', 'margin35', 'tell35', 'quit35', 'umbrella35', 'offer35', 'jobs45', 'jobs45broke', 'jobs45rich', 'paid45',
+const ROUTES = ['running29', 'slowArt29', 'jian29', 'spring35', 'margin35', 'tell35', 'quit35', 'umbrella35', 'offer35', 'jobs45', 'jobs45broke', 'jobs45rich', 'paid45',
   'book45', 'housing45', 'housing45night', 'invite45', 'family55', 'stay55', 'exit55', 'stay55jian', 'exit55jian', 'exit55blind', 'blind45', 'family67'];
 const requested = process.argv.slice(2).length ? process.argv.slice(2) : ROUTES;
 assert.ok(requested.every(route => ROUTES.includes(route)), `검수 경로는 ${ROUTES.join(', ')} 중에서 골라야 한다.`);
@@ -110,7 +111,36 @@ try {
 
   for (const route of requested) {
     console.log(route);
-    if (route === 'running29') {
+    if (route === 'slowArt29') {
+      // 재주행에서 놓침이 나온 판(29세 big-loss)의 씨앗과 날짜다. 고정 SEED는 29세 소개팅을 건너뛴다
+      await open(url, { age: 29, marketSeed: 'b16afd3cc8d34ac7e9721752e903ad3d', date: '2026-01-26',
+        facts: [['blind-date-offer-yes', 'blind-date', 29, '2026-01-20'], ['blind-date-weekend-yes', 'blind-date', 29, '2026-01-24'],
+          ['blind-date-contact-yes', 'blind-date', 29, '2026-01-26']] });
+      const state = await progress();
+      const tea = state.blind.find(item => item.step === 'tea');
+      assert.ok(tea, `차 약속 창이 없다 ${JSON.stringify(state.blind)}`);
+      // 아침 장면은 이미 받았다. 그 뒤 원화 요청은 붙잡아 저녁 장면이 그려지지 않게 한다
+      const held = [];
+      const release = chrome.on('Fetch.requestPaused', event => held.push(event.requestId));
+      await chrome.send('Fetch.enable', { patterns: [{ urlPattern: '*/assets/*.png', resourceType: 'Image' }] });
+      try {
+        await jump(tea.from.day, tea.from.minute + 4);
+        await poll(() => chrome.eval(`[...document.querySelectorAll('.scene-event-card[role=dialog] h1')].some(h => h.innerText === '같이 차 마시기')`),
+          '그림을 기다리느라 차 약속 카드가 열리지 않았다');
+        const painted = await chrome.eval(`document.querySelector('canvas[data-painted]')?.dataset.painted ?? ''`);
+        console.log('  card opened while painted', painted || '(none)', 'held', held.length);
+        assert.ok(held.length > 0, '저녁 장면 원화 요청을 붙잡지 못했다');
+      } finally {
+        release();
+        await chrome.send('Fetch.disable');
+        for (const requestId of held) await chrome.send('Fetch.continueRequest', { requestId }).catch(() => {});
+      }
+      // 소개팅 창은 bundleWindows 밖이라 choose(arrive)를 거치지 않고 열린 카드에서 바로 고른다
+      await tap('같이 차 마시기', options);
+      await poll(async () => (await progress()).ids.includes('blind-date-tea-yes'), 'blind-date-tea-yes');
+      await closeAfter('같이 차 마시기');
+      assert.ok(!(await progress()).ids.includes('blind-date-tea-missed'), '차 약속이 놓침으로 남았다');
+    } else if (route === 'running29') {
       await open(url, { age: 29, date: '2026-07-10' });
       const offer = (await progress()).windows.find(window => window.bookingDate === '2026-07-18');
       assert.ok(offer, '07-18 달리기 모집 카드');
@@ -365,10 +395,10 @@ function openPort(port) {
   });
 }
 
-async function open(url, { age, date, facts = [], account = {} }) {
+async function open(url, { age, date, facts = [], account = {}, marketSeed = SEED }) {
   await chrome.goto(url + 'fixture', 100);
   await chrome.eval('window.setStoryOffset(0)');
-  await chrome.eval(`(${seed.toString()})(${JSON.stringify({ seed: SEED, age, facts, date, account })})`);
+  await chrome.eval(`(${seed.toString()})(${JSON.stringify({ seed: marketSeed, age, facts, date, account })})`);
   await chrome.goto(url, 500);
   await tap('이어하기', '.lobby');
   await poll(async () => (await progress()).phase === 'playing' && chrome.eval('!!document.querySelector(".hud .clock")'), age + '세 이어하기');
@@ -741,6 +771,7 @@ async function readProgress() {
     import('/src/ui/chapterStore.ts'), import('/src/engine/chapterMarket.ts'),
     import('/src/engine/chapterLife.ts'), import('/src/engine/lifeStoryBundle.ts'),
   ]);
+  const { blindDateWindows } = await import('/src/engine/blindDateWindows.ts');
   const { progress } = await loadChapter();
   const calendar = chapterMarketCalendar(progress.market);
   const deadline = chapterDeadline(calendar, progress.account.startDay);
@@ -748,7 +779,9 @@ async function readProgress() {
   return { age: progress.age, phase: progress.phase, ids, deadline, clock: progress.play.clock.game,
     facts: progress.facts.map(({ id, text, date }) => ({ id, text, date })),
     windows: bundleWindows(progress.age, progress.account, deadline, ids, calendar)
-      .map(({ step, from, until, weekendDate, bookingDate, card }) => ({ step, from, until, weekendDate, bookingDate, title: card.title, art: card.art })) };
+      .map(({ step, from, until, weekendDate, bookingDate, card }) => ({ step, from, until, weekendDate, bookingDate, title: card.title, art: card.art })),
+    blind: blindDateWindows(progress.age, progress.account.startDay, deadline, ids, calendar, progress.account)
+      .map(({ step, from, until }) => ({ step, from, until })) };
 }
 
 /**

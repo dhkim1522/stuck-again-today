@@ -255,6 +255,13 @@ export const SCENES: SceneRule[] = [
   { scene: 'wakeMorningSummer', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['summer'], focus: -536 },
   // 집의 가을 (2026-11-16, 특별일 ginkgo 10-20~11-10): 창밖만 바뀐다. 봄 벚나무 가지 자리의 마당 은행나무와 팔랑이며 떨어지는 잎(밤·아침 같은 가지), 비 오는 가을 아침은 젖은 잎과 흐린 빛. 투룸 판(…Two)도 그려 두었다
   { scene: 'homeNightAutumn', place: 'home', special: ['ginkgo'], focus: -456 },
+  // 봄·가을 비 오는 밤의 방 (2026-12-26): 따로 그린 판이 없어 밤 방(원룸 homeNight, 투룸 homeNightTwo) 창 안에 비를 덧그린다(이름의 Rain, src/ui/sceneRedesign.ts).
+  // 이 줄이 없으면 같은 시각 골목·편의점에 비가 와도 방 창밖은 맑은 밤이었다. 계절(또는 은행잎 철)과 날씨 두 조건이라 계절 판(조건 하나)을 이긴다.
+  // 봄비에는 꽃잎을 그리지 않고(이름에 Rain), 은행잎 철의 비에는 은행잎이 함께 떨어진다(이름의 Autumn). 은행잎 철이 지난 가을 비는 비만 내린다.
+  // 은행잎 줄과 가을 줄은 조건 수가 같아 위의 은행잎 줄이 먼저 이긴다. 특별 장면(파산한 밤 등, moment)은 늘 이 줄들보다 먼저다
+  { scene: 'homeNightRainSpring', place: 'home', season: ['spring'], weather: ['rain'], focus: -456 },
+  { scene: 'homeNightRainAutumn', place: 'home', special: ['ginkgo'], weather: ['rain'], focus: -456 },
+  { scene: 'homeNightRain', place: 'home', season: ['autumn'], weather: ['rain'], focus: -456 },
   { scene: 'wakeMorningRainAutumn', place: 'home', minutes: [[h(7), h(7, 30)]], special: ['ginkgo'], weather: ['rain'], focus: -536 },
   { scene: 'wakeMorningAutumn', place: 'home', minutes: [[h(7), h(7, 30)]], special: ['ginkgo'], focus: -536 },
   // 은행잎 철이 지난 가을의 비 오는 아침 (2026-12-25): 따로 그린 판이 없어 같은 판을 쓴다. 이 줄이 없으면 비가 와도 맑은 창이 나왔다.

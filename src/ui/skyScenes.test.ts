@@ -6,7 +6,7 @@ import type { PlaceId, SeasonId, WeatherId } from '../data/conditions.ts';
 import { DUSK, SUNRISE, type SkyId } from '../data/scenes.ts';
 import type { TodayConditions } from '../engine/conditions.ts';
 import { pickScene, pickStreetScene, skyAt } from '../engine/scenes.ts';
-import { hasVariantArt, pixelDesignAsset, sceneTint } from './sceneRedesign.ts';
+import { hasVariantArt, pixelDesignAsset, sceneTint, weatherArea } from './sceneRedesign.ts';
 import { SKY_ART, arrivedSkyArt, missingSkyArt, resolveSkyAsset, skyArtFor } from './skyArt.ts';
 
 // 집·골목·차 안이 같은 날짜·날씨·시각에 같은 하늘(낮·노을·밤)인가 (2.1 그림 L3~L11, V1~V6, D13·D14).
@@ -164,6 +164,43 @@ describe('집·골목·차 안의 하늘', () => {
     }
     // 노을 방은 파일이 빠져도 지금처럼 노을빛 그대로다
     expect(sceneTint('homeDuskWinter', 'homeDusk')).toBeUndefined();
+  });
+
+  it('비 오는 밤이면 네 계절 모두 방 창에 비가 온다', () => {
+    // 봄·가을 비 오는 밤에 방 창밖만 맑은 밤으로 나왔다(같은 시각 골목·편의점에는 비). 원룸·투룸, 은행잎 철을 함께 본다
+    const room = (minute: number, season: SeasonId, weather: WeatherId, two: boolean, special: string[] = [], moment?: string) => {
+      const scene = pickScene(cond(minute, season, weather, 'home', 'normal', special), undefined, two ? { home: 'tworoom' } : {}, moment)!.scene;
+      const name = two ? variant(scene, 'Two', 'home') : scene;
+      return { name, asset: pixelDesignAsset(name)! };
+    };
+    const nights = [h(20), h(22), h(25)];
+    const cases: [SeasonId, string[]][] = [['spring', []], ['summer', []], ['autumn', []], ['autumn', ['ginkgo']], ['winter', []]];
+    for (const [season, special] of cases) {
+      for (const two of [false, true]) {
+        for (const minute of nights) {
+          const label = `${season} ${special.join('')} ${two ? '투룸' : '원룸'} ${minute}`;
+          const { name, asset } = room(minute, season, 'rain', two, special);
+          expect(name, label).toMatch(/^homeNight.*Rain/);
+          expect(asset, label).toMatch(two ? /^homeNight(?:Winter)?Two$/ : /^homeNight(?:Winter)?$/);
+          // 빗줄기는 화면 전체가 아니라 그 방의 창 안에만 내린다
+          expect(Array.isArray(weatherArea(name, asset)), label).toBe(true);
+          // 맑은 밤은 지금처럼 계절 판이다(창에 비 없음)
+          const clear = room(minute, season, 'clear', two, special);
+          expect(clear.name, label).not.toMatch(/Rain/);
+          expect(clear.asset, label).toBe(asset);
+        }
+      }
+    }
+    // 봄비에는 꽃잎 대신 비만, 은행잎 철의 비에는 은행잎이 함께 떨어진다(이름의 Autumn)
+    expect(room(h(22), 'spring', 'rain', false).name).toBe('homeNightRainSpring');
+    expect(room(h(22), 'autumn', 'rain', false, ['ginkgo']).name).toBe('homeNightRainAutumn');
+    expect(room(h(22), 'autumn', 'rain', true).name).toBe('homeNightRainTwo');
+    // 같은 방을 쓰는 특별 장면(파산한 밤)은 이미 비 판이 있어 그대로 이긴다
+    expect(room(h(22), 'spring', 'rain', false, [], 'bankrupt').name).toBe('specialBankruptRain');
+    expect(room(h(22), 'autumn', 'rain', false, ['ginkgo'], 'bankrupt').name).toBe('specialBankruptRain');
+    // 낮·아침 방은 지금 그대로다
+    expect(room(h(7), 'spring', 'rain', false).name).toBe('wakeMorningRainSpring');
+    expect(room(h(12), 'autumn', 'rain', false).name).toBe('homeDayRain');
   });
 
 

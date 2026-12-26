@@ -92,19 +92,22 @@
 | 다7 `bridge-jian-autumn-1` | `days: 3` | `days: 0`(그날 밤). 글은 그대로 |
 | 다7 봄 `bridge-jian-spring` | 「다음 달은 주말마다」 | 「오월은 주말마다」. 5월로 밀려도 답 「유월에 뛰자」와 맞는다 |
 | 나간 판의 05-01 카드(`running-retirement`, `reunion-retirement`, 소개팅 상대 `retirement`, bridge.ts `reunion-retirement` 변형) | 「어제가 마지막 출근이었다.」, 지안·해원 결과의 「어제」 | 「4월 30일이 마지막 출근이었다.」, 결과에서 「어제」를 뺐다 |
+| 나간 판의 소개팅 상대 `retirement`(05-01~05-03 09:00, earlyRetirement.ts `EARLY_RETIREMENT_BLIND_DATE`) | 제목 「출근 없는 첫 아침」, 산책 결과의 「다음 날」, 쉰다 「출근 없는 첫 아침은…」, 놓침 「출근 없는 첫 아침에 새로운 일정을 잡지 않았다.」 | 「출근 없는 아침」, 「금요일 오전에 함께 산책하기로 했다.」, 「출근 없는 아침은 혼자 보내기로 했다.」, 「출근이 없어진 뒤 새로운 일정을 잡지 않았다.」 |
 | blindDateWindows.ts `housing` 놓침 | 4월에는 집에 관한 결정을 내리지 않았다. | 그대로 둔다 |
 
 - 마지막 출근은 판마다 4월 30일이다. 55세 장은 늘 2052년이고 그날은 화요일 거래일이다(`holidays.ts`에 2052년 휴일 없음). 퇴직은 `retireOfferStep`이 `exitDay`(그해 04-30) 17:30에만 일으킨다. [earlyRetirement.test.ts](../../src/engine/earlyRetirement.test.ts) 「나간 판의 마지막 출근은 판마다 4월 30일」이 두 형편의 판에서 확인한다.
+- 소개팅 상대의 산책 날은 늘 05-03(2052년 금요일) 09:00~12:00이다(`blindDateWindows.ts`의 `walkDate`). [src/ui/earlyRetirement.test.ts](../../src/ui/earlyRetirement.test.ts)가 05-01·05-02·05-03 중 어느 날 제안해도 산책이 05-03 금요일 09:00인지 본다. 미루기를 고르면 산책은 다음 거래일로 가지만 「금요일 오전에 …하기로 했다」는 약속한 때의 사실이라 그대로 맞다.
+  - 바꾼 네 문장을 키로 쓰는 표는 없다. 전환 컷(`EARLY_RETIREMENT_CLIP_TEXTS`, `chapterInterludeClips.ts`)은 걸은 결과(`walk`)와 소식(`message`)만 키로 쓰고 둘 다 그대로다. 회상(`blindDatePresentation.ts`)은 기록 문장을 그대로 보이고, 엔딩(`blindDateEnding`)은 67세 기록 ID로만 고른다.
 - `EARLY_RETIREMENT_CLIP_TEXTS`의 지안·해원 두 줄은 결과 문장과 컷이 같아졌어도 남긴다. 그 기록의 기본 컷이 「마지막 월급을 받았다고 전했다」(`chapterInterludeClips.ts`)라서, 지우면 나간 판의 컷이 거짓이 된다.
 
 ## 검수 상태
 
-- 브라우저 검사: `npm run build:chapters` 뒤 `node tests/bridge-scenes-play.mjs`와 `STORY_WIDTH=320 node tests/bridge-scenes-play.mjs`를 돌린다. 20개 경로가 390과 320에서 통과한다. 일부 경로만 돌리면 `report-<경로>.json`에 따로 남는다. 캡처와 줄 수 기록은 `out/bridge-scenes-ui/<폭>/`(`report.json`)에 남는다.
+- 브라우저 검사: `npm run build:chapters` 뒤 `node tests/bridge-scenes-play.mjs`와 `STORY_WIDTH=320 node tests/bridge-scenes-play.mjs`를 돌린다. 21개 경로가 390과 320에서 통과한다. 일부 경로만 돌리면 `report-<경로>.json`에 따로 남는다. 캡처와 줄 수 기록은 `out/bridge-scenes-ui/<폭>/`(`report.json`)에 남는다.
   - 다1은 20시 뒤 잠자기가 21:30 카드에서 멈추는 것까지 본다(`dailyStop`의 밤 이야기 멈춤).
   - 다2는 숨은 기록, 이어하기 뒤 다2 뒤까지 본다.
   - 다9는 두 줄의 본문 줄 수를 잰다.
   - 나2는 회상, 45→55 전환 컷, 67세 엔딩과 일대기 줄 수를 잰다.
-  - 날짜에 기대던 글: `jian29`는 다7 가을 첫 장의 본문과 그날 밤 닫힘, `spring35`는 「오월은」, `blind45`는 소개팅 상대의 다2 답, `stay55jian`·`exit55jian`은 지안의 다8 답과 05-01 「4월 30일이 마지막 출근이었다.」를 본다. `exit55`는 해원 판의 같은 글을 본다.
+  - 날짜에 기대던 글: `jian29`는 다7 가을 첫 장의 본문과 그날 밤 닫힘, `spring35`는 「오월은」, `blind45`는 소개팅 상대의 다2 답, `stay55jian`·`exit55jian`은 지안의 다8 답과 05-01 「4월 30일이 마지막 출근이었다.」를 본다. `exit55`는 해원 판의 같은 글을, `exit55blind`는 소개팅 상대와 사귀는 판에서 05-02에 「출근 없는 아침」을 열어 산책을 제안하고 05-03 금요일 09시에 걷는 데까지 본다.
 - 나6
   - 빈 계좌의 아침은 `tests/three-days-play.mjs call`이 두 폭에서 본다.
   - 최종 합격 글은 이 검사의 `offer35` 경로가 본다. 결과를 기다리는 지원 하나를 심고, 그날 아침에 뜨는 카드의 글을 단언한다.
@@ -130,6 +133,5 @@
 ## 다음에 할 일
 
 1. `codex/v2.1-playthrough-fixes`의 #50 나머지를 메인이 다시 합친다. 합친 뒤 [bridgeLink.test.ts](../../src/engine/bridgeLink.test.ts)와 `life-cards-v3-check`를 다시 돌린다.
-2. 독립 tester가 20개 경로와 실제 연속 플레이로 다 카드의 빈도·겹침을 본다.
+2. 독립 tester가 21개 경로와 실제 연속 플레이로 다 카드의 빈도·겹침을 본다.
 3. 다4의 두 경우는 엔진 시험으로만 확인했고 화면은 보지 않았다. 하나는 돈이 넉넉해 닫히는 판이고, 하나는 남은 돈이 0 아래인 판의 글(「답 앞에 빼기 표시가 붙었다」)이다.
-4. 메인이 정할 글: 나간 판의 소개팅 상대 카드(`EARLY_RETIREMENT_BLIND_DATE.retirement`)는 05-01 07:00부터 05-03 09:00까지 열린다. 05-02에 열면 제목 「출근 없는 첫 아침」이 그날과 맞지 않는다. 산책을 고른 결과의 「다음 날」도 산책 날(05-03 금)과 읽기에 따라 어긋난다. 이번 범위 밖이라 바꾸지 않았다.

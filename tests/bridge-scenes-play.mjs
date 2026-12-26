@@ -20,6 +20,7 @@
 // exit55: 해원 판 55세. 공고 다음 날 통화(다8) → 신청 → 05-01 해원에게 전할 소식(다8을 본 판의 글).
 // stay55jian·exit55jian: 지안 판 55세의 같은 흐름. 03-21 지안의 답, 05-01 지안에게 전할 소식.
 // blind45: 소개팅 상대와 사귀는 45세 파산 며칠 뒤(다2) → 상대의 답.
+// exit55blind: 소개팅 상대와 사귀는 55세에 희망퇴직하고 나간 판. 05-02 아침에 「출근 없는 아침」에서 산책을 제안 → 05-03 금요일 09시 산책.
 // family67: 67세 내 진료 일정(나2) → 엔딩 장면과 일대기의 그 줄.
 // 카드마다 캡처하고, 본문 줄 수와 선택지 한 줄 여부를 남긴다. 다9는 본문 줄 수를 잰다.
 // life-v3 시장 저장을 심고 「이어하기」로 연다. 배속은 1. STORY_WIDTH=320이면 320×568, 기본은 390×844다.
@@ -34,7 +35,7 @@ import { checkLayout } from './lib/ui-layout.mjs';
 import { expectCardArt, settleScene } from './lib/story-art.mjs';
 
 const ROUTES = ['running29', 'jian29', 'spring35', 'margin35', 'tell35', 'quit35', 'umbrella35', 'offer35', 'jobs45', 'paid45',
-  'book45', 'housing45', 'invite45', 'family55', 'stay55', 'exit55', 'stay55jian', 'exit55jian', 'blind45', 'family67'];
+  'book45', 'housing45', 'invite45', 'family55', 'stay55', 'exit55', 'stay55jian', 'exit55jian', 'exit55blind', 'blind45', 'family67'];
 const requested = process.argv.slice(2).length ? process.argv.slice(2) : ROUTES;
 assert.ok(requested.every(route => ROUTES.includes(route)), `검수 경로는 ${ROUTES.join(', ')} 중에서 골라야 한다.`);
 const configuredPort = process.env.STORY_CDP_PORT;
@@ -218,16 +219,17 @@ try {
       });
       assert.equal((await progress()).facts.find(fact => fact.id === 'bridge-tell-45:tell').text,
         '파산했다고 답했다. 답은 한참 뒤에 왔다. “말씀해 주셔서 고마워요. 식사는 하셨어요?”');
-    } else if (['stay55', 'exit55', 'stay55jian', 'exit55jian'].includes(route)) {
+    } else if (['stay55', 'exit55', 'stay55jian', 'exit55jian', 'exit55blind'].includes(route)) {
       const jian = route.endsWith('jian');
+      const blind = route.endsWith('blind');
       await chrome.goto(url + 'fixture', 100);
-      await open(url, { age: 55, facts: jian ? JIAN : HAEWON });
+      await open(url, { age: 55, facts: jian ? JIAN : blind ? BLIND : HAEWON });
       await choose(route, 'retire-offer-rumor', '자리로 돌아간다', 'retire-offer-rumor:seen');
       await choose(route, 'retire-offer-notice', '창을 닫는다', 'retire-offer-notice:seen');
-      await choose(route, 'bridge-notice-dinner', jian ? '조건을 같이 본다' : '조건을 읽어 준다', 'bridge-notice-dinner:read', text => {
-        assert.ok(text.startsWith(jian ? '지안과 저녁을 먹다가' : '해원과 통화하다가'), text);
+      await choose(route, 'bridge-notice-dinner', jian || blind ? '조건을 같이 본다' : '조건을 읽어 준다', 'bridge-notice-dinner:read', text => {
+        assert.ok(text.startsWith(jian ? '지안과 저녁을 먹다가' : blind ? '이 사람과 저녁을 먹다가' : '해원과 통화하다가'), text);
       });
-      assert.ok((await progress()).ids.includes(`bridge-notice-with:${jian ? 'jian' : 'haewon'}`));
+      assert.ok((await progress()).ids.includes(`bridge-notice-with:${jian ? 'jian' : blind ? 'blind' : 'haewon'}`));
       await choose(route, 'retire-offer-meeting', '신청서를 받는다', 'retire-offer-meeting:take');
       if (route.startsWith('stay55')) {
         await choose(route, 'retire-offer-decide', '서랍에 넣는다', 'retire-offer-decide:drawer');
@@ -246,7 +248,27 @@ try {
         await jump(await dayOf('2052-04-30'), 17 * 60 + 34);
         await poll(async () => (await progress()).windows.some(window => window.step === 'retire-offer-last-day'), '4월 30일 17:30');
         await choose(route, 'retire-offer-last-day', '건물을 나선다', 'retire-offer-last-day:seen');
-        if (jian) {
+        if (blind) {
+          // 소개팅 상대 카드는 05-01 아침부터 05-03 09:00까지다. 이틀째에 열어도 제목과 결과가 그날과 맞는지 본다
+          await jump(await dayOf('2052-05-02'), TIME_WAKE + 4);
+          await reach('2052-05-02');
+          await showCard(route, 'retirement', '출근 없는 아침', undefined, text => {
+            assert.equal(text, '4월 30일이 마지막 출근이었다. 평일 오전이 비었다. 함께 동네를 한 바퀴 걸어 볼까.');
+          });
+          await tap('산책을 제안한다', options);
+          await poll(async () => (await progress()).ids.includes('blind-date-retirement-walk'), 'blind-date-retirement-walk');
+          assert.equal((await progress()).facts.find(fact => fact.id === 'blind-date-retirement-walk').text, '금요일 오전에 함께 산책하기로 했다.');
+          await jump(await dayOf('2052-05-03'), 9 * 60 + 4);
+          await reach('2052-05-03');
+          assert.ok(await chrome.eval(`document.querySelector('.hud')?.textContent.includes('5월 3일 금')`), '산책 날은 5월 3일 금요일');
+          await showCard(route, 'retirement-walk', '같이 동네 한 바퀴', undefined, text => {
+            assert.equal(text, '같이 걷기로 한 날이다. 익숙한 길을 평일 오전에 함께 걸어 본다.');
+          });
+          await tap('같이 걷는다', options);
+          await poll(async () => (await progress()).ids.includes('blind-date-retirement-walk-walk'), 'blind-date-retirement-walk-walk');
+          assert.equal((await progress()).facts.find(fact => fact.id === 'blind-date-retirement-walk-walk').text, '회사를 나온 뒤 함께 동네를 걸었다.');
+          console.log('  selected blind-date-retirement-walk → blind-date-retirement-walk-walk');
+        } else if (jian) {
           await choose(route, 'running-retirement', '다음에 한다', 'running-retirement:defer', text => {
             assert.equal(text, '4월 30일이 마지막 출근이었다. 지안에게 희망퇴직했다는 이야기를 전할까.');
           });

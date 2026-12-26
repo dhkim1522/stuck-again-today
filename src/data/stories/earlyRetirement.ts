@@ -235,20 +235,23 @@ export const EARLY_RETIREMENT_CARD_VARIANTS = {
   }],
 } as const satisfies Record<string, readonly StoryVariant[]>;
 
-/** 4절. 소개팅 상대 카드(`blindDateWindows.ts`)의 나간 판 문장 */
+/**
+ * 4절. 소개팅 상대 카드(`blindDateWindows.ts`)의 나간 판 문장.
+ * 카드는 05-01 아침부터 05-03 09:00까지 열리고 산책은 05-03(55세 장은 늘 2052년이라 금요일) 오전이다. 그래서 제목과 결과에 「첫」·「다음 날」을 쓰지 않는다.
+ */
 export const EARLY_RETIREMENT_BLIND_DATE = {
   start: '05-01',
   walkDate: '05-03',
   retirement: {
-    title: '출근 없는 첫 아침',
+    title: '출근 없는 아침',
     text: '4월 30일이 마지막 출근이었다. 평일 오전이 비었다. 함께 동네를 한 바퀴 걸어 볼까.',
     messageText: '4월 30일이 마지막 출근이었다. 오랜만에 연락해 볼까.',
     choices: {
-      walk: { label: '산책을 제안한다', fact: '회사를 나온 다음 날 함께 산책하기로 했다.' },
+      walk: { label: '산책을 제안한다', fact: '금요일 오전에 함께 산책하기로 했다.' },
       message: { label: '퇴직 소식을 전한다', fact: '퇴직 소식을 전하고 짧게 안부를 주고받았다.' },
-      no: { label: '오늘은 쉰다', fact: '출근 없는 첫 아침은 혼자 보내기로 했다.' },
+      no: { label: '오늘은 쉰다', fact: '출근 없는 아침은 혼자 보내기로 했다.' },
     },
-    missed: '출근 없는 첫 아침에 새로운 일정을 잡지 않았다.',
+    missed: '출근이 없어진 뒤 새로운 일정을 잡지 않았다.',
   },
   walk: '회사를 나온 뒤 함께 동네를 걸었다.',
   walkMissed: '산책을 약속했지만 그날 함께 걷지 못했다.',

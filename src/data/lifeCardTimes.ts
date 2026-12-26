@@ -45,6 +45,7 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   'electric-bill': { time: 'home', why: '종이 고지서 그림(밤의 집 책상). 집에서 우편함의 고지서를 본다' },
   beef: { time: 'meal', why: '"소고기를 사 먹었다". 밖에서 먹는 끼니' },
   umbrella: { time: 'out', why: '"지금 손에는 없다". 비 오는 길에서 산다' },
+  'bus-fare': { time: 'commute', why: '정류장 벤치 그림(lifeCommute). 오른 버스 요금은 타면서 안다. 근무 중 회사에서 뜨지 않는다' },
   'boss-birthday': { time: 'office', why: '"팀에서 선물 값을 모은다". 사무실의 봉투' },
   'dinner-canceled': { time: 'office', why: '회식 취소는 회사에서 듣는다' },
   // 새 카드 (LIFE_CARDS_V3)

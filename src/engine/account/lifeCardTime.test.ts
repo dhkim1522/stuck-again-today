@@ -99,6 +99,16 @@ describe('종이 고지서 카드는 집에서 본다', () => {
   });
 });
 
+describe('정류장 그림의 교통비 카드는 출퇴근길에 뜬다 (재주행 2)', () => {
+  it('bus-fare: 재직 판은 근무 중 회사·집에서 뜨지 않고 출퇴근길에 뜬다', () => {
+    // 재주행 2에서 「교통비가 올랐다」(정류장 벤치 그림)가 11~16시 「회사」와 밤 「집」에서 떴다
+    expect(LIFE_CARD_TIMES['bus-fare']?.time).toBe('commute');
+    for (const minute of [at(11), at(14, 16), at(16, 30), at(20, 30)]) expect(lifeCardTimeFits('bus-fare', minute, true), String(minute)).toBe(false);
+    for (const minute of [at(7, 40), at(18, 20)]) expect(lifeCardTimeFits('bus-fare', minute, true), String(minute)).toBe(true);
+    expect(lifeCardTimeFits('bus-fare', at(14, 16), false)).toBe(true);
+  });
+});
+
 describe('그림이 집·식탁인 카드는 재직 판에서 집 시각에 뜬다', () => {
   it.each([
     'friends-mother', 'three-glasses', 'font-max', 'bp-pills', 'coin-jar', 'mom-sidedish', 'mosquito',

@@ -34,6 +34,14 @@ import retireOfferBoxArt from '../assets/events/retireOfferBox.webp';
 import retireOfferNightArt from '../assets/events/retireOfferNight.webp';
 import passbookBoxArt from '../assets/events/passbookBox.webp';
 import proofRoomFeedArt from '../assets/events/proofRoomFeed.webp';
+import messagesHomeArt from '../assets/events/lifeMessagesHome.webp';
+import returnedKeyClearArt from '../assets/events/returnedKeyClear.webp';
+import returnedBoardAutumnArt from '../assets/events/returnedBoardAutumn.webp';
+import returnedEmptySeatDinerArt from '../assets/events/returnedEmptySeatDiner.webp';
+import returnedCafeWindowArt from '../assets/events/returnedCafeWindow.webp';
+import passbookDrawerArt from '../assets/events/passbookDrawer.webp';
+import proofRoomSilentArt from '../assets/events/proofRoomSilent.webp';
+import limitedQueueSummerArt from '../assets/events/limitedQueueSummer.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
 import { FAMILY_CHECK_IN_MEMORY_V3 } from '../data/stories/copyFixes.ts';
 import { isShownFactText, STORY_HIDDEN_TEXT, STORY_RACE_NOTICES, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
@@ -70,6 +78,9 @@ const art = {
   'returned-park-again': returnedParkAgainArt, 'returned-key-rain': returnedKeyRainArt, 'retire-offer-meeting': retireOfferMeetingArt,
   'retire-offer-box': retireOfferBoxArt, 'retire-offer-night': retireOfferNightArt, 'passbook-box': passbookBoxArt, 'proof-room-feed': proofRoomFeedArt,
   'three-days-warehouse': warehouseArt, 'three-days-handover': handoverArt, 'limited-shoe-box': shoeBoxArt, 'limited-watch-box': watchBoxArt,
+  'messages-home': messagesHomeArt, 'returned-key-clear': returnedKeyClearArt, 'returned-board-autumn': returnedBoardAutumnArt,
+  'returned-empty-seat-diner': returnedEmptySeatDinerArt, 'returned-cafe-window': returnedCafeWindowArt, 'passbook-drawer': passbookDrawerArt,
+  'proof-room-silent': proofRoomSilentArt, 'limited-queue-summer': limitedQueueSummerArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();

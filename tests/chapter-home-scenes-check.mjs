@@ -1,4 +1,4 @@
-// 집 장면의 날씨·시각별 원화 검사 (2.1 그림 D3·D4 비 오는 아침 방, D5~D8 집에 있는 낮).
+// 집 장면의 날씨·시각별 원화 검사 (2.1 그림 D3·D4 비 오는 아침 방, D5~D8 집에 있는 낮, D9·D10 겨울 낮, D11·D12 노을).
 //   npm run build:chapters && node tests/chapter-home-scenes-check.mjs [판 이름,...]
 // 실제 2.0 빌드에서 원하는 날씨의 날로 맞춘 저장을 이어하기로 열고, 장면 캔버스가 어느 원화에서 나왔는지 픽셀로 견준다.
 // HOME_SCENES_RECORD=1이면 견주기만 적고 멈추지 않는다(바꾸기 전 빌드의 캡처용). 캡처는 HOME_SCENES_SHOTS(기본 out/home-scenes)에 둔다.
@@ -144,9 +144,17 @@ const WAKE = 7 * 60 + 4;
 const CASES = [
   { id: 'rain-morning', chapter: 2, minute: WAKE, weather: 'rain', expect: 'wakeMorningRain' },
   { id: 'rain-morning-two', chapter: 2, minute: WAKE, weather: 'rain', two: true, expect: 'wakeMorningTwoRain' },
+  // 겨울 비 아침은 잎 진 창밖의 비 오는 방 K1·K2다
+  { id: 'rain-morning-winter', chapter: 5, minute: WAKE, weather: 'rain', season: 'winter', expect: 'wakeMorningRainWinter' },
+  { id: 'rain-morning-winter-two', chapter: 5, minute: WAKE, weather: 'rain', season: 'winter', two: true, expect: 'wakeMorningRainWinterTwo' },
   { id: 'rain-morning-autumn', chapter: 2, minute: WAKE, weather: 'rain', season: 'autumn', expect: 'wakeMorningRain' },
-  { id: 'clear-morning', chapter: 2, minute: WAKE, weather: 'clear', expect: 'wakeMorning' },
-  { id: 'snow-morning', chapter: 5, minute: WAKE, weather: 'snow', expect: 'wakeMorning' },
+  // 겨울(12~2월) 해 뜨기 전(07:30)의 아침 방은 새벽 방 H5·H6이다. chapter 2의 기본 날짜는 1월이다
+  { id: 'clear-morning', chapter: 2, minute: WAKE, weather: 'clear', expect: 'wakeMorningWinter' },
+  { id: 'clear-morning-spring', chapter: 2, minute: WAKE, weather: 'clear', season: 'spring', expect: 'wakeMorning' },
+  { id: 'clear-morning-winter-two', chapter: 2, minute: WAKE, weather: 'clear', two: true, expect: 'wakeMorningWinterTwo' },
+  { id: 'snow-morning', chapter: 5, minute: WAKE, weather: 'snow', expect: 'wakeMorningWinter' },
+  // 은퇴한 겨울 아침: 07:26에 새벽 방으로 이어하고, 07:30에 해가 뜨면 겨울 낮 방으로 넘어간다
+  { id: 'dawn-to-day-winter', chapter: 5, minute: 7 * 60 + 26, weather: 'clear', season: 'winter', expect: 'homeDayWinter' },
   { id: 'rain-sleep-cut', chapter: 2, minute: 21 * 60, weather: 'rain', sleepCut: 60, expect: 'wakeMorningRain' },
   // 집에 있는 낮 (D5~D8): 은퇴한 67세의 평일
   { id: 'day-10', chapter: 5, minute: 10 * 60, weather: 'clear', season: 'spring', expect: 'homeDay' },
@@ -154,17 +162,36 @@ const CASES = [
   { id: 'day-1720', chapter: 5, minute: 17 * 60 + 20, weather: 'clear', season: 'spring', expect: 'homeDay' },
   { id: 'day-19', chapter: 5, minute: 19 * 60, weather: 'clear', season: 'spring', expect: 'homeNight' },
   { id: 'day-14-rain', chapter: 5, minute: 14 * 60, weather: 'rain', expect: 'homeDayCloudy' },
-  { id: 'day-14-snow', chapter: 5, minute: 14 * 60, weather: 'snow', expect: 'homeDayCloudy' },
+  // 겨울(12~2월)의 흐림·비·눈 낮은 D13·D14다. 눈은 계절과 상관없이 겨울 판이다
+  { id: 'day-14-snow', chapter: 5, minute: 14 * 60, weather: 'snow', expect: 'homeDayCloudyWinter' },
+  { id: 'day-14-rain-winter', chapter: 5, minute: 14 * 60, weather: 'rain', season: 'winter', expect: 'homeDayCloudyWinter' },
+  { id: 'day-14-cloudy-winter-two', chapter: 5, minute: 14 * 60, weather: 'cloudy', season: 'winter', two: true, expect: 'homeDayCloudyWinterTwo' },
   { id: 'day-14-two', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'spring', two: true, expect: 'homeDayTwo' },
-  { id: 'day-14-winter', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'winter', expect: 'homeDay' },
-  { id: 'day-1740-winter', chapter: 5, minute: 17 * 60 + 40, weather: 'clear', season: 'winter', expect: 'homeNight' },
+  // 겨울 맑은 낮은 D9·D10, 맑은 날 노을(봄·가을 17:50~18:40, 여름 18:40~19:40, 겨울 16:50~17:40)은 D11·D12다
+  // 이어하기부터 캡처까지 게임 시계가 6분쯤 흐른다. 경계 바로 앞을 볼 때는 15분 앞에서 시작한다(찍힌 시각은 clock에 남는다).
+  { id: 'day-14-winter', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'winter', expect: 'homeDayWinter' },
+  { id: 'day-14-winter-two', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'winter', two: true, expect: 'homeDayWinterTwo' },
+  { id: 'day-1635-winter', chapter: 5, minute: 16 * 60 + 35, weather: 'clear', season: 'winter', expect: 'homeDayWinter' },
+  // 겨울 노을·밤은 H1~H4다
+  { id: 'dusk-1650-winter', chapter: 5, minute: 16 * 60 + 50, weather: 'clear', season: 'winter', expect: 'homeDuskWinter' },
+  { id: 'dusk-1650-winter-two', chapter: 5, minute: 16 * 60 + 50, weather: 'clear', season: 'winter', two: true, expect: 'homeDuskWinterTwo' },
+  { id: 'day-1740-winter', chapter: 5, minute: 17 * 60 + 40, weather: 'clear', season: 'winter', expect: 'homeNightWinter' },
+  { id: 'night-21-rain-winter', chapter: 5, minute: 21 * 60, weather: 'rain', season: 'winter', expect: 'homeNightWinter' },
+  { id: 'night-21-winter-two', chapter: 5, minute: 21 * 60, weather: 'clear', season: 'winter', two: true, expect: 'homeNightWinterTwo' },
+  { id: 'dusk-1750', chapter: 5, minute: 17 * 60 + 50, weather: 'clear', season: 'spring', expect: 'homeDusk' },
+  { id: 'dusk-1825-two', chapter: 5, minute: 18 * 60 + 25, weather: 'clear', season: 'spring', two: true, expect: 'homeDuskTwo' },
+  { id: 'day-1840', chapter: 5, minute: 18 * 60 + 40, weather: 'clear', season: 'spring', expect: 'homeNight' },
+  { id: 'day-1825-rain', chapter: 5, minute: 18 * 60 + 25, weather: 'rain', expect: 'homeDayCloudy' },
+  { id: 'day-1825-summer', chapter: 5, minute: 18 * 60 + 25, weather: 'clear', season: 'summer', expect: 'homeDay' },
+  { id: 'dusk-1900-summer', chapter: 5, minute: 19 * 60, weather: 'clear', season: 'summer', expect: 'homeDusk' },
 ].filter((item) => !only || only.includes(item.id));
 const SIZES = process.env.HOME_SCENES_SIZES === '390' ? [[390, 844]] : [[390, 844], [320, 568]];
 
 const assets = await readdir(resolve(build, 'assets'));
 const built = (name) => assets.find((f) => new RegExp(`^${name}-[\\w-]+\\.png$`).test(f));
-const candidates = Object.fromEntries(['wakeMorning', 'wakeMorningTwo', 'wakeMorningRain', 'wakeMorningTwoRain', 'homeNight', 'homeNightTwo',
-  'homeDay', 'homeDayTwo', 'homeDayCloudy', 'homeDayCloudyTwo']
+const candidates = Object.fromEntries(['wakeMorning', 'wakeMorningTwo', 'wakeMorningRain', 'wakeMorningTwoRain', 'wakeMorningRainWinter', 'wakeMorningRainWinterTwo', 'homeNight', 'homeNightTwo',
+  'homeDay', 'homeDayTwo', 'homeDayCloudy', 'homeDayCloudyTwo', 'homeDayCloudyWinter', 'homeDayCloudyWinterTwo', 'homeDayWinter', 'homeDayWinterTwo', 'homeDusk', 'homeDuskTwo',
+  'wakeMorningWinter', 'wakeMorningWinterTwo', 'homeNightWinter', 'homeNightWinterTwo', 'homeDuskWinter', 'homeDuskWinterTwo']
   .map((name) => [name, built(name)]).filter(([, file]) => file).map(([name, file]) => [name, '/assets/' + file]));
 
 await access(resolve(build, 'index.html'));
@@ -197,7 +224,7 @@ try {
   for (const item of CASES) {
     for (const [width, height] of SIZES) {
       const name = `${item.id}-${width}`;
-      browser = await launch({ width, height, port: 9400 + Math.floor(Math.random() * 400) });
+      browser = await launch({ width, height, port: Number(process.env.CHROME_PORT ?? 9400 + Math.floor(Math.random() * 400)) });
       await browser.send('Network.enable');
       await browser.send('Network.setBypassServiceWorker', { bypass: true });
       await browser.goto(url + 'fixture', 150);

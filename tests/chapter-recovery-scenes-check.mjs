@@ -181,7 +181,7 @@ const built = (name) => {
   assert.ok(file, `${name}: 빌드에 원화가 없다`);
   return '/assets/' + file;
 };
-const candidates = Object.fromEntries(['specialBankrupt', 'specialRebuy', 'homeNight', 'homeNightTwo', 'wakeMorning', 'wakeMorningTwo', 'specialBigLoss', 'specialMarginCall']
+const candidates = Object.fromEntries(['specialBankrupt', 'specialBankruptWinter', 'specialRebuy', 'specialRebuyWinter', 'homeNight', 'homeNightTwo', 'wakeMorning', 'wakeMorningTwo', 'specialBigLoss', 'specialMarginCall']
   .map((name) => [name, built(name)]));
 
 await access(resolve(build, 'index.html'));
@@ -241,7 +241,9 @@ try {
       const errors = browser.logs.filter((line) => /^(error|EXCEPTION)/.test(line));
       results.push({ name, file, clock, state, art, errors });
       console.log(name, JSON.stringify({ clock, date: state.date, weather: state.weather, rule: state.rule, best: art?.best, scores: art?.scores.slice(0, 2) }));
-      assert.equal(art?.best, item.expect, `${name}: 원화 ${JSON.stringify(art?.scores)}`);
+      // 겨울의 파산한 밤·다시 산 아침은 잎 진 창밖의 겨울 판(B1·R1)이다
+      const expect = state.season === 'winter' && /^special/.test(item.expect) ? item.expect + 'Winter' : item.expect;
+      assert.equal(art?.best, expect, `${name}: 원화 ${JSON.stringify(art?.scores)}`);
       assert.deepEqual(errors, [], `${name}: 콘솔 오류`);
       browser.close();
       browser = undefined;

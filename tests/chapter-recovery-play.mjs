@@ -573,7 +573,7 @@ async function verifyAction(fixture, kind, minutes, amount, capture = '67-evenin
   const evidenceKey = animate ? kind + '-animated' : kind;
   if (shop) {
     shiftActivity[size] ??= {};
-    const options = { browser, waitFor, kind, from: minute, art: /storeCounter(?:-[^/]+)?\.png$/ };
+    const options = { browser, waitFor, kind, from: minute, art: /storeCounter[A-Za-z]*(?:-[^/]+)?\.png$/ };
     await waitForShiftFrame({ ...options, minutes: 0 });
     await saveWith('progress.play.activeSideJob?.kind === "shopShift"', '가게 시작 기록');
     await expectUnchanged(fixture);

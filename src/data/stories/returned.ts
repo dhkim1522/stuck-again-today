@@ -67,7 +67,7 @@ function wedding(age: number, date: string, place: WeekendPlace, declined: strin
 export const RETURNED_CARDS = {
   // R0
   'returned-board': {
-    ...at(35, '11-01', evening, 0, late), art: 'park', place: ALLEY_PLACE,
+    ...at(35, '11-01', evening, 0, late), art: 'returned-board-autumn', place: ALLEY_PLACE,
     when: { all: [RUNNING_ENDED, { any: RUNNING_DATING_FACTS }], none: ['returned-*'] },
     title: '다시 붙은 모임 글',
     text: '저녁 골목 게시판에 달리기 모임 글이 다시 붙었다. 올해 마지막 달리기라고 한다. 연락처는 여전히 지안이다. 그 앞에 잠시 섰다.',
@@ -244,7 +244,7 @@ export const RETURNED_CARDS = {
   },
   // R4e
   'returned-answer': {
-    ...at(35, '11-15', 19 * 60 + 30, 0, late), art: 'returned-empty-seat', place: DINNER_PLACE, chained: true,
+    ...at(35, '11-15', 19 * 60 + 30, 0, late), art: 'returned-empty-seat-diner', place: DINNER_PLACE, chained: true,
     when: { any: [RETURNED_BREAK, 'returned-confess:stay'] },
     title: '내려놓은 젓가락',
     text: '해원이 젓가락을 놓는다. “헤어지자고?” 한참 말이 없다. “다른 도시 일자리, 아직 대답 안 했어. 간다고 할게.” 먼저 일어선다.',
@@ -260,7 +260,7 @@ export const RETURNED_CARDS = {
         choices: { seen: { fact: '해원은 연락은 자기가 하겠다며 먼저 일어났다.' } },
       },
       {
-        when: { all: [BLIND, 'returned-confess:stay'] }, place: CAFE_PLACE,
+        when: { all: [BLIND, 'returned-confess:stay'] }, art: 'returned-empty-seat', place: CAFE_PLACE,
         text: '이 사람은 찻잔을 든 채 멈춘다. “붙잡으셨다고요. 그러고 여기 오셨고요.” 잔을 놓는다. “시간을 주세요. 제가 연락할게요.” 일어선다.',
         choices: { seen: { fact: '이 사람은 생각할 시간을 달라며 먼저 카페를 나갔다.' } },
       },
@@ -428,7 +428,7 @@ export const RETURNED_CARDS = {
 
   // 7절 S0. 소개팅 상대 판. 카드 키 끝이 `-45`이고 기록 ID는 지안 판과 같다.
   'returned-cafe': {
-    ...at(45, '11-03', evening, 0, late), art: 'blind-date-meet', place: CAFE_PLACE,
+    ...at(45, '11-03', evening, 0, late), art: 'returned-cafe-window', place: CAFE_PLACE,
     when: { all: ['blind-date-relationship-dating', 'blind-date-april-end', '@blind-date:april-dating'], none: ['returned-*'] },
     title: '그 카페의 창가',
     text: '처음 만났던 카페 앞을 지난다. 창가에 낯익은 사람이 메뉴판을 들고 앉아 있다. 들어가지는 않았다.',
@@ -507,7 +507,7 @@ export const RETURNED_CARDS = {
   },
   // S6
   'returned-again-45': {
-    ...at(45, '11-28', evening, 0, late), art: 'blind-date-meet', factStep: 'returned-again',
+    ...at(45, '11-28', evening, 0, late), art: 'returned-key-clear', factStep: 'returned-again',
     when: { all: [CAFE, 'returned-rain-ex:hold'] },
     title: '두 주 뒤의 그 카페',
     text: '그 사람의 메시지다. “오늘 일곱 시 반, 그 카페요. 열쇠는 들고 갈게요. 다음 갱신 때는 미리 얘기해요.”',

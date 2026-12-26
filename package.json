@@ -40,7 +40,9 @@
     "policy:merge": "node scripts/policy/remote.mjs merge",
     "policy:deploy-check": "node scripts/policy/remote.mjs deploy",
     "deploy:chapters": "npm run policy:deploy-check && npm run build:chapters && npx wrangler@4.156.0 deploy --config wrangler.public.jsonc --assets out/chapters",
-    "test:assets": "vitest run tests/ui-image-assets.test.mjs"
+    "test:assets": "vitest run tests/ui-image-assets.test.mjs",
+    "art:cards": "node scripts/art/import-life-cards.mjs",
+    "art:v21": "node scripts/art/import-v21-art.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.6.3",

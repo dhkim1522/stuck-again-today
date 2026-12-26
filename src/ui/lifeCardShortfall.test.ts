@@ -25,7 +25,7 @@ describe('생활 카드는 잔액보다 많이 나가는 선택지를 막는다(
 
   const shown = { key: '40:travel-fund', card: 'travel-fund', day: 40, minute: 750, pending: true };
   const render = (cash?: number) => renderToStaticMarkup(createElement(LifeCardModal, {
-    t: { day: 40, minute: 760 }, shown, newStory: true, cash, onChoose: () => {}, onClose: () => {},
+    t: { day: 40, minute: 760 }, shown, artAt: { place: 'home', minute: 760, season: 'spring', newStory: true }, cash, onChoose: () => {}, onClose: () => {},
   }));
 
   it('현금이 음수인 날 여행 계 「낸다」는 막히고 부족 문구가 붙는다', () => {

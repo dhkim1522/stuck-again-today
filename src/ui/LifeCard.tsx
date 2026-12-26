@@ -16,7 +16,7 @@ import { stockOf } from './market.ts';
 import { drawLifeIcon } from './pixel.ts';
 import { useLeave } from './motion.ts';
 import { ActionButton, ActionRow } from './UiChrome.tsx';
-import { lifeCardArt } from './lifeCardArt.ts';
+import { lifeCardArt, type LifeCardMoment } from './lifeCardArt.ts';
 import { LIFE_CARD_SHORTFALL, lifeChoicesShort } from './lifeCardShortfall.ts';
 
 function Money({ label, cash }: { label: string; cash: number }) {
@@ -35,7 +35,7 @@ export function LifeCardModal({
   onClose,
   preview = false,
   dismissible = false,
-  newStory = false,
+  artAt,
   cash,
 }: {
   onChoose: (i: 0 | 1) => void;
@@ -44,17 +44,20 @@ export function LifeCardModal({
   onClose: () => void;
   preview?: boolean;
   dismissible?: boolean;
-  /** 새 판(life-v3)이면 그 판의 글을 읽는다(lifeCardById) */
-  newStory?: boolean;
+  /** 카드를 연 때와 곳. 휴대폰·고지서·명세서 그림은 이것으로 판을 고르고, newStory(새 판 life-v3)면 그 판의 글과 그림을 읽는다(lifeCardById) */
+  artAt?: LifeCardMoment;
   /** 보유 현금. 주면 그보다 많이 나가는 선택지를 막는다(lifeChoicesShort) */
   cash?: number;
 }) {
+  // 새 판 여부는 그림이 받는 artAt 하나로만 들어온다(글·그림이 서로 다른 판을 읽지 않게)
+  const newStory = !!artAt?.newStory;
   const card = lifeCardById(shown.card, newStory)!;
   const { title, text } = cardText(shown, (id) => stockOf(id).name, newStory);
   // 고른 선택지 (고르는 카드). 이미 골랐던 카드면 그 결과부터
   const [picked, setPicked] = useState<number | null>(shown.pending ? null : (shown.choice ?? null));
   const [failedArt, setFailedArt] = useState<string>();
-  const art = lifeCardArt(card);
+  // 그림은 카드를 연 때의 판을 열려 있는 동안 둔다
+  const [art] = useState(() => lifeCardArt(card, artAt));
   const illustration = art?.url;
   const hasArt = !!illustration && illustration !== failedArt;
   const pic = useRef<HTMLCanvasElement>(null);

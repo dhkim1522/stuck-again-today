@@ -1,6 +1,7 @@
 // 이야기 1 「점심 내기」의 화면 카드. 규칙은 src/engine/lunchBet.ts, 문구는 src/data/stories/lunchBet.ts
 import laterArt from '../assets/events/lifeMessages.jpg';
 import offerArt from '../assets/events/lunchBetPhones.webp';
+import resultArt from '../assets/events/lunchBetCoffee.webp';
 import { STORY_HIDDEN_TEXT } from '../data/stories/index.ts';
 import {
   LUNCH_BET_COPY as COPY, LUNCH_BET_RULES as RULES, LUNCH_BET_STORY, LUNCH_CLIP_MIN_PLAYED, lunchClipFact, lunchOfferLines,
@@ -150,7 +151,8 @@ export function lunchCardDetails(game: Game, at: GameTime): LifeStoryCardDetails
   }
   const result = lunchResultCopy(bet, game);
   if (result && between(at, TIME.afterClose, RULES.resultUntil) && !read(game, LUNCH_RESULT_CARD, day)) {
-    return { ...common, art: laterArt, id: LUNCH_RESULT_CARD, from: { day, minute: TIME.afterClose }, title: result.title,
+    // 저녁 집에서 보는 단체방과 커피 쿠폰(K2). 두 시 순위는 휴대폰 그림이라 사무실 책상(N2)으로 고른다(phoneArt.ts)
+    return { ...common, art: resultArt, id: LUNCH_RESULT_CARD, from: { day, minute: TIME.afterClose }, title: result.title,
       text: result.text, actions: [action('lunch-seen', COPY.result.seen)] };
   }
 }

@@ -27,9 +27,9 @@ import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { advance, compareTime, formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
-import { pickScene } from '../engine/scenes.ts';
+import { seasonOf, type TodayConditions } from '../engine/conditions.ts';
 import { isNewStoryMarket } from '../engine/storyConditions.ts';
-import { SCENES } from '../data/scenes.ts';
+import { pickScene, pickStreetScene } from '../engine/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { affectsOrder, newsCue, strongest, verdictOf } from './breaking.ts';
 import { canOpenChapterBreaking, inChapterBreakingQueue, nextChapterBreakingAt, recordChapterBreaking } from './chapterBreaking.ts';
@@ -64,7 +64,7 @@ import { canDriveTonight } from './designatedDriver.ts';
 import { EveningLife, type EveningAction } from './EveningLife.tsx';
 import { canChooseRecoveryEvening, canReviewRecoveryClose, eveningWorkTonight, overtimeOfferOpen, recoveryCloseEvent, recoveryMorning, sameEveningResult, unreadBankruptcyClose } from './recoveryPlay.ts';
 import { SideJobCompletion } from './SideJobCompletion.tsx';
-import { lastWorkdayConditions, leavingOnRetireOffer, morningAfterRetireOffer, OFFICE_UNTIL, RETIRE_OFFER_LAST_DAY, retireOfferEmployer } from './earlyRetirement.ts';
+import { lastWorkdayConditions, morningAfterRetireOffer, OFFICE_UNTIL, RETIRE_OFFER_LAST_DAY, retireOfferEmployer, onWorkSchedule } from './earlyRetirement.ts';
 import { SceneClock } from './SceneClock.tsx';
 import { ShiftScene } from './ShiftScene.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
@@ -84,7 +84,7 @@ import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type Phon
 import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
 import { shortPlace } from './hudPlace.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToNightStory, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
-import { canWrite, hasOwnVariantArt, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
+import { canWrite, hasVariantArt, paintPixelScene, preparePixelDesign, PXScenes, SHOWN_SCENES, textWidth } from './pixel.ts';
 import { play, playFor, playOnce, unlock } from './sound.ts';
 import { reducedMotion, useLeave } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
@@ -111,8 +111,6 @@ import { AnnouncementMarker } from './AnnouncementMarker.tsx';
 import { nextPublicAnnouncement } from './scheduledCompanyNews.ts';
 import { lifeStoryEventKey, scheduledLifeEvents } from './scheduledLifeEvents.ts';
 
-/** 이야기 카드의 거리 배경 후보. 시각을 정한 장면(퇴근길 편의점)은 거리가 아니라서 뺀다 */
-const STREET_SCENES = SCENES.filter(rule => rule.place === 'commuteHome' && !rule.minutes);
 const CHOICE_CLOCK_MS = 1500;
 const CHOICE_PAYMENT_MS = 1350;
 const entryInvite = chapterEdition || devMode || toolsRequested ? null : captureEntryInvite();
@@ -627,7 +625,7 @@ function devShot(game: Game): void {
     if (!m) continue;
     const variants = sceneVariants(a);
     const cond = conditionsFor(a, game.world, tt);
-    const rule = pickScene(cond, undefined, variants, m);
+    const rule = pickScene(cond, SHOWN_SCENES, variants, m);
     if (!rule?.moment) continue;
     const tail = cond.place === 'home' ? (variants.home === 'tworoom' ? 'Two' : '') : variants.commute === 'car' ? 'Car' : '';
     const scene = tail && PXScenes[`${rule.scene}${tail}`] ? `${rule.scene}${tail}` : rule.scene;
@@ -1498,7 +1496,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const employed = isEmployed(game.account);
   // 희망퇴직으로 나간 날은 평소 퇴근 시간표(회사 → 퇴근길 → 집)를 따르고, 「상자 하나」가 열려 있는 동안은 저물녘 회사에 머문다.
   const lastDayOpen = storyOpen && openedStory?.id === RETIRE_OFFER_LAST_DAY;
-  const workSchedule = employed || lastDayOpen || leavingOnRetireOffer(game.account, t);
+  const workSchedule = lastDayOpen || onWorkSchedule(game.account, t);
   const sceneAt = lastDayOpen && t.minute >= OFFICE_UNTIL ? { day: t.day, minute: OFFICE_UNTIL - 1 } : t;
   const sceneConditions = conditionsFor(game.account, game.world, sceneAt);
   const cond = !workSchedule ? { ...sceneConditions, place: 'home' as const, placeName: '집' }
@@ -1506,7 +1504,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const moment = specialMoment(game, t);
   // 선택 연출 동안은 frame에서 출발 장면을 유지한다.
   const variants = sceneVariants(game.account);
-  const rule = pickScene(cond, undefined, variants, moment);
+  const rule = pickScene(cond, SHOWN_SCENES, variants, moment);
   // 특별 장면이 실제로 나오면 그날부터 쉬는 날을 센다
   // 그날 처음 나온 특별 장면의 그림과 소품에 표시한 값은 결산 카드의 사진으로 남겨 둔다
   // 다음 소식까지 감는 동안 지나간 특별 장면은 보지 않았으니 남기지 않는다
@@ -1520,24 +1518,28 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
    */
   const variantScene = (n: string, at: string) => {
     const tail = at === 'home' ? (variants.home === 'tworoom' ? 'Two' : '') : at === 'commute' || at === 'commuteHome' ? (variants.commute === 'car' ? 'Car' : '') : '';
-    return tail && (PXScenes[`${n}${tail}`] || (at === 'home' && hasOwnVariantArt(n, tail))) ? `${n}${tail}` : n;
+    return tail && (PXScenes[`${n}${tail}`] || hasVariantArt(n, tail, at)) ? `${n}${tail}` : n;
   };
   const homeScene = (n: string) => variantScene(n, 'home');
-  /** 잠들기 연출과 경마 뒤의 아침 방: 깨는 날 비가 오면 비 오는 아침 방 (계절·눈은 지금처럼 기본 아침 방) */
+  /** 잠들기 연출과 경마 뒤의 아침 방: 깨는 날 07:00 집에서 고른 장면과 같다 (비 오는 방, 겨울 새벽 방, 겨울 비 오는 방 K1·K2) */
   const wakeScene = (day: number) => {
     const key = `${day}:${variants.home ?? ''}`;
     if (wakeCut.current?.key !== key) {
-      const rain = day >= 0 && conditionsFor(game.account, game.world, { day, minute: TIME.wakeMinute }).weather === 'rain';
-      wakeCut.current = { key, scene: homeScene(rain ? 'wakeMorningRain' : 'wakeMorning') };
+      const wake = day >= 0 ? pickScene({ ...conditionsFor(game.account, game.world, { day, minute: TIME.wakeMinute }), place: 'home', placeName: '집' }, SHOWN_SCENES, variants)?.scene : undefined;
+      wakeCut.current = { key, scene: homeScene(wake?.startsWith('wakeMorning') ? wake : 'wakeMorning') };
     }
     return wakeCut.current.scene;
   };
-  // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 그날 날씨의 퇴근길 거리
-  // (차 안 판과 18:35~18:50의 편의점처럼 시각을 정한 장면은 쓰지 않는다)
+  // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 퇴근길과 같은 하늘 규칙의 골목(아침·낮·노을·밤, pickStreetScene)이고,
+  // 차 안 판과 특별 장면, 18:35~18:50의 편의점은 쓰지 않는다
   // 생활 카드도 같은 자리 규칙: 집 시간에 열린 바깥 카드는 「동네」 골목(lifeCardPlace)
   const storyPlace = storyOpen ? openedStory?.place : card && !card.preview ? lifeCardPlace(game, card.card, cond.place) : undefined;
-  const streetRule = storyPlace?.street ? pickScene({ ...cond, place: 'commuteHome' }, STREET_SCENES) : undefined;
-  const sceneName = streetRule?.scene ?? variantScene(rule?.scene ?? 'homeNight', cond.place);
+  const sceneAfter = (c: TodayConditions) =>
+    (storyPlace?.street ? pickStreetScene(c)?.scene : undefined) ?? variantScene(pickScene(c, SHOWN_SCENES, variants, moment)?.scene ?? 'homeNight', c.place);
+  const sceneName = sceneAfter(cond);
+  // 노을·아침 골목처럼 시각으로 바뀌는 배경은 20분 앞의 장면을 미리 받아 둔다. 바뀌는 순간 그림이 아직 없으면 이전 그림을 그대로 둔다(drawPixelDesign의 'loading')
+  const soonScene = sceneAfter({ ...cond, minute: cond.minute + 20 });
+  useEffect(() => { void preparePixelDesign(soonScene); }, [soonScene]);
   const employer = cond.place === 'office' ? currentEmployer(game.account) ?? retireOfferEmployer(game.account) : undefined;
   const place = storyPlace?.label ?? (employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName);
   const canSleep = !anim && !open && !note && !settings && !fw && !chapterPanel && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
@@ -2441,7 +2443,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (weekendActivities.some(plan => plan.place === 'photo-solo' || plan.place === 'photo-group')) appointmentNotices.push('베팅하거나 관전하면 이번 주말 사진 나들이를 놓쳐요.');
     if (weekendActivities.some(plan => plan.place === 'lease-visit')) appointmentNotices.push('베팅하거나 관전하면 이번 주말 집을 둘러볼 기회를 놓쳐요.');
     appointmentNotices.push(...romanceRaceNotices(weekendActivities));
-    return <WeekendRace cash={game.account.cash} budgetRestricted={budgetCoversRace(game.account, game.world, t)} appointmentNotices={appointmentNotices}
+    return <WeekendRace cash={game.account.cash} budgetRestricted={budgetCoversRace(game.account, game.world, t)}
+      winter={seasonOf(game.world.calendar.dateOf(t.day)) === 'winter'}
+      appointmentNotices={appointmentNotices}
       onBack={closeWeekendRace} onCommit={commitWeekendRace} onFinish={finishWeekendRace} />;
   }
 
@@ -2635,7 +2639,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       {askNotify && <NotifyAsk game={game} onClose={() => setAskNotify(false)} />}
       {fork && <ForkCard fork={fork} onChoose={(pick) => decide({ kind: 'fork', id: fork.id, pick })} />}
       {card && !lifeCardExpired && (
-        <LifeCardModal key={card.key} t={t} shown={card} preview={card.preview} newStory={isNewStoryMarket(game.world.calendar)}
+        <LifeCardModal key={card.key} t={t} shown={card} preview={card.preview}
+          // 그림이 보는 자리는 시계 옆 자리와 같은 cond.place다. 집 시간에 밖(「동네」, lifeCardPlace)에서 연 카드도 home이라 사무실 판이 나오지 않는다
+          artAt={{ place: cond.place, minute: t.minute, season: cond.season, newStory: isNewStoryMarket(game.world.calendar) }}
           cash={isNewStoryMarket(game.world.calendar) ? game.account.cash : undefined}
           dismissible={chapterEdition && !!card.pending && !card.preview}
           onChoose={(pick) => decide({ kind: 'card', key: card.key, pick })}
@@ -2771,9 +2777,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
           }} />
       )}
       {activeSideJob && game.commands && <ShiftScene key={activeSideJob.kind} active={activeSideJob} kind={activeSideJob.kind}
-        rain={cond.weather === 'rain'} date={clockDateLabel(game.world.calendar.dateOf(activeSideJob.from.day))}
+        season={cond.season} weather={cond.weather} date={clockDateLabel(game.world.calendar.dateOf(activeSideJob.from.day))}
         playStartSound={startedSideJob.current} onCheckpoint={game.commands.checkpointSideJob} onClockOut={finishActiveSideJob} />}
-      {shiftScene && <ShiftScene key="legacy" kind={shiftScene.kind} receipt={shiftScene.receipt} rain={cond.weather === 'rain'}
+      {shiftScene && <ShiftScene key="legacy" kind={shiftScene.kind} receipt={shiftScene.receipt} season={cond.season} weather={cond.weather}
         date={clockDateLabel(game.world.calendar.dateOf(shiftScene.receipt.from.day))} elapsedMs={shiftScene.elapsedMs} onDone={finishShiftScene} />}
       {driveReceipt && !shiftScene &&
         <SideJobCompletion kind="designatedDrive" amount={driveReceipt.cash} minute={driveReceipt.to.minute}

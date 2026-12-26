@@ -45,7 +45,9 @@
 | `d0c8ea8f` | [tests/employment-play.mjs](../../tests/employment-play.mjs)를 면접 연락 하루 한 곳 규칙에 맞춤 |
 | `35917518` | 생활 카드 서버 재생 시험([verifiedLifeCards.test.ts](../../server/test/verifiedLifeCards.test.ts))의 클라이언트 쪽도 다 카드 때를 같은 자리에서 적음 |
 | `dd70ef9a` | 취업 재생 검사가 지난 저장 시계 대신 화면 날짜(HUD)로 연락일·수락일을 확인 |
-| (이 커밋) | 메인이 정한 날짜에 기대지 않는 글: 다2 소개팅 상대, 다8 뒤 지안, 다7 가을 첫 장의 창, 다7 봄, 나간 판의 05-01 카드 |
+| `ab045162` | 메인이 정한 날짜에 기대지 않는 글: 다2 소개팅 상대, 다8 뒤 지안, 다7 가을 첫 장의 창, 다7 봄, 나간 판의 05-01 카드 |
+| `694d1089` | 나간 판의 소개팅 상대 카드 「출근 없는 아침」을 05-01~05-03 어느 날 열어도 맞는 글로. 브라우저 경로 `exit55blind` |
+| (이 병합 커밋) | `codex/v2.1`(`53bc992f`, 날씨·계절 그림과 생활 카드 그림, 하늘·휴대폰 그림 규칙)을 `--no-ff`로 받음. 아래 「v2.1 그림 규칙과 합치기」 |
 
 ## 대본·지시와 달라진 점
 
@@ -65,6 +67,26 @@
   - 하루 한 편을 셀 때 「바쁜 날」은 실제로 열릴 카드만 센다.
   - 돌아온 사람 기간은 날짜로 정해 둔다.
   - 장기 부재로 시계가 한 번에 건너뛰면 지난 창은 놓침으로 남는다.
+
+## v2.1 그림 규칙과 합치기 (`codex/v2.1` `53bc992f`)
+
+충돌 7개는 모두 양쪽을 살렸다.
+
+| 파일 | 합친 방법 |
+|---|---|
+| `src/ui/App.tsx` | 이야기·생활 카드의 자리는 이 브랜치의 `lifeCardPlace`(집 시간에 연 바깥 카드는 「동네」), 거리 배경은 v2.1의 `pickStreetScene`(퇴근길과 같은 아침·낮·노을·밤 골목)과 20분 앞 장면 미리 받기(`soonScene`). `STREET_SCENES`와 쓰지 않는 `SCENES` import는 지웠다 |
+| `src/ui/LifeCard.tsx` | v2.1의 `artAt`(그림 고르는 자리·시각·계절)에 새 판 여부(`newStory`)를 넣어 한 곳에서만 받는다. 이 브랜치의 `cash`(모자란 돈 글)도 받는다. `artAt.place`는 시계 옆 자리와 같은 `cond.place`다 |
+| `src/ui/lunchBet.ts` | 그림은 v2.1의 `resultArt`·`laterArt`, 제목은 이 브랜치의 순위별 `result.title` |
+| `src/data/lifeCardsV3.ts`, `src/ui/blindDate.ts`, `src/ui/lifeStoryCards.ts`, `tests/life-cards-v3-check.mjs` | 양쪽 필드·import·경우를 모두 남겼다. `lifeStoryCards.ts`에는 `storyCardAwayFromHome`·`lifeCardPlace`와 v2.1의 휴대폰 그림 매핑이 함께 있다 |
+
+- 충돌 밖에서 고친 것: `src/ui/lifeCardShortfall.test.ts`가 `newStory` 대신 `artAt`을 넘긴다.
+- 다 카드의 `messages`·`bills` 그림은 v2.1의 `phoneSceneAt`(src/ui/phoneArt.ts)을 탄다. 사무실은 17:30 전 `lifeMessagesOffice`, 사무실 밖은 노을 시작(봄·가을 17:50, 여름 18:40, 겨울 16:50) 전 `lifeMessagesMorning`, 뒤 `lifeMessagesHomeNight`다. 무직·67세·퇴근길 카드에 사무실 책상이 나오지 않는다.
+- [tests/bridge-scenes-play.mjs](../../tests/bridge-scenes-play.mjs)는 카드마다 화면 위 시계(시각·자리·날짜)로 페이지 안 `phoneSceneAt`을 불러 기대 그림을 정하고 실제 그림과 대조한다(`report.json`의 `hud`·`art`). 장면이 자리 잡는 동안 시계가 움직이므로 최대 8초 다시 구한다.
+- 합친 뒤 드러난 낡은 검사 두 개를 이 브랜치의 규칙에 맞췄다. 게임 코드는 바꾸지 않았다.
+  - [tests/early-retirement-play.mjs](../../tests/early-retirement-play.mjs) `morning`: `21128dbb`(새 판의 잠자기는 그날 밤 이야기 카드 시각에서 멈춘다)부터 마감 전날 잠자기는 21:00 「마감 전날 밤」에서 멈춘다. 검사는 아침까지 간다고 봤다. 이제 21:00에서 멈추는 것을 단언하고, 카드를 고르지 않은 채 마감 날 07:36으로 건너뛰어 다시 열면 「마감 날」·아침 휴대폰 그림인지 본다. 카드를 닫고 위 알림으로 다시 열면 읽음으로 표시돼 새로고침 뒤 저절로 열리지 않으므로 그 길은 쓰지 않는다.
+  - [tests/lunch-bet-play.mjs](../../tests/lunch-bet-play.mjs): `00cd0cd1`부터 20시 결과 카드 제목이 순위별(「오늘의 1등」「오늘의 2등」「오늘의 꼴찌」, src/data/stories/lunchBet.ts)이다. 검사는 「오늘의 꼴찌」로 고정했었다. 이제 세 제목 중 하나를 기다리고 저장된 순위의 제목인지 단언한다. 빠진 날은 세 제목이 모두 없어야 한다.
+- [tests/lib/story-art.mjs](../../tests/lib/story-art.mjs)의 `settleScene`은 장면 캔버스가 칠해질 때까지도 기다린다. 새로고침 직후에는 장면 그림을 받는 동안 캔버스가 비어 있어 `morning`의 0320 캡처 배경이 비었다.
+- 확인 시트: 다 카드가 뜬 화면 56장을 시각·자리·날짜·기대 그림과 함께 놓은 390 시트를 `out/bridge-scenes-ui/sheet/sheet-390-01.png`~`-05.png`(같은 이름의 html)로 만들었다. 만든 스크립트는 작업용이라 저장소에 넣지 않았다. `report.json`의 `hud`·`art`와 `<경로>-*.png`를 묶으면 같은 시트가 나온다.
 
 ## 규칙 브랜치와 이은 조건 (`codex/v2.1-playthrough-fixes` `fffa1f94`까지)
 
@@ -117,21 +139,27 @@
 - 전체 검사(이 문서의 커밋 기준): 아래 「전체 검사 결과」에 적는다.
 ### 전체 검사 결과
 
+이 병합 커밋 기준이다. 함께 돌릴 때 시간 초과·흔들림이 난 것은 그 파일만 다시 돌렸고 두 결과를 함께 적는다.
+
 | 검사 | 결과 |
 |---|---|
 | `npx tsc --noEmit` | 통과 |
-| `npx vitest run` | 138파일 1722개 통과 |
-| `npm run server:test` | 16파일 136개 통과 |
+| `npx vitest run` | 143파일 1780개 통과 |
+| `npm run server:test` | 함께 돌릴 때 verifiedLifeBridge 「두 번 쓴 이름」 시간 초과 1개 → 그 파일만 다시 3개 통과, 전체 따로 다시 16파일 136개·재생 124개 통과 |
 | `npx tsx src/tools/market-fingerprint.ts check` | life-v1·v2·v3 지문이 모두 같다 |
-| `npm run test:assets` | 11개 통과 |
+| `npm run test:assets` | 12개 통과 |
 | `npm run build:chapters` | 통과 |
-| `tests/bridge-scenes-play.mjs` 390·320 | 20개 경로 통과(390은 17개 전체 뒤 새 경로·단언을 더한 5개를 따로 돌림) |
-| `tests/friday-night-story-play.mjs` 390·320 | 통과 |
-| `tests/life-cards-v3-check.mjs` 390·320 | 통과 |
-| `tests/employment-play.mjs` 390·320 | 12개 구간 모두 통과 |
+| `tests/bridge-scenes-play.mjs` 390·320 | 21개 경로 모두 통과(카드마다 휴대폰 그림 대조 포함) |
+| `tests/life-cards-v3-check.mjs` 390·320 | 통과. 처음 함께 돌릴 때 390의 돋보기 안경 단언 한 번 실패 → 따로 다시 통과, 최종 판에서 두 폭 통과 |
+| `tests/early-retirement-play.mjs` 390·320 | exit·stay·morning 모두 통과 |
+| `tests/three-days-play.mjs` 390·320 | 10개 경로 통과 |
+| `tests/lunch-bet-play.mjs` 390·320 | join·pass·cut 통과 |
+| `tests/chapter-home-scenes-check.mjs` | 통과, 68장(`out/home-scenes/sheet-390.jpg`·`sheet-320.jpg`) |
+| `tests/returned-story-play.mjs` 390 | 통과. 「비 오는 공원 입구」(35세 11-12 19:37) 뒤는 비 오는 밤 골목 |
 
 ## 다음에 할 일
 
 1. `codex/v2.1-playthrough-fixes`의 #50 나머지를 메인이 다시 합친다. 합친 뒤 [bridgeLink.test.ts](../../src/engine/bridgeLink.test.ts)와 `life-cards-v3-check`를 다시 돌린다.
 2. 독립 tester가 21개 경로와 실제 연속 플레이로 다 카드의 빈도·겹침을 본다.
 3. 다4의 두 경우는 엔진 시험으로만 확인했고 화면은 보지 않았다. 하나는 돈이 넉넉해 닫히는 판이고, 하나는 남은 돈이 0 아래인 판의 글(「답 앞에 빼기 표시가 붙었다」)이다.
+4. 다 카드 화면 시트(`out/bridge-scenes-ui/sheet/`)에서 본 것 중 방향 결정이 필요한 것: 노을이 시작된 18:35 무렵 배경은 노을 하늘인데 카드는 밤 창 그림(`lifeMessagesHomeNight`), 퇴근길 19:00 「장부와 계좌」에 집 책상 그림(`lifeBills`), 출근길 전철 배경에 아침 식탁 그림(`lifeMessagesMorning`). 모두 v2.1 휴대폰 그림 규칙대로다.

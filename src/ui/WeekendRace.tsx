@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import loseArt from '../assets/weekend/race-lose.webp';
 import winArt from '../assets/weekend/race-win.webp';
+import loseWinterArt from '../assets/weekend/race-lose-winter.webp';
+import winWinterArt from '../assets/weekend/race-win-winter.webp';
 import racehorseArt from '../assets/weekend/racehorse.png';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
 import { RACE_HORSES, RACE_STAKES, type RaceChoice, type RaceHorseNumber, type RaceResult, type RaceStake } from '../data/weekendRace.ts';
@@ -22,6 +24,8 @@ const outcomeHold = 1800;
 // 「결과 바로 보기」를 두 번 누르거나 키를 누르고 있을 때 그림이 곧바로 넘어가지 않게 한다
 const outcomeTapGuard = 300;
 const outcomeArt = { win: winArt, lose: loseArt } as const;
+/** 겨울(12~2월) 결승 그림(B5·B6). 경마장 배경(B4)은 weekend-race.css의 `data-season` */
+const winterOutcomeArt: Record<keyof typeof outcomeArt, string> = { win: winWinterArt, lose: loseWinterArt };
 
 type RacePhase = 'entries' | 'stake' | 'running' | 'outcome';
 type RaceOutcome = keyof typeof outcomeArt;
@@ -32,8 +36,10 @@ function outcomeOf(race: RaceResult): RaceOutcome | null {
   return race.choice.horse === race.order[0] ? 'win' : 'lose';
 }
 
-export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack, onCommit, onFinish }: {
+export function WeekendRace({ cash, budgetRestricted, winter, appointmentNotices, onBack, onCommit, onFinish }: {
   cash: number;
+  /** 경주 날이 겨울(12~2월)이면 잎 없는 경마장과 외투 입은 관중 그림을 쓴다 */
+  winter?: boolean;
   budgetRestricted?: boolean;
   appointmentNotices: readonly string[];
   onBack: () => void;
@@ -270,7 +276,7 @@ export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack
   };
 
   return (
-    <main className="weekend-race" data-phase={shownPhase} data-outcome={phase === 'outcome' && outcomeReady ? outcome ?? undefined : undefined}
+    <main className="weekend-race" data-season={winter ? 'winter' : undefined} data-phase={shownPhase} data-outcome={phase === 'outcome' && outcomeReady ? outcome ?? undefined : undefined}
       ref={root} tabIndex={-1} aria-labelledby="weekend-race-title"
       onClick={phase === 'outcome' ? skipOutcome : undefined}
       onKeyDown={event => {
@@ -286,7 +292,7 @@ export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack
         }
       }}>
       <div className="weekend-race-scene" aria-hidden="true">
-        {outcome && <img className="weekend-race-outcome" ref={outcomeImage} src={outcomeArt[outcome]} alt="" />}
+        {outcome && <img className="weekend-race-outcome" ref={outcomeImage} src={(winter ? winterOutcomeArt : outcomeArt)[outcome]} alt="" />}
       </div>
       {outcome && <p className="weekend-race-announce" role="status" aria-live="polite">{outcomeNotice}</p>}
       {shownPhase === 'outcome' ? resultHead : shownPhase === 'running' && result ? (

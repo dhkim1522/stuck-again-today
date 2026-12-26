@@ -1,5 +1,6 @@
 import {
-  BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_RELATIONSHIP_LATE_TEXT, BLIND_DATE_RELATIONSHIP_RECALL, BLIND_DATE_RETIREMENT_COPY, BLIND_DATE_RETIREMENT_MEMORIES, BLIND_DATE_PERSONAL_COPY,
+  BLIND_DATE_APRIL_OCCASIONAL_ART, BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_RELATIONSHIP_LATE_TEXT, BLIND_DATE_RELATIONSHIP_RECALL,
+  BLIND_DATE_RETIREMENT_COPY, BLIND_DATE_RETIREMENT_MEMORIES, BLIND_DATE_PERSONAL_COPY,
   BLIND_DATE_HOUSING_FOLLOW_UP_V3, BLIND_DATE_RETIREMENT_MEMORIES_V3, BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
   type BlindDateCardId,
 } from '../data/blindDateCards.ts';
@@ -115,7 +116,7 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
     return { ...copy, text, actions: [{ ...action, fact, after: fact }] };
   }
   if (step === 'april' && !window.options.includes(true)) {
-    return { ...copy, text: '예전에 만났던 사람에게 안부가 왔다. 앞으로도 어떻게 지내고 싶은지 서로 묻는다.' };
+    return { ...copy, text: '예전에 만났던 사람에게 안부가 왔다. 앞으로도 어떻게 지내고 싶은지 서로 묻는다.', art: BLIND_DATE_APRIL_OCCASIONAL_ART };
   }
   if (step === 'housing' && !window.options.includes('view')) return BLIND_DATE_SOLO_HOUSING;
   if (step === 'housing-follow-up' && isNewStoryMarket(game.world.calendar)) {

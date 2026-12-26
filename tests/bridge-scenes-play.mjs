@@ -51,6 +51,9 @@ const ART = {
   bills: 'lifeBills', messages: 'lifeMessages', 'dinner-story': 'lifeDinnerStory',
   'returned-night-message': 'returnedNightMessage', 'returned-umbrella-left': 'returnedUmbrellaLeft',
 };
+const PHONE_ART = new Set(['messages', 'bills']);
+// 시계 옆 글 가운데 사무실이 아닌 집 쪽 자리(집, 동네 골목과 저녁에 밖에서 여는 이야기 카드의 자리)
+const NOT_OFFICE = new Set(['집', '동네', '식당', '공원', '카페', '골목', '고깃집', '역 앞']);
 const options = '.blind-date-options';
 const controls = '.chapter-interlude-controls';
 const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';
@@ -381,11 +384,55 @@ async function showCard(route, step, title, artKey, check) {
   if (artKey === 'none') {
     await settleScene(chrome, title);
     assert.equal(await chrome.eval(`!!document.querySelector('.scene-event-card[role=dialog] img.life-illustration')`), false, `${title}: 그림이 없어야 한다`);
-  } else await expectCardArt(chrome, title, ART[artKey]);
+  } else {
+    // 시계를 건너뛴 직후에는 시계 옆 글이 한 박자 늦게 바뀐다. 장면이 자리 잡은 뒤, 자리 글과 그림이 맞을 때까지 몇 초 더 본다
+    await settleScene(chrome, title);
+    let stem = await artAt(artKey);
+    for (let tries = 0; tries < 40 && !new RegExp(`^${stem}[-.]`).test(await shownArt() ?? ''); tries++) {
+      await sleep(200);
+      stem = await artAt(artKey);
+    }
+    await expectCardArt(chrome, title, stem);
+    if (artKey !== stem) console.log(`  그림 ${stem}`);
+  }
   for (const choice of measured.choices) assert.equal(choice.lines, 1, `${title} 「${choice.label}」가 ${width}폭에서 ${choice.lines}줄이다.`);
-  report.push({ route, step, title, lines: measured.lines, text: measured.text, choices: measured.choices.map(choice => choice.label) });
+  // 시트(시각·자리·그림 대조)에 쓰도록 시계 옆 글과 실제 그림 파일을 함께 남긴다
+  const shown = await chrome.eval(`({ hud: document.querySelector('.hud .clock')?.innerText.replace(/\\s+/g, ' ').trim(),
+    art: document.querySelector('.scene-event-card[role=dialog] img.life-illustration')?.currentSrc.split('/').pop() ?? null })`);
+  report.push({ route, step, title, ...shown, lines: measured.lines, text: measured.text, choices: measured.choices.map(choice => choice.label) });
   console.log(`  ${title} 본문 ${measured.lines}줄`);
   await chrome.shot(resolve(shots, `${route}-${step}.png`));
+}
+
+/**
+ * 카드 그림의 장면 이름. 휴대폰·고지서 그림은 연 때와 곳의 판(src/ui/phoneArt.ts phoneSceneAt)이다.
+ * 자리는 구현의 판정을 다시 부르지 않고 화면의 시계 옆 글로 정한다. 그 글이 집·동네·출퇴근길이 아니면 사무실이다.
+ * 그래서 밖에서 연 카드에 사무실 책상(lifeMessagesOffice, 저녁 사무실 lifeMessages)이 나오면 여기서 걸린다.
+ */
+async function artAt(artKey) {
+  const scene = ART[artKey];
+  if (!PHONE_ART.has(artKey)) return scene;
+  // 저장된 시계는 화면보다 늦게 갱신되므로 시각·날짜도 화면 글에서 읽는다
+  const hud = await chrome.eval(`(() => {
+    const clock = document.querySelector('.hud .clock');
+    return { time: clock?.querySelector('.crow > span:first-child')?.textContent.trim(),
+      place: clock?.querySelector('.crow > span:last-child')?.textContent.trim(),
+      date: clock?.querySelector(':scope > span:last-child')?.textContent.trim() };
+  })()`);
+  const [hh, mm] = hud.time.split(':').map(Number);
+  const [, month, day] = hud.date.match(/(\d+)월 (\d+)일/).map(Number);
+  const place = hud.place === '출근길' ? 'commute' : hud.place === '퇴근길' ? 'commuteHome' : NOT_OFFICE.has(hud.place) ? 'home' : 'office';
+  const date = `2000-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return chrome.eval(`(${phoneSceneNow.toString()})(${JSON.stringify(scene)}, ${JSON.stringify(place)}, ${hh * 60 + mm}, ${JSON.stringify(date)})`);
+}
+
+function shownArt() {
+  return chrome.eval(`document.querySelector('.scene-event-card[role=dialog] img.life-illustration')?.currentSrc.split('/').pop()`);
+}
+
+async function phoneSceneNow(scene, place, minute, date) {
+  const [{ seasonOf }, { phoneSceneAt }] = await Promise.all([import('/src/engine/conditions.ts'), import('/src/ui/phoneArt.ts')]);
+  return phoneSceneAt(scene, place, minute, seasonOf(date));
 }
 
 /** 카드 본문 문단(그림·제목 아래 글)의 줄 수와 선택지마다 글자 줄 수 */

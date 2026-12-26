@@ -5,7 +5,7 @@ import { HOME_STORY_CARDS, LIFE_CARD_HOME_TIME_PLACES } from '../data/storyPlace
 import { isCareerChoice, isCareerStep, type CareerChoice, type CareerStep } from '../engine/careerStory.ts';
 import { isBlindDateOption, type BlindDateChoice } from '../engine/blindDateWindows.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
-import { placeAt } from '../engine/conditions.ts';
+import { placeAt, seasonOf } from '../engine/conditions.ts';
 import { isEmployed } from '../engine/employment.ts';
 import { LUNCH_MID_STOP } from '../engine/lunchBet.ts';
 import { isNewStoryMarket } from '../engine/storyConditions.ts';
@@ -16,6 +16,8 @@ import {
 import { careerCardDetails, careerUrgent, chooseCareerCard, nextCareerMinute } from './careerStory.ts';
 import { chooseEmploymentCard, employmentCards, type EmploymentCardId, type EmploymentCardChoice } from './employmentPlay.ts';
 import type { Game } from './game.ts';
+import { phoneArtAt, phoneArtFamily } from './phoneArt.ts';
+import { scenePlace } from './earlyRetirement.ts';
 import { bundleCardDetails, chooseBundleCard, nextBundleMinute } from './lifeStoryBundle.ts';
 import {
   chooseLunchCard, isLunchCard, isLunchCardChoice, lunchCardDetails, nextLunchMinute, type LunchCardChoice, type LunchCardId,
@@ -103,7 +105,13 @@ export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCard
   // 점심 내기의 두 시 순위는 다른 이야기가 열려 있으면 건너뛴다(대본 1-lunch-bet.md 4절)
   const lunch = lunchCardDetails(game, at);
   if (lunch && !(lunch.id === LUNCH_MID_STOP && others.length)) others.push(lunch);
-  return others.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareTime(b.from, a.from));
+  // 휴대폰·고지서·명세서 그림은 지금 시각과 장소의 판(아침 식탁·사무실 책상·저녁 식탁·밤 책상, 겨울 판)으로 바꾼다(src/ui/phoneArt.ts).
+  // 생활 카드도 같은 함수로 고른다(src/ui/lifeCardArt.ts). 장소는 장면과 같은 판정(scenePlace)이다
+  const place = scenePlace(game.account, at);
+  const season = seasonOf(game.world.calendar.dateOf(at.day));
+  return others
+    .map(card => card.art && phoneArtFamily(card.art) ? { ...card, art: phoneArtAt(card.art, place, at.minute, season) } : card)
+    .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareTime(b.from, a.from));
 }
 
 function isEmploymentCard(id: LifeStoryCardId): id is EmploymentCardId {

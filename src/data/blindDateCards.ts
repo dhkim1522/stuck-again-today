@@ -7,6 +7,8 @@ import messageArt from '../assets/events/lifeMessages.jpg';
 // 35세 주말 산책 끝에 상대가 돌아보며 묻는 눈길(2.1 C3). 눈 장면이라 겨울에만 쓴다
 import questionArt from '../assets/events/blindDateQuestion.webp';
 import houseArt from '../assets/events/lifeForkApartment.webp';
+import homeTalkArt from '../assets/events/blindDateHome.webp';
+import closingArt from '../assets/events/blindDateClosing.webp';
 import parkArt from '../assets/weekend/park.png';
 import type { BlindDateChoice, BlindDateHousingMemory, BlindDateStep } from '../engine/blindDateWindows.ts';
 import { WEEKEND_PLACES } from './weekend.ts';
@@ -232,7 +234,8 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   april: {
     title: '오랜만에 꺼낸 이야기',
     text: '집 계약을 갱신할 때가 됐다. 앞으로 어떻게 지내고 싶은지 오랜만에 둘이 이야기한다.',
-    art: houseArt,
+    // 4월 초 해 질 무렵 부엌 식탁(C4). 교제하지 않은 판의 안부 글은 `BLIND_DATE_APRIL_OCCASIONAL_ART`
+    art: homeTalkArt,
     actions: [
       { choice: true, label: '계속 만난다', fact: '서로 이야기를 나누고 계속 만나기로 했다.' },
       occasional,
@@ -298,7 +301,8 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   'closing-visit': {
     title: '다시 펼친 메뉴판',
     text: '문을 닫기 전에, 처음 마주 앉았던 카페에서 함께 차를 마시기로 한 날이다.',
-    art: meetArt,
+    // 11월 중순 저녁, 등이 켜진 첫 만남의 자리(C5). 혼자 들른 판과 산책 판은 `BLIND_DATE_CLOSING_VISITS`
+    art: closingArt,
     actions: [
       { choice: true, label: '함께 차 마시기', fact: TOGETHER_CLOSING, after: TOGETHER_CLOSING },
       { ...walk, label: '산책을 제안한다', fact: OUTDOOR_CLOSING, after: OUTDOOR_CLOSING },
@@ -307,6 +311,9 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
     ],
   },
 };
+
+/** 교제하지 않은 판의 45세 4월 안부 카드는 둘이 식탁에 앉은 그림(C4) 대신 지금의 집 그림을 쓴다 */
+export const BLIND_DATE_APRIL_OCCASIONAL_ART = houseArt;
 
 /** 35세 「앞으로도 만날까요」는 산책한 주말 다음 월요일 아침에 메시지로 뜬다. 그림은 보는 날이 겨울일 때만 그 주말의 산책길로 바꾼다. */
 export const BLIND_DATE_RELATIONSHIP_RECALL = {

@@ -33,10 +33,11 @@ const SEASONS: SeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
 const WAKE = 7 * 60 + 10;
 
 describe('비 오는 아침 방', () => {
-  it('비 오는 날 07:00~07:30은 계절과 상관없이 비 오는 방 원화다 (은행 기간 가을도 같다)', () => {
+  it('비 오는 날 07:00~07:30은 비 오는 방 원화다 (은행 기간 가을도 같다. 겨울은 잎 진 창밖의 K1·K2)', () => {
     for (const season of SEASONS) {
       for (const two of [false, true]) {
-        expect(homeAsset(WAKE, season, 'rain', two).asset, `${season} ${two}`).toBe(two ? 'wakeMorningTwoRain' : 'wakeMorningRain');
+        const winter = season === 'winter' ? 'Winter' : '';
+        expect(homeAsset(WAKE, season, 'rain', two).asset, `${season} ${two}`).toBe(winter ? `wakeMorningRainWinter${two ? 'Two' : ''}` : two ? 'wakeMorningTwoRain' : 'wakeMorningRain');
       }
     }
     expect(homeAsset(WAKE, 'autumn', 'rain', false, ['ginkgo'])).toEqual({ scene: 'wakeMorningRainAutumn', asset: 'wakeMorningRain' });
@@ -44,18 +45,21 @@ describe('비 오는 아침 방', () => {
     // 은행 기간이 지난 11월 가을비(지적받은 35세 11-15 카드)와 겨울비에도 맑은 방이 나오지 않는다
     // 은행잎 철이 지난 가을비는 가을비 줄(wakeMorningRainAutumn)이 이기고, 같은 비 오는 방 원화로 이어진다
     expect(homeAsset(WAKE, 'autumn', 'rain', false)).toEqual({ scene: 'wakeMorningRainAutumn', asset: 'wakeMorningRain' });
-    expect(homeAsset(WAKE, 'winter', 'rain', false).scene).toBe('wakeMorningRain');
+    expect(homeAsset(WAKE, 'winter', 'rain', false).scene).toBe('wakeMorningRainWinter');
   });
 
-  it('맑음·흐림·눈 아침과 다른 시간대는 그대로다', () => {
+  it('맑음·흐림·눈 아침과 다른 시간대는 그대로다 (겨울은 해 뜨기 전 새벽 방 H5·H6, 파일이 빠지면 지금 방)', () => {
+    const dawn = (asset: string, now: string) => (fs.existsSync(path.join(__dirname, '..', 'assets', 'redesign', 'scenes', `${asset}.png`)) ? asset : now);
     for (const season of SEASONS) {
+      const winter = season === 'winter';
       for (const weather of ['clear', 'cloudy'] as const) {
-        expect(homeAsset(WAKE, season, weather, false).asset, `${season} ${weather}`).toBe('wakeMorning');
-        expect(homeAsset(WAKE, season, weather, true).asset, `${season} ${weather} two`).toBe('wakeMorningTwo');
+        expect(homeAsset(WAKE, season, weather, false).asset, `${season} ${weather}`).toBe(winter ? dawn('wakeMorningWinter', 'wakeMorning') : 'wakeMorning');
+        expect(homeAsset(WAKE, season, weather, true).asset, `${season} ${weather} two`).toBe(winter ? dawn('wakeMorningWinterTwo', 'wakeMorningTwo') : 'wakeMorningTwo');
       }
     }
-    expect(homeAsset(WAKE, 'winter', 'snow', false)).toEqual({ scene: 'wakeMorningSnow', asset: 'wakeMorning' });
-    expect(homeAsset(WAKE, 'winter', 'snow', true)).toEqual({ scene: 'wakeMorningSnowTwo', asset: 'wakeMorningTwo' });
+    expect(homeAsset(WAKE, 'winter', 'snow', false)).toEqual({ scene: 'wakeMorningSnowWinter', asset: dawn('wakeMorningWinter', 'wakeMorning') });
+    expect(homeAsset(WAKE, 'winter', 'snow', true)).toEqual({ scene: 'wakeMorningSnowWinterTwo', asset: dawn('wakeMorningWinterTwo', 'wakeMorningTwo') });
+    expect(homeAsset(WAKE, 'spring', 'snow', false)).toEqual({ scene: 'wakeMorningSnow', asset: 'wakeMorning' });
     expect(homeAsset(7 * 60 + 30, 'summer', 'rain', false).asset).toBe('homeDayCloudy');
     expect(homeAsset(21 * 60, 'summer', 'rain', false).asset).toBe('homeNight');
     expect(homeAsset(21 * 60, 'autumn', 'rain', true).asset).toBe('homeNightTwo');

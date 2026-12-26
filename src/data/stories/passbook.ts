@@ -118,7 +118,7 @@ export const PASSBOOK_CARDS = {
   },
   // H. 기본 문장은 「모르는 판」이다.
   'passbook-drawer': {
-    ...at(67, '03-10', 14 * 60 + 30, 4), art: 'bills',
+    ...at(67, '03-10', 14 * 60 + 30, 4), art: 'passbook-drawer',
     when: SAW,
     title: '종이 통장을 없앤다는 안내문',
     text: '증권사 안내문을 들고 서랍 맨 아래 칸을 연다. 아버지가 떠난 뒤로 처음이다. 왜 한 번도 안 팔았는지는 끝내 못 들었다.',

@@ -3,8 +3,10 @@
 // 45·55·67세의 수채화·도트 카드 한 장씩. 기존 판(life-v2) 저장을 이어 여는 경로도 한 번 본다.
 // 엔진으로 그 카드가 뜨는 날까지 진행한 저장을 넣고 이어하기로 열어, 실제 카드 창과 고른 기록을 본다.
 // 45세 이상은 앞 나이를 엔진으로 정산하고 「몇 년이 흘렀다」로 넘긴 저장이다.
+// 휴대폰·고지서·명세서 그림을 빌려 쓰는 카드는 겨울·봄의 집 저녁에 열어, 이야기 카드와 같은 판(src/ui/phoneArt.ts)과 그 판의 대체 글인지 본다.
 // LIFE_WIDTH=320 또는 390, LIFE_BUILD와 LIFE_SHOTS로 빌드와 캡처 경로를, LIFE_CASES=이름,이름으로 일부만 고를 수 있다.
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
@@ -20,29 +22,53 @@ const modal = '.event-layer.life [role="dialog"]';
 const query = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const exists = selector => `Boolean(${query(selector)})`;
 const runSeed = '0123456789abcdef0123456789abcdef';
-const { LIFE_CARDS_V3 } = await tsImport('../src/data/lifeCardsV3.ts', import.meta.url);
+const { LIFE_CARDS_V3, LEGACY_CARD_RANGES } = await tsImport('../src/data/lifeCardsV3.ts', import.meta.url);
 const { LIFE_CARDS } = await tsImport('../src/data/lifeCards.ts', import.meta.url);
-const { lifeIllustrations } = await tsImport('../src/data/lifeIllustrations.ts', import.meta.url);
+const { lifeIllustrations, timedIllustrations } = await tsImport('../src/data/lifeIllustrations.ts', import.meta.url);
 const byId = new Map([...LIFE_CARDS, ...LIFE_CARDS_V3].map(card => [card.id, card]));
-// 기존 카드는 빌려 쓰는 수채화 장면(lifeIllustrations), 새 카드는 art가 있으면 수채화다 (lifeCardArt.ts)
-const artOf = card => lifeIllustrations[card.id] ?? card.art;
+// 새 카드는 자기 그림(src/assets/events/cards/<카드 이름>.webp)이 있으면 그 그림과 draw 설명을 쓴다.
+// 없으면 기존 카드처럼 빌려 쓰는 수채화 장면(lifeIllustrations, 새 카드의 art), 그것도 없으면 도트 그림이다 (lifeCardArt.ts)
+const ownArt = new Set(readdirSync(resolve('src/assets/events/cards')).filter(name => name.endsWith('.webp')).map(name => name.slice(0, -5)));
+// 새 판에서만 그림을 바꾼 기존 카드(LEGACY_CARD_RANGES의 art, 지금 구독료)는 그 그림이다
+const newStoryArt = new Map(LEGACY_CARD_RANGES.flatMap(range => range.art ? [[range.id, range.art]] : []));
+const artOf = (card, version = 'v3') => ownArt.has(card.id) ? { alt: card.draw, own: true }
+  : (version === 'v3' && newStoryArt.get(card.id)) || lifeIllustrations[card.id] || card.art;
+// 그 나이에 뜨는, 그 그림을 빌려 쓰는 카드(자기 그림이 없는 것)
+const borrowing = (scene, age = 29) => [...new Set([...LIFE_CARDS_V3.filter(card => card.ages.includes(age)).map(card => card.id),
+  ...LEGACY_CARD_RANGES.filter(range => range.ages.includes(age)).map(range => range.id)])]
+  .filter(id => byId.has(id) && artOf(byId.get(id))?.scene === scene);
+const WINTER = ['12', '01', '02'];
+const SPRING = ['03', '04', '05'];
+// 캡처에 그린 그림 파일 이름(빌드 주소의 해시를 뗀 장면 이름)
+const sceneOfSrc = src => decodeURIComponent(src).match(/\/([A-Za-z]+)-[\w-]{8}\.\w+$/)?.[1];
 const v3At = (age, art) => LIFE_CARDS_V3.filter(card => card.ages.includes(age) && !!artOf(card) === art).map(card => card.id);
 const { LIFE_CARD_TIMES } = await tsImport('../src/data/lifeCardTimes.ts', import.meta.url);
 // 일하지 않는 판(67세)에 집 시간으로 열리는 바깥 카드는 시계 옆이 「동네」, 집 카드는 「집」이다(src/data/storyPlaces.ts LIFE_CARD_HOME_TIME_PLACES)
 const v3Times = (age, times) => LIFE_CARDS_V3.filter(card => card.ages.includes(age) && times.includes(LIFE_CARD_TIMES[card.id]?.time)).map(card => card.id);
+// 도트 카드는 그림이 붙을 때마다 줄어드므로 지금 그림이 없는 29세 선택 카드에서 고른다
+const dotChoice = LIFE_CARDS_V3.filter(card => card.ages.includes(29) && card.choices && !card.follows && !artOf(card)).map(card => card.id);
+const ownChoice = LIFE_CARDS_V3.filter(card => card.ages.includes(29) && card.choices && !card.follows && ownArt.has(card.id)).map(card => card.id);
 
 // 그림 종류마다 한 장. front가 있으면 그 카드를 고른 뒤 뜨는 뒤 카드를 연다.
 const CASES = [
   { name: 'watercolor-choice', pick: ['wrong-chat', 'christmas-cake', 'landlord-boiler'] },
-  { name: 'dot-choice', pick: ['cafe-regular', 'two-servings', 'mom-sidedish', 'blood-donation'] },
+  ...(dotChoice.length ? [{ name: 'dot-choice', pick: dotChoice }] : []),
+  ...(ownChoice.length ? [{ name: 'own-watercolor', pick: ownChoice }] : []),
   { name: 'follow-up', front: { card: 'mom-sidedish', choice: 0 }, pick: ['empty-kimchi-box'] },
   { name: 'watercolor-confirm', pick: ['overtime-pay', 'parking-ticket'] },
   ...[45, 55, 67].flatMap(age => [
     { name: `age${age}-watercolor`, age, pick: v3At(age, true) },
-    { name: `age${age}-dot`, age, pick: v3At(age, false) },
+    // 도트 카드는 그림이 붙을수록 줄어든다. 남은 카드가 한두 장이면 고정한 판에서 뜨지 않을 수 있어 그때는 건너뛴다
+    ...(v3At(age, false).length ? [{ name: `age${age}-dot`, age, pick: v3At(age, false), optional: true }] : []),
   ]),
   { name: 'age67-street', age: 67, pick: v3Times(67, ['out', 'meal', 'dinner', 'idleLunch', 'commute']), place: '동네' },
   { name: 'age67-home', age: 67, pick: v3Times(67, ['home']), place: '집' },
+  // 집 저녁 20:00에 여는 휴대폰·고지서·명세서 그림 카드. 겨울은 잎 진 창밖의 판(N4-2, O6, O5), 봄은 저녁·밤 식탁(N4-1)이다
+  { name: 'winter-evening-messages', pick: borrowing('lifeMessages'), months: WINTER, openAt: 20 * 60, scene: 'lifeMessagesHomeNightWinter' },
+  { name: 'winter-evening-bills', pick: borrowing('lifeBills'), months: WINTER, openAt: 20 * 60, scene: 'lifeBillsWinter' },
+  { name: 'winter-evening-finance', pick: borrowing('lifeFinance'), months: WINTER, openAt: 20 * 60, scene: 'lifeFinanceWinter' },
+  // 고정한 판의 29세 봄에는 휴대폰 그림 카드가 뜨지 않아 35세 봄에서 본다
+  { name: 'spring-evening-messages', age: 35, pick: borrowing('lifeMessages', 35), months: SPRING, openAt: 20 * 60, scene: 'lifeMessagesHomeNight' },
   // 기존 판 저장: 기존 카드가 지금처럼 뜨고, 새 판 기록(lifeCardLog)은 생기지 않는다
   { name: 'v2-resume', version: 'v2', pick: ['tip', 'meetup', 'subscriptions', 'umbrella', 'wedding'] },
 ].filter(test => !process.env.LIFE_CASES || process.env.LIFE_CASES.split(',').includes(test.name));
@@ -73,7 +99,14 @@ try {
   await mkdir(shots, { recursive: true });
 
   for (const test of CASES) {
-    const fixture = await enter(test);
+    const fixture = await enter(test).catch(error => {
+      if (test.optional && /뜨지 않았어요/.test(error.message)) return undefined;
+      throw error;
+    });
+    if (!fixture) {
+      console.log(`${test.name}: ${test.pick.join(', ')} 카드가 이 판에 뜨지 않아 건너뜀 (그림이 없는 카드가 이것뿐)`);
+      continue;
+    }
     const card = byId.get(fixture.card);
     const title = JSON.stringify(card.title.split('{stock}')[0].trim());
     // 같은 시각에 열린 이야기 카드가 먼저 나오면 닫고 그다음 카드를 본다
@@ -84,9 +117,14 @@ try {
       await tap(`${modal} [aria-label="생활 카드 닫기"]`);
       await sleep(400);
     }
-    const art = artOf(card);
+    const art = artOf(card, test.version);
     if (art) {
-      assert.equal(await page.eval(`${query(modal + ' img.life-illustration')}?.alt`), art.alt, `${card.id} 수채화 대체 글`);
+      // 빌려 쓰는 휴대폰·고지서·명세서 그림은 연 때의 판이고, 대체 글도 그 판 것이다(timedIllustrations)
+      const scene = sceneOfSrc(await page.eval(`${query(modal + ' img.life-illustration')}?.currentSrc`));
+      if (test.scene) assert.equal(scene, test.scene, `${card.id} 연 때의 그림`);
+      const alt = !art.own && scene !== art.scene && timedIllustrations[scene] || art.alt;
+      assert.equal(await page.eval(`${query(modal + ' img.life-illustration')}?.alt`), alt, `${card.id} 수채화 대체 글`);
+      if (art.own) assert.ok(await page.eval(`${query(modal + ' img.life-illustration')}?.currentSrc.includes(${JSON.stringify(`/${card.id}`)})`), `${card.id} 자기 그림`);
       assert.equal(await page.eval(exists(modal + ' canvas.pic')), false);
     } else {
       assert.equal(await page.eval(exists(modal + ' img.life-illustration')), false, `${card.id} 수채화 없음`);
@@ -110,7 +148,7 @@ try {
       await waitFor(`!${query(modal)}`, `${card.id} 닫힘`);
       if (test.version === 'v2') assert.equal(await page.eval(`${readProgress()}.then(p => !p.account.lifeCardLog)`), true, '기존 판 기록 없음');
     }
-    console.log(`${test.name}: ${fixture.age}세 ${card.id} ${fixture.date} ${art ? '수채화' : '도트'}${fixture.front ? ` (앞 카드 ${fixture.front.date})` : ''}`);
+    console.log(`${test.name}: ${fixture.age}세 ${card.id} ${fixture.date} ${fixture.time} ${art ? (art.own ? '자기 수채화' : '수채화') : '도트'}${fixture.front ? ` (앞 카드 ${fixture.front.date})` : ''}`);
   }
   console.log('PASS life-v3 cards', { width, shots });
 } catch (error) {
@@ -182,7 +220,7 @@ function progressSlot(value) {
 }
 
 // 브라우저에서 돈다. 같은 시드와 같은 진행은 같은 카드를 내니, 찾은 날까지 새 계좌로 다시 진행해 저장한다.
-async function seed({ name, front, pick, runSeed, age = 29, version = 'v3' }, writeProgress) {
+async function seed({ name, front, pick, runSeed, age = 29, version = 'v3', months, openAt }, writeProgress) {
   const [{ seededLifeMarketsV2, seededLifeMarketsV3, nextLifeMarket }, { HOLIDAYS }, { openChapterMarket },
     { advanceChapter, chooseChapterLife, createChapterProgress, isChapterProgress, startArrivedChapter },
     { newGame, playState }, { chooseCard, sync }, { chapterDeadline, LIFE_AGES }, { TIME }, { carryEmployment },
@@ -246,7 +284,9 @@ async function seed({ name, front, pick, runSeed, age = 29, version = 'v3' }, wr
     const from = steps.at(-1)?.at.day ?? game.account.startDay;
     for (let day = from; day <= deadline.day; day++) {
       sync(game.account, world, { day, minute: 23 * 60 });
-      const shown = game.account.cards.find(c => wanted.includes(c.card) && (!steps.length || c.day > from));
+      // months를 주면 그 달(MM)에 뜬 카드만 찾는다
+      const shown = game.account.cards.find(c => wanted.includes(c.card) && (!steps.length || c.day > from) &&
+        (!months || months.includes(world.calendar.dateOf(c.day).slice(5, 7))));
       if (shown) return shown;
     }
     throw new Error(`${name}: ${wanted.join(', ')} 카드가 이 나이에 뜨지 않았어요`);
@@ -259,7 +299,8 @@ async function seed({ name, front, pick, runSeed, age = 29, version = 'v3' }, wr
     steps.push({ at, choose: frontShown.key, pick: front.choice });
   }
   const shown = find(steps, pick);
-  const at = { day: shown.day, minute: shown.minute };
+  // openAt을 주면 그날 그 시각(카드가 뜬 뒤)에 연다. 카드는 그날 안에는 열려 있다(popups.ts availableLifeCards)
+  const at = { day: shown.day, minute: Math.max(shown.minute, openAt ?? 0) };
   const { game } = fresh();
   for (const step of steps) {
     sync(game.account, world, step.at);
@@ -267,11 +308,14 @@ async function seed({ name, front, pick, runSeed, age = 29, version = 'v3' }, wr
   }
   sync(game.account, world, at);
   game.seen = game.account.cards.filter(c => c.key !== shown.key).map(c => `card:${c.key}`);
+  // 장 마감 뒤에 열면 그날 결산 창이 먼저 뜨지 않게 본 것으로 둔다
+  if (openAt) game.seen.push(...game.account.days.map(rec => `settle:${rec.day}`));
   game.clock = { game: at, real: Date.now(), speed: 1, msPerMinute: TIME.chapterMsPerGameMinuteAt1x };
   game.lastSeen = { at, total: game.account.cash };
   const fixture = { ...start, account: game.account, facts: [], play: playState(game) };
   if (!isChapterProgress(fixture)) throw new Error('새 판 카드 저장 검수값 오류');
   await writeProgress(fixture);
-  return { card: shown.card, key: shown.key, day: shown.day, age, date: world.calendar.dateOf(shown.day),
+  const time = `${String(Math.floor(at.minute / 60)).padStart(2, '0')}:${String(at.minute % 60).padStart(2, '0')}`;
+  return { card: shown.card, key: shown.key, day: shown.day, age, date: world.calendar.dateOf(shown.day), time,
     front: frontShown && { date: world.calendar.dateOf(frontShown.day) } };
 }

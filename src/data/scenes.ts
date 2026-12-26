@@ -69,6 +69,9 @@ export const CARD_DEFAULT: [number, number] = [14, 198];
 export const CARD_CAR: [number, number] = [14, 92];
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
+
+/** 회사에서 책상 대신 화장실 칸(officeStall)이 나오는 때 [from, to). 새 판 생활 카드는 재직 중 이때 열지 않는다(engine/account/lifeCardTime.ts) */
+export const OFFICE_STALL_MINUTES: [number, number][] = [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]];
 /** 하늘의 때: 해 뜬 뒤 낮, 맑은 날의 노을, 그 밖(해 뜨기 전·노을 끝 뒤)은 밤 */
 export type SkyId = 'day' | 'dusk' | 'night';
 /** 해 뜨는 시각. 봄·여름·가을은 05:00, 겨울(12~2월)은 07:30이다. 그 전은 밤이다 */
@@ -289,7 +292,7 @@ export const SCENES: SceneRule[] = [
   // 회사: 책상(아침·한낮·노을로 빛이 바뀐다), 가끔 화장실 칸
   { scene: 'dayOffice', place: 'office', focus: -556 },
   // 화장실 칸은 날씨와 상관없는 칸 안이라 날씨를 모두 적어 둔다(조건 두 개). 그래서 같은 점수인 날씨별 사무실 줄보다 위에 있는 이 줄이 이긴다
-  { scene: 'officeStall', place: 'office', label: '화장실', minutes: [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]], weather: ['clear', 'cloudy', 'rain', 'snow'], focus: -306 },
+  { scene: 'officeStall', place: 'office', label: '화장실', minutes: OFFICE_STALL_MINUTES, weather: ['clear', 'cloudy', 'rain', 'snow'], focus: -306 },
   { scene: 'deskSneak', place: 'office', minutes: [[h(13, 30), h(13, 50)], [h(15, 40), h(16)]], focus: -400 },   // 1인칭: 책상 아래로 몰래 보는 폰
   // 아침·저물녘 빛은 맑은 날의 햇빛이다. 흐림·비·눈인 날은 아래 날씨별 사무실이 하루 내내 나온다.
   // 저물녘은 노을 표(DUSK)의 맑은 노을 시각(sky)에만이다: 봄·가을 17:50~18:00, 겨울 16:50~17:40. 여름 노을(18:40~)은 퇴근 뒤라 사무실에 없다

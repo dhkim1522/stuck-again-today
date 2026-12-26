@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { COWORKER_DINNER_ID } from '../../data/lifeCards.ts';
 import { LIFE_CARD_TIMES, LIFE_CARD_TIME_WINDOWS, type LifeCardTime } from '../../data/lifeCardTimes.ts';
 import { HOLIDAYS } from '../../data/holidays.ts';
+import { OFFICE_STALL_MINUTES } from '../../data/scenes.ts';
 import { seededLifeMarkets, seededLifeMarketsV3 } from '../../data/lifeMarkets.ts';
 import { CHAPTER_LIFE_CARD_MINUTES as LIFE } from '../../data/money.ts';
 import { chapterDeadline } from '../chapterLife.ts';
@@ -95,6 +96,42 @@ describe('종이 고지서 카드는 집에서 본다', () => {
     for (const minute of [at(9), at(12, 30), at(15), at(18, 20)]) expect(lifeCardTimeFits(id, minute, true), String(minute)).toBe(false);
     for (const minute of [at(7, 10), at(19, 30), at(21)]) expect(lifeCardTimeFits(id, minute, true), String(minute)).toBe(true);
     expect(lifeCardTimeFits(id, at(15), false)).toBe(true);
+  });
+});
+
+describe('그림이 집·식탁인 카드는 재직 판에서 집 시각에 뜬다', () => {
+  it.each([
+    'friends-mother', 'three-glasses', 'font-max', 'bp-pills', 'coin-jar', 'mom-sidedish', 'mosquito',
+    'old-me-mail', 'friend-medal', 'year-spending',
+  ])('%s', id => {
+    expect(LIFE_CARD_TIMES[id]?.time).toBe('home');
+    // 55세 재직 판 4월 22일 14:16에 「친구 어머니의 목소리」(식탁 위 전화기)가 시계 옆 「화장실」로 떴다.
+    // 45세 「보낸 사람은 나」(거실 탁자의 전화기)는 17:00 「회사」로 떴다
+    for (const minute of [at(11), at(14, 16), at(16, 30), at(18, 20)]) expect(lifeCardTimeFits(id, minute, true), String(minute)).toBe(false);
+    expect(lifeCardTimeFits(id, at(19, 20), true)).toBe(true);
+    expect(lifeCardTimeFits(id, at(14, 16), false)).toBe(true);
+  });
+});
+
+describe('재직 중 화장실 칸 장면 시각에는 생활 카드를 열지 않는다', () => {
+  it('때가 적히지 않은 카드와 회사 카드도 14:10~14:30, 10:40~11:00에는 다음 후보를 기다린다', () => {
+    for (const id of ['lotto', 'gym-text', 'desk-chocolate']) {
+      for (const minute of [at(10, 40), at(10, 59), at(14, 10), at(14, 16), at(14, 29)]) expect(lifeCardTimeFits(id, minute, true), `${id} ${minute}`).toBe(false);
+      for (const minute of [at(14, 9), at(14, 30)]) expect(lifeCardTimeFits(id, minute, true), `${id} ${minute}`).toBe(true);
+    }
+    // 일하지 않는 사람에게는 칸 장면이 없다
+    expect(lifeCardTimeFits('lotto', at(14, 16), false)).toBe(true);
+  });
+
+  it.each(SEEDS)('%s: 재직한 나이에 뜬 카드 가운데 칸 장면 시각에 뜬 카드가 없다', { timeout: 120_000 }, seed => {
+    for (const run of runOf(seed)) {
+      if (!isEmployed(run.account)) continue;
+      for (const card of run.cards) {
+        if (fixedCard(run, card)) continue;
+        const stall = OFFICE_STALL_MINUTES.some(([from, to]) => card.minute >= from && card.minute < to);
+        expect(stall, `${run.age}세 ${run.world.calendar.dateOf(card.day)} ${card.card} ${card.minute}`).toBe(false);
+      }
+    }
   });
 });
 

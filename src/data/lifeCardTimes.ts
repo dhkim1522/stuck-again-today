@@ -129,4 +129,18 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   'self-review': { time: 'office', why: '"적어 내라고 한다". 자리에서 쓰는 서류다' },
   'wish-tree': { time: 'office', why: '"회사 로비에 트리가". 일터 안이다' },
   'fire-alarm': { time: 'home', why: '"복도에 나와 보니". 집에서 겪는 일이다' },
+  // 글은 어디서 받아도 되지만 그림이 집·식탁·가게인 카드. 재직 판 근무 중에 뜨면 시계 옆 「회사」와 그림이 어긋난다
+  'mom-sidedish': { time: 'home', why: '그림이 원룸 현관 바닥의 반찬 상자. "냉장고에는 지난달에 온 김치가"' },
+  mosquito: { time: 'home', why: '그림이 밤, 불 켠 방의 흰 벽에 앉은 모기. 집에서 떠올린다' },
+  'friends-mother': { time: 'home', why: '그림이 탁자 위 스피커 전화기와 식어 가는 밥 한 공기. 집에서 저녁을 먹다 받는다' },
+  'three-glasses': { time: 'home', why: '"거실에 하나". 그림이 식탁 위 돋보기안경' },
+  'font-max': { time: 'home', why: '그림이 식탁 위 돋보기안경 옆의 전화기' },
+  'bp-pills': { time: 'home', why: '그림이 식탁 위의 약 봉투와 물 한 컵. 받아 온 약을 집에서 처음 먹는다' },
+  'coin-jar': { time: 'home', why: '"장롱 위에서 돼지 저금통이 나왔다"' },
+  'old-me-mail': { time: 'home', why: '그림이 거실 소파 앞 탁자 위의 전화기와 봉투' },
+  'friend-medal': { time: 'home', why: '그림이 집 식탁 위 찻잔 옆의 전화기' },
+  'year-spending': { time: 'home', why: '그림이 부엌 식탁 위의 전화기와 삼각김밥' },
+  'first-checkup': { time: 'office', why: '"회사 건강검진 결과". 그림이 사무실 책상 위의 결과지' },
+  'molar-again': { time: 'meal', why: '"깍두기 앞에서 무너졌다". 그림이 국밥집 탁자' },
+  'dye-cycle': { time: 'out', why: '"미용실 적립 도장". 그림이 미용실 계산대' },
 };

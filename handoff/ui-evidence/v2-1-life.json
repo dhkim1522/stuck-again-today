@@ -1,0 +1,347 @@
+{
+  "author": "dhkim1522",
+  "changes": {
+    "src/ui/App.tsx": "12519e5bf1ce3bebd06926ae8ca45b159b017b90",
+    "src/ui/BackView.tsx": "711855e4d930e7147631a5ed20af599f87c384ee",
+    "src/ui/BlindDateCard.tsx": "2b05e64f9a5056a1786407b2d4aeac4a2f672f1d",
+    "src/ui/CardPreview.tsx": "eb7b46e3a562cefdb2b012426bed93372966989c",
+    "src/ui/ChapterInterlude.tsx": "1e4155690971d86d2d4b1b8424b8b5fb1b562370",
+    "src/ui/ChapterMore.tsx": "6ddd715ff7ae18b02c1e6ca0083455e2df678321",
+    "src/ui/LifeCard.tsx": "e84fb063ae44635bccb311233fb71dc876e04fd8",
+    "src/ui/EventModal.tsx": "43ec993eb5b9292038b9d063dbaab7a6be25ce4d",
+    "src/ui/Settings.tsx": "d4cad72f4b45a7e85b88e3b1699ea889a026b704",
+    "src/ui/Settle.tsx": "b5ce091d0bcb92bfdc21adb694b84080370e30de",
+    "src/ui/RecoverySettlement.tsx": "b5102b10b9e26c3701a837b1ec52e67ad8a5dd7d",
+    "src/ui/RecoveryBudget.tsx": "de9c805802a939de390a6d97bbf06eb1759d2649",
+    "src/ui/Notebook.tsx": "554202fd115d5a3affe3b49b46d77cfd00f604a0",
+    "src/ui/EveningLife.tsx": "2e8acd0e79af8e869865ac3130cc4374bf97471a",
+    "src/ui/DailyAttention.tsx": "ca632dfac31dbd1fbe66d24fb15754e6966bea94",
+    "src/ui/blindDate.ts": "4c3d56815253fdc86ab508293adfa7e16c8b8263",
+    "src/ui/chapterInterludeStory.ts": "2771e49b2c34bc6fa55074f49e558bfc256672ab",
+    "src/ui/lifeStoryBundle.ts": "88cc9b567642d0766071e40479e3cf44a35338ab",
+    "src/ui/lunchBet.ts": "46edc8e98de6a383e6c6b9d7ee6b9ed5e702e5fc",
+    "src/ui/proofRoomText.ts": "c64ff9cb0f4ebd298cb152658c2a1a44acd2bf66",
+    "src/ui/placeScenes.ts": "172eab47cc0d31ee43f1816d6b9c29f8f769fa07",
+    "src/ui/pixel.ts": "800baee357a20cc94960fab30811cdbb8cc6fbb1",
+    "src/ui/game.ts": "9ca532908577cfbc76797d4004f12b59d28f552b",
+    "src/ui/gameCommands.ts": "0b3392547efd62facf58330f0bc7e8d4d2e74d85",
+    "src/ui/chapterPlay.ts": "89c4e96f7fd58efcfa66ceec502ba639be191726",
+    "src/ui/chapterStore.ts": "98e77681e5b223b2777413aa7dceddd38e389dc4",
+    "src/ui/dialogFocus.ts": "9bb9daf75e99665e225ec867e20130da72df3968",
+    "src/ui/chapterInterlude.css": "fc4685ec19298704db754df6db1a4109a1f43b7b",
+    "src/ui/event-layout.css": "f7f3607fc833a84f3282204568e8deeaa1c7d56b",
+    "src/ui/reading-layout.css": "ee7b5e2f7d94a16cc49e8167497c341bab089e10",
+    "docs/screens/game-2.0/result-at-place/preview.js": "dfbe5508b9433b436d94ce21308fb53f9fd1c51e",
+    "docs/screens/game-2.0/result-at-place/preview.tsx": "4f71e06330574873128ff588b508f0ef575fe2cf",
+    "docs/screens/game-2.0/street/sky-capture.mjs": "97da91b664639f1a2026ab1df1e006f510644136"
+  },
+  "actions": [
+    {
+      "action": "설정과 게임 나가기, 자동 진행 켜기, 희망퇴직 신청에서 취소와 실행 확인하기",
+      "files": [
+        "src/ui/ChapterMore.tsx",
+        "src/ui/Settings.tsx",
+        "src/ui/BlindDateCard.tsx",
+        "src/ui/dialogFocus.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ConfirmationDialog.tsx",
+        "name": "ConfirmationDialog"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx",
+        "src/ui/Settings.tsx",
+        "src/ui/BlindDateCard.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/exit-confirm-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/exit-confirm-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 열고 설정 탭의 게임 나가기 확인 창을 연 상태. 자동 진행 확인은 같은 창을 쓰는 다른 진입 경로이며 이전 빌드에 없어 이 캡처를 이전으로 썼다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "설정 탭과 챕터 더보기 두 경로에서 같은 ConfirmationDialog를 열고 버튼 크기·글자·초점 위치를 getComputedStyle로 이전 빌드와 대조했다. 취소 쪽에 먼저 초점이 가는지, 닫은 뒤 설정 탭으로 돌아오는지 확인했다.",
+        "observed": "계속하기와 로비로 나가기는 이전·현재 모두 154x52, 22px이고 처음 초점도 계속하기였다. 현재 빌드는 안내 한 줄만 늘었고 화면별 덮어쓰기는 없었다. 자동 진행 확인(chapter-clock-rules-check)과 희망퇴직 확인(blind-date-life-play)도 같은 창이었다."
+      }
+    },
+    {
+      "action": "한참 자리를 비운 뒤 돌아와 그동안 일어난 일 요약 보기",
+      "files": [
+        "src/ui/BackView.tsx",
+        "src/ui/CardPreview.tsx",
+        "src/ui/EventModal.tsx",
+        "src/ui/event-layout.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/BackView.tsx",
+        "name": "BackView"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/settle-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/settle-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 하루 마감(20:00) 결산 창을 연 상태. 돌아온 요약은 이전 빌드에 같은 창이 없어 같은 결산 흐름의 창을 이전으로 썼다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "창을 닫았다 다시 열었을 때와 숨김 상태에서 다시 불러왔을 때 요약이 한 번만 뜨는지, 고르지 못한 일 칸에 생활 배지가 붙는지 chapter-clock-rules-check로 확인했다.",
+        "observed": "요약은 EventModal 단일 창에 확인 버튼과 닫기 버튼을 두고 날짜 표기만 바뀌었다. 결산 창의 줄 위치와 버튼은 이전과 같았고 요일 표기만 줄었다."
+      }
+    },
+    {
+      "action": "장면 오른쪽 아래 지켜보기 버튼으로 하루 지켜보기",
+      "files": [
+        "src/ui/App.tsx",
+        "src/ui/game.ts",
+        "src/ui/pixel.ts",
+        "src/ui/blindDate.ts",
+        "src/ui/lifeStoryBundle.ts",
+        "src/ui/reading-layout.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/UiChrome.tsx",
+        "name": "SceneActionButton"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/watch-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/watch-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 회사 10:00 장면. 이전 빌드에는 지켜보기 버튼이 없어 같은 장면의 이전 화면을 이전으로 썼다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "버튼이 SceneActionButton 하나로 그려지는지, 누르면 시간이 멈췄다 흐르는지, 결과가 위쪽 알림으로 뜨는지 chapter-clock-rules-check와 직접 캡처로 확인했다.",
+        "observed": "금색 지켜보기 버튼이 장면 오른쪽 아래에 놓였고 결과는 상단 알림 칩으로 나왔다. 화면 전용 CSS 덮어쓰기는 없었다."
+      }
+    },
+    {
+      "action": "생활 카드와 이야기·소개팅 카드에서 선택하고 결과 확인하기",
+      "files": [
+        "src/ui/LifeCard.tsx",
+        "src/ui/BlindDateCard.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/LifeChoiceDialog.tsx",
+        "name": "LifeChoiceDialog"
+      },
+      "callers": [
+        "src/ui/LifeCard.tsx",
+        "src/ui/BlindDateCard.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/life-picked-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/life-picked-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 19:40 생활 카드에서 같이 먹는다를 고른 뒤 21:10 집 장면까지 이어진 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "생활 카드와 소개팅 카드 두 경로에서 선택 버튼의 크기·색·글자를 이전과 대조했다. 현금이 모자란 선택이 꺼지는지, 고른 뒤 같은 창에 결과와 확인이 뜨는지 life-cards-v3와 blind-date-life-play로 확인했다.",
+        "observed": "선택 버튼은 166x56, 17px로 이전과 같았다. 고른 뒤 흐름은 두 빌드 모두 이어졌다. 같은 창 결과와 확인 버튼은 새 동작이며 이전과 비교할 화면이 없다."
+      }
+    },
+    {
+      "action": "하루 마감 결산과 빚 갚기 결산 읽고 닫기",
+      "files": [
+        "src/ui/Settle.tsx",
+        "src/ui/RecoverySettlement.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/Settle.tsx",
+        "name": "SettleModal"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/settle-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/settle-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 20:00 장 마감 결산을 연 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "결산을 열고 닫기, 열린 카드 위에 결산이 겹칠 때와 닫고 돌아가는 흐름을 chapter-settle-over-card, chapter-settle-close-back, chapter-settlement-focus로 확인했다.",
+        "observed": "레이아웃은 이전과 같았고 날짜 라벨만 의도대로 바뀌었다. 빚 갚기 줄은 같은 부품 안의 문구 변경이다."
+      }
+    },
+    {
+      "action": "장 사이 지난 장 결산 카드 보기",
+      "files": [
+        "src/ui/ChapterInterlude.tsx",
+        "src/ui/chapterInterlude.css",
+        "src/ui/chapterInterludeStory.ts",
+        "src/ui/pixel.ts",
+        "src/ui/chapterPlay.ts",
+        "src/ui/chapterStore.ts",
+        "src/ui/game.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ChapterInterlude.tsx",
+        "name": "ChapterInterlude"
+      },
+      "callers": [
+        "src/ui/ChapterApp.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/interlude-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/interlude-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 장 사이 지난 장 결산 카드의 요약 단계(2032.01.12, 35세)."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "첫 장면부터 요약까지 320과 390 폭에서 장면 순서와 줄바꿈을 이전 빌드와 대조했다. interlude-art-play도 통과했다.",
+        "observed": "카드 배치와 버튼은 같았고 배경만 시간대에 맞게 달라졌다. 신용 상환 한 줄은 문구 추가다."
+      }
+    },
+    {
+      "action": "수첩 자산 탭과 은퇴 생활비 확인하기",
+      "files": [
+        "src/ui/Notebook.tsx",
+        "src/ui/RecoveryBudget.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/RecoveryBudget.tsx",
+        "name": "RetirementBudget"
+      },
+      "callers": [
+        "src/ui/Notebook.tsx",
+        "src/ui/ChapterInterlude.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/assets-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/assets-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 수첩의 자산 탭을 열고 아래로 내린 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "수첩 자산 탭과 장 사이 결산의 생활비 표를 두 경로에서 열고 금액 단위 표기를 확인했다. chapter-budget 검사를 통과했다.",
+        "observed": "자산 탭의 줄과 금액은 이전과 같았다. 생활비 표는 한 표 안의 금액이 같은 단위로 나오는 표기 변경뿐이다."
+      }
+    },
+    {
+      "action": "저녁 생활 고르기와 하루 마무리",
+      "files": [
+        "src/ui/EveningLife.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EveningLife.tsx",
+        "name": "EveningLife"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/life-picked-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/life-picked-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 저녁 생활을 고른 뒤 이어진 21:10 집 장면."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "320과 390 폭에서 life-v3-evening-check를 돌려 선택·산책·정산 상태를 확인했다.",
+        "observed": "선택 목록과 금액 표기에 겹침이나 줄바꿈 문제가 없었다."
+      }
+    },
+    {
+      "action": "속보 읽기 창에서 읽고 닫기",
+      "files": [
+        "src/ui/EventModal.tsx",
+        "src/ui/event-layout.css",
+        "src/ui/reading-layout.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EventModal.tsx",
+        "name": "EventModal"
+      },
+      "callers": [
+        "src/ui/App.tsx",
+        "src/ui/BackView.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/settle-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/settle-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 결산 창을 연 상태로, 같은 읽기 창 계열의 이전 화면을 이전으로 썼다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "창 우측 상단 닫기와 아래 버튼 순서를 chapter-news-return 검사와 캡처로 확인했다.",
+        "observed": "읽기 창에 닫기 버튼이 하나 더 생기고 버튼 순서가 바뀌었다. 직접 조작해 닫은 뒤 이전 화면으로 돌아오는 것을 확인했다."
+      }
+    },
+    {
+      "action": "장 일정 화면에서 오늘의 주목 거리 보기",
+      "files": [
+        "src/ui/DailyAttention.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ChapterSchedule.tsx",
+        "name": "ChapterSchedule"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/interlude-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/interlude-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 장 사이 지난 장 결산 카드의 요약 단계(2032.01.12, 35세). 이 장 일정 화면은 별도 캡처 없이 장 사이 결산 캡처를 함께 쓴다. 화면 대조가 아니라 chapter-daily-play 통과로 확인했다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "chapter-daily-play를 새 빌드에서 실행해 통과를 확인했다. 장 일정 화면의 전후 캡처는 따로 뜨지 않았다.",
+        "observed": "DailyAttention은 화면 마크업이 아니라 주목 거리 계산 함수라 배치 변화는 없다."
+      }
+    }
+  ]
+}

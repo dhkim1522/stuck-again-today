@@ -4,11 +4,14 @@ import { HOLIDAYS } from '../data/holidays.ts';
 import { seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { LIFE_CARD_TIMES } from '../data/lifeCardTimes.ts';
 import { BLIND_DATE_STORY_PLACES, HOME_STORY_CARDS, LIFE_CARD_HOME_TIME_PLACES } from '../data/storyPlaces.ts';
+import { EARLY_RETIREMENT_CARDS } from '../data/stories/earlyRetirement.ts';
 import { TIME } from '../data/time.ts';
 import { LIFE_AGES } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { createChapterProgress, type ChapterMarket } from '../engine/chapterProgress.ts';
 import type { GameTime } from '../engine/clock.ts';
+import type { TodayConditions } from '../engine/conditions.ts';
+import { deskScenes, OFFICE_STALL_SCENE, pickScene } from '../engine/scenes.ts';
 import { bundleFactIds, bundleWindows, type BundleStep } from '../engine/lifeStoryBundle.ts';
 import type { Account, GameWorld } from '../engine/account/state.ts';
 import type { LifeInput } from '../engine/lifeVerification.ts';
@@ -19,7 +22,7 @@ vi.stubGlobal('location', { hash: '' });
 const { playingSession } = await import('./chapterPlay.ts');
 const { newGame } = await import('./game.ts');
 const { chooseBundleCard } = await import('./lifeStoryBundle.ts');
-const { lifeCardPlace, lifeStoryCardCandidates, nextLifeStoryMinute, storyCardAwayFromHome } = await import('./lifeStoryCards.ts');
+const { cardAtOfficeDesk, lifeCardPlace, lifeStoryCardCandidates, nextLifeStoryMinute, storyCardAwayFromHome } = await import('./lifeStoryCards.ts');
 
 interface ServerRun { account: Account; stories: string[] }
 const serverPath = '../../server/src/verifiedLife.ts';
@@ -163,5 +166,53 @@ describe('생활 카드의 자리는 카드의 때를 따른다(#47 남은 문�
       expect(times.has(time as never), time).toBe(true);
       for (const place of [places!.employed, places!.jobless]) if (place) expect(fittedPlace(place.label)).toBeTruthy();
     }
+  });
+});
+
+describe('회사에서 열린 카드는 책상 자리에서 뜬다(희망퇴직 공고 14:13)', () => {
+  const office = (minute: number, season: TodayConditions['season'], weather: TodayConditions['weather']): TodayConditions => ({
+    date: '2064-03-04', day: 1, minute, weekday: 3, place: 'office', placeName: '회사', timeOfDay: 'day', session: 'regular',
+    season, weather, special: [], events: { today: [], ongoing: [] }, fearGreed: 50, account: 'normal',
+  });
+
+  it('화장실 칸 시각에도 카드가 열려 있으면 그날 날씨의 책상 장면이고 장소 이름이 없다(「회사」)', async () => {
+    const { SHOWN_SCENES } = await import('./sceneRedesign.ts');
+    for (const minute of [10 * 60 + 45, 14 * 60 + 13]) {
+      for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+        for (const weather of ['clear', 'cloudy', 'rain', 'snow'] as const) {
+          const where = `${minute} ${season} ${weather}`;
+          // 맑은 날 10:40~11:00은 아침 빛 사무실이 이기고, 그 밖에는 화장실 칸이 나온다
+          if (minute > 14 * 60 || weather !== 'clear') expect(pickScene(office(minute, season, weather), SHOWN_SCENES)?.label, where).toBe('화장실');
+          const desk = pickScene(office(minute, season, weather), deskScenes(SHOWN_SCENES));
+          expect(desk?.scene, where).not.toBe(OFFICE_STALL_SCENE);
+          expect(desk?.scene, where).toMatch(/Office/);
+          expect(desk?.label, where).toBeUndefined();
+        }
+      }
+    }
+    expect(deskScenes(SHOWN_SCENES)).toBe(deskScenes(SHOWN_SCENES));
+  });
+
+  it('새 판: 회사에 열린 이야기·생활 카드는 책상 자리, 「두 시의 순위」는 화장실 칸 그대로', () => {
+    const { game } = scenario(seededLifeMarketsV3(SEED));
+    expect(cardAtOfficeDesk(game, 'office', 'retire-offer-notice')).toBe(true);
+    expect(cardAtOfficeDesk(game, 'office', 'retire-offer-rumor')).toBe(true);
+    expect(cardAtOfficeDesk(game, 'office', 'fire-alarm')).toBe(true);
+    expect(cardAtOfficeDesk(game, 'office', 'lunch-bet-mid')).toBe(false);
+    expect(cardAtOfficeDesk(game, 'office', undefined)).toBe(false);
+    expect(cardAtOfficeDesk(game, 'home', 'retire-offer-notice')).toBe(false);
+    expect(cardAtOfficeDesk(game, 'commuteHome', 'retire-offer-notice')).toBe(false);
+  });
+
+  it('예전 판(life-v2)은 그 시각의 장면 그대로다', () => {
+    const { game } = scenario(seededLifeMarketsV2(SEED));
+    expect(cardAtOfficeDesk(game, 'office', 'retire-offer-notice')).toBe(false);
+  });
+
+  it('희망퇴직 공고는 14:00부터 열려 화장실 칸 시각(14:10~14:30)에 걸친다', async () => {
+    const { SHOWN_SCENES } = await import('./sceneRedesign.ts');
+    const notice = EARLY_RETIREMENT_CARDS['retire-offer-notice'];
+    expect(notice.minute).toBe(14 * 60);
+    expect(pickScene(office(notice.minute + 13, 'spring', 'clear'), SHOWN_SCENES)?.scene).toBe(OFFICE_STALL_SCENE);
   });
 });

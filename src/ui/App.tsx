@@ -29,7 +29,7 @@ import { advance, compareTime, formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { seasonOf, type TodayConditions } from '../engine/conditions.ts';
 import { isNewStoryMarket } from '../engine/storyConditions.ts';
-import { pickScene, pickStreetScene } from '../engine/scenes.ts';
+import { deskScenes, pickScene, pickStreetScene } from '../engine/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { affectsOrder, newsCue, strongest, verdictOf } from './breaking.ts';
 import { canOpenChapterBreaking, inChapterBreakingQueue, nextChapterBreakingAt, recordChapterBreaking } from './chapterBreaking.ts';
@@ -56,7 +56,7 @@ import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
 import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, hasBundleWeekend, romanceRaceNotices } from './lifeStoryBundle.ts';
-import { chooseLifeStoryCard, isLifeStoryDismissed, lifeCardPlace, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryChoice } from './lifeStoryCards.ts';
+import { cardAtOfficeDesk, chooseLifeStoryCard, isLifeStoryDismissed, lifeCardPlace, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { WeekendRace } from './WeekendRace.tsx';
 import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
@@ -1504,7 +1504,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const moment = specialMoment(game, t);
   // 선택 연출 동안은 frame에서 출발 장면을 유지한다.
   const variants = sceneVariants(game.account);
-  const rule = pickScene(cond, SHOWN_SCENES, variants, moment);
+  // 회사에서 열린 카드는 열려 있는 동안 책상 자리다. 14:10의 희망퇴직 공고(모니터 그림)가 화장실 칸에 뜨지 않게 한다(cardAtOfficeDesk)
+  const openCardId = storyOpen ? openedStory?.id : card && !card.preview ? card.card : undefined;
+  const sceneRules = cardAtOfficeDesk(game, cond.place, openCardId) ? deskScenes(SHOWN_SCENES) : SHOWN_SCENES;
+  const rule = pickScene(cond, sceneRules, variants, moment);
   // 특별 장면이 실제로 나오면 그날부터 쉬는 날을 센다
   // 그날 처음 나온 특별 장면의 그림과 소품에 표시한 값은 결산 카드의 사진으로 남겨 둔다
   // 다음 소식까지 감는 동안 지나간 특별 장면은 보지 않았으니 남기지 않는다
@@ -1535,7 +1538,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   // 생활 카드도 같은 자리 규칙: 집 시간에 열린 바깥 카드는 「동네」 골목(lifeCardPlace)
   const storyPlace = storyOpen ? openedStory?.place : card && !card.preview ? lifeCardPlace(game, card.card, cond.place) : undefined;
   const sceneAfter = (c: TodayConditions) =>
-    (storyPlace?.street ? pickStreetScene(c)?.scene : undefined) ?? variantScene(pickScene(c, SHOWN_SCENES, variants, moment)?.scene ?? 'homeNight', c.place);
+    (storyPlace?.street ? pickStreetScene(c)?.scene : undefined) ?? variantScene(pickScene(c, sceneRules, variants, moment)?.scene ?? 'homeNight', c.place);
   const sceneName = sceneAfter(cond);
   // 노을·아침 골목처럼 시각으로 바뀌는 배경은 20분 앞의 장면을 미리 받아 둔다. 바뀌는 순간 그림이 아직 없으면 이전 그림을 그대로 둔다(drawPixelDesign의 'loading')
   const soonScene = sceneAfter({ ...cond, minute: cond.minute + 20 });

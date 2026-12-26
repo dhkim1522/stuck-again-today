@@ -1,7 +1,7 @@
 import type { StoryPlace } from '../data/lifeStoryBundle.ts';
 import { PLACES } from '../data/conditions.ts';
 import { LIFE_CARD_TIMES } from '../data/lifeCardTimes.ts';
-import { HOME_STORY_CARDS, LIFE_CARD_HOME_TIME_PLACES } from '../data/storyPlaces.ts';
+import { HOME_STORY_CARDS, LIFE_CARD_HOME_TIME_PLACES, OFFICE_STALL_CARDS } from '../data/storyPlaces.ts';
 import { isCareerChoice, isCareerStep, type CareerChoice, type CareerStep } from '../engine/careerStory.ts';
 import { isBlindDateOption, type BlindDateChoice } from '../engine/blindDateWindows.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
@@ -96,6 +96,14 @@ export function lifeCardPlace(game: Game, cardId: string, schedulePlace: string)
   const time = LIFE_CARD_TIMES[cardId]?.time;
   const places = time && LIFE_CARD_HOME_TIME_PLACES[time];
   return places ? (isEmployed(game.account) ? places.employed : places.jobless) : undefined;
+}
+
+/**
+ * 회사(cond.place가 office)에서 열린 카드가 책상 자리에서 벌어지는가. 맞으면 열려 있는 동안 화장실 칸 대신
+ * 책상 장면과 「회사」를 띄운다(src/engine/scenes.ts deskScenes). 새 판(life-v3)에만 쓰고, 예전 판은 그 시각의 장면 그대로다
+ */
+export function cardAtOfficeDesk(game: Game, schedulePlace: string, cardId: string | undefined): boolean {
+  return !!cardId && schedulePlace === 'office' && isNewStoryMarket(game.world.calendar) && !OFFICE_STALL_CARDS.includes(cardId);
 }
 
 export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCardDetails[] {

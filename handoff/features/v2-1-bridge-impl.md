@@ -50,7 +50,10 @@
 | `386e1cae` | `codex/v2.1`(`53bc992f`, 날씨·계절 그림과 생활 카드 그림, 하늘·휴대폰 그림 규칙)을 `--no-ff`로 받음. 아래 「v2.1 그림 규칙과 합치기」 |
 | `6dfbe82b` | 이야기 카드 셋째 묶음 그림 일곱 장과 카드 자리 표시. 아래 「셋째 묶음 그림과 산책 시각」 |
 | `308401d9` | `codex/v2.1-playthrough-fixes`(`27a82478`, #50 새 카드 고르게 뽑기·저녁 산책·결산 문장)를 `--no-ff`로 받음 |
-| (이 커밋) | 55세 「같이 동네 한 바퀴」를 다니는 판은 19시, 떠난 판은 9시로. 다4 두 경우와 밤 벤치 그림의 브라우저 경로, 캡처 |
+| `da5f9a45` | 55세 「같이 동네 한 바퀴」를 다니는 판은 19시, 떠난 판은 9시로. 다4 두 경우와 밤 벤치 그림의 브라우저 경로, 캡처 |
+| `2d41ca7b` | `codex/v2.1-playthrough-fixes`(`83ec4e07`, #50 45세 생활 카드 8장·잔잔한 날 결산 4문장·측정 도구·브라우저 검사 네 경우)를 `--no-ff`로 받음. 충돌 없음 |
+| `609e90b8` | `codex/v2.1`(`1a12c02e`, 대본 13 문서)을 `--no-ff`로 받음. 충돌 없음 |
+| (이 커밋) | 45세 생활 카드 그림 8장. 아래 「45세 생활 카드 그림」 |
 
 ## 대본·지시와 달라진 점
 
@@ -110,6 +113,13 @@
 - [tests/life-cards-v3-check.mjs](../../tests/life-cards-v3-check.mjs)는 카드 그림이 다 그려진 뒤 대체 글을 읽는다. 여러 검사를 함께 돌릴 때 그림 주소가 비어 있는 채로 읽혀 `overtime-pay` 대체 글 단언이 한 번 틀렸다.
 - 다4 두 경우를 [tests/bridge-scenes-play.mjs](../../tests/bridge-scenes-play.mjs)에 더했다. `jobs45broke`는 남은 돈이 0인 판의 「답 앞에 빼기 표시가 붙었다」 글, `jobs45rich`는 돈이 넉넉한 판에 21:14까지 카드가 없고 숨은 기록 `bridge-two-months-45:closed`만 남는 것을 본다. `housing45night`는 노을 끝 뒤 퇴근길 휴대폰 카드의 밤 벤치 그림을 본다.
 
+## 45세 생활 카드 그림
+
+- 원화는 `art-inbox/cards2/final45/`(커밋하지 않음)의 8장이다. 메인이 기존 그림과 나란히 놓고 비교해 채택했다. `npm run art:cards -- --from final45`로 넣었고 내용은 고치지 않았다. 기록은 [life-cards.md](../../docs/art/v2-1/life-cards.md), 요청 표는 [6-art-briefs.md](../../docs/game-2.0/revamp/6-art-briefs.md#45세-생활-카드-8장-2026-12-26), 출처는 [provenance.json](../../tests/fixtures/art/provenance.json)이다.
+- [lifeCardArt.test.ts](../../src/ui/lifeCardArt.test.ts)와 [tests/life-cards-v3-check.mjs](../../tests/life-cards-v3-check.mjs)의 `artOf`는 그림 폴더를 읽어 기대값을 정하므로 고치지 않아도 새 카드를 자기 그림으로 기대한다. 그림 파일과 카드가 짝이 맞는지 보는 시험도 그대로다.
+- 캡처: 8장의 실제 카드 화면 [390](../../docs/screens/game-2.0/life-cards/cards-age45-390.jpg). 320은 글이 가장 긴 `old-me-mail`과 `fire-alarm`, 고른 뒤 화면 [320](../../docs/screens/game-2.0/life-cards/cards-age45-320.jpg). `old-me-mail`을 고른 뒤 [390](../../docs/screens/game-2.0/life-cards/cards-age45-after-390.jpg).
+- 새 판에서 생활 카드를 고르면 카드 창이 바로 닫힌다. 고른 뒤 글(`after`)은 메뉴 「내 정보」의 「오늘의 한 줄 평」에 나온다([characterDay.ts](../../src/ui/characterDay.ts)). 20시 결산은 「오늘 있었던 일」에 카드 제목(「생활 · 보낸 사람은 나」)을 적는다.
+
 ## 규칙 브랜치와 이은 조건 (`codex/v2.1-playthrough-fixes` `fffa1f94`까지)
 
 - 다 카드 때 기록
@@ -161,27 +171,29 @@
 - 전체 검사(이 문서의 커밋 기준): 아래 「전체 검사 결과」에 적는다.
 ### 전체 검사 결과
 
-이 병합 커밋 기준이다. 함께 돌릴 때 시간 초과·흔들림이 난 것은 그 파일만 다시 돌렸고 두 결과를 함께 적는다.
+45세 카드 그림 커밋 기준이다. 모두 한 번에 통과했다.
 
 | 검사 | 결과 |
 |---|---|
 | `npx tsc --noEmit` | 통과 |
-| `npx vitest run` | 143파일 1780개 통과 |
-| `npm run server:test` | 함께 돌릴 때 verifiedLifeBridge 「두 번 쓴 이름」 시간 초과 1개 → 그 파일만 다시 3개 통과, 전체 따로 다시 16파일 136개·재생 124개 통과 |
+| `npx vitest run` | 144파일 1819개 통과 |
+| `npm run server:test` | 16파일 137개, 재생 124개 통과 |
 | `npx tsx src/tools/market-fingerprint.ts check` | life-v1·v2·v3 지문이 모두 같다 |
 | `npm run test:assets` | 12개 통과 |
 | `npm run build:chapters` | 통과 |
-| `tests/bridge-scenes-play.mjs` 390·320 | 21개 경로 모두 통과(카드마다 휴대폰 그림 대조 포함) |
-| `tests/life-cards-v3-check.mjs` 390·320 | 통과. 처음 함께 돌릴 때 390의 돋보기 안경 단언 한 번 실패 → 따로 다시 통과, 최종 판에서 두 폭 통과 |
+| `tests/bridge-scenes-play.mjs` 390·320 | 24개 경로 모두 통과(카드마다 휴대폰 그림 대조 포함) |
+| `tests/life-cards-v3-check.mjs` 390·320 | 통과(#50의 45세 네 경우 포함) |
+| `tests/life-v3-evening-check.mjs` 390·320 | 통과(`walk`·`walk-left` 포함) |
 | `tests/early-retirement-play.mjs` 390·320 | exit·stay·morning 모두 통과 |
-| `tests/three-days-play.mjs` 390·320 | 10개 경로 통과 |
-| `tests/lunch-bet-play.mjs` 390·320 | join·pass·cut 통과 |
-| `tests/chapter-home-scenes-check.mjs` | 통과, 68장(`out/home-scenes/sheet-390.jpg`·`sheet-320.jpg`) |
-| `tests/returned-story-play.mjs` 390 | 통과. 「비 오는 공원 입구」(35세 11-12 19:37) 뒤는 비 오는 밤 골목 |
+
+`three-days-play`·`lunch-bet-play`·`chapter-home-scenes-check`·`returned-story-play`는 이 커밋에서 다시 돌리지 않았다. 앞선 병합 커밋에서 모두 통과했다.
 
 ## 다음에 할 일
 
-1. `codex/v2.1-playthrough-fixes`의 #50 나머지를 메인이 다시 합친다. 합친 뒤 [bridgeLink.test.ts](../../src/engine/bridgeLink.test.ts)와 `life-cards-v3-check`를 다시 돌린다.
+1. (끝남) #50 나머지는 `308401d9`·`2d41ca7b`로 받았고, 받은 뒤 전체 검사를 다시 돌렸다(아래 「전체 검사 결과」).
 2. 독립 tester가 21개 경로와 실제 연속 플레이로 다 카드의 빈도·겹침을 본다.
 3. (끝남) 다4의 두 경우는 `jobs45broke`·`jobs45rich` 경로가 두 폭에서 본다.
 4. 다 카드 화면 시트(`out/bridge-scenes-ui/sheet/`)에서 본 것 중 방향 결정이 필요한 것: 노을이 시작된 18:35 무렵 배경은 노을 하늘인데 카드는 밤 창 그림(`lifeMessagesHomeNight`), 퇴근길 19:00 「장부와 계좌」에 집 책상 그림(`lifeBills`), 출근길 전철 배경에 아침 식탁 그림(`lifeMessagesMorning`). 모두 v2.1 휴대폰 그림 규칙대로다.
+5. 메인 판단: 새 판 생활 카드는 고른 직후 창이 닫혀 고른 뒤 글(`after`)이 메뉴 「내 정보」에만 나온다. 예: 「보낸 사람은 나」를 열면 「열었다. 두 줄이다. "지금쯤 부자지? 답장 바람." …」은 「오늘의 한 줄 평」에만 있고 결산에는 제목만 있다([cards-age45-after-390.jpg](../../docs/screens/game-2.0/life-cards/cards-age45-after-390.jpg)).
+6. 55세 희망퇴직 공고 카드가 14:13 자리 표시 「화장실」과 함께 뜨는데 그림은 사무실 모니터다. 자리 표시와 그림 중 무엇을 맞출지 정한다.
+7. 겨울 저녁 산책 그림이 따로 없다. 지금은 계절과 관계없이 `walk-evening-2`다. 필요하면 Codex에서 그린다.

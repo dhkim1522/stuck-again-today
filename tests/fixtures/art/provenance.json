@@ -2954,5 +2954,101 @@
     "assets": {
       "src/assets/events/blindDateWalkEvening.webp": "41ee22ababd52787ca922fb1a68010c2aa705bc50ebaba25daeb7095d59efb70"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-age45-390.jpg",
+    "originalSha256": "c89799ae7637985f346b3a6554938d2da7c613979323a9e80cc9c010f000e66f",
+    "assets": {
+      "src/assets/events/cards/fire-alarm.webp": "4ef24f340beba4a9f69ffefe3deb361e0b0e055a1eaf9d72c3447d93f1442b71"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-age45-390.jpg",
+    "originalSha256": "38da1492c989275fb4ddb795b9670d372a9ec8f562f13bf8a2e7f370b821621e",
+    "assets": {
+      "src/assets/events/cards/fish-bread.webp": "e95c353b6360a2ecf3eddc0d2eb61b7fd1d21eb0ceffa58d5f89fde6f37dff94"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-age45-390.jpg",
+    "originalSha256": "3f9084e2ccdba9027d57d442ed0c34f60e7c4c8eec83b6d696ac68b7b665df33",
+    "assets": {
+      "src/assets/events/cards/laundry-coat.webp": "cef1eb460d3e3b3d2e570a2daf08d5cbb99837ba4df81ad94cf86df3ee04ac4d"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-age45-390.jpg",
+    "originalSha256": "e25f7a9b98dc72247123a69197ae8a4f51a0e11689f379c4d49b2fdd77f38f3a",
+    "assets": {
+      "src/assets/events/cards/leaf-robot.webp": "cdc836560123ab76595b39143551c0cf5bcc23720ee40712fb872e4bbe1bd382"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-age45-390.jpg",
+    "originalSha256": "e4f2b5b6a9c201c9758b7eeca6689fd39490d74c93567104adb01a40813f24a3",
+    "assets": {
+      "src/assets/events/cards/old-me-mail.webp": "40c5f790db5bcac6d47d22d841da6119f289f16631a89bfacd2b0646ff88559f"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-age45-390.jpg",
+    "originalSha256": "0259ad4269f6b79baa4ffb5d6e4019315579a2858de360a2f943fec83c7486fe",
+    "assets": {
+      "src/assets/events/cards/self-review.webp": "38146066b475f2964b1f4411ab84a76fa32ac954b61ebc9ce83b782fea05f9c8"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-age45-390.jpg",
+    "originalSha256": "d95848ec41546c00efe5a9441e115580cd6e14367b23aa65f643a33680b17a02",
+    "assets": {
+      "src/assets/events/cards/wish-tree.webp": "6c70c40da40248b23e45f03cc2db48d90b92904a0f9e2c859fdd887b445188b6"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/life-cards.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/life-cards/cards-age45-390.jpg",
+    "originalSha256": "177f7593125bd623c70035c3b1c0e6e19e97d4603bafb75002d706da2d39086f",
+    "assets": {
+      "src/assets/events/cards/year-spending.webp": "8ac98b56fcdf1082fefa366565c2cfb9ac709cb0cc40d48207ed8c5418bd22aa"
+    }
   }
 ]

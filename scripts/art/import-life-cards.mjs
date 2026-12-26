@@ -71,10 +71,10 @@ for (const id of ids) {
 const header = `# 생활 카드 수채화
 
 - OpenAI 내장 ImageGen(Codex 내장 이미지 생성)으로 이 프로젝트를 위해 생성했다. 외부 이미지와 상표는 쓰지 않았다. 별도 모델 버전은 도구에서 제공하지 않았다.
-- 요청은 [그림별 설명서](../../game-2.0/revamp/6-art-briefs.md#생활-카드-70장)의 「생활 카드 70장」 표와 [55·67세 카드 28장](../../game-2.0/revamp/6-art-briefs.md#5567세-생활-카드-28장-2026-12-26) 표다. 원본 PNG는 \`art-inbox/cards2/<카드 id>.png\`(28장은 \`art-inbox/cards2/final28/\`)에 두고 저장소에 넣지 않는다.
+- 요청은 [그림별 설명서](../../game-2.0/revamp/6-art-briefs.md#생활-카드-70장)의 「생활 카드 70장」 표와 [55·67세 카드 28장](../../game-2.0/revamp/6-art-briefs.md#5567세-생활-카드-28장-2026-12-26) 표, [45세 카드 8장](../../game-2.0/revamp/6-art-briefs.md#45세-생활-카드-8장-2026-12-26) 표다. 원본 PNG는 \`art-inbox/cards2/<카드 id>.png\`(28장은 \`art-inbox/cards2/final28/\`, 45세 8장은 \`art-inbox/cards2/final45/\`)에 두고 저장소에 넣지 않는다.
 - 변환은 [\`npm run art:cards\`](../../../scripts/art/import-life-cards.mjs)다. 내용은 고치거나 덧그리지 않았다. sharp(libvips) \`lanczos3\`로 900×400에 맞춰(cover) 줄이고 알파를 뺀 뒤 WebP(품질 90, effort 6, smartSubsample)로 저장했다.
 - 연결: [\`lifeCardArt\`](../../../src/ui/lifeCardArt.ts)가 \`src/assets/events/cards/<카드 id>.webp\`가 있으면 그 그림을, 없으면 빌려 쓰는 수채화나 도트 그림을 쓴다. 그림 설명 글(alt)은 카드의 \`draw\`다. 카드 추첨·글·선택·기록은 바꾸지 않는다.
-- 확인: 실제 카드 화면 [390](../../screens/game-2.0/life-cards/cards-390.jpg)·[320](../../screens/game-2.0/life-cards/cards-320.jpg), 55·67세 28장은 카드 크기로 나란히 놓은 [확인 시트](../../screens/game-2.0/life-cards/cards-late28-390.jpg)(카드 데이터가 합쳐지기 전이라 실제 카드 화면이 아니다), [검수 기록](../../../handoff/features/v2-1-art-1.md). 다시 찍는 법은 \`tests/life-cards-v3-check.mjs\`(자기 그림 카드는 \`own-watercolor\`, \`follow-up\` 경우).
+- 확인: 실제 카드 화면 [390](../../screens/game-2.0/life-cards/cards-390.jpg)·[320](../../screens/game-2.0/life-cards/cards-320.jpg), 55·67세 28장은 카드 크기로 나란히 놓은 [확인 시트](../../screens/game-2.0/life-cards/cards-late28-390.jpg)(카드 데이터가 합쳐지기 전이라 실제 카드 화면이 아니다), 45세 8장은 실제 카드 화면 [390](../../screens/game-2.0/life-cards/cards-age45-390.jpg)·[320](../../screens/game-2.0/life-cards/cards-age45-320.jpg), [검수 기록](../../../handoff/features/v2-1-art-1.md). 다시 찍는 법은 \`tests/life-cards-v3-check.mjs\`(자기 그림 카드는 \`own-watercolor\`, \`follow-up\` 경우, 45세 8장은 \`age45-\`로 시작하는 경우).
 
 | 카드 | 제목 | 원본 | 원본 SHA-256 | 파일 |
 |---|---|---|---|---|

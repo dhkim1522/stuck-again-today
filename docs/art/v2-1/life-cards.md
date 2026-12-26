@@ -1,10 +1,10 @@
 # 생활 카드 수채화
 
 - OpenAI 내장 ImageGen(Codex 내장 이미지 생성)으로 이 프로젝트를 위해 생성했다. 외부 이미지와 상표는 쓰지 않았다. 별도 모델 버전은 도구에서 제공하지 않았다.
-- 요청은 [그림별 설명서](../../game-2.0/revamp/6-art-briefs.md#생활-카드-70장)의 「생활 카드 70장」 표와 [55·67세 카드 28장](../../game-2.0/revamp/6-art-briefs.md#5567세-생활-카드-28장-2026-12-26) 표다. 원본 PNG는 `art-inbox/cards2/<카드 id>.png`(28장은 `art-inbox/cards2/final28/`)에 두고 저장소에 넣지 않는다.
+- 요청은 [그림별 설명서](../../game-2.0/revamp/6-art-briefs.md#생활-카드-70장)의 「생활 카드 70장」 표와 [55·67세 카드 28장](../../game-2.0/revamp/6-art-briefs.md#5567세-생활-카드-28장-2026-12-26) 표, [45세 카드 8장](../../game-2.0/revamp/6-art-briefs.md#45세-생활-카드-8장-2026-12-26) 표다. 원본 PNG는 `art-inbox/cards2/<카드 id>.png`(28장은 `art-inbox/cards2/final28/`, 45세 8장은 `art-inbox/cards2/final45/`)에 두고 저장소에 넣지 않는다.
 - 변환은 [`npm run art:cards`](../../../scripts/art/import-life-cards.mjs)다. 내용은 고치거나 덧그리지 않았다. sharp(libvips) `lanczos3`로 900×400에 맞춰(cover) 줄이고 알파를 뺀 뒤 WebP(품질 90, effort 6, smartSubsample)로 저장했다.
 - 연결: [`lifeCardArt`](../../../src/ui/lifeCardArt.ts)가 `src/assets/events/cards/<카드 id>.webp`가 있으면 그 그림을, 없으면 빌려 쓰는 수채화나 도트 그림을 쓴다. 그림 설명 글(alt)은 카드의 `draw`다. 카드 추첨·글·선택·기록은 바꾸지 않는다.
-- 확인: 실제 카드 화면 [390](../../screens/game-2.0/life-cards/cards-390.jpg)·[320](../../screens/game-2.0/life-cards/cards-320.jpg), 55·67세 28장은 카드 크기로 나란히 놓은 [확인 시트](../../screens/game-2.0/life-cards/cards-late28-390.jpg)(카드 데이터가 합쳐지기 전이라 실제 카드 화면이 아니다), [검수 기록](../../../handoff/features/v2-1-art-1.md). 다시 찍는 법은 `tests/life-cards-v3-check.mjs`(자기 그림 카드는 `own-watercolor`, `follow-up` 경우).
+- 확인: 실제 카드 화면 [390](../../screens/game-2.0/life-cards/cards-390.jpg)·[320](../../screens/game-2.0/life-cards/cards-320.jpg), 55·67세 28장은 카드 크기로 나란히 놓은 [확인 시트](../../screens/game-2.0/life-cards/cards-late28-390.jpg)(카드 데이터가 합쳐지기 전이라 실제 카드 화면이 아니다), 45세 8장은 실제 카드 화면 [390](../../screens/game-2.0/life-cards/cards-age45-390.jpg)·[320](../../screens/game-2.0/life-cards/cards-age45-320.jpg), [검수 기록](../../../handoff/features/v2-1-art-1.md). 다시 찍는 법은 `tests/life-cards-v3-check.mjs`(자기 그림 카드는 `own-watercolor`, `follow-up` 경우, 45세 8장은 `age45-`로 시작하는 경우).
 
 | 카드 | 제목 | 원본 | 원본 SHA-256 | 파일 |
 |---|---|---|---|---|
@@ -30,8 +30,10 @@
 | `exercise-youngest` | 체조 모임의 막내 | 1881×836 | `d1a39bfba4504fb49123667f2df23eeff0200c3075f04329d09bd5930a17882c` | `cards/exercise-youngest.webp` (184,552바이트) |
 | `exit-three` | 3번 출구의 두 사람 | 1881×836 | `4ecc10e952c1d8bae8e3e85d906eacfde67ebd95362040a2fbed50ab08f3eeb2` | `cards/exit-three.webp` (151,026바이트) |
 | `father-pingpong` | 복지관 탁구 대회 | 1881×836 | `c3e388e1d205c75d7ec7d291d280a395a99bb62f2f34a8500ba08e9bbf94791a` | `cards/father-pingpong.webp` (122,368바이트) |
+| `fire-alarm` | 화재 경보 | 1881×836 | `c89799ae7637985f346b3a6554938d2da7c613979323a9e80cc9c010f000e66f` | `cards/fire-alarm.webp` (125,126바이트) |
 | `first-birthday-party` | 친구네 돌잔치 | 1881×836 | `fd6c9d0e0c57fbe1c1bbee496878c7f586f9929e39014731cd4b34af9bf8a415` | `cards/first-birthday-party.webp` (118,452바이트) |
 | `first-checkup` | 첫 건강검진 결과 | 1882×836 | `c2f744e230d573bf7d07cb60e5f2682c092fdceb99006858def1699344332b94` | `cards/first-checkup.webp` (77,580바이트) |
+| `fish-bread` | 붕어빵 트럭 | 1882×836 | `38da1492c989275fb4ddb795b9670d372a9ec8f562f13bf8a2e7f370b821621e` | `cards/fish-bread.webp` (150,962바이트) |
 | `flyer-face` | 전단에 실릴 얼굴 | 1881×836 | `0ca895f949a4cefe5bd9b8fbab03fcd0c8b4ba5e78547e7ca2948ccd6c6dc6c8` | `cards/flyer-face.webp` (125,240바이트) |
 | `font-max` | 글씨 크기 최대 | 1881×836 | `ace0072f2cc9ef3f3f46ee2e1c68da74f9b842baee863dab30b219de18f27cd8` | `cards/font-max.webp` (133,788바이트) |
 | `free-tissue` | 휴지를 준다는 2층 | 1881×836 | `4e053163ba2017718d53c7e53ad2b24b1104333432f0194d92e62ae26e3d2553` | `cards/free-tissue.webp` (115,916바이트) |
@@ -61,6 +63,8 @@
 | `knee-weather` | 무릎 예보 | 1881×836 | `52d2bff9f5167ecfd9edd6202fbb18f40663736eba8cac5f8e9f2178e5bfa75a` | `cards/knee-weather.webp` (146,862바이트) |
 | `laptop-coffee` | 노트북과 커피 | 1881×836 | `5169fb15a122478052a8499d075cd20842c15ea5f354d344ed974695a6f88e69` | `cards/laptop-coffee.webp` (102,410바이트) |
 | `laundromat-sock` | 비 오는 날의 빨래방 | 1881×836 | `d9699c3b6b548b79256d2626ae6a9750445e13be3f2e424b1aa85b2415dc1e02` | `cards/laundromat-sock.webp` (138,976바이트) |
+| `laundry-coat` | 세탁소의 겨울 외투 | 1881×836 | `3f9084e2ccdba9027d57d442ed0c34f60e7c4c8eec83b6d696ac68b7b665df33` | `cards/laundry-coat.webp` (130,928바이트) |
+| `leaf-robot` | 낙엽 한 장 | 1881×836 | `e25f7a9b98dc72247123a69197ae8a4f51a0e11689f379c4d49b2fdd77f38f3a` | `cards/leaf-robot.webp` (172,952바이트) |
 | `library-card` | 도서관 대출증 | 1881×836 | `2f8acefafcf96d0cae5b237ccd7fb74acb4908951a3ca904ebfef41b522fa51c` | `cards/library-card.webp` (114,642바이트) |
 | `lost-wallet` | 돌아온 지갑 | 1881×836 | `1fe777af2e0ac72cd66cfd8d24209d8cb951e7ae5cf7577ea1cc3529d06201a8` | `cards/lost-wallet.webp` (112,192바이트) |
 | `molar-again` | 때운 어금니 | 1881×836 | `8a2bb5a9b57e46297b68c045d08fe445d6185440da01f7592380624a69a1a1be` | `cards/molar-again.webp` (123,670바이트) |
@@ -73,6 +77,7 @@
 | `new-hire-thanks` | 책상 위의 음료수 | 1881×836 | `d82b7c81cc02fb2b740010151e336644fa2600763487ceb695c0946c9369d822` | `cards/new-hire-thanks.webp` (108,832바이트) |
 | `new-washer-song` | 세탁기의 노래 | 1881×836 | `c209b8618202f016edcb5549fbdcbbaf7bfe5a50421722831122936f65629af3` | `cards/new-washer-song.webp` (131,970바이트) |
 | `old-loan` | 서른 해 전의 3만 원 | 1881×836 | `ade073d5a9c261aecc0f253d5427698e46426fd3cc401434e0d8b787c99b436f` | `cards/old-loan.webp` (108,710바이트) |
+| `old-me-mail` | 보낸 사람은 나 | 1881×836 | `e4f2b5b6a9c201c9758b7eeca6689fd39490d74c93567104adb01a40813f24a3` | `cards/old-me-mail.webp` (127,184바이트) |
 | `old-phone` | 스물아홉의 전화기 | 1881×836 | `71e3aba8639d7f12ecfa62ec1c2af0ca6618ab9e4e54a87004394c640bd53329` | `cards/old-phone.webp` (138,018바이트) |
 | `own-voice-call` | 내 목소리로 온 전화 | 1881×836 | `5d57835a5c5c79499496d9fa9d6c5e7dd084490113882f9cc887e83e6f4fa470` | `cards/own-voice-call.webp` (118,180바이트) |
 | `paper-plane` | 종이비행기 주문 | 1881×836 | `6ef521dce1de286913c7f9d1e21a4bf8ed751d31117533400fd51a69f92f5a44` | `cards/paper-plane.webp` (173,490바이트) |
@@ -86,6 +91,7 @@
 | `robot-delivery` | 배달 로봇의 한계 | 1881×836 | `d849e2db7c5505be0259a2db13f80dfae2505b5db3f76fe88df335d03a169746` | `cards/robot-delivery.webp` (140,728바이트) |
 | `robot-fridge` | 로봇의 냉장고 정리 | 1881×836 | `1537ec2e84df4098f4935f5c1db765ff22e2a5f6c6ef6c05b2c7c5b590973264` | `cards/robot-fridge.webp` (126,970바이트) |
 | `seat-offer` | 처음 받은 자리 양보 | 1881×836 | `a4fd1b4b79bc608ea5b6af0b0915fdd43ba9f89043ebfbe3b17404591aac4114` | `cards/seat-offer.webp` (118,784바이트) |
+| `self-review` | 올해 한 일 다섯 줄 | 1881×836 | `0259ad4269f6b79baa4ffb5d6e4019315579a2858de360a2f943fec83c7486fe` | `cards/self-review.webp` (129,320바이트) |
 | `senior-gate` | 개찰구의 다른 소리 | 1881×836 | `b4a761524003361d3f6e4f640b46209ac3b4cb0e15afcb7c50c9b512e70da7df` | `cards/senior-gate.webp` (141,282바이트) |
 | `short-two-thousand` | 계산대의 2천 원 | 1881×836 | `5a07841c99cdf6bb1c5192945fe84f4867e0640a14681bb37680e7e39a9f1264` | `cards/short-two-thousand.webp` (112,676바이트) |
 | `silver-hair` | 은발이라는 말 | 1881×836 | `79507c88a35dbe3bb1afefbaa932a798b43f861af6a277cea4dc1472109aaa48` | `cards/silver-hair.webp` (109,172바이트) |
@@ -104,5 +110,7 @@
 | `washer-broke` | 세탁기가 멈췄다 | 1881×836 | `0fb56fd8d1c6f178de69ac520aa6c8c72f77d68e9f89e3b6d474ec6ec7b3ccca` | `cards/washer-broke.webp` (131,798바이트) |
 | `wave-stranger` | 아는 척하는 사람 | 1881×836 | `f4ac3c9a431a4330d4fa5f3feb73685dcfd0478e72b087bada9a2f3055ad7216` | `cards/wave-stranger.webp` (155,812바이트) |
 | `weekday-lunch` | 평일 낮의 식당 | 1881×836 | `01abf1478c4dd951fedafc4f50fd2ee4a21da4423357536552c6b89341accf7b` | `cards/weekday-lunch.webp` (108,930바이트) |
+| `wish-tree` | 로비의 소원 트리 | 1881×836 | `d95848ec41546c00efe5a9441e115580cd6e14367b23aa65f643a33680b17a02` | `cards/wish-tree.webp` (158,300바이트) |
 | `wrist-band` | 손목 밴드의 잔소리 | 1881×836 | `62d9e0d41a92a6cf74f507f7ca0902aa3f856150fccde69d5fb2d621375d48f5` | `cards/wrist-band.webp` (91,226바이트) |
+| `year-spending` | 올해의 소비 1위 | 1881×836 | `177f7593125bd623c70035c3b1c0e6e19e97d4603bafb75002d706da2d39086f` | `cards/year-spending.webp` (128,400바이트) |
 | `young-man` | 젊은 양반 | 1881×836 | `343e2f40551283d7b5e3a1c8c60899fed65aae4acb1df0db0a4f5fb430a305ca` | `cards/young-man.webp` (132,988바이트) |

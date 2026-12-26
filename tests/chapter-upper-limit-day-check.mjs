@@ -1,7 +1,7 @@
 // 상한가 날 퇴근길·집의 실제 원화 검사 (2.1 화면 2).
 //   npm run build:chapters && node tests/chapter-upper-limit-day-check.mjs [판 이름,...]
 // 실제 2.0 빌드에서 상한가 날의 저장을 이어하기로 열고, 장면 캔버스가 어느 원화에서 나왔는지 픽셀로 견준다.
-// 판: 맑은 봄~가을, 겨울, 비, 자차 × 390·320 × 퇴근길·집. 마지막 판은 첫 원화를 늦게 내려 줄 때의 화면이다.
+// 판: 노을·여름 낮·흐림·밤(봄·가을)·겨울·비 둘·자차 노을·겨울 자차 × 390·320 × 퇴근길(일부는 집도). 마지막 판은 겨울에 첫 원화를 늦게 내려 줄 때의 화면이다.
 // 판을 준비하는 방법은 docs/screens/game-2.0/upper-limit-day/capture.mjs와 같다. 캡처는 UPPER_DAY_SHOTS(기본 out/upper-limit-day)에 둔다.
 import assert from 'node:assert/strict';
 import { access, mkdir, readdir } from 'node:fs/promises';
@@ -18,26 +18,39 @@ const database = 'stuck-again-today-chapters';
 const endpoint = { host: '127.0.0.1', port: 0 };
 const only = process.argv[2]?.split(',');
 
-const COMMUTE = 18 * 60 + 12;
+const DUSK = 18 * 60 + 12;
+const NIGHT = 18 * 60 + 52;
 const HOME = 21 * 60;
 const SIZES = [[390, 844], [320, 568]];
-// 판마다 찾을 날과 그때 깔려야 하는 원화. 비 오는 날은 맑은 달 대신 그날 날씨의 평소 골목이 나온다
+// 판마다 찾을 날, 퇴근길 시각과 그때 깔려야 하는 원화. 큰 달은 하늘이 밤일 때만 뜬다 (src/data/scenes.ts specialLimitUp·DUSK).
+// 18:12는 봄·가을 맑은 날 노을(노을 속 큰 달 A1-5, 차로 가면 노을 차 안 V2), 여름은 낮, 흐린 날은 노을 끝 전이라 낮 골목,
+// 겨울은 노을 뒤라 밤이다(잎 진 가지의 겨울밤 판 A1-6). 18:52는 봄·가을 노을 뒤(편의점 18:35~18:50 다음)라 큰 달 밤이다.
+// 비 오는 날은 맑은 달 대신 그날 날씨의 평소 골목. home이 있는 판만 집(21:00 치킨)도 본다
 const CASES = [
-  { id: 'clear', seasons: ['spring', 'summer', 'autumn'], weathers: ['clear'], commute: 'specialLimitUp' },
-  { id: 'winter', seasons: ['winter'], weathers: ['clear', 'cloudy'], commute: 'specialLimitUp' },
-  { id: 'rain', seasons: ['spring', 'summer', 'autumn', 'winter'], weathers: ['rain'], commute: 'nightRain' },
-  { id: 'car', seasons: ['spring', 'summer', 'autumn'], weathers: ['clear'], car: true, commute: 'nightClearCar' },
+  { id: 'dusk', moment: true, seasons: ['spring', 'autumn'], weathers: ['clear'], minute: DUSK, commute: 'specialLimitUpDusk', home: true },
+  { id: 'summer', seasons: ['summer'], weathers: ['clear'], minute: DUSK, commute: 'dayAlley' },
+  { id: 'cloudy', seasons: ['spring', 'autumn'], weathers: ['cloudy'], minute: DUSK, commute: 'dayAlleyCloudy' },
+  { id: 'night', moment: true, seasons: ['spring', 'autumn'], weathers: ['clear'], minute: NIGHT, commute: 'specialLimitUp', home: true },
+  { id: 'winter', moment: true, seasons: ['winter'], weathers: ['clear', 'cloudy'], minute: DUSK, commute: 'specialLimitUpWinter', home: true },
+  { id: 'rain', seasons: ['spring', 'summer', 'autumn'], weathers: ['rain'], minute: DUSK, commute: 'dayAlleyRain' },
+  { id: 'rainWinter', seasons: ['winter'], weathers: ['rain'], minute: DUSK, commute: 'nightRainWinter', home: true },
+  { id: 'car', moment: true, seasons: ['spring', 'autumn'], weathers: ['clear'], car: true, minute: DUSK, commute: 'carDusk', home: true },
+  // 상한가 밤 차 안은 그 하늘의 평소 밤 차(겨울 V5, 봄·가을 V1)다
+  { id: 'carNight', moment: true, seasons: ['winter'], weathers: ['clear'], car: true, minute: DUSK, commute: 'carNightWinter' },
+  { id: 'carNightWarm', moment: true, seasons: ['spring', 'autumn'], weathers: ['clear'], car: true, minute: NIGHT, commute: 'carNight' },
 ].filter((item) => !only || only.includes(item.id));
-const HOME_ASSET = 'specialJackpot';
+// 집의 밤은 큰 수익 장면이다. 겨울은 잎 진 창밖의 겨울 판 J1이다
+const homeAsset = (item) => item.seasons.every((season) => season === 'winter') ? 'specialJackpotWinter' : 'specialJackpot';
 const HOLD_MS = 4000;
 
 // 격리된 fixture 문서에서 돈다. 조건에 맞는 상한가 날을 찾아 전날 그 종목을 사 둔 계좌를 저장한다
 async function seedUpperDay(database, minute, want, writeSlot) {
   const [{ lifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress },
-    { newGame, playState }, player, { chapterDeadline, LIFE_AGES }, { specialMoment }, { pickScene }] = await Promise.all([
+    { newGame, playState }, player, { chapterDeadline, LIFE_AGES }, { specialMoment }, { pickScene }, { SHOWN_SCENES, pixelDesignAsset }, { PXScenes, hasVariantArt }] = await Promise.all([
     import('/src/data/lifeMarkets.ts'), import('/src/data/holidays.ts'), import('/src/engine/chapterMarket.ts'),
     import('/src/engine/chapterProgress.ts'), import('/src/ui/game.ts'), import('/src/engine/player.ts'),
-    import('/src/engine/chapterLife.ts'), import('/src/ui/moments.ts'), import('/src/engine/scenes.ts'),
+    import('/src/engine/chapterLife.ts'), import('/src/ui/moments.ts'), import('/src/engine/scenes.ts'), import('/src/ui/sceneRedesign.ts'),
+    import('/src/ui/pixel.ts'),
   ]);
   const { sync, conditionsFor, buy, maxBuy, portfolio, chooseFork, sceneVariants, CHAPTER_TRADE_RULES } = player;
   // 첫 판부터 차례로 보며 조건(계절·날씨, 다른 특별한 날 아님)에 맞는 상한가 날을 찾는다
@@ -85,10 +98,14 @@ async function seedUpperDay(database, minute, want, writeSlot) {
   await writeSlot(database, { ...start, chapter: 1, history: [], revision: 0, account: game.account, facts: [], play: playState(game) });
   const cond = conditionsFor(game.account, world, at);
   const moment = specialMoment(game, at);
-  const rule = pickScene(cond, undefined, sceneVariants(game.account), moment);
+  // 게임처럼 원화가 온 줄만 본다 (A1-5·A1-6을 받기 전에는 그 줄이 빠지고 평소 장면)
+  const rule = pickScene(cond, SHOWN_SCENES, sceneVariants(game.account), moment);
+  // App.tsx variantScene처럼 차로 퇴근하면 그 판이 그려져 있거나 원화가 있을 때만 이름 뒤에 Car를 붙인다
+  const tail = sceneVariants(game.account).commute === 'car' && cond.place === 'commuteHome' ? 'Car' : '';
+  const scene = rule && tail && (PXScenes[rule.scene + tail] || hasVariantArt(rule.scene, tail, cond.place)) ? rule.scene + tail : rule?.scene;
   const p = portfolio(game.account, world, at);
-  return { ...found, date: cond.date, place: cond.place, season: cond.season, weather: cond.weather,
-    moment, rule: rule?.scene, commute: sceneVariants(game.account).commute ?? 'walk', share: Math.round(p.stocks / p.total * 100) };
+  return { ...found, date: cond.date, place: cond.place, season: cond.season, weather: cond.weather, sky: cond.sky,
+    moment, rule: scene, special: Boolean(rule?.moment), asset: scene && pixelDesignAsset(scene), commute: sceneVariants(game.account).commute ?? 'walk', share: Math.round(p.stocks / p.total * 100) };
 }
 
 async function slot(database, value) {
@@ -155,27 +172,28 @@ async function closeCards(browser) {
 
 const assets = await readdir(resolve(build, 'assets'));
 const built = (name) => {
-  const file = assets.find((f) => new RegExp(`^${name}-[\\w-]+\\.png$`).test(f));
+  const file = assets.find((f) => new RegExp(`^${name}-[\\w-]+\\.(?:png|webp)$`).test(f));
   assert.ok(file, `${name}: 빌드에 원화가 없다`);
   return '/assets/' + file;
 };
 const candidates = {
-  specialLimitUp: built('specialLimitUp'), nightClear: built('nightClear'), nightRain: built('nightRain'),
-  nightRainCar: built('nightRainCar'), specialJackpot: built('specialJackpot'), homeNight: built('homeNight'),
+  specialLimitUp: built('specialLimitUp'), specialLimitUpDusk: built('specialLimitUpDusk'), specialLimitUpWinter: built('specialLimitUpWinter'), nightClear: built('nightClear'), duskAlley: built('duskAlley'), dayAlley: built('dayAlley'),
+  dayAlleyCloudy: built('dayAlleyCloudy'), carDusk: built('carDusk'), nightRain: built('nightRain'),
+  dayAlleyRain: built('dayAlleyRain'), nightRainWinter: built('nightRainWinter'), carNight: built('carNight'), carNightWinter: built('carNightWinter'), specialJackpot: built('specialJackpot'), specialJackpotWinter: built('specialJackpotWinter'), homeNight: built('homeNight'),
   nightClearCar: '/assets/designated-driver-night-clear.webp',
 };
 
 const runs = [];
 for (const item of CASES) {
   for (const [width, height] of SIZES) {
-    runs.push({ item, width, height, place: 'commute', minute: COMMUTE, expect: item.commute });
-    runs.push({ item, width, height, place: 'home', minute: HOME, expect: HOME_ASSET });
+    runs.push({ item, width, height, place: 'commute', minute: item.minute, expect: item.commute });
+    if (item.home) runs.push({ item, width, height, place: 'home', minute: HOME, expect: homeAsset(item) });
   }
 }
 if (!only || only.includes('delay')) {
-  // 퇴근 직전 회사에서 이어하고, 큰 달 원화를 붙잡은 채 18시를 넘긴다
-  runs.push({ item: { id: 'clear', seasons: ['spring', 'summer', 'autumn'], weathers: ['clear'] },
-    width: 390, height: 844, place: 'commute', minute: 17 * 60 + 57, expect: 'specialLimitUp', hold: 'specialLimitUp' });
+  // 퇴근 직전 사무실에서 이어하고, 큰 달 원화를 붙잡은 채 18시를 넘긴다. 18시에 이미 밤인 겨울 판이다
+  runs.push({ item: { id: 'winter', seasons: ['winter'], weathers: ['clear', 'cloudy'] },
+    width: 390, height: 844, place: 'commute', minute: 17 * 60 + 57, expect: 'specialLimitUpWinter', hold: 'specialLimitUpWinter' });
 }
 
 await access(resolve(build, 'index.html'));
@@ -199,7 +217,7 @@ try {
     root, mode: 'chapters', logLevel: 'error', build: { outDir: build }, preview: endpoint,
     plugins: [{ name: 'serve-upper-day-fixtures-on-game-origin', configurePreviewServer(vite) {
       vite.middlewares.use((request, response, next) => {
-        if (/^\/(?:fixture(?:\?|$)|src\/|node_modules\/|@)/.test(request.url)) fixtures.middlewares(request, response, next);
+        if (/^\/(?:fixture(?:\?|$)|src\/|docs\/pixel\/|node_modules\/|@)/.test(request.url)) fixtures.middlewares(request, response, next);
         else next();
       });
     } }],
@@ -231,6 +249,11 @@ try {
     await browser.goto(url + 'fixture', 150);
     const state = await browser.eval(`(${seedUpperDay})(${JSON.stringify(database)}, ${run.minute}, ${JSON.stringify(run.item)}, (${slot}))`);
     assert.equal(state.moment, 'upperDay', `${name}: 상한가 날이 아니다 ${JSON.stringify(state)}`);
+    if (run.place === 'commute' && !run.hold) {
+      // 하늘이 맞지 않으면 특별 장면 줄이 아니라 평소 줄이 골라져야 결산 사진도 평소 장면이 된다
+      assert.equal(state.special, Boolean(run.item.moment), `${name}: 특별 장면 줄 ${JSON.stringify(state)}`);
+      assert.equal(state.asset, run.expect, `${name}: 고른 원화 ${JSON.stringify(state)}`);
+    }
     await browser.goto(url, 400);
     for (let i = 0; i < 40 && !(await browser.clickExact('이어하기')); i++) await sleep(150);
     let waiting;
@@ -250,7 +273,7 @@ try {
       await sleep(1500);
     }
     await closeCards(browser);
-    const want = run.place === 'home' ? /^21:/ : run.hold ? /^18:/ : /^18:(?:1[2-9]|2\d|3[0-4])/;
+    const want = run.place === 'home' ? /^21:/ : run.hold ? /^18:/ : run.minute === NIGHT ? /^18:5\d/ : /^18:(?:1[2-9]|2\d|3[0-4])/;
     for (let i = 0; i < 60 && !want.test(await browser.eval('document.querySelector(".clock")?.innerText.trim() ?? ""')); i++) await sleep(100);
     await sleep(800);
     const gameRequested = new Set(requested);
@@ -263,11 +286,11 @@ try {
     const errors = browser.logs.filter((line) => /^(error|EXCEPTION)/.test(line));
     results.push({ name, file, clock, state, art, requested: [...gameRequested], waiting, errors });
     console.log(name, JSON.stringify({ clock, date: state.date, season: state.season, weather: state.weather, rule: state.rule,
-      commute: state.commute, best: art?.best, scores: art?.scores.slice(0, 2), waiting: waiting && { lit: waiting.lit, best: waiting.best } }));
+      sky: state.sky, special: state.special, commute: state.commute, best: art?.best, scores: art?.scores.slice(0, 2), waiting: waiting && { lit: waiting.lit, best: waiting.best } }));
     assert.ok(want.test(clock ?? ''), `${name}: 시계 ${clock}`);
     assert.equal(art?.best, run.expect, `${name}: 원화 ${JSON.stringify(art?.scores)}`);
     assert.ok(gameRequested.has(run.expect), `${name}: ${run.expect} 원화를 받지 않았다`);
-    if (run.expect !== 'specialLimitUp' && run.place === 'commute') assert.ok(!gameRequested.has('specialLimitUp'), `${name}: 큰 달 원화를 받았다`);
+    if (!/^specialLimitUp/.test(run.expect) && run.place === 'commute') assert.ok(!gameRequested.has('specialLimitUp'), `${name}: 큰 달 원화를 받았다`);
     assert.deepEqual(errors, [], `${name}: 콘솔 오류`);
     // 첫 원화가 늦게 오는 동안에도 장면 칸이 비어 있지 않다
     if (waiting) {

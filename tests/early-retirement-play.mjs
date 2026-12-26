@@ -102,7 +102,8 @@ try {
         }, '마감 날 카드');
         const text = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] .scene-event-content")?.innerText');
         assert.ok(text.includes('마감은 오늘 여섯 시다.') && !text.includes('내일') && !text.includes('{위로금}'), text);
-        await expectCardArt(chrome, '마감 날', 'lifeMessages');
+        // 3월 07:36 출근길이라 아침 휴대폰 그림이다(phoneArt.ts)
+        await expectCardArt(chrome, '마감 날', 'lifeMessagesMorning');
       };
       await card();
       await checkLayout(chrome, '희망퇴직 · 마감 날', {

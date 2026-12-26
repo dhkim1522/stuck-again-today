@@ -16,7 +16,7 @@ import { stockOf } from './market.ts';
 import { drawLifeIcon } from './pixel.ts';
 import { useLeave } from './motion.ts';
 import { ActionButton, ActionRow } from './UiChrome.tsx';
-import { lifeCardArt } from './lifeCardArt.ts';
+import { lifeCardArt, type LifeCardMoment } from './lifeCardArt.ts';
 
 function Money({ label, cash }: { label: string; cash: number }) {
   return (
@@ -34,6 +34,7 @@ export function LifeCardModal({
   onClose,
   preview = false,
   dismissible = false,
+  artAt,
 }: {
   onChoose: (i: 0 | 1) => void;
   t: GameTime;
@@ -41,13 +42,16 @@ export function LifeCardModal({
   onClose: () => void;
   preview?: boolean;
   dismissible?: boolean;
+  /** 카드를 연 때와 곳. 명세서 그림은 이것으로 사무실 낮·집의 낮 판을 고른다 */
+  artAt?: LifeCardMoment;
 }) {
   const card = lifeCardById(shown.card)!;
   const { title, text } = cardText(shown, (id) => stockOf(id).name);
   // 고른 선택지 (고르는 카드). 이미 골랐던 카드면 그 결과부터
   const [picked, setPicked] = useState<number | null>(shown.pending ? null : (shown.choice ?? null));
   const [failedArt, setFailedArt] = useState<string>();
-  const art = lifeCardArt(card);
+  // 그림은 카드를 연 때의 판을 열려 있는 동안 둔다
+  const [art] = useState(() => lifeCardArt(card, artAt));
   const illustration = art?.url;
   const hasArt = !!illustration && illustration !== failedArt;
   const pic = useRef<HTMLCanvasElement>(null);

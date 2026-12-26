@@ -2,6 +2,8 @@
 // TEST_BUILD may point to another 2.0 build. RACE_SITE can check a deployed build with the same local fixtures.
 // Both paths use fresh, isolated Chrome storage with no ranking enrollment.
 // Staked races show the win or lose grandstand art for about 1.8 s between the finish and the summary (2.1 B1·B2).
+// The fixture races on a January Friday, so the winter course (B4) and the winter win/lose art (B5·B6) are expected;
+// one March race checks that the other seasons keep the old course and art.
 import assert from 'node:assert/strict';
 import { access, mkdir, writeFile } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
@@ -14,6 +16,8 @@ import { effects, musicOscillators, placeAudio, raceMusic } from './lib/place-au
 
 const build = resolve(process.env.TEST_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.RACE_SHOTS ?? 'out/weekend-race-check');
+// 겨울 그림 이름이 앞에 와야 race-win-winter-*가 race-win으로 읽히지 않는다
+const RACE_ART = ['race-win-winter', 'race-lose-winter', 'race-win', 'race-lose'];
 const endpoint = { host: '127.0.0.1', port: 0 };
 const race = '.weekend-race';
 const receipt = '.back-race-result';
@@ -163,6 +167,24 @@ try {
   await waitFor(`!!document.querySelector('${receipt}')`, '결과 그림 도중 새로고침한 뒤 경주 요약');
   assert.equal(await browser.eval(`!!document.querySelector('${race}')`), false, '새로고침 뒤 결과 그림을 다시 보이지 않음');
   await checkSettledOnce(winning, 15500, '결과 그림 도중 새로고침');
+  await press('확인', '.back');
+
+  // 겨울이 아닌 경주(3월)는 지금까지의 경마장과 결과 그림을 쓴다
+  await start(url, 'race-spring', null, '2026-03-02');
+  await press('잠자기');
+  await press('경마장 가기', '.weekend-places', true);
+  await bet('푸른별');
+  await waitFor(`!!document.querySelector('${race}')?.dataset.outcome`, '3월 경주 결과 그림');
+  const spring = await browser.eval(`(() => {
+    const root = document.querySelector('${race}');
+    const image = root.querySelector('.weekend-race-outcome');
+    return { outcome: root.dataset.outcome, season: root.dataset.season ?? null,
+      art: ${JSON.stringify(RACE_ART)}.find(name => new URL(image.currentSrc).pathname.split('/').pop().startsWith(name + '-')) ?? image.currentSrc,
+      course: getComputedStyle(root.querySelector('.weekend-race-scene')).backgroundImage.includes('racecourse-winter') };
+  })()`);
+  assert.deepEqual(spring, { outcome: spring.outcome, season: null, art: 'race-' + spring.outcome, course: false }, '3월 경주는 겨울 그림이 아님');
+  await browser.shot(resolve(shots, `outcome-spring-${spring.outcome}-390.png`));
+  await waitFor(`!!document.querySelector('${receipt}')`, '3월 경주 요약');
   await press('확인', '.back');
 
   // 돈을 건 경주의 「결과 바로 보기」도 같은 그림을 같은 시간 멈춘 채 보인다.
@@ -435,7 +457,8 @@ async function checkOutcome(kind, label) {
     return {
       phase: root.dataset.phase, lanes: root.querySelectorAll('.weekend-race-track, .weekend-race-runner').length,
       buttons: root.querySelectorAll('button').length, focused: document.activeElement === root,
-      art: ['race-win', 'race-lose'].find(name => new URL(image.currentSrc).pathname.split('/').pop().startsWith(name + '-')) ?? image.currentSrc, decoded: image.complete && image.naturalWidth === 1219,
+      art: ${JSON.stringify(RACE_ART)}.find(name => new URL(image.currentSrc).pathname.split('/').pop().startsWith(name + '-')) ?? image.currentSrc, decoded: image.complete && image.naturalWidth === 1219,
+      season: root.dataset.season ?? null, course: getComputedStyle(root.querySelector('.weekend-race-scene')).backgroundImage.includes('racecourse-winter'),
       opacity: style.opacity, fit: style.objectFit, covers: box.width === innerWidth && box.height === innerHeight,
       overlay: getComputedStyle(root.querySelector('.weekend-race-scene'), '::after').clipPath,
       head: [...root.querySelectorAll('.weekend-race-head > *')].map(node => node.textContent), headTop: Math.round(root.querySelector('.weekend-race-head')?.getBoundingClientRect().top ?? -1),
@@ -443,7 +466,8 @@ async function checkOutcome(kind, label) {
       title: document.getElementById('weekend-race-title')?.textContent, scroll: document.documentElement.scrollWidth === innerWidth,
     };
   })()`);
-  assert.deepEqual(view, { phase: 'outcome', lanes: 0, buttons: 0, focused: true, art: kind === 'win' ? 'race-win' : 'race-lose', decoded: true,
+  assert.deepEqual(view, { phase: 'outcome', lanes: 0, buttons: 0, focused: true, art: kind === 'win' ? 'race-win-winter' : 'race-lose-winter', decoded: true,
+    season: 'winter', course: true,
     opacity: '1', fit: 'cover', covers: true, overlay: 'inset(0px 0px 57%)', scroll: true,
     // 경주 때 머리글 자리에 결과를 쓴다. 금액은 주말 요약의 경주 순손익과 같은 값·색이다
     head: kind === 'win' ? ['3번 푸른별, 1등!', '+15,500원'] : ['3번 푸른별이 1등', '1번 바람결은 2위 · -5,000원'], headTop: 0,
@@ -697,9 +721,9 @@ async function waitForRaceArt() {
   })()`);
 }
 
-async function start(url, runId, cash = null) {
+async function start(url, runId, cash = null, from = null) {
   await browser.goto(fixtureUrl + 'fixture', 150);
-  const state = await browser.eval(`(${seed})(${JSON.stringify(database)}, ${JSON.stringify(runId)}, ${JSON.stringify(cash)}, (${slot}))`);
+  const state = await browser.eval(`(${seed})(${JSON.stringify(database)}, ${JSON.stringify(runId)}, ${JSON.stringify(cash)}, (${slot}), ${JSON.stringify(from)})`);
   if (url !== fixtureUrl) {
     const isolatedSave = await storedProgress();
     await browser.goto(url, 300);
@@ -733,7 +757,7 @@ async function slot(database, value) {
   } finally { db.close(); }
 }
 
-async function seed(database, runId, cash, writeSlot) {
+async function seed(database, runId, cash, writeSlot, from) {
   const [{ lifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress },
     { newGame, playState }, { sync }, { weekday }, { chapterDeadline }] = await Promise.all([
     import('/src/data/lifeMarkets.ts'), import('/src/data/holidays.ts'), import('/src/engine/chapterMarket.ts'),
@@ -747,6 +771,8 @@ async function seed(database, runId, cash, writeSlot) {
   game.account.lifeEventAge = 29;
   game.account.lifeEventDays = cutoff.day - game.account.startDay + 1;
   let day = game.account.startDay;
+  // from이 있으면 그날 뒤의 첫 금요일이다
+  while (from && world.calendar.dateOf(day) < from) day++;
   while (weekday(world.calendar.epochDayOf(day)) !== 5) day++;
   const at = { day, minute: 21 * 60 };
   sync(game.account, world, at);

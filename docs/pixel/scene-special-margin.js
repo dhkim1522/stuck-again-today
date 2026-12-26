@@ -210,4 +210,9 @@
 
   root.PXScenes = root.PXScenes || {};
   root.PXScenes.specialMarginCall = { w: W, h: H, draw: marginCall };
+  // 비 안 오는 밤·겨울밤·겨울 비 밤의 반대매매 책상(원화 M1-1~M3-1, src/data/scenes.ts). 같은 책상이라 폰 자리도 같다. 결산 카드 사진(src/ui/shareCard.ts)이 이 이름을 찾는다
+  root.PXScenes.specialMarginCallClear = { w: W, h: H, draw: marginCall };
+  root.PXScenes.specialMarginCallWinter = { w: W, h: H, draw: marginCall };
+  root.PXScenes.specialMarginCallSnow = { w: W, h: H, draw: marginCall };
+  root.PXScenes.specialMarginCallRainWinter = { w: W, h: H, draw: marginCall };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

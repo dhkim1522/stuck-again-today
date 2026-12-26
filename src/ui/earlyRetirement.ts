@@ -7,8 +7,8 @@ import type { GameTime } from '../engine/clock.ts';
 import { retireOfferAmount, retireOfferExitDay, retireOfferForfeits } from '../engine/earlyRetirement.ts';
 import type { Calendar } from '../engine/calendar.ts';
 import { placeAt, type TodayConditions } from '../engine/conditions.ts';
-import { paydaySalary, retireOfferRecord } from '../engine/employment.ts';
-import { PLACES } from '../data/conditions.ts';
+import { isEmployed, paydaySalary, retireOfferRecord } from '../engine/employment.ts';
+import { PLACES, type PlaceId } from '../data/conditions.ts';
 import { choiceWon, won } from './format.ts';
 
 const AMOUNT = '{위로금}';
@@ -67,6 +67,19 @@ export function upcomingSalary(account: Account, calendar: Calendar, day: number
 export function leavingOnRetireOffer(account: Pick<Account, 'employment'>, at: GameTime): boolean {
   const exit = retireOfferRecord(account).exit;
   return !!exit && exit.at.day === at.day && at.minute < HOME_EVENING;
+}
+
+/**
+ * 장면과 카드 그림이 함께 쓰는 지금 장소. 다니는 판과 희망퇴직으로 나가는 날(집에 닿기 전)은 평일 시간표의 장소,
+ * 그 밖(무직·은퇴)은 집이다. 「상자 하나」가 열려 있는 동안 사무실에 머무는 것은 화면(App)이 따로 고친다.
+ */
+export function scenePlace(account: Pick<Account, 'employment' | 'retired'>, at: GameTime): PlaceId {
+  return onWorkSchedule(account, at) ? placeAt(at.minute).id : 'home';
+}
+
+/** 평일 시간표(집 → 출근길 → 사무실 → 퇴근길 → 집)를 따르는 때인가. 다니는 판과 희망퇴직으로 나가는 날이다 */
+export function onWorkSchedule(account: Pick<Account, 'employment' | 'retired'>, at: GameTime): boolean {
+  return isEmployed(account) || leavingOnRetireOffer(account, at);
 }
 
 /** 희망퇴직으로 나간 날 화면에 띄울 그 직장. 첫 직장이면 없음(장면 이름 「회사」를 쓴다) */

@@ -388,6 +388,12 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - 확인: 기존 카드 2장(`two-servings`·`auto-taxi`)과 28장을 390 폭 카드 그림 크기(338×150 CSS px, 화면 배율 2)로 크롬에 나란히 놓은 [확인 시트](../../docs/screens/game-2.0/life-cards/cards-late28-390.jpg)를 직접 열어 봤다. 줄인 뒤에도 선과 글자 없는 화면·종이 모양이 기존 카드와 같은 정도로 또렷하다.
 - 카드 데이터(`src/data/lifeCardsV3.ts`)는 이 가지에서 만들지 않았다(다른 가지에서 28장을 넣는 중). 그래서 [lifeCardArt.test.ts](../../src/ui/lifeCardArt.test.ts)의 「카드 그림 파일 이름은 모두 새 판 카드 이름이고, 그 카드에는 그림 설명(draw)이 있다」가 `alumni-talk.webp`부터 실패한다. 그림에 짝이 되는 카드가 아직 없어서이고 시험은 고치지 않았다. 두 가지를 합친 뒤 통과를 확인한다.
 
+### 판 설명 글과 사흘 검사의 순서 의존 (2026-12-26)
+
+- 설명 글: 휴대폰·고지서·명세서의 낮 판은 해 뜬 뒤부터 노을 전까지, 날씨와 상관없이 나온다(`phoneSceneAt`은 날씨를 보지 않는다). 그래서 [`timedIllustrations`](../../src/data/lifeIllustrations.ts)의 낮 판은 「아침빛·햇빛·아침」 대신 「낮빛」으로, 밤 판은 노을 무렵과 해 뜨기 전에도 나오므로 「밤·저녁」 대신 그림에 보이는 「(창밖에) 불 켜진 집들」로 바꿨다. 사무실 판(N2·O1·O2)은 시각·날씨 말이 없어 그대로다. 이야기 카드는 같은 판을 쓰지만 그림 설명 글이 비어 있어(`BlindDateCard`의 `alt=""`) 고칠 글이 없다. [`phoneArt.test.ts`](../../src/ui/phoneArt.test.ts)에 판 설명 글에 아침·저녁·밤·햇빛·날씨 말이 없는지 보는 시험을 더했다.
+- 사흘 검사: [`three-days-play.mjs`](../../tests/three-days-play.mjs)는 한 Chrome으로 경로를 이어 돌리는데, 경로를 바꿀 때 IndexedDB의 판만 새로 심고 localStorage는 그대로였다. `credit`·`retired`가 주식창을 열면 「휴대폰을 열어 둔 채 나감」(`phoneMode.ts`의 `loadOpen`, 사용자 결정 2026-11-14)이 기억돼, 다음 `outfit` 판이 주식창이 열린 채 시작했다. 휴대폰이 열려 있으면 이야기 카드는 창 대신 휴대폰 머리의 「생활 · 빈 계좌의 아침」 알림(누를 수 없는 상태 표시)으로 오고 주식창을 닫으면 창으로 뜬다. 검사는 주식창을 닫지 않으니 카드를 끝내 찾지 못했다. 단독 `outfit`은 새 브라우저라 통과했다. 이제 경로마다 `fresh()`가 그 주소의 저장 전부(`Storage.clearDataForOrigin`)와 sessionStorage, 검수 시계를 지우고 시작한다. 대기 시간과 확인은 그대로다.
+- 게임 결함이 아닌 근거: 주식창을 열어 둔 판(localStorage에 열림 기억)에서 35세 파산 다음 날을 열면 07:34에 주식창 머리에 「생활 빈 계좌의 아침」 알림이 보이고, 「주식 닫기」를 누르면 같은 시각에 카드가 창으로 뜬다(일회용 검사, 캡처는 작업 폴더 밖에 두었다). 카드는 그날 밤까지 열려 있다.
+
 ## 검수 상태
 
 - 그림을 넣기 전 `npm run test:assets` 11개 통과(2026-12-25).
@@ -408,3 +414,4 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - 카드 그림 5장(2026-12-26): `npx tsc --noEmit`, `npx vitest run` 127파일 1,570개 한 번에 통과, `npm run test:assets` 12개, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. 브라우저는 `life-cards-v3-check` 390 6경우·320 2경우(겨울 저녁 집 휴대폰·고지서·명세서, 봄 저녁 집 휴대폰), `chapter-romance-art-check` 전체 42장(67세 낮 C10·저녁 N4, 노을 직전에 열어 17:52를 넘겨도 같은 그림) 통과. 캡처는 직접 열어 봤다. 독립 검수는 전이다.
 - 날씨 판 21장·카드 규칙(2026-12-26): `npx tsc --noEmit`, `npx vitest run` 128파일 1,582개 한 번에 통과, `npm run test:assets` 12개, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. 브라우저는 `chapter-home-scenes-check` 68장, `chapter-upper-limit-day-check` 31장, `chapter-recovery-scenes-check` 12장, `chapter-recovery-play`(67세 가게 알바 1월 20:12는 T5-2), `life-cards-v3-check` 390·320, `early-retirement-play` exit·stay·morning 통과. `three-days-play`는 전체를 이어 돌리면 `retired`·`repaid` 다음 `outfit`에서 「빈 계좌의 아침」 카드가 주식 창 뒤에 대기해 시간이 넘는다. 바꾸기 전 커밋(9e9fc15b) 빌드에서도 같은 순서로 똑같이 실패하므로 이번 변경과 무관하다. 앞 6경로(call·dawn·dawn-spring·credit·retired·repaid)는 전체 실행에서, 옷 경로 넷(outfit·outfit-smile·outfit-missed·outfit-broke)은 따로 돌려 모두 통과했다. 390·320 캡처는 직접 열어 봤다. 독립 검수는 전이다.
 - 55·67세 생활 카드 그림 28장(2026-12-26): `npm run test:assets` 12개 통과. `npx vitest run` 128파일 1,582개 중 1개 실패(`lifeCardArt.test.ts`의 그림·카드 짝 시험, 카드 데이터가 다른 가지에 있어서다. 합친 뒤 확인). 확인 시트를 직접 열어 봤다. 독립 검수는 전이다.
+- 판 설명 글·사흘 순서 의존(2026-12-26): `npx tsc --noEmit`, 관련 vitest 17파일 243개 중 1개 실패(위의 그림·카드 짝 시험, 그대로), `npm run test:assets` 12개, `npm run build:chapters` 통과. `node tests/three-days-play.mjs` 10경로를 한 번에 이어 돌려 모두 통과(390), `STORY_WIDTH=320 node tests/three-days-play.mjs call credit retired outfit` 통과. 두 폭의 `outfit-three-days-start-35` 캡처에서 「빈 계좌의 아침」이 창으로 뜬 것을 직접 열어 봤다. 시간 초과는 없었다.

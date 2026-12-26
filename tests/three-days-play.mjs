@@ -156,8 +156,7 @@ try {
     } else if (route.startsWith('outfit')) {
       await outfitRoute(url, route);
     } else if (route === 'repaid') {
-      await chrome.goto(url + 'fixture', 100);
-      await chrome.eval('window.setStoryOffset(0)');
+      await fresh(url);
       await chrome.eval(`(${seed.toString()})(${JSON.stringify({ seed: SEED, age: 45, repaid: 1_234_000 })})`);
       // 새 장의 아침 저장은 로비를 거치지 않고 바로 결산을 띄운다
       await chrome.goto(url, 500);
@@ -210,13 +209,23 @@ function openPort(port) {
 
 /** 그 나이 저장을 심고 이어한다. 파산 판은 파산한 다음 거래일(사흘 첫날) 아침이고 그 거래일을 돌려준다 */
 async function open(url, age, { bankrupt = false, attended = false, owned, wear, from } = {}) {
-  await chrome.goto(url + 'fixture', 100);
-  await chrome.eval('window.setStoryOffset(0)');
+  await fresh(url);
   const day = await chrome.eval(`(${seed.toString()})(${JSON.stringify({ seed: SEED, age, bankrupt, attended, owned, wear, from })})`);
   await chrome.goto(url, 500);
   await tap('이어하기', '.lobby');
   await poll(async () => (await progress()).phase === 'playing' && chrome.eval('!!document.querySelector(".hud .clock")'), age + '세 이어하기');
   return day;
+}
+
+/**
+ * 경로마다 처음 띄운 브라우저와 같은 상태에서 시작한다. 한 Chrome으로 경로를 이어 돌리므로, 지우지 않으면 앞 경로의 저장이 남는다.
+ * 예를 들어 credit·retired가 주식창을 열면 「휴대폰을 열어 둔 채」(phoneMode.ts의 loadOpen)가 기억돼 다음 판이 주식창이 열린 채 시작하고,
+ * 이야기 카드는 창 대신 휴대폰 안의 「생활」 알림으로 온다
+ */
+async function fresh(url) {
+  await chrome.goto(url + 'fixture', 100);
+  await chrome.send('Storage.clearDataForOrigin', { origin: new URL(url).origin, storageTypes: 'all' });
+  await chrome.eval('sessionStorage.clear(); window.setStoryOffset(0)');
 }
 
 /** 옷 길(대본 5절). 실제 저장(IndexedDB의 쓰기 검사)을 거쳐 옷장과 입은 옷, 장부를 확인한다 */

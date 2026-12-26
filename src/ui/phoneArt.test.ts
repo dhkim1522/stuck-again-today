@@ -11,7 +11,7 @@ import blankBillsArt from '../assets/events/lifeBillsMorning.webp';
 import parkArt from '../assets/weekend/park.png';
 import type { PlaceId, SeasonId } from '../data/conditions.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
-import { lifeIllustrations } from '../data/lifeIllustrations.ts';
+import { lifeIllustrations, timedIllustrations } from '../data/lifeIllustrations.ts';
 import { lifeCardArt } from './lifeCardArt.ts';
 import { PHONE_ART_SCENES, phoneArtAt, phoneArtFamily, phoneArtScene, phoneSceneAt, type PhoneArtFamily } from './phoneArt.ts';
 import { eventImageUrl } from './watercolor.ts';
@@ -147,5 +147,10 @@ describe('휴대폰·고지서·명세서 그림 고르기', () => {
     for (const c of CASES) expect(phoneArtFamily(phoneArtAt(messagesOfficeArt, c.place, c.minute, c.season)), label(c)).toBe('messages');
     expect(phoneArtFamily(parkArt)).toBeUndefined();
     expect(phoneArtAt(parkArt, 'office', h(10), 'spring')).toBe(parkArt);
+  });
+  it('판의 설명 글은 그 판이 나오는 어느 시각·날씨에도 맞는 말이다(낮 판은 노을 전까지, 날씨와 상관없이 나온다)', () => {
+    const scenes = Object.values(PHONE_ART_SCENES).flat().filter(scene => timedIllustrations[scene]);
+    expect(scenes.length).toBe(Object.keys(timedIllustrations).length);
+    for (const scene of scenes) expect(timedIllustrations[scene], scene).not.toMatch(/아침|저녁|밤|새벽|노을|햇빛|햇살|맑은|비 오는|흐린/);
   });
 });

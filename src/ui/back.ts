@@ -322,6 +322,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   if (quietAfterBigEvent(a, game.world.calendar, to)) facts.push('quiet');
   if (away.race || away.weekendPlace === 'racecourse') facts.push('race');
   if (p.holdings.length > 0) facts.push('holding');
+  if (p.holdings.some((h) => h.pnl < 0)) facts.push('holdingLoss');
   const line = isNewStoryMarket(game.world.calendar)
     ? pickScreenLineV3(weekend ? 'weekend' : 'back', a.seed, backDate(to, game.world), { ...situation, season: cond.season, facts }, a.recentLines)
     : pickScreenLine(weekend ? 'weekend' : 'back', a.seed, backDate(to, game.world), situation, a.recentLines);

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DAILY_LINES, RETIRED_DAILY_LINES } from '../data/dailyLines.ts';
 import {
-  DAILY_LINE_MEMORY_V3, DAILY_LINE_V3_BEFORE, DAILY_LINES_V3_MORE, RETIRED_DAILY_LINES_V3, WORK_DAY_LINES, type DailyLineRuleV3, type LineFact,
+  DAILY_LINE_MEMORY_V3, DAILY_LINE_V3_BEFORE, DAILY_LINE_V3_LINE_RULES, DAILY_LINES_V3_MORE, RETIRED_DAILY_LINES_V3, WORK_DAY_LINES, type DailyLineRuleV3, type LineFact,
 } from '../data/dailyLinesV3.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { seededLifeMarkets, seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
@@ -219,7 +219,7 @@ describe('재직 판의 새 문장(#50, 12-more-daily-lines)', () => {
   it('야근한 날(overtimeToday)과 생활 카드가 뜬 날은 「출근해서 퇴근했다」를 쓰지 않는다', () => {
     const { world, account, entryDay } = chapter(35);
     const day = entryDay + 3;
-    const s = { day, cash: 1, holding: false, traded: false, pnl: 0, onCredit: false, severance: false };
+    const s = { day, cash: 1, holding: false, holdingLoss: false, traded: false, pnl: 0, onCredit: false, severance: false };
     expect(lineFactsV3(account, world, s)).not.toContain('overtimeToday');
     account.employment = { version: 1, applications: [], completedTradingDays: 0, history: [], overtimeDay: day } as never;
     expect(lineFactsV3(account, world, s)).toContain('overtimeToday');
@@ -246,5 +246,70 @@ describe('재직 판의 새 문장(#50, 12-more-daily-lines)', () => {
     const traded = pick(['employed', 'traded']);
     for (const line of fresh) expect(traded, line).toContain(line);
     for (const line of fresh) expect(pick(['employed']), line).not.toContain(line);
+  });
+});
+
+describe('다 판 날의 한 줄 (2026-12-26)', () => {
+  /** 그 묶음에서 그 상황에 쓸 수 있는 문장 전부. 최근 기억을 늘려 가며 아직 안 쓴 문장을 차례로 꺼낸다 */
+  const usable = (rule: DailyLineRuleV3, s: LineSituation) => {
+    const only: DailyLineRuleV3 = { ...rule, chance: 1 };
+    const recent: string[] = [];
+    for (let i = 0; i <= rule.lines.length; i++) {
+      const got = pickLineV3([only], SEED, `2027-03-${i}`, s, recent);
+      if (!got || recent.includes(got.line)) break;
+      recent.push(got.line);
+    }
+    return recent;
+  };
+  const needsHolding = Object.entries(DAILY_LINE_V3_LINE_RULES)
+    .filter(([, r]) => r.needs?.some((f) => f === 'holding' || f === 'holdingLoss')).map(([line]) => line);
+  const layers = [true, false].map((employed) => ({ employed, rules: dailyLineRulesV3(employed) }));
+
+  it('조건을 단 문장은 모두 어느 묶음에 실제로 있다', () => {
+    const all = new Set([...layers.flatMap(({ rules }) => rules.flatMap((r) => r.lines)), ...DAILY_LINES.flatMap((r) => r.lines)]);
+    for (const line of Object.keys(DAILY_LINE_V3_LINE_RULES)) expect(all.has(line), line).toBe(true);
+  });
+
+  it('물타기·「내일 볼 이유」 문장은 들고 있을 때만, 물타기는 평단보다 내린 종목이 있을 때만', () => {
+    const payday = dailyLineRulesV3(true).find((r) => r.id === 'payday')!;
+    const water = '월급이 들어왔다. 물탈 돈이 생겼다.';
+    const on = (facts: LineFact[]) => usable(payday, { ...plain, special: ['payday'], facts });
+    expect(on(['employed', 'salaryToday'])).not.toContain(water);
+    expect(on(['employed', 'salaryToday', 'holding'])).not.toContain(water);
+    expect(on(['employed', 'salaryToday', 'holding', 'holdingLoss'])).toContain(water);
+    const small = dailyLineRulesV3(false).find((r) => r.id === 'retired-small-down')!;
+    const tomorrow = '조금 내렸다. 내일 볼 이유가 생겼다.';
+    const down = { ...plain, pnl: -1, traded: true };
+    expect(usable(small, { ...down, facts: ['traded'] })).not.toContain(tomorrow);
+    expect(usable(small, { ...down, facts: ['traded', 'holding'] })).toContain(tomorrow);
+  });
+
+  it('평단보다 내린 종목(holdingLoss)은 들고 있을 때만 참이다', () => {
+    const { world, account, entryDay } = chapter(35);
+    const s = { day: entryDay, cash: 1, holding: true, holdingLoss: true, traded: false, pnl: 0, onCredit: false, severance: false };
+    expect(lineFactsV3(account, world, s)).toEqual(expect.arrayContaining(['holding', 'holdingLoss']));
+    expect(lineFactsV3(account, world, { ...s, holdingLoss: false })).not.toContain('holdingLoss');
+    expect(lineFactsV3(account, world, { ...s, holding: false })).not.toContain('holdingLoss');
+  });
+
+  it('다 팔고 끝난 날에도 후보가 비지 않고, 들고 있어야 말이 되는 문장은 나오지 않는다', () => {
+    const specials = [[], ['payday'], ['rentday'], ['friday'], ['monday'], ['firstTradingDay'], ['lastTradingDay'], ['beforeFestival'], ['gameFirstDay']];
+    const extras: Partial<LineSituation>[] = [{}, { lossStreak: 3 }, { lossStreak: 5 }, { winStreak: 3 }, { flags: ['soldThenRose'] }, { flags: ['boughtThenFell'] },
+      { flags: ['firstBuy'] }, { flags: ['marginShort', 'onCredit'] }, { weather: 'rain' }];
+    let checked = 0;
+    for (const { employed, rules } of layers) {
+      for (const pnl of [-8, -4, -2.5, -1.5, -0.5, 0, 0.5, 1.5, 2.5, 4, 8]) {
+        for (const special of specials) {
+          for (const extra of extras) {
+            const facts: LineFact[] = employed ? ['employed', 'traded'] : ['traded'];
+            const s: LineSituation = { ...plain, pnl, special, traded: true, ...extra, facts, season: 'spring' };
+            expect(pickLineV3(rules, SEED, '2027-04-07', s, []), `${employed} ${pnl} ${special} ${JSON.stringify(extra)}`).not.toBeNull();
+            for (const rule of rules) for (const line of usable(rule, s)) expect(needsHolding, `${rule.id} ${line}`).not.toContain(line);
+            checked++;
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(1000);
   });
 });

@@ -11,7 +11,7 @@
 // umbrella35: 35세 해원 판, 정류장에서 버스를 보낸 뒤 12-10 비 오는 저녁(다6).
 // offer35: 35세 이직 지원의 최종 합격 연락(나6). 면접을 마친 지원 하나를 심고, 결과가 나오는 7시 30분에 뜨는 카드를 본다.
 // jobs45: 45세 무직 두 달째 밤의 계산기(다4) → 채용 공고를 연다.
-// jobs45broke: 같은 날 남은 돈이 0 아래인 판의 글(빼기 표시). jobs45rich: 석 달 고정비보다 돈이 많은 판은 그날 밤 카드가 열리지 않는다.
+// jobs45broke: 같은 날 남은 돈이 0원 이하인 판의 글(나눌 돈이 없다). jobs45rich: 석 달 고정비보다 돈이 많은 판은 그날 밤 카드가 열리지 않는다.
 // paid45: 45세 다 갚은 날(다5) → 누나의 병원(나2) → 장부와 계좌의 줄 그은 빚(다9) → 엄마의 전화(나2) → 45→55 전환 컷.
 // book45: 35세에 파산한 45세 판의 장부와 계좌(다9 둘째 줄).
 // housing45: 소개팅 상대와 사귀는 45세 4월의 「집을 알아본 뒤」(나1).
@@ -181,7 +181,7 @@ try {
         employment: [employed29, { mode: 'unemployed', age: 35, date: '2032-06-09' }] } });
       await settle('2042-03-07', 'bridge-two-months-45');
       await choose(route, 'bridge-two-months-45', '계산기를 덮는다', 'bridge-two-months-45:close', text => {
-        assert.equal(text, '고지서 두 장 옆에서 계산기를 두드렸다. 나눌 돈이 없어 빼기만 했다. 답 앞에 빼기 표시가 붙었다.');
+        assert.equal(text, '고지서 두 장 옆에서 계산기를 두드렸다. 남은 돈이 없으니 나눌 것도 없다. 고지서 두 장만 더해 봤다.');
       });
     } else if (route === 'jobs45rich') {
       await open(url, { age: 45, date: '2042-03-07', account: { cash: 30_000_000,
@@ -406,6 +406,11 @@ async function choose(route, step, label, id, check, title, pick) {
 async function showCard(route, step, title, artKey, check) {
   await poll(async () => {
     const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
+    // 집 안 카드는 집 장면이 캔버스에 그려진 뒤에 열린다. 19:00에 카드 뒤가 퇴근길 골목으로 남지 않는다(2026-12-26)
+    if (top === title && HOME_CARDS.has(step)) {
+      const painted = await chrome.eval('document.getElementById("scene")?.dataset.painted');
+      assert.match(painted ?? '', /^home/, `${title}: 카드가 열린 때 캔버스의 장면 ${painted}`);
+    }
     if (top === title) return true;
     await dismissIntervening(Boolean(top));
     return false;

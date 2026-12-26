@@ -29,7 +29,7 @@ import { advance, compareTime, formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { seasonOf, type TodayConditions } from '../engine/conditions.ts';
 import { isNewStoryMarket } from '../engine/storyConditions.ts';
-import { pickScene, pickStreetScene } from '../engine/scenes.ts';
+import { deskScenes, pickScene, pickStreetScene } from '../engine/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { affectsOrder, newsCue, strongest, verdictOf } from './breaking.ts';
 import { canOpenChapterBreaking, inChapterBreakingQueue, nextChapterBreakingAt, recordChapterBreaking } from './chapterBreaking.ts';
@@ -56,7 +56,7 @@ import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
 import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, hasBundleWeekend, romanceRaceNotices } from './lifeStoryBundle.ts';
-import { chooseLifeStoryCard, isLifeStoryDismissed, lifeCardPlace, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryChoice } from './lifeStoryCards.ts';
+import { cardAtOfficeDesk, chooseLifeStoryCard, isLifeStoryDismissed, lifeCardPlace, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { WeekendRace } from './WeekendRace.tsx';
 import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
@@ -324,28 +324,40 @@ interface Frame {
 /**
  * 장면 캔버스. frame(ms)가 그때그때 그릴 장면을 알려 준다(시계 같은 장면 위 표시도 그때 함께 고친다).
  * 장면 그림은 1초에 12장(도트)이지만, 그림 위에 덮는 막(장면 바뀜·잠들 때 어두워짐)은 UI 움직임이라 overlay(ms)로 화면 갱신마다 부드럽게 고친다.
+ * onPainted는 캔버스에 실제로 그려진 장면 이름을 알린다. 새 그림을 받는 동안은 이전 그림이 남아 있어서 알리지 않고,
+ * 받는 대로 다음 화면 갱신에 바로 그린다(움직임 줄이기의 1초 간격을 기다리지 않는다)
  */
-export function SceneCanvas({ frame, overlay, label, framePhase, still = false }: {
+export function SceneCanvas({ frame, overlay, label, framePhase, still = false, onPainted }: {
   frame: (ms: number) => Frame;
   overlay?: (ms: number) => void;
   label: string;
   framePhase?: string;
   still?: boolean;
+  onPainted?: (name: string) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef(frame);
   frameRef.current = frame;
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
+  const paintedRef = useRef(onPainted);
+  paintedRef.current = onPainted;
   useLayoutEffect(() => {
     const g = ref.current!.getContext('2d')!;
     let last = -1e9;
     let raf = 0;
+    let painted: string | undefined;
     const loop = (ms: number) => {
       if (ms - last >= frameMs()) {
         last = ms;
         const f = frameRef.current(ms);
-        paintPixelScene(g, f.name, still ? 0 : ms / 1000, f.opt);
+        if (paintPixelScene(g, f.name, still ? 0 : ms / 1000, f.opt) === 'loading') last = -1e9;
+        else if (painted !== f.name) {
+          painted = f.name;
+          // 검사가 그 순간 캔버스에 그려진 장면을 읽는다(tests/bridge-scenes-play.mjs의 19:00 집 카드)
+          g.canvas.dataset.painted = f.name;
+          paintedRef.current?.(f.name);
+        }
         overlayRef.current?.(ms);
       } else if (!reducedMotion()) overlayRef.current?.(ms);
       raf = requestAnimationFrame(loop);
@@ -952,8 +964,34 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const card = chapterPacing && lifeView && !lifeView.preview && lifeView.day !== t.day
     && !isFirstWeekCard(game.account, lifeView) ? null : lifeView;
   const [story, setStory] = useState<string | null>(null);
+  /** 장면 캔버스에 실제로 그려진 장면 (SceneCanvas onPainted) */
+  const [paintedScene, setPaintedScene] = useState<string>();
   const deciding = useRef(false);
   const decidingStory = useRef(false);
+  // 새 판(life-v3)은 생활 카드를 연 때가 아니라 고르거나 닫은 때(X·만료·날짜가 넘어감) 읽음으로 남긴다(2026-12-26).
+  // 답하지도 닫지도 않은 채 새로고침하면 그 카드가 다시 열린다. 예전 판(v1·v2)은 지금처럼 여는 순간 읽음이다
+  const unreadLifeCard = useRef<string | null>(null);
+  const readLifeCard = () => {
+    const key = unreadLifeCard.current;
+    if (!key) return;
+    unreadLifeCard.current = null;
+    markSeen(game, key);
+  };
+  const showLifeCard = (c: CardShown, key = lifeCardKey(c)) => {
+    if (isNewStoryMarket(game.world.calendar)) {
+      if (unreadLifeCard.current !== key) readLifeCard();
+      unreadLifeCard.current = key;
+    } else markSeen(game, key);
+    setCard(c);
+  };
+  // 닫는 길은 읽음을 먼저 남기고 창을 내린다. 같은 화면 갱신에서 자동 표시가 닫은 카드를 안 본 카드로 다시 열지 않게 한다
+  const closeLifeCard = () => {
+    readLifeCard();
+    setCard(null);
+  };
+  useEffect(() => {
+    if (unreadLifeCard.current && (!lifeView || lifeCardKey(lifeView) !== unreadLifeCard.current)) readLifeCard();
+  }, [lifeView]);
   const [pendingStory, setPendingStory] = useState(false);
   const [employmentError, setEmploymentError] = useState(false);
   const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
@@ -1337,8 +1375,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       setShown({ entry, cue, automatic: chapterPacing });
       return true;
     };
+    // 새 판은 그 시각의 장면이 캔버스에 실제로 그려진 뒤에 이야기·생활 카드를 연다. 19:00 집 카드 뒤에 퇴근길 골목이 남지 않게 한다.
+    // 기다리는 동안은 차례 뒤의 소식을 먼저 열지 않는다(true로 멈추고, 그림이 그려지면 onPainted로 다시 본다)
+    const sceneShown = !isNewStoryMarket(game.world.calendar) || paintedScene === live.current.sceneName;
     const showStory = () => {
       if (!nextStory || open || note || settings || chapterPanel || ffShow) return false;
+      if (!sceneShown) return true;
       setEmploymentError(false);
       play('life');
       setStory(lifeStoryEventKey(nextStory));
@@ -1348,11 +1390,11 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       const c = firstDayDinner?.pending && (!chapterEdition || !game.seen.includes(lifeCardKey(firstDayDinner)))
         ? firstDayDinner : nextLife;
       if (!c || (open && alerted.current.has(c.key))) return false;
+      if (!open && !sceneShown) return true;
       const openCard = () => {
         if (chapterPacing && !isFirstWeekCard(game.account, c) && now(game).day !== c.day) return;
-        markSeen(game, lifeCardKey(c));
         setAlert(null);
-        setCard(c);
+        showLifeCard(c);
       };
       if (open && chapterEdition && c.pending) {
         if (!showLifeAlert(c)) return false;
@@ -1504,7 +1546,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const moment = specialMoment(game, t);
   // 선택 연출 동안은 frame에서 출발 장면을 유지한다.
   const variants = sceneVariants(game.account);
-  const rule = pickScene(cond, SHOWN_SCENES, variants, moment);
+  // 회사에서 열린 카드는 열려 있는 동안 책상 자리다. 14:10의 희망퇴직 공고(모니터 그림)가 화장실 칸에 뜨지 않게 한다(cardAtOfficeDesk)
+  const openCardId = storyOpen ? openedStory?.id : card && !card.preview ? card.card : undefined;
+  const sceneRules = cardAtOfficeDesk(game, cond.place, openCardId) ? deskScenes(SHOWN_SCENES) : SHOWN_SCENES;
+  const rule = pickScene(cond, sceneRules, variants, moment);
   // 특별 장면이 실제로 나오면 그날부터 쉬는 날을 센다
   // 그날 처음 나온 특별 장면의 그림과 소품에 표시한 값은 결산 카드의 사진으로 남겨 둔다
   // 다음 소식까지 감는 동안 지나간 특별 장면은 보지 않았으니 남기지 않는다
@@ -1535,10 +1580,14 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   // 생활 카드도 같은 자리 규칙: 집 시간에 열린 바깥 카드는 「동네」 골목(lifeCardPlace)
   const storyPlace = storyOpen ? openedStory?.place : card && !card.preview ? lifeCardPlace(game, card.card, cond.place) : undefined;
   const sceneAfter = (c: TodayConditions) =>
-    (storyPlace?.street ? pickStreetScene(c)?.scene : undefined) ?? variantScene(pickScene(c, SHOWN_SCENES, variants, moment)?.scene ?? 'homeNight', c.place);
+    (storyPlace?.street ? pickStreetScene(c)?.scene : undefined) ?? variantScene(pickScene(c, sceneRules, variants, moment)?.scene ?? 'homeNight', c.place);
   const sceneName = sceneAfter(cond);
   // 노을·아침 골목처럼 시각으로 바뀌는 배경은 20분 앞의 장면을 미리 받아 둔다. 바뀌는 순간 그림이 아직 없으면 이전 그림을 그대로 둔다(drawPixelDesign의 'loading')
-  const soonScene = sceneAfter({ ...cond, minute: cond.minute + 20 });
+  // 20분 뒤에 장소가 바뀌면(퇴근길 → 19:00 집) 바뀐 장소의 장면을 받는다. 집 이야기 카드가 19:00에 뜰 때 뒤가 아직 골목으로 남지 않게 한다
+  const soonAt = { day: sceneAt.day, minute: sceneAt.minute + 20 };
+  const soonConditions = conditionsFor(game.account, game.world, soonAt);
+  const soonScene = sceneAfter(!(lastDayOpen || onWorkSchedule(game.account, soonAt)) ? { ...soonConditions, place: 'home', placeName: '집' }
+    : employed ? soonConditions : lastWorkdayConditions(soonConditions, soonAt.minute));
   useEffect(() => { void preparePixelDesign(soonScene); }, [soonScene]);
   const employer = cond.place === 'office' ? currentEmployer(game.account) ?? retireOfferEmployer(game.account) : undefined;
   const place = storyPlace?.label ?? (employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName);
@@ -2240,9 +2289,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       play('life');
     }
     if (event.kind === 'card') {
-      markSeen(game, key);
       markSeen(game, lifeAlertKey(event.card));
-      setCard(event.card);
+      showLifeCard(event.card, key);
     } else {
       markSeen(game, lifeStoryDismissedKey(event.card));
       if (chapterEdition) markSeen(game, lifeStoryReadKey(event.card));
@@ -2261,7 +2309,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   useEffect(() => {
     if ((story !== null && !storyOpen) || ((lifeView && !card) || lifeCardExpired)) {
       setStory(null);
-      setCard(null);
+      closeLifeCard();
       leaveLife(true);
     }
   }, [story, storyOpen, lifeView, card, lifeCardExpired]);
@@ -2269,16 +2317,18 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (deciding.current) return;
     if (chapterEdition && decision.kind === 'card' &&
       !availableLifeCards(game, now(game)).some(candidate => candidate.key === decision.key)) {
-      setCard(null);
+      closeLifeCard();
       leaveLife(true);
       setT(tick(game));
       return;
     }
     deciding.current = true;
+    // 고른 카드는 결과를 적기 전에 읽음으로 남긴다. 적은 뒤 창이 닫히기 전에 새로고침해도 답한 카드가 다시 열리지 않는다
+    if (decision.kind === 'card') readLifeCard();
     try {
       const result = game.commands ? await game.commands.decide(decision) : commitLifeDecision(game, decision);
       if (!deciding.current) return;
-      setCard(null);
+      closeLifeCard();
       setFork(null);
       leaveLife(!result);
       if (result) showReceipt(result);
@@ -2484,7 +2534,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     <>
       <div className="play-surface" inert={playBlocked || exitConfirmOpen || eveningOpen}>
       <div className="play-surface" ref={sceneControls} inert={chapterEdition && !!settle && !summaryOpen}>
-      <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} framePhase={choice?.phase} />
+      <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} framePhase={choice?.phase} onPainted={setPaintedScene} />
       <div className="cover" ref={coverRef} />
       <div className="night" ref={nightRef} />
       <div className="zbox" ref={zRef} aria-hidden="true">
@@ -2651,7 +2701,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
             if (deciding.current) return;
             if (card === firstDayDinner && !card.pending) setFirstDayPhase(game, 'settle');
             if (chapterEdition && card.pending && !card.preview) showLifeAlert(card);
-            setCard(null);
+            closeLifeCard();
             leaveLife(true);
           }}
         />

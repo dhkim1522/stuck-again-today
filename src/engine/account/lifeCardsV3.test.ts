@@ -557,8 +557,9 @@ describe('45세 가을·연말 카드(#50, 13-midlife-cards)', () => {
     ['fish-bread', [11, 12], 'out'],
     ['self-review', [11, 12], 'office'],
     ['wish-tree', [12], 'office'],
-    ['year-spending', [12], undefined],
-    ['old-me-mail', [7, 8, 9, 10, 11, 12], undefined],
+    // 그림이 부엌 식탁·거실이라 집에 있는 때에만 뜬다 (예전에는 17:00 「회사」에서도 떴다)
+    ['year-spending', [12], 'home'],
+    ['old-me-mail', [7, 8, 9, 10, 11, 12], 'home'],
     ['fire-alarm', [7, 8, 9, 10, 11, 12], 'home'],
   ] as const;
 

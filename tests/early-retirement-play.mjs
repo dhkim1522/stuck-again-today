@@ -85,7 +85,12 @@ try {
     await chrome.goto(url + 'fixture', 100);
     const runSeed = await chrome.eval(`(${findSeed.toString()})(${route !== 'stay'})`);
     await open(url, 55, [], null, runSeed);
-    for (const [step, title, label, id] of OPENING) await choose(route, step, title, label, id);
+    let officePlace;
+    for (const [step, title, label, id] of OPENING) {
+      // 공고는 14:00에 열린다. 연 채 화장실 칸 시각(14:10~14:30)으로 넘어가도 소문 카드 때(회사 책상)와 같은 자리다
+      await choose(route, step, title, label, id, step === 'retire-offer-notice' ? () => noticeAtDesk(officePlace) : undefined);
+      if (step === 'retire-offer-rumor') officePlace = await place();
+    }
     if (route === 'morning') {
       // 마감 전날 20:30에 잠자기를 누르면 21:00 카드 시각에서 멈춘다(goToNightStory). 카드를 고르지 않은 채 게임을 닫고
       // 마감 날 07:36에 다시 열면, 닫지 않은 카드가 그날 글(「마감 날」)로 열린다
@@ -263,6 +268,23 @@ async function reopen() {
   }, '페이지 새로고침');
   await tap('이어하기', '.lobby');
   await poll(() => chrome.eval('!!document.querySelector(".hud .clock")'), '이어하기 뒤 게임 화면');
+}
+
+/**
+ * 공고 카드(모니터 그림)는 열려 있는 동안 책상 자리다. 14:10~14:30 화장실 칸 시각으로 넘어가도
+ * 시계 옆 장소가 소문 카드 때와 같다(App.tsx cardAtOfficeDesk)
+ */
+async function noticeAtDesk(officePlace) {
+  assert.ok(officePlace && officePlace !== '화장실', `소문 카드 때의 장소: ${officePlace}`);
+  assert.equal(await place(), officePlace, '14:0x 공고 카드는 책상 자리다');
+  const notice = (await progress()).windows.find(window => window.step === 'retire-offer-notice');
+  await jump(notice.from.day, 14 * 60 + 13);
+  await poll(async () => /^14:1[3-9]$/.test(await chrome.eval(`document.querySelector('.hud .clock .crow span')?.textContent`) ?? ''),
+    '14:13 공고 카드');
+  assert.equal(await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText'), '희망퇴직 공고');
+  assert.equal(await place(), officePlace, '14:13에도 공고 카드는 책상 자리다');
+  await settleScene(chrome, '14:13 희망퇴직 공고');
+  await chrome.shot(resolve(shots, 'notice-1413.png'));
 }
 
 /** HUD 시계 옆 장소 */

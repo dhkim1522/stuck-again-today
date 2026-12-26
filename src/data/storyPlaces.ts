@@ -21,6 +21,14 @@ export const BLIND_DATE_STORY_PLACES: Readonly<Record<string, StoryPlace>> = {
   'retirement-walk': { label: '동네', street: true },
 };
 
+/**
+ * 사무실 시간표의 화장실 칸(10:40~11:00, 14:10~14:30)에 열려도 그 칸에 두는 카드. 새 판(life-v3)에서 회사에 열린
+ * 다른 카드(생활 카드, 희망퇴직 공고처럼 모니터·책상이 나오는 이야기 카드)는 열려 있는 동안 책상 자리를 띄운다
+ */
+export const OFFICE_STALL_CARDS: readonly string[] = [
+  'lunch-bet-mid', // 점심 내기 「두 시의 순위」: 화장실 가는 길에 시세를 한 번 더 본다
+];
+
 /** 동네 골목. 카드가 열려 있는 동안 시계 옆에 「동네」, 배경은 그 시각 날씨의 골목 */
 const NEIGHBORHOOD: StoryPlace = { label: '동네', street: true };
 

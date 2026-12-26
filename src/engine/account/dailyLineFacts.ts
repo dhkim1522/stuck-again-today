@@ -18,6 +18,8 @@ export interface CloseSituation {
   /** 결산 시각의 현금 */
   cash: number;
   holding: boolean;
+  /** 들고 있는 종목 가운데 결산 시세가 평단보다 낮은 것이 있다 */
+  holdingLoss: boolean;
   traded: boolean;
   /** 오늘 손익 (원) */
   pnl: number;
@@ -64,6 +66,7 @@ export function lineFactsV3(a: Account, world: GameWorld, s: CloseSituation): Li
   add('noCash', s.cash <= 0);
   add('onCredit', s.onCredit);
   add('holding', s.holding);
+  add('holdingLoss', s.holding && s.holdingLoss);
   add('traded', s.traded);
   add('pnlZero', Math.round(s.pnl) === 0);
   add('cashMoved', recent.some((e) => CASH_MOVES.has(e.kind) && e.amount !== 0));

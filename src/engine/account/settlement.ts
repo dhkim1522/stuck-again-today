@@ -217,7 +217,7 @@ export function closeDay(a: Account, world: GameWorld, day: number): void {
     ? pickLineV3(dailyLineRulesV3(employed), a.seed, date, {
       ...situation,
       season: cond.season,
-      facts: lineFactsV3(a, world, { day, cash: p.cash, holding: p.holdings.length > 0, traded: trades.length > 0, pnl, onCredit: debt > 0, severance }),
+      facts: lineFactsV3(a, world, { day, cash: p.cash, holding: p.holdings.length > 0, holdingLoss: p.holdings.some((h) => h.pnl < 0), traded: trades.length > 0, pnl, onCredit: debt > 0, severance }),
     }, a.recentLines) ?? pickDailyLine(a.seed, date, situation, a.recentLines, employed ? DAILY_LINES : RETIRED_DAILY_LINES_V3)
     : pickDailyLine(a.seed, date, situation, a.recentLines, employed ? DAILY_LINES : RETIRED_DAILY_LINES);
   a.recentLines = [...a.recentLines, line].slice(-(v3 ? DAILY_LINE_MEMORY_V3 : DAILY_LINE_MEMORY));

@@ -69,6 +69,9 @@ export const CARD_DEFAULT: [number, number] = [14, 198];
 export const CARD_CAR: [number, number] = [14, 92];
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
+
+/** 회사에서 책상 대신 화장실 칸(officeStall)이 나오는 때 [from, to). 새 판 생활 카드는 재직 중 이때 열지 않는다(engine/account/lifeCardTime.ts) */
+export const OFFICE_STALL_MINUTES: [number, number][] = [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]];
 /** 하늘의 때: 해 뜬 뒤 낮, 맑은 날의 노을, 그 밖(해 뜨기 전·노을 끝 뒤)은 밤 */
 export type SkyId = 'day' | 'dusk' | 'night';
 /** 해 뜨는 시각. 봄·여름·가을은 05:00, 겨울(12~2월)은 07:30이다. 그 전은 밤이다 */
@@ -252,6 +255,13 @@ export const SCENES: SceneRule[] = [
   { scene: 'wakeMorningSummer', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['summer'], focus: -536 },
   // 집의 가을 (2026-11-16, 특별일 ginkgo 10-20~11-10): 창밖만 바뀐다. 봄 벚나무 가지 자리의 마당 은행나무와 팔랑이며 떨어지는 잎(밤·아침 같은 가지), 비 오는 가을 아침은 젖은 잎과 흐린 빛. 투룸 판(…Two)도 그려 두었다
   { scene: 'homeNightAutumn', place: 'home', special: ['ginkgo'], focus: -456 },
+  // 봄·가을 비 오는 밤의 방 (2026-12-26): 따로 그린 판이 없어 밤 방(원룸 homeNight, 투룸 homeNightTwo) 창 안에 비를 덧그린다(이름의 Rain, src/ui/sceneRedesign.ts).
+  // 이 줄이 없으면 같은 시각 골목·편의점에 비가 와도 방 창밖은 맑은 밤이었다. 계절(또는 은행잎 철)과 날씨 두 조건이라 계절 판(조건 하나)을 이긴다.
+  // 봄비에는 꽃잎을 그리지 않고(이름에 Rain), 은행잎 철의 비에는 은행잎이 함께 떨어진다(이름의 Autumn). 은행잎 철이 지난 가을 비는 비만 내린다.
+  // 은행잎 줄과 가을 줄은 조건 수가 같아 위의 은행잎 줄이 먼저 이긴다. 특별 장면(파산한 밤 등, moment)은 늘 이 줄들보다 먼저다
+  { scene: 'homeNightRainSpring', place: 'home', season: ['spring'], weather: ['rain'], focus: -456 },
+  { scene: 'homeNightRainAutumn', place: 'home', special: ['ginkgo'], weather: ['rain'], focus: -456 },
+  { scene: 'homeNightRain', place: 'home', season: ['autumn'], weather: ['rain'], focus: -456 },
   { scene: 'wakeMorningRainAutumn', place: 'home', minutes: [[h(7), h(7, 30)]], special: ['ginkgo'], weather: ['rain'], focus: -536 },
   { scene: 'wakeMorningAutumn', place: 'home', minutes: [[h(7), h(7, 30)]], special: ['ginkgo'], focus: -536 },
   // 은행잎 철이 지난 가을의 비 오는 아침 (2026-12-25): 따로 그린 판이 없어 같은 판을 쓴다. 이 줄이 없으면 비가 와도 맑은 창이 나왔다.
@@ -289,7 +299,7 @@ export const SCENES: SceneRule[] = [
   // 회사: 책상(아침·한낮·노을로 빛이 바뀐다), 가끔 화장실 칸
   { scene: 'dayOffice', place: 'office', focus: -556 },
   // 화장실 칸은 날씨와 상관없는 칸 안이라 날씨를 모두 적어 둔다(조건 두 개). 그래서 같은 점수인 날씨별 사무실 줄보다 위에 있는 이 줄이 이긴다
-  { scene: 'officeStall', place: 'office', label: '화장실', minutes: [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]], weather: ['clear', 'cloudy', 'rain', 'snow'], focus: -306 },
+  { scene: 'officeStall', place: 'office', label: '화장실', minutes: OFFICE_STALL_MINUTES, weather: ['clear', 'cloudy', 'rain', 'snow'], focus: -306 },
   { scene: 'deskSneak', place: 'office', minutes: [[h(13, 30), h(13, 50)], [h(15, 40), h(16)]], focus: -400 },   // 1인칭: 책상 아래로 몰래 보는 폰
   // 아침·저물녘 빛은 맑은 날의 햇빛이다. 흐림·비·눈인 날은 아래 날씨별 사무실이 하루 내내 나온다.
   // 저물녘은 노을 표(DUSK)의 맑은 노을 시각(sky)에만이다: 봄·가을 17:50~18:00, 겨울 16:50~17:40. 여름 노을(18:40~)은 퇴근 뒤라 사무실에 없다

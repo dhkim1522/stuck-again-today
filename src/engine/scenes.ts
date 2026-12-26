@@ -53,6 +53,20 @@ export function pickScene(c: TodayConditions, rules: SceneRule[] = SCENES, varia
   return best;
 }
 
+/** 화장실 칸 장면. 사무실 시간표 가운데 10:40~11:00, 14:10~14:30에 책상 대신 나온다 */
+export const OFFICE_STALL_SCENE = 'officeStall';
+const deskScenesOf = new WeakMap<readonly SceneRule[], SceneRule[]>();
+
+/**
+ * 사무실 자리에서 벌어지는 카드가 열려 있는 동안의 장면 후보: 화장실 칸(officeStall)을 뺀 것.
+ * 그 시각에도 배경은 그날 날씨의 책상 자리이고 시계 옆 장소는 「회사」다
+ */
+export function deskScenes(rules: readonly SceneRule[]): SceneRule[] {
+  let desk = deskScenesOf.get(rules);
+  if (!desk) deskScenesOf.set(rules, desk = rules.filter(rule => rule.scene !== OFFICE_STALL_SCENE));
+  return desk;
+}
+
 /** 거리 카드의 골목 후보: 퇴근길 줄 가운데 특별 장면과 편의점(시각을 정한 가게 안)을 뺀 것. 낮·노을·밤 골목이 모두 들어 있다 */
 const STREET_SCENES = SCENES.filter(rule => rule.place === 'commuteHome' && !rule.moment && rule.label !== '편의점');
 

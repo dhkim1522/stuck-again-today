@@ -80,6 +80,10 @@ const CASES = [
   { name: 'spring-evening-messages', age: 35, pick: borrowing('lifeMessages', 35), months: SPRING, openAt: 20 * 60, scene: 'lifeMessagesHomeNight' },
   // 기존 판 저장: 기존 카드가 지금처럼 뜨고, 새 판 기록(lifeCardLog)은 생기지 않는다
   { name: 'v2-resume', version: 'v2', pick: ['tip', 'meetup', 'subscriptions', 'umbrella', 'wedding'] },
+  // 답하지도 닫지도 않고 새로고침하면 새 판은 같은 카드가 다시 열리고, 기존 판은 연 때 읽음이라 다시 열리지 않는다(2026-12-26).
+  // X로 닫은 카드·알림에서 연 카드는 다시 열리지 않고, 일정에서 열어 고른 돈은 한 번만 나간다. 닫아 둔 동안 하루가 지나도 다시 열리지 않는다
+  { name: 'reopen-after-refresh', pick: ['two-servings', 'cafe-regular', 'christmas-cake'], reopen: true },
+  { name: 'v2-reopen-after-refresh', version: 'v2', pick: ['tip', 'meetup', 'subscriptions', 'umbrella', 'wedding'], reopen: true },
 ].filter(test => !process.env.LIFE_CASES || process.env.LIFE_CASES.split(',').includes(test.name));
 
 let source, app, page;
@@ -126,6 +130,10 @@ try {
       await tap(`${modal} [aria-label="생활 카드 닫기"]`);
       await sleep(400);
     }
+    if (test.reopen) {
+      await reopenAfterRefresh(test, fixture, card, title);
+      continue;
+    }
     const art = artOf(card, test.version);
     if (art) {
       // 빌려 쓰는 휴대폰·고지서·명세서 그림은 연 때의 판이고, 대체 글도 그 판 것이다(timedIllustrations)
@@ -169,6 +177,64 @@ try {
   page?.close();
   await app?.close();
   await source?.close();
+}
+
+async function reopenAfterRefresh(test, fixture, card, title) {
+  const v3 = test.version !== 'v2';
+  const key = JSON.stringify(`card:${fixture.key}`);
+  const cardOpen = `${exists(modal)} && ${query(modal)}.textContent.includes(${title})`;
+  const banner = `button.alert[aria-label^=${JSON.stringify(`생활 · ${card.title.split('{stock}')[0].trim()}`)}]`;
+  const reload = async () => {
+    await page.send('Page.reload', { ignoreCache: true });
+    await tap('.lobby-continue', '이어하기');
+    await waitFor(exists('.chapter-more-button'), `${test.name}: 이어하기`);
+    await sleep(1_500);
+  };
+  const cardFlows = `${readProgress()}.then(p => p.account.ledger.filter(entry => entry.card === ${JSON.stringify(card.id)}).length)`;
+  assert.ok(card.choices, `${card.id}: 고르는 카드`);
+  await sleep(600);
+  assert.equal(await page.eval(`${readProgress()}.then(p => p.play.seen.includes(${key}))`), !v3, `${test.name}: 연 때의 읽음`);
+  await reload();
+  if (!v3) {
+    assert.equal(await page.eval(cardOpen), false, `${test.name}: 기존 판은 새로고침 뒤 다시 열리지 않음`);
+    console.log(`${test.name}: ${fixture.age}세 ${card.id} ${fixture.date} ${fixture.time} 기존 판 새로고침 뒤 다시 열리지 않음`);
+    return;
+  }
+  await waitFor(cardOpen, `${test.name}: 새로고침 뒤 같은 카드가 다시 열림`);
+  await shot(test.name);
+  // X로 닫으면 읽음이고 알림이 한 번 뜬다. 새로고침 뒤 카드도 알림도 다시 뜨지 않는다
+  await tap(`${modal} [aria-label="생활 카드 닫기"]`);
+  await waitFor(`!${query(modal)}`, `${test.name}: X로 닫힘`);
+  await waitFor(`${readProgress()}.then(p => p.play.seen.includes(${key}))`, `${test.name}: X로 닫은 카드 읽음 저장`);
+  await waitFor(exists(banner), `${test.name}: 닫은 뒤 알림`);
+  await tap(banner);
+  await waitFor(cardOpen, `${test.name}: 알림에서 연 카드`);
+  await reload();
+  assert.equal(await page.eval(cardOpen), false, `${test.name}: X로 닫은 뒤 알림에서 연 카드는 새로고침 뒤 다시 열리지 않음`);
+  assert.equal(await page.eval(exists(banner)), false, `${test.name}: 알림도 다시 뜨지 않음`);
+  // 일정에서 열어 고르면 돈은 한 번만 나가고, 새로고침 뒤 다시 열리지 않는다
+  await tap('.chapter-more-button');
+  await tap('.chapter-more [role="tab"][id$="-schedule-tab"]');
+  await tap(`.chapter-schedule [data-life-id=${key}]`);
+  await waitFor(cardOpen, `${test.name}: 일정에서 연 카드`);
+  const before = await page.eval(cardFlows);
+  await tap(`${modal} .ui-action`, card.choices[1].label);
+  await waitFor(`${readProgress()}.then(p => p?.account?.cards?.some(c => c.key === ${JSON.stringify(fixture.key)} && c.choice === 1))`, `${card.id} 고른 기록`);
+  const after = await page.eval(cardFlows);
+  assert.equal(after - before, card.choices[1].cash ? 1 : 0, `${card.id}: 고른 돈 한 번`);
+  await reload();
+  assert.equal(await page.eval(cardOpen), false, `${test.name}: 고른 카드는 새로고침 뒤 다시 열리지 않음`);
+  assert.equal(await page.eval(cardFlows), after, `${card.id}: 새로고침 뒤 돈이 다시 나가지 않음`);
+  // 같은 카드를 열어 둔 채 창을 닫고 하루가 지나 열면 카드는 다시 열리지 않고 돈은 한 번 이하로 나간다(두 선택 모두 돈이 드는 카드를 고른다)
+  const again = await enter(test);
+  await waitFor(cardOpen, `${test.name}: 다시 연 카드`);
+  await page.eval(`sessionStorage.lifeCardsTime = Date.now() + ${24 * 60 * 1000}`);
+  await reload();
+  assert.equal(await page.eval(cardOpen), false, `${test.name}: 닫아 둔 동안 날이 지나면 다시 열리지 않음`);
+  const left = await page.eval(`${readProgress()}.then(p => ({ flows: p.account.ledger.filter(entry => entry.card === ${JSON.stringify(card.id)}).length, card: p.account.cards.find(c => c.key === ${JSON.stringify(again.key)}) }))`);
+  assert.ok(left.flows <= 1, `${card.id}: 날이 지나도 돈은 한 번 이하 (${left.flows})`);
+  await page.eval('sessionStorage.removeItem("lifeCardsTime")');
+  console.log(`${test.name}: ${fixture.age}세 ${card.id} ${fixture.date} ${fixture.time} 새로고침 뒤 다시 열림 → X·알림 → 일정에서 고름(돈 ${after - before}번) → 하루 뒤 ${left.card?.missed ? '저절로 정함' : left.card?.pending ? '남음' : '정함'}, 돈 ${left.flows}번`);
 }
 
 async function enter(test) {

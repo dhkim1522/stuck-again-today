@@ -32,6 +32,7 @@ export type LineFact =
   | 'noCash' // 현금이 0원 이하
   | 'onCredit' // 신용으로 빌린 돈이 있다
   | 'holding' // 주식을 들고 있다
+  | 'holdingLoss' // 들고 있는 종목 가운데 평단보다 내린 것이 있다 (물탈 자리가 있다)
   | 'traded' // 오늘 매수·매도를 했다
   | 'pnlZero' // 오늘 손익이 정확히 0원
   | 'cashMoved' // 오늘 월세·카드 지출·월급으로 현금이 바뀌었다
@@ -224,6 +225,39 @@ export const DAILY_LINE_V3_LINE_RULES: Record<string, Pick<DailyLineRuleV3, 'nee
   '숙제는 해 갔는데 검사를 안 한 기분이다.': { needs: ['traded'] },
   '분명히 눌렀다. 계좌는 못 본 척한다.': { needs: ['traded'] },
   '주문했는데 자랑할 것도 숨길 것도 없다.': { needs: ['traded'] },
+  // 아직 들고 있어야 말이 되는 문장 (2026-12-26). 다 팔고 끝난 날에도 손익·특별일 묶음은 뜨므로 그날은 뺀다.
+  // 물타기는 평단보다 내린 종목이 있을 때만이다(holdingLoss)
+  '월급이 들어왔다. 물탈 돈이 생겼다.': { needs: ['holdingLoss'] },
+  '우산 살 돈으로 물을 탔다.': { needs: ['traded', 'holdingLoss'] },
+  '새해다. 물린 종목도 한 살 더 먹었다.': { needs: ['holdingLoss'] },
+  '내일 아침 8시, 누가 내 주식을 판다.': { needs: ['holding'] },
+  '빚이 내 주식을 쳐다보고 있다.': { needs: ['holding'] },
+  '첫 주식을 샀다. 이제 나도 주주다.': { needs: ['holding'] },
+  '주주가 됐다. 주주총회에는 안 부르겠지.': { needs: ['holding'] },
+  '회사 걱정이 하나 늘었다. 남의 회사다.': { needs: ['holding'] },
+  '오늘부터 뉴스가 남 일 같지 않다.': { needs: ['holding'] },
+  '이제 오를 일만 남았다. 그렇게 믿는다.': { needs: ['holding'] },
+  '샀다. 이제 내 돈이 남의 회사에 산다.': { needs: ['holding'] },
+  '고점에서 만나요. 저는 먼저 와 있습니다.': { needs: ['holding'] },
+  '산 지 반나절 만에 장기 투자자가 됐다.': { needs: ['holding'] },
+  '물타기를 할까. 오늘 산 걸 또?': { needs: ['holding'] },
+  '버티는 것도 실력이라던데. 실력이 는다.': { needs: ['holding'] },
+  '손절선을 또 아래로 옮겼다.': { needs: ['holding'] },
+  '내일은 오를 거다. 어제도 그랬다.': { needs: ['holding'] },
+  '이 기분 그대로 쭉 가자. 제발.': { needs: ['holding'] },
+  '올해 장이 끝났다. 내 평단은 안 끝났다.': { needs: ['holding'] },
+  '달력이 바뀌었다. 평단은 안 바뀌었다.': { needs: ['holding'] },
+  '연휴에 무슨 일이 터질까. 들고 간다.': { needs: ['holding'] },
+  '들고 연휴를 난다. 무사히 돌아오렴.': { needs: ['holding'] },
+  '비가 그치면 오를까. 내일도 비 온단다.': { needs: ['holding'] },
+  '월요일의 나에게 계좌를 맡긴다.': { needs: ['holding'] },
+  '장기 투자자가 되기로 했다. 방금.': { needs: ['holding'] },
+  '팔지 않으면 잃은 게 아니다. 아마도.': { needs: ['holding'] },
+  '내일 오르면 된다. 내일은 늘 있다.': { needs: ['holding'] },
+  '비운 사이 아무것도 안 변했다. 평단도.': { needs: ['holding'] },
+  // 일터 없는 판
+  '조금 내렸다. 내일 볼 이유가 생겼다.': { needs: ['holding'] },
+  '오늘 산 주식과 벌써 서먹하다.': { needs: ['holding'] },
 };
 
 /**

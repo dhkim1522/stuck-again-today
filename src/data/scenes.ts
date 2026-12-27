@@ -7,6 +7,7 @@
 import type { AccountMoodId, PlaceId, SeasonId, TimeOfDayId, WeatherId } from './conditions.ts';
 
 export interface SceneRule {
+  newStoryOnly?: true;
   /** 그림 이름 (docs/pixel의 PXScenes 열쇠) */
   scene: string;
   place: Exclude<PlaceId, 'bedroom'>;
@@ -161,8 +162,11 @@ export const SCENES: SceneRule[] = [
   // 가까이 잡은 특별 장면 (V2-4, 1인칭, docs/pixel/scene-special.js). 때(moment)는 src/ui/moments.ts가 정한다.
   // moment가 붙은 줄은 조건 수와 상관없이 그날 늘 먼저 고른다(src/engine/scenes.ts). 상한가 밤 골목과 월급날 책상은 겨울 판이 따로 있어 계절로 가른다
   // 상한가 날 퇴근길은 그 순간의 하늘(sky)에 맞춘다. 밤(노을 끝 뒤)은 큰 금빛 달과 별똥별이 뜬 맑은 골목(겨울은 잎 진 가지 판 A1-6),
-  // 봄·여름·가을 맑은 날의 노을 시각은 노을 속 큰 금빛 달(A1-5, 원화가 있을 때만. 겨울 노을은 퇴근 전에 끝난다). 낮 하늘(여름 18:00~18:40, 흐린 날의 노을 끝 전)과 비·눈 오는 날은 평소 골목이고,
+  // 봄·여름·가을 맑은 날의 노을 시각은 노을 속 큰 금빛 달(A1-5, 원화가 있을 때만. 겨울 노을은 퇴근 전에 끝난다). 낮 하늘(여름 18:00~18:40, 흐린 날의 노을 끝 전)은 평소 골목이고,
   // 그날 밤 집의 치킨(specialJackpot)으로 이어진다. 하늘이 맞지 않아 평소 골목이 나온 퇴근길은 상한가 장면을 본 것으로 세지 않는다
+  // 새 판의 비 오는 밤에는 젖은 골목 또는 차 안, 겨울 눈길에는 걸을 때만 눈 쌓인 골목을 쓴다.
+  { scene: 'specialLimitUpRain', newStoryOnly: true, place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], weather: ['rain'], sky: NIGHT, art: 'specialLimitUpRain', card: [14, 106] },
+  { scene: 'specialLimitUpSnowWinter', newStoryOnly: true, place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['winter'], weather: ['snow'], sky: NIGHT, baseOnly: true, art: 'specialLimitUpSnowWinter', card: [14, 106] },
   { scene: 'specialLimitUp', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['spring', 'summer', 'autumn'], weather: ['clear', 'cloudy'], sky: NIGHT, card: [14, 106] },
   { scene: 'specialLimitUpWinter', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['winter'], weather: ['clear', 'cloudy'], sky: NIGHT, card: [14, 106] },
   { scene: 'specialLimitUpDusk', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: WARM, weather: ['clear'], sky: ['dusk'], art: 'specialLimitUpDusk', card: [14, 106] },

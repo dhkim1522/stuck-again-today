@@ -499,6 +499,17 @@ describe('55·67세 늦은 나이 카드(#50)', () => {
     for (const day of days) expect([3, 4]).toContain(monthOf(world, day));
   });
 
+  it('3번 출구 약속은 재직 중에도 점심에 열리고, 비·눈이 오는 날은 쉰다', () => {
+    expect(lifeCardTimeFits('exit-three', 11 * 60 + 59, true)).toBe(false);
+    expect(lifeCardTimeFits('exit-three', 12 * 60 + 30, true)).toBe(true);
+    expect(lifeCardTimeFits('exit-three', 13 * 60, true)).toBe(false);
+    expect(lifeCardTimeFits('exit-three', 12 * 60 + 30, false)).toBe(true);
+    const { a, world, last } = setup(55);
+    for (const day of daysOf(a, world, last, 'exit-three')) {
+      expect(['clear', 'cloudy']).toContain(conditionsFor(a, world, { day, minute: MORNING }).weather);
+    }
+  });
+
   it.each(['exit-three', 'phone-face-down', 'moving-rice-cake', 'photo-booth'])(
     '%s: 55·67세에 뜨고, 55세에 봤으면 67세에는 다시 뜨지 않는다', id => {
       for (const age of [55, 67]) {

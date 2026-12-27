@@ -19,4 +19,6 @@
 
 ## 원격 확인과 증빙
 
+- `npm --prefix server test`에서 125건 통과, 1건 실패, 22건 건너뜀. `accountSaveMigration.test.ts`와 `verifiedLifeClaim.test.ts`는 로컬 D1 준비 중 `listen EPERM`으로 실행이 막혔다. 서버 실행이 가능한 세션에서 저장 마이그레이션과 기록 등록을 다시 확인한다.
+
 연결이 복구되면 `npm run policy:start`와 `npm run --silent roadmap:next`로 기준을 다시 확인한다. 실제 화면을 본 독립 검수자가 누락된 UI 근거를 채우고 커밋별 지문을 확인한다. `node scripts/policy/ui.mjs check $(git merge-base HEAD origin/main) HEAD push`는 검수 전이다. 푸시, 승인 자료 작성, 병합·배포는 이번 범위에서 제외한다.

@@ -103,7 +103,7 @@ async function inspectCatalog(page, url, size, actions) {
     actions.map(action => action.id));
 
   const shown = new Set(await page.eval(`[...document.querySelectorAll('[data-specimen]')].map(node => node.dataset.specimen)`));
-  const openOnDemand = new Set(['ConfirmationPanel', 'ConfirmationDialog', 'LifeChoiceDialog']);
+  const openOnDemand = new Set(['ConfirmationPanel', 'ConfirmationDialog', 'LifeChoiceDialog', 'PlaceResult']);
   assert.deepEqual(shown, new Set([...sharedComponents].filter(name => !openOnDemand.has(name))));
   await capture(page, sizeName);
 
@@ -241,6 +241,12 @@ async function inspectCatalog(page, url, size, actions) {
   await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...corner });
   await expectFocus(page, check('open-legacy'));
 
+  await click(page, check('read-result'));
+  await expectFocus(page, '.place-result');
+  assert.equal(await page.eval(`${element('.place-result .choice-amount')}.textContent`), '−28,000원');
+  await capture(page, `${sizeName}-place-result`);
+  await keyboard(page, 'Enter');
+  await waitFor(page, `!${element('.place-result')}`);
   const life = '.life-choice-dialog';
   const lifeClose = `${life} [aria-label="생활 카드 닫기"]`;
   const lifeBody = `${life} .scene-event-content`;

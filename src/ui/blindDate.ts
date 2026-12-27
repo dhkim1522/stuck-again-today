@@ -4,6 +4,7 @@ import {
   BLIND_DATE_HOUSING_FOLLOW_UP_V3, BLIND_DATE_RETIREMENT_MEMORIES_V3, BLIND_DATE_RETIREMENT_WALK_EVENING, BLIND_DATE_RETIREMENT_WALK_EVENING_TEXT, BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
   type BlindDateCardId,
 } from '../data/blindDateCards.ts';
+import { blindDateChoiceResultPlace } from '../data/resultPlaces.ts';
 import { walkArtFor, walkDayArt } from './walkArt.ts';
 import { EARLY_RETIREMENT_BLIND_DATE as RETIRE_OFFER_DATE } from '../data/stories/earlyRetirement.ts';
 import { APRIL_END_KEY_FACT } from '../data/stories/returned.ts';
@@ -153,7 +154,10 @@ export function blindDateCardDetails(game: Game, t: GameTime) {
   const deadline = game.life.deadline;
   const actions = copy.actions.flatMap(action => {
     const decision = resolveBlindDateChoice(window, action.choice, t, deadline, Infinity);
-    return decision ? [{ ...action, cost: decision.cost, requiredCash: decision.requiredCash, minutes: decision.minutes }] : [];
+    const picked = window.plan === 'walk' && action.choice === true ? 'walk' : action.choice;
+    const resultPlace = isNewStoryMarket(game.world.calendar) && blindDateChoiceResultPlace(window.step, picked);
+    return decision ? [{ ...action, cost: decision.cost, requiredCash: decision.requiredCash, minutes: decision.minutes,
+      ...(resultPlace && { resultPlace }) }] : [];
   });
   const memory = window.step === 'reconnect' && blindDateReconnectMemory(game.life.facts);
   const place = isNewStoryMarket(game.world.calendar) ? BLIND_DATE_STORY_PLACES[window.step] : undefined;
@@ -178,7 +182,7 @@ export function blindDateWeekend(game: Game, t: GameTime) {
   if (!decision) return;
   const { art, place } = BLIND_DATE_WEEKENDS[window.step];
   return {
-    art: walkArtFor(art, t.minute, seasonOf(game.world.calendar.dateOf(t.day))), place, cost: decision.cost, minutes: decision.minutes,
+    art: walkArtFor(art, t.minute, seasonOf(game.world.calendar.dateOf(t.day)), isNewStoryMarket(game.world.calendar)), place, cost: decision.cost, minutes: decision.minutes,
     affordable: !decision.requiredCash || game.account.cash >= decision.requiredCash,
     canReschedule: window.options.includes('reschedule'),
   };

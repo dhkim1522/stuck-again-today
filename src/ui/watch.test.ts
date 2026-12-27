@@ -120,6 +120,10 @@ describe('지켜보기 한 구간', () => {
     expect(isMarketOpen(found!.minute)).toBe(true);
     expect(isBigMove(quote(stock, found!, s.world))).toBe(true);
     const before = { day: found!.day, minute: found!.minute - 1 };
+    const w = startWatching(s.game, before);
+    const direction = quote(stock, found!, s.world).change > 0 ? '급등' : '급락';
+    expect(watchResult(s.game, w, found!, found)).toBe(
+      `${s.world.stocks[0]!.name} ${direction} · ${watchResult(s.game, w, found!)}`);
     if (isMarketOpen(before.minute)) expect(isBigMove(quote(stock, before, s.world))).toBe(false);
     expect(bigMoveAt(s.game, { day: found!.day, minute: TIME.preOpen }, { day: found!.day, minute: TIME.afterClose }, [stock])).toBeUndefined();
   });
@@ -136,6 +140,8 @@ describe('지켜보기 한 구간', () => {
     expect(watchNewDay(s.game, w, { day, minute: 9 * 60 })).toBe('move');
     expect(w.days).toContain(day);
     expect(w.moved).toEqual({ day, stocks: [s.stock] });
+    const open = { day, minute: 9 * 60 };
+    expect(watchResult(s.game, w, open, open)).toContain(s.world.stocks[0]!.name);
   });
 });
 

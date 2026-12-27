@@ -25,7 +25,7 @@ function variantOf(place: string, v: SceneVariants): string | undefined {
 }
 
 function matches(r: SceneRule, c: TodayConditions, v: SceneVariants, moment?: string): boolean {
-  if (r.place !== c.place) return false;
+  if (r.place !== c.place || (r.newStoryOnly && !c.newStory)) return false;
   if (r.moment && (!moment || !(r.moment as string[]).includes(moment))) return false;
   if (r.variant && r.variant !== variantOf(c.place, v)) return false;
   if (r.baseOnly && variantOf(c.place, v)) return false;

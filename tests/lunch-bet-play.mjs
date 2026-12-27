@@ -5,6 +5,7 @@
 // cut: 29세 장 끝. 이미 세 번 한 기록을 심고 장을 넘겨 나이 전환 컷에 그해의 커피가 나오는지, 앞뒤 그림이 다른지 본다.
 // STORY_WIDTH=320이면 320×568, 기본은 390×844다. STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있다.
 import assert from 'node:assert/strict';
+import { closePlaceResult } from './lib/place-result.mjs';
 import { access, mkdir } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
@@ -87,9 +88,10 @@ try {
       assert.equal(names.length, 2, names.join(','));
       await tap(names[0], options);
       await poll(async () => (await progress()).bets.at(-1)?.pick, '고른 종목');
-      const after = await poll(() => chrome.eval('document.querySelector(".guide.on")?.innerText'), '고른 뒤의 한 줄');
+      const after = await poll(() => chrome.eval('document.querySelector(".place-result .ln")?.innerText'), '고른 뒤의 한 줄');
       assert.ok(after.includes('동료는') && after.includes('동기는'), after);
       await chrome.shot(resolve(shots, `${route}-picked.png`));
+      await closePlaceResult(chrome, poll, press, '어느 종목으로 낼까', true);
       await jump(clock.day, 14 * 60 + 4);
       await card(route, 'mid', '두 시의 순위', '두 시 현재');
       await tap('자리로 돌아간다', options);
@@ -102,8 +104,9 @@ try {
       assert.equal(resultTitle, RESULT_TITLES[result.rank], '결과 카드 제목은 내 순위');
       assert.deepEqual(state.flows, result.paid ? [[bet.day, -9000]] : [], '커피값');
       await tap('휴대폰을 내려놓는다', options);
-      const line = await poll(() => chrome.eval('document.querySelector(".guide.on")?.innerText'), '결과 한 줄');
+      const line = await poll(() => chrome.eval('document.querySelector(".place-result .ln")?.innerText'), '결과 한 줄');
       await chrome.shot(resolve(shots, `${route}-done.png`));
+      await closePlaceResult(chrome, poll, press, resultTitle, true);
       console.log('  result', JSON.stringify(result), line);
     } else if (route === 'pass') {
       await open(url, 35, '2032-01-20');
@@ -113,6 +116,7 @@ try {
       await card(route, 'offer', OFFER, '');
       await tap('오늘은 빠진다', options);
       await poll(async () => (await progress()).bets.at(-1)?.choice === 'pass', '빠짐');
+      await closePlaceResult(chrome, poll, press, OFFER, true);
       await decoded(clock.day, 19 * 60 + 40, '집');
       await jump(clock.day, 20 * 60 + 4);
       await sleep(1500);
@@ -165,8 +169,8 @@ async function card(route, name, titles, text) {
     const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
     if (wanted.includes(top)) { title = top; return true; }
     if (top && !seenTops.includes(top)) seenTops.push(top);
-    // 속보는 「닫기」 글자 버튼만 있다. 관련 종목으로 넘어가지 않게 마지막 버튼을 누른다.
-    const news = await chrome.eval(`(() => { const b = [...document.querySelectorAll('.news-actions button')].at(-1);
+    // 관련 종목으로 넘어가지 않게 속보의 닫기만 누른다.
+    const news = await chrome.eval(`(() => { const b = [...document.querySelectorAll('.news-actions button')].find(b => b.textContent.trim() === '닫기');
       if (!b) return; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
     if (news) { await press(news); await sleep(330); return false; }
     await dismissIntervening(Boolean(top));
@@ -241,8 +245,8 @@ async function choose(route, step, title, label, id, check) {
     const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
     if (top === title) return true;
     if (top && !seenTops.includes(top)) seenTops.push(top);
-    // 속보는 「닫기」 글자 버튼만 있다. 관련 종목으로 넘어가지 않게 마지막 버튼을 누른다.
-    const news = await chrome.eval(`(() => { const b = [...document.querySelectorAll('.news-actions button')].at(-1);
+    // 관련 종목으로 넘어가지 않게 속보의 닫기만 누른다.
+    const news = await chrome.eval(`(() => { const b = [...document.querySelectorAll('.news-actions button')].find(b => b.textContent.trim() === '닫기');
       if (!b) return; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
     if (news) { await press(news); await sleep(330); return false; }
     await dismissIntervening(Boolean(top));
@@ -411,12 +415,12 @@ function popupClose(allowOtherStory) {
       if (btn.contains(document.elementFromPoint(x, y))) return { x, y };
     }
   }
-  // 이야기 밖의 생활 카드가 앞에 있으면 확인하거나 마지막 선택을 누른다.
+  // 이야기 밖의 생활 카드가 앞에 있으면 확인만 누른다. 선택을 임의로 확정하지 않는다.
   const dialogs = [...document.querySelectorAll('.event-layer.life .scene-event-card[role=dialog]')]
     .filter(dialog => !dialog.querySelector('.blind-date-options') && !dialog.inert);
   for (const dialog of dialogs) {
     const buttons = [...dialog.querySelectorAll('.btns > button:not(:disabled)')];
-    const btn = buttons.find(button => button.textContent.trim() === '확인') ?? buttons.at(-1);
+    const btn = buttons.find(button => button.textContent.trim() === '확인');
     if (btn) {
       const { x, y, width, height } = btn.getBoundingClientRect();
       const point = { x: x + width / 2, y: y + height / 2 };

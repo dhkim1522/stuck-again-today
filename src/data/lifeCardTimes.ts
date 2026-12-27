@@ -123,7 +123,7 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   'wave-stranger': { time: 'out', why: '"길에서 누가". 밖에서 마주친다' },
   'alumni-talk': { time: 'lunch', why: '"화상으로 30분". 고르면 점심시간에 바로 30분을 쓴다' },
   'young-man': { time: 'meal', why: '"시장 국숫집". 끼니때 밖에서 겪는다' },
-  'exit-three': { time: 'daytime', why: '"3번 출구에 서 있다". 약속 장소에 나와 있다' },
+  'exit-three': { time: 'lunch', why: '친구와 점심 약속을 잡고 역 출구에서 만난다' },
   'phone-face-down': { time: 'out', why: '"커피를 산다". 친구와 카페에 앉아 있다' },
   'moving-rice-cake': { time: 'home', why: '"옆집에서 가져왔다". 집에서 받는다' },
   'photo-booth': { time: 'out', why: '"사진 기계가 묻는다". 밖의 무인 사진 기계 앞이다' },

@@ -85,10 +85,11 @@ describe('오늘의 한 줄: 새 판(life-v3)', () => {
     const all = new Set([...[...DAILY_LINES, ...v3].flatMap((r) => r.lines), ...more]);
     for (const line of Object.keys(DAILY_LINE_V3_LINE_RULES)) expect(all.has(line), line).toBe(true);
   });
-  it('일터 없는 판의 문장은 10-retired-lines의 280개에서 마지막 결산 셋을 빼고 12-more-daily-lines의 거래한 날 다섯을 더한 282개이고, 지금 문장 아홉을 모두 품는다', () => {
+  it('일터 없는 판은 기존 아홉 문장을 모두 품고 #322에서 늘린 문장까지 중복이 없다', () => {
     const lines = RETIRED_DAILY_LINES_V3.flatMap((r) => r.lines);
-    expect(lines.length).toBe(282);
-    expect(new Set(lines).size).toBe(282);
+    // 10-retired-lines에서 마지막 결산 셋 제외, 거래한 날 다섯과 #322의 음수 잔액·보유 없음 열여섯 추가
+    expect(lines).toHaveLength(280 - 3 + 5 + 16);
+    expect(new Set(lines).size).toBe(lines.length);
     for (const line of RETIRED_DAILY_LINES.flatMap((r) => r.lines)) expect(lines, line).toContain(line);
     expect(RETIRED_DAILY_LINES_V3.some((r) => r.id === 'retired-final-day')).toBe(false);
   });

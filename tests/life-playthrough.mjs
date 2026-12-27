@@ -71,7 +71,7 @@ async function timed(name, promise) {
   const t = Date.now();
   try { return await promise; } finally { perf.by[name] = (perf.by[name] ?? 0) + Date.now() - t; }
 }
-const ORDER = ['confirm', 'weekend', 'card', 'news', 'settle', 'other'];
+const ORDER = ['confirm', 'result', 'weekend', 'card', 'news', 'settle', 'other'];
 
 // 판 등록: 고정한 씨앗으로 life-v3 시장을 받는다
 const runId = uuidFrom(runName + seed);
@@ -199,6 +199,17 @@ async function play() {
     if (s.guide?.close?.ok && s.guide.text) { await timed('guide', guideNote(ctx, s, at)); continue; }
     if (s.sheetOpen) { await tapLabel('주식 닫기'); continue; }
     noteAlerts(ctx, s, at);
+    if (s.heldTitle) {
+      const title = s.heldTitle;
+      const alert = await poll(async () => (await scan()).alerts.find(a =>
+        a.button?.ok && a.button.label === `생활 · ${title} 보기`), `마감 알림 「${title}」`);
+      monitor.action('reopen-held:' + title);
+      await press(alert.button.point);
+      await poll(async () => (await scan()).overlays.some(o => o.type === 'card' && o.title === title), `마감 카드 「${title}」 재진입`);
+      ctx.heldReopen = title;
+      await settleAction();
+      continue;
+    }
 
     if (selftest && at && ctx.selftestArmed) {
       // 일부러 세 시간을 한 번에 민다. 건너뜀 감시가 멈춰야 한다
@@ -324,6 +335,18 @@ async function overlay(ctx, s, o, at) {
     }
   }
   if (o.type === 'confirm') return confirmDialog(ctx, s, o, where);
+  if (o.type === 'result') {
+    const close = o.closes.find(b => b.ok);
+    if (!close) { await sleep(60); return; }
+    const last = rec.byAge.get(ctx.age)?.at(-1);
+    if (last?.type === 'card' && !last.result) last.result = o.text;
+    await capture(`result-${where.date}`);
+    monitor.action('close-result');
+    await press(close.point);
+    await poll(async () => !(await scan()).overlays.some(x => x.type === 'result'), '장소 결과 닫기');
+    await settleAction();
+    return;
+  }
   if (o.type === 'weekend') return weekend(ctx, s, o, where);
   if (o.type === 'card') return card(ctx, s, o, where, at);
   if (o.type === 'news') return news(ctx, s, o, where);
@@ -352,6 +375,10 @@ async function card(ctx, s, o, where, at) {
   for (const w of wordMismatch(c.title + '\n' + c.body, where.minute, where.weatherKind)) rec.finding('시간·날씨 말과 실제가 어긋남', ctx.age, `${where.date} ${where.time} 「${c.title}」`, w, { shot });
 
   const choice = decide(ctx, c, rule);
+  if (ctx.heldReopen === c.title) {
+    ctx.heldReopen = null;
+    if (choice.close) throw new Error(`${where.date} ${where.time} 「${c.title}」 마감으로 시계가 멈춰 다시 닫아도 진행할 수 없다 (${choice.reason ?? '선택 불가'})`);
+  }
   if (choice.close) {
     const close = c.closes.find(b => b.ok);
     if (!close) throw new Error(`「${c.title}」를 닫을 단추가 없다`);
@@ -403,7 +430,7 @@ async function afterPick(ctx, c) {
     if (!same) {
       await quiet();
       const after = await scan();
-      return { text: after.guide?.text ?? '' };
+      return { text: after.overlays.find(o => o.type === 'result')?.text ?? after.guide?.text ?? '' };
     }
   }
   return { text: '(고른 뒤 화면이 바뀌지 않음)' };

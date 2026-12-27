@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import parkArt from '../assets/weekend/park.png';
 import { BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_WEEKENDS } from '../data/blindDateCards.ts';
-import { isWalkArt, walkArtAt, walkArtFor, walkDayArt, walkEveningArt } from './walkArt.ts';
+import { isWalkArt, walkArtAt, walkArtFor, walkDayArt, walkEveningArt, walkWinterArt } from './walkArt.ts';
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 
@@ -19,6 +19,14 @@ describe('소개팅 상대와 걷는 그림', () => {
     expect(walkArtAt(h(7, 29), 'winter')).toBe(walkEveningArt);
     expect(walkArtAt(h(7, 30), 'winter')).toBe(walkDayArt);
     expect(walkArtAt(h(25), 'summer')).toBe(walkEveningArt);
+  });
+
+  it('새 판 겨울밤에만 외투를 입은 상대가 보인다', () => {
+    expect(walkArtAt(h(17, 39), 'winter', true)).toBe(walkDayArt);
+    expect(walkArtAt(h(17, 40), 'winter', true)).toBe(walkWinterArt);
+    expect(walkArtFor(walkDayArt, h(19), 'winter', true)).toBe(walkWinterArt);
+    expect(isWalkArt(walkWinterArt)).toBe(true);
+    expect(walkArtAt(h(19), 'spring', true)).toBe(walkEveningArt);
   });
 
   it('산책 카드(은퇴 앞 산책, 같이 동네 한 바퀴, 가게 앞까지, 주말 산책)만 산책 그림이고 다른 그림은 그대로다', () => {

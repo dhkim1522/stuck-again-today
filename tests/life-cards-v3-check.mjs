@@ -23,6 +23,8 @@ const query = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const exists = selector => `Boolean(${query(selector)})`;
 const runSeed = '0123456789abcdef0123456789abcdef';
 const { LIFE_CARDS_V3, LEGACY_CARD_RANGES } = await tsImport('../src/data/lifeCardsV3.ts', import.meta.url);
+const { lifeChoiceResultPlace } = await tsImport('../src/data/resultPlaces.ts', import.meta.url);
+const { shortPlace } = await tsImport('../src/ui/hudPlace.ts', import.meta.url);
 const { LIFE_CARDS } = await tsImport('../src/data/lifeCards.ts', import.meta.url);
 const { lifeIllustrations, timedIllustrations } = await tsImport('../src/data/lifeIllustrations.ts', import.meta.url);
 const byId = new Map([...LIFE_CARDS, ...LIFE_CARDS_V3].map(card => [card.id, card]));
@@ -51,6 +53,7 @@ const ownChoice = LIFE_CARDS_V3.filter(card => card.ages.includes(29) && card.ch
 
 // 그림 종류마다 한 장. front가 있으면 그 카드를 고른 뒤 뜨는 뒤 카드를 연다.
 const CASES = [
+  { name: 'place-before-settle', pick: ['meetup', 'cafe-regular', 'gym-text', 'first-checkup', 'gym-pass'], openAt: 19 * 60 + 55, beforeSettle: true },
   { name: 'watercolor-choice', pick: ['wrong-chat', 'christmas-cake', 'landlord-boiler'] },
   ...(dotChoice.length ? [{ name: 'dot-choice', pick: dotChoice }] : []),
   ...(ownChoice.length ? [{ name: 'own-watercolor', pick: ownChoice }] : []),
@@ -156,12 +159,13 @@ try {
     }
     await shot(test.name);
     if (card.choices) {
-      await tap(`${modal} .ui-action`, card.choices[1].label);
-      const chosen = `p?.account?.cards?.some(c => c.key === ${JSON.stringify(fixture.key)} && c.choice === 1)`;
+      const pick = test.beforeSettle ? 0 : 1;
+      await tap(`${modal} .ui-action`, card.choices[pick].label);
+      const chosen = `p?.account?.cards?.some(c => c.key === ${JSON.stringify(fixture.key)} && c.choice === ${pick})`;
       const logged = test.version === 'v2' ? '!p.account.lifeCardLog'
-        : `p.account.lifeCardLog?.here?.some(e => e.card === ${JSON.stringify(card.id)} && e.day === ${fixture.day} && e.choice === 1)`;
+        : `p.account.lifeCardLog?.here?.some(e => e.card === ${JSON.stringify(card.id)} && e.day === ${fixture.day} && e.choice === ${pick})`;
       await waitFor(`${readProgress()}.then(p => ${chosen} && ${logged} && p)`, `${card.id} 고른 기록`);
-      if (test.version !== 'v2') await afterChoice(test.name, card, 1);
+      if (test.version !== 'v2') await afterChoice(test, card, pick);
     } else {
       assert.ok(await page.eval(`${query(modal + ' .money')}?.textContent.includes(${JSON.stringify(card.label)})`), `${card.id} 돈 줄`);
       await tap(`${modal} .ui-action`, '확인');
@@ -223,8 +227,8 @@ async function reopenAfterRefresh(test, fixture, card, title) {
   await waitFor(`${readProgress()}.then(p => p?.account?.cards?.some(c => c.key === ${JSON.stringify(fixture.key)} && c.choice === 1))`, `${card.id} 고른 기록`);
   const after = await page.eval(cardFlows);
   assert.equal(after - before, card.choices[1].cash ? 1 : 0, `${card.id}: 고른 돈 한 번`);
-  // 고른 뒤 같은 창의 뒷글을 보는 중에 새로고침한다(1안). 저장은 고를 때 한 번이다
-  await waitFor(`${query(modal)}?.textContent.includes(${JSON.stringify(card.choices[1].after)})`, `${card.id}: 고른 뒤 뒷글`);
+  // 결과가 나온 장소에서 새로고침한다. 저장은 고를 때 한 번이다.
+  await waitFor(`${query('.place-result .ln')}?.textContent.replace(/\\s+/g, ' ') === ${JSON.stringify(card.choices[1].after)}`, `${card.id}: 고른 뒤 뒷글`);
   await reload();
   assert.equal(await page.eval(cardOpen), false, `${test.name}: 고른 카드는 새로고침 뒤 다시 열리지 않음`);
   assert.equal(await page.eval(cardFlows), after, `${card.id}: 새로고침 뒤 돈이 다시 나가지 않음`);
@@ -240,21 +244,33 @@ async function reopenAfterRefresh(test, fixture, card, title) {
   console.log(`${test.name}: ${fixture.age}세 ${card.id} ${fixture.date} ${fixture.time} 새로고침 뒤 다시 열림 → X·알림 → 일정에서 고름(돈 ${after - before}번) → 닫아 둔 뒤 ${left.card?.missed ? '저절로 정함' : left.card?.pending ? '남음' : '정함'}, 돈 ${left.flows}번`);
 }
 
-/** 1안: 고른 뒤 같은 창이 그 선택의 뒷글과 「확인」으로 바뀐다. 닫히기 전에는 시계 표시가 고른 때에 머문다 */
-async function afterChoice(name, card, pick) {
-  const text = card.choices[pick].after.replaceAll('{stock}', '');
-  await waitFor(`${query(modal + ' .txt')}?.textContent.startsWith(${JSON.stringify(text.split('{stock}')[0].slice(0, 12))})`, `${card.id}: 고른 뒤 뒷글`);
-  assert.equal(await page.eval(`[...document.querySelectorAll(${JSON.stringify(modal + ' .ui-action')})].map(b => b.textContent.trim()).join('|')`), '확인', `${card.id}: 뒷글 창의 버튼`);
-  // 검사의 가짜 시계를 5분 앞으로 보낸다. 뒷글을 보는 동안 시계 표시는 고른 때에 머물고, 닫은 뒤에 시간 연출과 함께 간다
-  const clock = await page.eval(`${query('.hud .clock .crow > span')}?.textContent.trim()`);
+async function afterChoice(test, card, pick) {
+  const { after, cash } = card.choices[pick];
+  const text = after.split('{stock}')[0];
+  await waitFor(`${query('.place-result .ln')}?.textContent.replace(/\\s+/g, ' ').startsWith(${JSON.stringify(text)})`, `${card.id}: 고른 뒤 결과`);
+  assert.equal(await page.eval(exists(modal)), false, '고른 창은 닫힘');
+  assert.equal(await page.eval(`${query('.place-result .choice-amount')}?.textContent ?? ''`),
+    cash < 0 ? `−${(-cash).toLocaleString('ko-KR')}원` : '', '지출만 표시');
+  const dest = lifeChoiceResultPlace(card.id, pick);
+  if (dest) {
+    await waitFor(`${query('#scene')}?.dataset.painted?.startsWith(${JSON.stringify(dest.scene)})`, `${card.id} 장소 그림`);
+    assert.equal(await page.eval(`${query('.hud .clock .crow .sub')}?.textContent`), shortPlace(dest.label), '시계 옆 장소');
+  }
+  const time = `${query('.hud .clock .crow > span')}?.textContent.trim()`;
+  const clock = await page.eval(time);
   const real = await page.eval('Date.now()');
   await page.eval(`sessionStorage.lifeCardsTime = ${real + 5 * 60 * 1000}`);
   await sleep(1_500);
-  assert.equal(await page.eval(`${query('.hud .clock .crow > span')}?.textContent.trim()`), clock, `${card.id}: 뒷글을 보는 동안 시계 표시`);
-  await shot(name + '-after');
-  await tap(`${modal} .ui-action`, '확인');
-  await waitFor(`!${query(modal)}`, `${card.id}: 뒷글 창 닫힘`);
-  await waitFor(`${query('.hud .clock .crow > span')}?.textContent.trim() !== ${JSON.stringify(clock)}`, `${card.id}: 닫은 뒤 시계`);
+  assert.equal(await page.eval(time), clock, `${card.id}: 읽는 동안 시각 유지`);
+  assert.equal(await page.eval(exists('.settle-modal')), false, '결과를 읽기 전에 결산이 끼어들지 않음');
+  await shot(test.name + '-after');
+  await tap('.place-result');
+  await waitFor(`!${query('.place-result')}`, `${card.id}: 결과 닫힘`);
+  if (test.beforeSettle) await waitFor(exists('.settle-modal'), '20시를 지나 도착한 선택의 결과 뒤 결산');
+  await sleep(1_200);
+  assert.equal(await page.eval(time), clock, `${card.id}: 닫을 때 읽은 시간 제외`);
+  await page.eval('sessionStorage.lifeCardsTime = Date.now() + 2000');
+  await waitFor(`${time} !== ${JSON.stringify(clock)}`, `${card.id}: 닫은 뒤 새로 보낸 시간만큼 흐름`);
   await page.eval(`sessionStorage.lifeCardsTime = ${real}`);
 }
 
@@ -383,7 +399,7 @@ async function seed({ name, front, pick, runSeed, age = 29, version = 'v3', mont
     for (let day = from; day <= deadline.day; day++) {
       sync(game.account, world, { day, minute: 23 * 60 });
       // months를 주면 그 달(MM)에 뜬 카드만 찾는다
-      const shown = game.account.cards.find(c => wanted.includes(c.card) && (!steps.length || c.day > from) &&
+      const shown = game.account.cards.find(c => wanted.includes(c.card) && (name !== 'place-before-settle' || c.minute <= openAt) && (!steps.length || c.day > from) &&
         (!months || months.includes(world.calendar.dateOf(c.day).slice(5, 7))));
       if (shown) return shown;
     }

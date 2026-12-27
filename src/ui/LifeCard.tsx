@@ -54,9 +54,7 @@ export function LifeCardModal({
   const card = lifeCardById(shown.card, newStory)!;
   const { title, text } = cardText(shown, (id) => stockOf(id).name, newStory);
   // 고른 선택지 (고르는 카드). 이미 골랐던 카드면 그 결과부터
-  const [previewPick, setPicked] = useState<number | null>(shown.pending ? null : (shown.choice ?? null));
-  // 새 판에서 고른 뒤 App이 같은 카드를 고른 상태(pending 없음, choice)로 넘기면 그 선택의 뒷글을 보인다(1안 비교 시안)
-  const picked = previewPick ?? (!shown.pending && shown.choice != null ? shown.choice : null);
+  const [picked, setPicked] = useState<number | null>(shown.pending ? null : (shown.choice ?? null));
   const [failedArt, setFailedArt] = useState<string>();
   // 그림은 카드를 연 때의 판을 열려 있는 동안 둔다
   const [art] = useState(() => lifeCardArt(card, artAt));

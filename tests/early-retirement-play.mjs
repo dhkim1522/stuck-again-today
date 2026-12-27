@@ -10,6 +10,7 @@
 // STORY_WIDTH=320이면 320×568, 기본은 390×844다. STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고,
 // 성공하거나 오류가 나면 서버와 Chrome을 모두 닫는다.
 import assert from 'node:assert/strict';
+import { closePlaceResult } from './lib/place-result.mjs';
 import { access, mkdir } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
@@ -340,14 +341,8 @@ async function choose(route, step, title, label, id, check, pick) {
   console.log('  selected', id);
 }
 
-/** 1안(2026-12-26 비교 시안): 고른 뒤 같은 창에 남은 글과 「확인」이 있으면 닫는다. 닫아야 시간 연출과 다음 시각으로 간다 */
 async function closeAfter(title) {
-  const open = `[...document.querySelectorAll('.scene-event-card[role=dialog]')].find(d => d.querySelector('h1')?.innerText === ${JSON.stringify(title)})`;
-  await poll(() => chrome.eval(`(d => !d || [...d.querySelectorAll('.ui-action')].map(b => b.textContent.trim()).join('|') === '확인')(${open})`), title + ' 뒷글');
-  if (await chrome.eval(`!!${open}`)) {
-    await tap('확인', '.scene-event-card[role=dialog]');
-    await poll(() => chrome.eval(`!${open}`), title + ' 뒷글 닫힘');
-  }
+  await closePlaceResult(chrome, poll, press, title);
 }
 
 /** 장 마감 뒤 전환 컷을 끝까지 넘기며 문장을 모으고, 다음 나이의 아침으로 들어간다. */
@@ -499,12 +494,12 @@ function popupClose(allowOtherStory) {
       if (btn.contains(document.elementFromPoint(x, y))) return { x, y };
     }
   }
-  // 이야기 밖의 생활 카드가 앞에 있으면 확인하거나 마지막 선택을 누른다.
+  // 이야기 밖의 생활 카드가 앞에 있으면 확인만 누른다. 선택을 임의로 확정하지 않는다.
   const dialogs = [...document.querySelectorAll('.event-layer.life .scene-event-card[role=dialog]')]
     .filter(dialog => !dialog.querySelector('.blind-date-options') && !dialog.inert);
   for (const dialog of dialogs) {
     const buttons = [...dialog.querySelectorAll('.btns > button:not(:disabled)')];
-    const btn = buttons.find(button => button.textContent.trim() === '확인') ?? buttons.at(-1);
+    const btn = buttons.find(button => button.textContent.trim() === '확인');
     if (btn) {
       const { x, y, width, height } = btn.getBoundingClientRect();
       const point = { x: x + width / 2, y: y + height / 2 };

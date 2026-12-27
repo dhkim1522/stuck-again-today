@@ -1,3 +1,4 @@
+import type { ResultPlace } from '../data/resultPlaces.ts';
 import type { StoryPlace } from '../data/lifeStoryBundle.ts';
 import { PLACES } from '../data/conditions.ts';
 import { LIFE_CARD_TIMES } from '../data/lifeCardTimes.ts';
@@ -15,7 +16,7 @@ import {
 } from './blindDate.ts';
 import { careerCardDetails, careerUrgent, chooseCareerCard, nextCareerMinute } from './careerStory.ts';
 import { chooseEmploymentCard, employmentCards, type EmploymentCardId, type EmploymentCardChoice } from './employmentPlay.ts';
-import type { Game } from './game.ts';
+import { markSeen, type Game } from './game.ts';
 import { phoneArtAt, phoneArtFamily } from './phoneArt.ts';
 import { isWalkArt, walkArtAt } from './walkArt.ts';
 import { scenePlace } from './earlyRetirement.ts';
@@ -46,6 +47,7 @@ export interface LifeStoryCardDetails {
   shortfall?: string;
   actions: readonly {
     choice: LifeStoryChoice;
+    resultPlace?: ResultPlace;
     label: string;
     confirmWalk?: boolean;
     /** 고르기 전에 띄우는 확인 창(ConfirmationDialog)의 문구 */
@@ -67,6 +69,12 @@ export function lifeStoryDismissedKey(card: LifeStoryCardDetails) {
 
 export function lifeStoryReadKey(card: LifeStoryCardDetails) {
   return `story-read:${lifeStoryWindowKey(card)}`;
+}
+
+// 마감 직전에 멈춘 이야기는 읽는 중에도 유효하다. 새 판은 X를 눌러야 닫음으로 남긴다.
+export function readScheduledStory(game: Game, card: LifeStoryCardDetails, chapter: boolean) {
+  if (!isNewStoryMarket(game.world.calendar)) markSeen(game, lifeStoryDismissedKey(card));
+  if (chapter) markSeen(game, lifeStoryReadKey(card));
 }
 
 export function isLifeStoryDismissed(game: Game, card: LifeStoryCardDetails) {
@@ -121,10 +129,11 @@ export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCard
   // 소개팅 상대와 걷는 그림도 같은 자리에서 연 시각의 낮빛·밤 판으로 바꾼다(src/ui/walkArt.ts)
   const place = scenePlace(game.account, at);
   const season = seasonOf(game.world.calendar.dateOf(at.day));
+  const newStory = isNewStoryMarket(game.world.calendar);
   return others
-    .map(card => card.actions.some(action => action.confirmWalk) ? { ...card, walkArt: walkArtAt(at.minute, season) } : card)
+    .map(card => card.actions.some(action => action.confirmWalk) ? { ...card, walkArt: walkArtAt(at.minute, season, newStory) } : card)
     .map(card => card.art && phoneArtFamily(card.art) ? { ...card, art: phoneArtAt(card.art, place, at.minute, season) }
-      : card.art && isWalkArt(card.art) ? { ...card, art: walkArtAt(at.minute, season) } : card)
+      : card.art && isWalkArt(card.art) ? { ...card, art: walkArtAt(at.minute, season, newStory) } : card)
     .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareTime(b.from, a.from));
 }
 

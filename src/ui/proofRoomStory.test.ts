@@ -198,6 +198,7 @@ for (const room of ROOMS) {
     expect(server.account.holdings).toEqual(run.game.account.holdings);
     expect(proof(bundleFactIds(run.reopen().life!.facts))).toEqual(ids);
     const shot = chapterInterludeShots(29, run.game.life!.facts).find(shot => shot.text.includes('인증방'));
+    expect(shot?.still).toContain('proofRoomMay.webp');
     expect(shot?.text).toBe(room.startsWith('scam')
       ? `인증방 방장이 나간 날 ${josa(nameOf(room), '을', '를')} 들고 있었다. 방에는 1,481명이 남았다.`
       : '인증방 방장은 틀린 날에도 계좌 사진을 올렸다.');

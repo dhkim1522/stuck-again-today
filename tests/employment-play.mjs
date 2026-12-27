@@ -32,10 +32,6 @@ const { chapterMarketCalendar } = await tsImport('../src/engine/chapterMarket.ts
 const { weekendAfter } = await tsImport('../src/engine/blindDateWindows.ts', import.meta.url);
 
 let app, browser;
-// 알림으로 연 생활 카드별 횟수. 닫아도 같은 알림이 다시 뜨면 시계를 세운 카드라 골라야 지나간다.
-const alertOpens = new Map();
-let lastAlert = null;
-
 try {
   const entry = await readFile(resolve(build, 'index.html'), 'utf8');
   const bundle = entry.match(/src="[^\"]*\/(index-[^\"/]+\.js)"/)?.[1];
@@ -294,23 +290,33 @@ async function newsRegression() {
   console.log('PASS 뉴스 기사 행 열기와 초점 복귀');
 }
 
+async function readResult() {
+  await waitFor(`${query('.place-result .ln')}?.textContent.trim()`, '생활 선택 결과');
+  await tap('.place-result');
+  await waitFor(`!${query('.place-result')}`, '생활 선택 결과 닫힘');
+}
+
 async function dismissBlocking() {
-  const open = await browser.eval(`Boolean(${query(dialog)})`);
-  if (open && lastAlert && alertOpens.get(lastAlert) >= 2) {
-    const point = await browser.eval(`(() => {
-      const btn = [...document.querySelectorAll(${JSON.stringify(dialog + ' .btns > button:not(:disabled)')})].at(-1);
-      if (!btn) return;
-      const { x, y, width, height } = btn.getBoundingClientRect();
-      const point = { x: x + width / 2, y: y + height / 2 };
-      if (btn.contains(document.elementFromPoint(point.x, point.y))) return point;
-    })()`);
-    if (point) {
-      lastAlert = null;
-      await press(point);
-      return;
+  // 마감 직전까지 남은 생활 카드만 처리한다. 면접·제안·이야기의 선택은 각 경로에서 직접 한다.
+  if (await browser.eval(`Boolean(${query(dialog + ' .life-choice-actions:not(.blind-date-options)')})`)) {
+    const saved = await savedWhere();
+    if (saved.play.clock.paused) {
+      const point = await browser.eval(`(() => {
+        const buttons = [...document.querySelectorAll(${JSON.stringify(dialog + ' .life-choice-actions:not(.blind-date-options) > button:not(:disabled)')})];
+        const btn = buttons.find(b => !b.querySelector('.choice-duration, .down')) ?? buttons.find(b => !b.querySelector('.choice-duration'));
+        if (!btn) return;
+        const { x, y, width, height } = btn.getBoundingClientRect();
+        const point = { x: x + width / 2, y: y + height / 2 };
+        if (btn.contains(document.elementFromPoint(point.x, point.y))) return point;
+      })()`);
+      if (point) {
+        await press(point);
+        return;
+      }
     }
   }
   const controls = [
+    ['.place-result'],
     ['.settle-modal [aria-label="결산 닫기"]'], ['.settle-modal button', '닫기'],
     ['.event-layer.brk button[aria-label$="닫기"]'], ['.event-layer.brk .news-actions button', '닫기'],
     ['.sheet.open [aria-label="주식 닫기"]'], ['button[aria-label="복귀 요약 닫기"]'],
@@ -319,10 +325,6 @@ async function dismissBlocking() {
   for (const [selector, label = null] of controls) {
     const point = await browser.eval(clickable(selector, label));
     if (point) {
-      if (selector.startsWith('button.alert')) {
-        lastAlert = await browser.eval(`${query(selector)}?.getAttribute('aria-label')`);
-        alertOpens.set(lastAlert, (alertOpens.get(lastAlert) ?? 0) + 1);
-      }
       await press(point);
       return;
     }
@@ -372,6 +374,7 @@ async function interview(application, recheck) {
   assert.equal(record.interviewAt.day, application.readyAt.day);
   assert.equal(record.interviewAt.minute, hour * 60 + minute + 60, '면접 한 번에 60분');
   assert.deepEqual(saved.play.clock.game, record.interviewAt);
+  await readResult();
   await openTab('일정');
   assert.equal(await browser.eval(`!!${query(row)}`), false, `면접을 확정한 뒤 같은 지원 일정 제거: ${application.id}`);
   await closeMenu();
@@ -402,6 +405,7 @@ async function nextOffer(applications, capture) {
   if (capture) await shot('offer');
   await checkActionHeights(browser, '채용 제안', `${dialog} .btns button`);
   await tap(dialog + ' button', '수락하기');
+  await readResult();
   const accepted = await savedWhere(`p?.account.employment.pending?.applicationId === ${JSON.stringify(winner.id)}`);
   assert.equal(accepted.account.employment.pending.employer.salary, winner.offerSalary);
   assert.equal(accepted.account.employment.pending.at.day, acceptedDay + 1);
@@ -543,12 +547,6 @@ async function playCareer(first, companies) {
 async function move(day, minute) {
   const [, month, date] = (await jump(day, minute)).split('-').map(Number);
   const display = [Math.floor(minute / 60), minute % 60].map(part => String(part).padStart(2, '0')).join(':');
-  for (let i = 0; i < 12 && process.env.TRACE; i++) {
-    const s = await savedWhere();
-    const b = await browser.eval(`[...document.querySelectorAll('button')].map(b => b.getAttribute('aria-label') || b.textContent.trim()).filter(Boolean).slice(0, 12).join('|')`);
-    console.log('TRACE', month, date, i, JSON.stringify(s.play.clock), JSON.stringify(s.play.heldFor), await browser.eval('Date.now()'), await browser.eval(`document.querySelector('.hud')?.textContent.slice(0,40)`), b);
-    await sleep(300);
-  }
   try {
     await waitFor(`${query(clock)}?.textContent === ${JSON.stringify(display)} && ${has('.hud .clock > .sub', `${month}월 ${date}일`)}`,
       `시각 이동 ${month}월 ${date}일 ${display}`, async () => {
@@ -617,6 +615,7 @@ async function workUntilScout() {
       await tap(afternoon + ' .evening-life-start', '야근하기');
       const saved = await savedWhere(`p?.account.employment.overtimeDay === ${day}`);
       assert.deepEqual(saved.play.clock.game, { day, minute: 21 * 60 + 1 });
+      await readResult();
       if (workNights === 0 && await browser.eval(clickable('button[aria-label="생활하기"]', null))) {
         await tap('button[aria-label="생활하기"]', null, dismissBlocking);
         await waitFor(query(afternoon));
@@ -635,6 +634,7 @@ async function workUntilScout() {
     assert.doesNotMatch(content, /검산표/, '야근과 주말 출근에서 검산표를 만들었다고 회상하지 않는다');
     await shot('scout');
     await tap(dialog + ' button', '거절하기');
+    await readResult();
     const declined = await savedWhere(`p?.account.employment.applications.some(a => a.id === ${JSON.stringify(scout.id)} && a.status === "declined")`);
     assert.equal(declined.account.employment.applications.filter(a => a.source === 'scout').length, 1);
     if (await browser.eval(`Boolean(${query(menu + ' [aria-label="메뉴 닫기"]')})`)) await closeMenu();

@@ -1,5 +1,6 @@
 import billsArt from '../assets/events/lifeBills.jpg';
 import messagesArt from '../assets/events/lifeMessages.jpg';
+import reunionWalkPark from '../assets/events/reunionWalkPark.webp';
 import parkArt from '../assets/weekend/park.png';
 import photoStoryArt from '../assets/events/lifePhotoStory.webp';
 import leaseStoryArt from '../assets/events/lifeLeaseStory.webp';
@@ -335,7 +336,9 @@ export function bundleWeekendOptions(game: Game, at: GameTime) {
   return windows.flatMap(window => window.choices.flatMap(choice => {
     const decision = resolveBundleChoice(window, choice, at, life.deadline, game.account);
     const place = decision?.action.place;
-    return decision && place && choice !== 'rest' && window.card.art !== 'none' ? [{ place, art: art[window.card.art], minutes: decision.minutes,
+    return decision && place && choice !== 'rest' && window.card.art !== 'none' ? [{
+      place, minutes: decision.minutes,
+      art: place === 'reunion-walk' && isNewStoryMarket(game.world.calendar) ? reunionWalkPark : art[window.card.art],
       romanceAppointment: isStoryAppointment(window.card.story),
       cost: decision.cost, affordable: game.account.cash >= decision.cost || decision.cost === 0 }] : [];
   }));

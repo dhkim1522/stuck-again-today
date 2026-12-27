@@ -29,6 +29,7 @@
 // life-v3 시장 저장을 심고 「이어하기」로 연다. 배속은 1. STORY_WIDTH=320이면 320×568, 기본은 390×844다.
 // STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고, 성공하거나 오류가 나면 서버와 Chrome을 모두 닫는다.
 import assert from 'node:assert/strict';
+import { closePlaceResult } from './lib/place-result.mjs';
 import { access, mkdir, writeFile } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
@@ -138,6 +139,10 @@ try {
       // 소개팅 창은 bundleWindows 밖이라 choose(arrive)를 거치지 않고 열린 카드에서 바로 고른다
       await tap('같이 차 마시기', options);
       await poll(async () => (await progress()).ids.includes('blind-date-tea-yes'), 'blind-date-tea-yes');
+      await poll(() => chrome.eval(`document.querySelector('.place-result .choice-amount') &&
+        document.querySelector('#scene')?.dataset.painted === 'placeCafe' &&
+        document.querySelector('.hud .clock .crow .sub')?.textContent === '카페'`), '차 약속 결과 장소와 지출');
+      await chrome.shot(resolve(shots, `${route}-place-cafe.png`));
       await closeAfter('같이 차 마시기');
       assert.ok(!(await progress()).ids.includes('blind-date-tea-missed'), '차 약속이 놓침으로 남았다');
     } else if (route === 'running29') {
@@ -184,11 +189,9 @@ try {
       await choose(route, 'bridge-tell-35', '파산했다고 말한다', 'bridge-tell-35:tell');
       const { ids, facts } = await progress();
       assert.ok(ids.includes('bridge-tell-with-jian:35') && ids.some(id => id.startsWith('bridge-tell-at-35:')), ids.join(' '));
-      // 1안(2026-12-26 비교 시안): 고른 뒤 같은 창이 고른 기록의 글과 「확인」 하나로 바뀐다. 그 화면에서 새로고침해도
-      // 기록은 고를 때 한 번이고 카드는 다시 열리지 않는다
+      // 장소에서 결과를 읽다가 새로고침해도 기록은 한 번이고 카드는 다시 열리지 않는다.
       const told = facts.find(fact => fact.id === 'bridge-tell-35:tell').text;
-      await poll(() => chrome.eval(`(d => d?.querySelector('.txt')?.textContent === ${JSON.stringify(told)} &&
-        [...d.querySelectorAll('.ui-action')].map(b => b.textContent.trim()).join('|') === '확인')(document.querySelector('.scene-event-card[role=dialog]'))`), '고른 뒤 뒷글과 확인');
+      await poll(() => chrome.eval(`document.querySelector('.place-result .ln')?.textContent.replace(/\\s+/g, ' ') === ${JSON.stringify(told)}`), '고른 뒤 결과 자막');
       await chrome.shot(resolve(shots, `${route}-bridge-tell-35-after.png`));
       await reopen();
       await sleep(1500);
@@ -441,21 +444,13 @@ async function choose(route, step, label, id, check, title, pick) {
   if (pick) await tap(target, options).then(pick);
   else await tap(target, options);
   if (id) await poll(async () => (await progress()).ids.includes(id), id);
-  // 1안(2026-12-26 비교 시안): 기록을 남긴 선택은 같은 창에 그 글과 「확인」이 남는다. 닫아야 시간 연출과 다음 시각으로 간다.
-  // 다2(bridge-tell-35)는 그 화면에서 새로고침하는 경로를 따로 본다
-  if (id && step !== 'bridge-tell-35') await closeAfter(title ?? window.title);
-  if (!id) await poll(() => chrome.eval(`![...document.querySelectorAll('.scene-event-card[role=dialog] h1')].some(h => h.innerText === ${JSON.stringify(title ?? window.title)})`), step + ' 닫힘');
+  // bridge-tell-35는 결과에서 새로고침하는 경로를 따로 본다.
+  if (step !== 'bridge-tell-35') await closeAfter(title ?? window.title);
   console.log('  selected', id ?? `${step} · ${target}`);
 }
 
-/** 고른 뒤 같은 창에 남은 글(1안)이 있으면 「확인」으로 닫는다. 숨은 기록은 글 없이 창이 바로 닫힌다 */
 async function closeAfter(title) {
-  const open = `[...document.querySelectorAll('.scene-event-card[role=dialog]')].find(d => d.querySelector('h1')?.innerText === ${JSON.stringify(title)})`;
-  await poll(() => chrome.eval(`(d => !d || [...d.querySelectorAll('.ui-action')].map(b => b.textContent.trim()).join('|') === '확인')(${open})`), title + ' 뒷글');
-  if (await chrome.eval(`!!${open}`)) {
-    await tap('확인', '.scene-event-card[role=dialog]');
-    await poll(() => chrome.eval(`!${open}`), title + ' 뒷글 닫힘');
-  }
+  await closePlaceResult(chrome, poll, press, title);
 }
 
 async function showCard(route, step, title, artKey, check) {
@@ -734,12 +729,12 @@ function popupClose(allowOtherStory) {
       if (btn.contains(document.elementFromPoint(x, y))) return { x, y };
     }
   }
-  // 이야기 밖의 생활 카드가 앞에 있으면 확인하거나 마지막 선택을 누른다.
+  // 이야기 밖의 생활 카드가 앞에 있으면 확인만 누른다. 선택을 임의로 확정하지 않는다.
   const dialogs = [...document.querySelectorAll('.event-layer.life .scene-event-card[role=dialog]')]
     .filter(dialog => !dialog.querySelector('.blind-date-options') && !dialog.inert);
   for (const dialog of dialogs) {
     const buttons = [...dialog.querySelectorAll('.btns > button:not(:disabled)')];
-    const btn = buttons.find(button => button.textContent.trim() === '확인') ?? buttons.at(-1);
+    const btn = buttons.find(button => button.textContent.trim() === '확인');
     if (btn) {
       const { x, y, width, height } = btn.getBoundingClientRect();
       const point = { x: x + width / 2, y: y + height / 2 };

@@ -31,6 +31,11 @@ const GROUPS = {
     review: 'handoff/features/v2-1-result-art.md',
     capture: 'docs/screens/game-2.0/result-at-place/result-art-comparison-3.jpg',
   },
+  result4: {
+    source: 'docs/art/v2-1/result-additions.md',
+    review: 'handoff/features/v2-1-result-art.md',
+    capture: 'docs/screens/game-2.0/result-at-place/result-art-comparison-4.jpg',
+  },
   home: { source: 'docs/art/v2-1/d9-d12-home-winter-dusk.md', capture: 'docs/screens/game-2.0/home-day/winter-dusk-390.jpg' },
   street: { source: 'docs/art/v2-1/l1-l2-morning-alley.md', capture: 'docs/screens/game-2.0/street/morning-alley-390.jpg' },
   race: { source: 'docs/art/v2-1/b4-b6-race-winter.md', capture: 'docs/screens/game-2.0/weekend-race/winter-390.jpg' },
@@ -131,6 +136,8 @@ export const JOBS = [
     'placeHotpotDiner', 'placeNoodleStall', 'placeMalaDiner', 'placeMart',
     'placeBakery', 'placeSubway', 'placeStationDay', 'placeSmallStage',
   ].map(name => redo({ ...scene(name, name), group: 'result3' })),
+  // 겨울 맑은 낮의 역 앞. 원화는 art-inbox/cards2에 있다
+  redo({ ...scene('placeStationDayWinter', 'placeStationDayWinter'), group: 'result4' }),
 ];
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

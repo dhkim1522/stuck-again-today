@@ -3782,5 +3782,17 @@
     "assets": {
       "src/assets/redesign/scenes/placeSmallStage.png": "a9b1ab1a1808c975839ced4f6ba71b0416771b36c6edfdd5daaace018b22d81f"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-4.jpg",
+    "originalSha256": "6b1225679e9c2688a8f7cbe90f052c44263df3a289b029e7486e2a3c345fa907",
+    "assets": {
+      "src/assets/redesign/scenes/placeStationDayWinter.png": "30b1b4d6d0304775d258c076b6a6b7a81426c593a43915ee8c6a04476ecf12f8"
+    }
   }
 ]

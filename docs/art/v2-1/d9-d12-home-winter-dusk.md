@@ -42,7 +42,7 @@
 
 - 결과: H1~H6은 원본 방과 같은 책상·창·이불이고 창밖 나무만 잎 진 가지다. 겨울 낮(D9·D10)→노을(H3·H4)→밤(H1·H2)의 창밖 나무가 원룸·투룸 모두 같은 가지로 이어진다. H5·H6은 남색 새벽 창이고 햇살 무늬가 없다. 사무실 여덟 장(`dayOffice`, H7, W1~W6)은 같은 책상·모니터·창 세 칸이라 비·눈 덧그림 창(`OFFICE_GLASS`)을 그대로 쓴다. 산 위 전망탑이 모든 판에 있다.
 - 변환은 위와 같다(390×844 PNG, 압축 9). 원본은 2.0~2.1MB, 넣은 파일은 0.35~0.50MB다.
-- 캡처: [겨울 방·사무실·카드](../../screens/game-2.0/street/sky-winter-390.jpg), [날씨별 사무실](../../screens/game-2.0/street/sky-office-390.jpg). `node docs/screens/game-2.0/street/sky-capture.mjs`로 다시 만든다. 실제 빌드에서는 `node tests/chapter-home-scenes-check.mjs`가 겨울 새벽(원룸·투룸)·07:30 해 뜬 뒤·노을(투룸)·밤(비, 투룸)을 390·320에서 원화와 픽셀로 견준다.
+- 캡처: [겨울 방·사무실·카드](../../screens/game-2.0/street/sky-winter-390.jpg), [날씨별 사무실](../../screens/game-2.0/street/sky-office-390.jpg). `node tests/sky-capture.mjs`로 다시 만든다. 실제 빌드에서는 `node tests/chapter-home-scenes-check.mjs`가 겨울 새벽(원룸·투룸)·07:30 해 뜬 뒤·노을(투룸)·밤(비, 투룸)을 390·320에서 원화와 픽셀로 견준다.
 - 다시 넣기: `npm run art:v21 -- H1-1 H2-1 H3-1 H4-1 H5-1 H6-1 H7-2 W1-1 W2-2 W3-2 W4-2 W5-2 W6-2`.
 
 ## 고르는 규칙

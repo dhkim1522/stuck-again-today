@@ -2,7 +2,7 @@
 // 공원·지하철 출구·건널목은 맑음/흐림 × 겨울 아님/겨울 네 판, 벚꽃길은 맑음/흐림 두 판이 따로 그려져 있다(docs/art/v2-1/place-scenes.md).
 // 비·눈 오는 날 낮에는 흐림 판을 쓴다. 그림에 빛·날씨를 덧입히지 않는다(src/ui/sceneRedesign.ts).
 // 밤(하늘 규칙 skyAt이 'night')의 공원은 밤 공원 판을 쓴다. 비·눈은 비 오는 밤, 겨울은 겨울 밤 판.
-// 역 앞은 밤이면 밤 역 앞 판, 낮이면 맑고 겨울이 아닐 때만 역 앞 낮 그림이다. 흐림·비·눈과 겨울 낮은 지하철 출구 판으로 대신한다(겨울 역 앞 낮 그림이 아직 없다).
+// 역 앞은 밤이면 밤 역 앞 판, 맑은 낮이면 역 앞 낮 그림(겨울은 겨울판)이다. 흐림·비·눈 오는 낮은 지하철 출구 판으로 대신한다.
 
 import type { PlaceSceneBase } from '../data/resultPlaces';
 import type { SeasonId, WeatherId } from '../data/conditions.ts';
@@ -23,7 +23,7 @@ export function placeSceneFor(base: PlaceSceneBase, weather: WeatherId, season: 
     return `placeStation${wet ? 'Rain' : ''}Night${winter ? 'Winter' : ''}`;
   }
   const cloudy = weather !== 'clear';
-  if (base === 'placeStationDay') return cloudy || winter ? placeSceneFor('placeExit', weather, season, minute) : base;
+  if (base === 'placeStationDay') return cloudy ? placeSceneFor('placeExit', weather, season, minute) : winter ? 'placeStationDayWinter' : base;
   if (base === 'placePark' && night) return wet ? 'placeParkRainNight' : winter ? 'placeParkNightWinter' : 'placeParkNight';
   if (WEATHER_AND_SEASON.has(base)) return `${base}${cloudy ? 'Cloudy' : ''}${winter ? 'Winter' : ''}`;
   if (WEATHER_ONLY.has(base)) return cloudy ? `${base}Cloudy` : base;

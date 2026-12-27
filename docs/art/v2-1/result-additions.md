@@ -1,4 +1,4 @@
-# 결과 장소와 계절 그림 31장
+# 결과 장소와 계절 그림 32장
 
 2026-12-27에 인계받은 프로젝트용 OpenAI 내장 ImageGen 원화다. 외부 이미지와 상표를 쓰지 않았으며 이 게임에서 사용한다. 원본 PNG는 저장소에 올리지 않는다. [기존 그림과 대조한 기록](../../../handoff/features/v2-1-result-art.md)
 
@@ -49,7 +49,7 @@
 2026-12-28에 같은 조건으로 인계받았다. 원화는 `art-inbox/cards2/`에 두고 같은 도구와 설정으로 변환했다. [기존 그림과 나란히 놓은 비교표](../../screens/game-2.0/result-at-place/result-art-comparison-3.jpg)
 
 - 전골집, 국숫집, 요즘 식당(마라탕), 마트 계산대, 빵집, 지하철 객차, 작은 공연장은 생활 카드 결과의 소품(버너 위 전골, 곱빼기 국수, 연근과 청경채를 올린 마라탕, 라면 두 봉지와 달걀 한 판, 딸기 케이크와 초, 파란 긴 의자, 마이크와 통기타)으로 장소를 알아보게 했다. 실내는 창밖을 보이지 않게 했다.
-- 낮의 역 앞은 맑은 하늘과 여름 잎·수국이 보이는 바깥 그림이다. 비·눈·겨울판은 아직 없다.
+- 낮의 역 앞은 맑은 하늘과 여름 잎·수국이 보이는 바깥 그림이다. 겨울 맑은 낮은 아래 겨울판을 쓰고, 흐림·비·눈 오는 낮은 지하철 출구 판으로 대신한다.
 
 | 원화 | 원본 크기 | 원본 SHA-256 | 제품 파일 | 크기 |
 |---|---|---|---|---|
@@ -61,3 +61,13 @@
 | placeSubway | 853×1844 | `d4381554222c132d5bb3a94bb54166ae99e14db4f96587073ea54bc04a118d64` | `src/assets/redesign/scenes/placeSubway.png` | 390×844 |
 | placeStationDay | 852×1846 | `330e4d3c22c1df1608f962c97c9daae2255c634eb18f6053b0d9599f80949563` | `src/assets/redesign/scenes/placeStationDay.png` | 390×844 |
 | placeSmallStage | 853×1844 | `23cd12b453570395c33b26c2a9af023d1ba2a1a2bbba7d21ba0ed22092e6dc3f` | `src/assets/redesign/scenes/placeSmallStage.png` | 390×844 |
+
+## 겨울 맑은 낮의 역 앞 1장
+
+2026-12-28에 같은 조건으로 인계받았다. 원화는 `art-inbox/cards2/`에 두고 같은 도구와 설정으로 변환했다. [기존 그림과 나란히 놓은 비교표](../../screens/game-2.0/result-at-place/result-art-comparison-4.jpg)
+
+- 겨울 달 맑은 낮의 역 앞이다. 낮의 역 앞과 같은 지하철 입구·편의점·빵집 자리에 수국이 빠지고, 벽 덩굴과 가로수가 잎 없이 앙상하며 보도에 빈 가지 그림자가 깔린다. 눈은 없다.
+
+| 원화 | 원본 크기 | 원본 SHA-256 | 제품 파일 | 크기 |
+|---|---|---|---|---|
+| placeStationDayWinter | 852×1846 | `6b1225679e9c2688a8f7cbe90f052c44263df3a289b029e7486e2a3c345fa907` | `src/assets/redesign/scenes/placeStationDayWinter.png` | 390×844 |

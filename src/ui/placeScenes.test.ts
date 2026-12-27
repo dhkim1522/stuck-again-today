@@ -56,11 +56,11 @@ describe('결과 장소 그림의 날씨·계절 판', () => {
     expect(placeSceneFor('placePark', 'clear', 'winter', 12 * 60)).toBe('placeParkWinter');
   });
 
-  it('낮의 역 앞은 맑고 겨울이 아닐 때만 쓰고, 그 밖에는 지하철 출구 판, 밤에는 밤의 역 앞이다', () => {
+  it('맑은 낮의 역 앞은 역 앞 낮 그림(겨울은 겨울판), 흐림·비·눈은 지하철 출구 판, 밤에는 밤의 역 앞이다', () => {
     expect(placeSceneFor('placeStationDay', 'clear', 'spring')).toBe('placeStationDay');
     expect(placeSceneFor('placeStationDay', 'cloudy', 'summer')).toBe('placeExitCloudy');
     expect(placeSceneFor('placeStationDay', 'rain', 'autumn')).toBe('placeExitCloudy');
-    expect(placeSceneFor('placeStationDay', 'clear', 'winter')).toBe('placeExitWinter');
+    expect(placeSceneFor('placeStationDay', 'clear', 'winter')).toBe('placeStationDayWinter');
     expect(placeSceneFor('placeStationDay', 'snow', 'winter')).toBe('placeExitCloudyWinter');
     const night = 23 * 60;
     expect(placeSceneFor('placeStationDay', 'clear', 'autumn', night)).toBe('placeStationNight');
@@ -83,8 +83,8 @@ describe('결과 장소 그림의 날씨·계절 판', () => {
 
   it('고를 수 있는 모든 그림 파일이 있다', () => {
     const names = new Set(PLACE_SCENES.flatMap(base => WEATHERS.flatMap(weather => SEASONS.flatMap(season => [600, 23 * 60].map(minute => placeSceneFor(base, weather, season, minute))))));
-    // 날씨·계절 판 4×3, 흐린 벚꽃길 1, 밤 공원 맑음·겨울 2. 낮의 역 앞 대체 판은 지하철 출구 판과 같은 그림이다
-    expect(names.size).toBe(PLACE_SCENES.length + 4 * 3 + 1 + 2);
+    // 날씨·계절 판 4×3, 흐린 벚꽃길 1, 밤 공원 맑음·겨울 2, 겨울 맑은 낮의 역 앞 1. 흐리거나 비·눈 오는 낮의 역 앞은 지하철 출구 판과 같은 그림이다
+    expect(names.size).toBe(PLACE_SCENES.length + 4 * 3 + 1 + 2 + 1);
     for (const name of names) expect(fs.existsSync(art(name)), name).toBe(true);
   });
 

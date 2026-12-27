@@ -1,5 +1,5 @@
 // 집·걷는 퇴근길·차 안 퇴근길이 같은 시각에 같은 하늘(낮·노을·밤)인지 한 장에 모아 본다 (2.1 그림 L3~L11, V1~V6, D13).
-//   node docs/screens/game-2.0/street/sky-capture.mjs
+//   node tests/sky-capture.mjs
 // 게임과 같은 코드로 고른다: 장면은 pickScene(장소·계절·날씨·시각),
 // 차 이름 뒤 Car는 App.tsx variantScene처럼 도트 판이나 원화가 있을 때만 붙이고, 그림은 게임 화면과 같은 paintPixelScene으로 195×422 캔버스에 그린다.
 // 결과: docs/screens/game-2.0/street/sky-390.jpg (위부터 집 · 걷는 퇴근길 · 차 안, 칸 아래에 장면 → 원화 이름)
@@ -9,18 +9,18 @@
 //       docs/screens/game-2.0/street/sky-office-390.jpg (날씨별 사무실 W1~W6과 H7: 맑음·흐림·비·눈 × 봄/겨울, 겨울 노을·밤, 책상 아래 폰)
 //       docs/screens/game-2.0/street/sky-weather-{store,morning,home}-390.jpg (편의점 T1~T6 · 출근길 전철 P1~P6과 차 안 · 밤의 집 특별 장면 M·J·B, 다시 산 아침 R, 겨울 비 아침 방 K)
 //       docs/screens/game-2.0/street/sky-snow-390.jpg · sky-snow-320.jpg (맑은 밤과 눈 오는 밤의 골목·사무실·집을 게임 화면과 같은 배율로. 320은 게임처럼 가운데 320×568만 보인다)
-// SKY_SHOTS에 폴더를 주면 결과를 그 폴더에 쓴다
+// SKY_SHOTS에 폴더를 주면 결과를 그 폴더에 쓴다(주지 않으면 docs/screens/game-2.0/street)
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { createServer } from 'vite';
-import { launch, sleep } from '../../../../tests/lib/chrome.mjs';
+import { launch, sleep } from './lib/chrome.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = resolve(here, '../../../..');
-const shotDir = process.env.SKY_SHOTS ? resolve(process.env.SKY_SHOTS) : here;
+const root = resolve(here, '..');
+const shotDir = process.env.SKY_SHOTS ? resolve(process.env.SKY_SHOTS) : resolve(root, 'docs/screens/game-2.0/street');
 const out = resolve(shotDir, 'sky-390.jpg');
 const outSpecial = resolve(shotDir, 'sky-special-390.jpg');
 const outWinter = resolve(shotDir, 'sky-winter-390.jpg');

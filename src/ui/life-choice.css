@@ -63,9 +63,10 @@
 .place-scene { z-index: 12; display: grid; }
 .place-result-copy {
   position: absolute;
-  bottom: 6%;
-  left: 16px;
-  right: 16px;
+  /* 자막 묶음은 아래 「내 투자 / 오늘 손익」 패널(휴대폰이 엿보이는 높이) 위에 한 칸 띄워 놓는다 */
+  bottom: calc(var(--phone-peek-height) + var(--ui-gutter));
+  left: var(--ui-gutter);
+  right: var(--ui-gutter);
   display: flex;
   flex-direction: column;
   align-items: flex-start;

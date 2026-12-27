@@ -73,6 +73,13 @@ const CASES = [
   { name: 'age45-new', age: 45, pick: ['fire-alarm', 'year-spending'] },
   { name: 'age45-out', age: 45, pick: ['laundry-coat', 'leaf-robot', 'fish-bread'] },
   { name: 'age45-office', age: 45, pick: ['self-review', 'wish-tree'] },
+  // 결과 자막: 키보드로 고른 때의 초점 표시와 돈이 들지 않는 짧은 결과
+  { name: 'age45-keyboard', age: 45, pick: ['laundry-coat', 'leaf-robot', 'fish-bread'], keyboard: true },
+  // 지출 금액이 자막 위에 붙는 결과(320에서 네 줄)
+  { name: 'age45-amount', age: 45, pick: ['laundry-coat'] },
+  { name: 'age45-short', age: 45, pick: ['reading-glasses', 'guitar-f-chord', 'kid-eleven'] },
+  // 아래 패널이 없는 화면(주말·경마장처럼 휴대폰이 엿보이지 않는 때)을 휴대폰 자리를 숨겨 흉내 낸다
+  { name: 'age45-no-panel', age: 45, pick: ['laundry-coat', 'leaf-robot', 'fish-bread'], noPanel: true },
   { name: 'age67-daytime', age: 67, pick: v3Times(67, ['daytime']), place: '동네' },
   { name: 'age67-home', age: 67, pick: v3Times(67, ['home']), place: '집' },
   // 집 저녁 20:00에 여는 휴대폰·고지서·명세서 그림 카드. 겨울은 잎 진 창밖의 판(N4-2, O6, O5), 봄은 저녁·밤 식탁(N4-1)이다
@@ -160,7 +167,8 @@ try {
     await shot(test.name);
     if (card.choices) {
       const pick = test.beforeSettle ? 0 : 1;
-      await tap(`${modal} .ui-action`, card.choices[pick].label);
+      if (test.keyboard) await press(`${modal} .ui-action`, card.choices[pick].label);
+      else await tap(`${modal} .ui-action`, card.choices[pick].label);
       const chosen = `p?.account?.cards?.some(c => c.key === ${JSON.stringify(fixture.key)} && c.choice === ${pick})`;
       const logged = test.version === 'v2' ? '!p.account.lifeCardLog'
         : `p.account.lifeCardLog?.here?.some(e => e.card === ${JSON.stringify(card.id)} && e.day === ${fixture.day} && e.choice === ${pick})`;
@@ -263,6 +271,8 @@ async function afterChoice(test, card, pick) {
   await sleep(1_500);
   assert.equal(await page.eval(time), clock, `${card.id}: 읽는 동안 시각 유지`);
   assert.equal(await page.eval(exists('.settle-modal')), false, '결과를 읽기 전에 결산이 끼어들지 않음');
+  if (test.noPanel) await page.eval(`document.head.append(Object.assign(document.createElement('style'), { textContent: '#stage .phone-area { display: none !important; }' })), true`);
+  await resultLayout(test, card);
   await shot(test.name + '-after');
   await tap('.place-result');
   await waitFor(`!${query('.place-result')}`, `${card.id}: 결과 닫힘`);
@@ -272,6 +282,48 @@ async function afterChoice(test, card, pick) {
   await page.eval('sessionStorage.lifeCardsTime = Date.now() + 2000');
   await waitFor(`${time} !== ${JSON.stringify(clock)}`, `${card.id}: 닫은 뒤 새로 보낸 시간만큼 흐름`);
   await page.eval(`sessionStorage.lifeCardsTime = ${real}`);
+}
+
+// 결과 자막은 아래 「내 투자 / 오늘 손익」 패널과 위 HUD 사이에 놓인다.
+// 키보드로 고르면 결과 버튼이 :focus-visible이 되고, 마우스로 고르면 되지 않는다
+async function resultLayout(test, card) {
+  const layout = await page.eval(`(() => {
+    const box = element => element && (({ top, bottom }) => ({ top, bottom }))(element.getBoundingClientRect());
+    const peek = [...document.querySelectorAll('.peek-row')].find(element => element.getClientRects().length);
+    const button = document.querySelector('.place-result');
+    const cap = document.querySelector('.place-result-copy .cap');
+    return {
+      copy: box(document.querySelector('.place-result-copy')), peek: box(peek), hud: box(document.querySelector('.hud')),
+      height: innerHeight, focus: button.matches(':focus-visible'),
+      button: getComputedStyle(button).outlineStyle, cap: getComputedStyle(cap).outlineStyle,
+    };
+  })()`);
+  if (process.env.LIFE_LAYOUT) console.log(test.name, card.id, JSON.stringify(layout));
+  const floor = layout.peek ? layout.peek.top : layout.height;
+  assert.ok(layout.copy.bottom <= floor - 8, `${card.id}: 결과 자막이 아래 패널과 떨어짐 (${layout.copy.bottom} / ${floor})`);
+  assert.ok(layout.copy.top >= layout.hud.bottom + 8, `${card.id}: 결과 자막이 HUD와 떨어짐 (${layout.copy.top} / ${layout.hud.bottom})`);
+  assert.equal(layout.focus, !!test.keyboard, `${card.id}: 키보드로 왔을 때만 초점 표시`);
+  // 자막 상자 초점선(.place-result:focus-visible .px6)은 공통 목록의 PlaceResult 등록이 main에 들어간 뒤 넣는다.
+  // 그 전에는 커밋 검사가 공통 부품 덮어쓰기로 막는다. 보류한 변경: out/handover/place-result-focus.patch
+  if (process.env.LIFE_FOCUS_CAP) assert.equal(layout.cap, test.keyboard ? 'solid' : 'none', `${card.id}: 자막 상자 초점 테두리`);
+}
+
+// 탭으로 선택 버튼까지 옮겨 Enter로 고른다(키 입력 문자까지 보내 브라우저의 기본 클릭을 확인)
+async function press(selector, label) {
+  await waitFor(`[...document.querySelectorAll(${JSON.stringify(selector)})].some(element => element.firstChild?.textContent.trim() === ${JSON.stringify(label)})`, label);
+  for (let i = 0; i < 20; i++) {
+    const here = await page.eval(`document.activeElement?.matches(${JSON.stringify(selector)}) && document.activeElement.firstChild?.textContent.trim() === ${JSON.stringify(label)}`);
+    if (here) {
+      for (const type of ['keyDown', 'keyUp']) {
+        await page.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined });
+      }
+      return;
+    }
+    for (const type of ['rawKeyDown', 'keyUp']) {
+      await page.send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+    }
+  }
+  throw new Error(`${label}: 탭으로 닿지 않음`);
 }
 
 async function enter(test) {

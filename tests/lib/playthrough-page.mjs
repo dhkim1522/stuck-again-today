@@ -115,7 +115,7 @@ export async function scanScreen() {
   const detail = clock ? [...clock.querySelectorAll('.t9')].map(e => e.textContent.trim()) : [];
   const out = {
     screen: document.querySelector('.view.lobby') ? 'lobby'
-      : document.querySelector('.opening') ? 'opening'
+      : document.querySelector('.opening:not(.place-scene)') ? 'opening'
       : document.querySelector('.character-setup-start') ? 'setup'
       : document.querySelector('.life-ending') ? 'ending'
       : document.querySelector('.chapter-interlude') ? 'interlude'

@@ -29,5 +29,5 @@
 - 아래 파일은 화면 부품이 직접 import하지 않아 어느 행동에도 연결하지 못했다. 거짓 연결을 적지 않고 비워 둔다. 메인 판단 필요.
   - src/ui/lunchBet.ts, src/ui/placeScenes.ts, src/ui/proofRoomText.ts: 컴포넌트가 아닌 이야기 데이터 모듈(다른 모듈에서만 import)
   - src/ui/gameCommands.ts: StockDetail.tsx(시장 쪽 담당 범위)에서 쓰며 이쪽에는 캡처가 없음
-  - docs/screens/game-2.0/result-at-place/preview.js, preview.tsx: 미연결 상태인 「장소에서 결과 보기」 시안
-  - docs/screens/game-2.0/street/sky-capture.mjs: 캡처 도구
+  - docs/screens/game-2.0/result-at-place/preview.js, preview.tsx: 미연결 상태인 「장소에서 결과 보기」 시안 (실제 부품 src/ui/PlaceResult.tsx가 생겨 2차 검수 뒤 지움)
+  - docs/screens/game-2.0/street/sky-capture.mjs: 캡처 도구 (2차 검수 뒤 tests/sky-capture.mjs로 옮김)

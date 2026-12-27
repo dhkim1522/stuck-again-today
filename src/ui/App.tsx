@@ -35,7 +35,7 @@ import { affectsOrder, newsCue, strongest, verdictOf } from './breaking.ts';
 import { canOpenChapterBreaking, inChapterBreakingQueue, nextChapterBreakingAt, recordChapterBreaking } from './chapterBreaking.ts';
 import { devCalls } from './calls.ts';
 import { isAway, totalNow, weekendAwayFor, type Away } from './back.ts';
-import { pauseClock, returnAway, tickPlay, wakeClock, type Woke } from './clockPause.ts';
+import { heldChoice, pauseClock, returnAway, tickPlay, wakeClock, type Woke } from './clockPause.ts';
 import { canWatch, heldStocks, moneyDay, startWatching, WATCH_DAYS, watchNewDay, watchResult, watchTarget, type Watching, type WatchWhy } from './watch.ts';
 import { track } from './metrics.ts';
 import { recordDex, seedDex } from './dex.ts';
@@ -2554,7 +2554,14 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     tag: '생활', life: true, title: storyForAlert.title,
     open: () => openScheduledLife(lifeStoryEventKey(storyForAlert), false),
   };
-  const visibleAlert = alert ?? storyAlert;
+  // 고르지 않은 카드 때문에 시계가 섰으면, 알림을 이미 보고 닫았어도 그 카드를 다시 띄워 멈춘 이유와 여는 곳을 보여 준다
+  const held = !ordering && !guideCovered ? heldChoice(game) : undefined;
+  const heldEvent = held ? scheduledLifeEvents(game, t).find(event => event.key === (held.startsWith('card:') ? held.slice('card:'.length) : held)) : undefined;
+  const heldAlert = heldEvent && {
+    tag: '생활', life: true, title: heldEvent.title,
+    open: () => openScheduledLife(heldEvent.key, false),
+  };
+  const visibleAlert = alert ?? heldAlert ?? storyAlert;
   const alertItem = orderNotice ? { tag: orderNotice.tag, title: orderNotice.title } : visibleAlert;
   const alertInPhone = chapterEdition && open && !anim;
   const topAlert = alertItem && <TopAlert item={alertItem} phoneOpen={open} placement={alertInPhone ? 'phone' : 'scene'} />;

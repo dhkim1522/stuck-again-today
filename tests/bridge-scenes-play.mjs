@@ -467,6 +467,15 @@ async function showCard(route, step, title, artKey, check) {
       assert.match(painted ?? '', /^home/, `${title}: 카드가 열린 때 캔버스의 장면 ${painted}`);
     }
     if (top === title) return true;
+    // 고르지 않은 채 시계를 넘기면 카드가 닫힐 시각에 시계가 서고 위 알림으로 남는다. 그 알림을 눌러 카드를 연다
+    const held = await chrome.eval(`(() => {
+      const btn = document.querySelector(${JSON.stringify(`button[aria-label="생활 · ${title} 보기"]`)});
+      if (!btn) return;
+      const { x, y, width, height } = btn.getBoundingClientRect();
+      const point = { x: x + width / 2, y: y + height / 2 };
+      if (btn.contains(document.elementFromPoint(point.x, point.y))) return point;
+    })()`);
+    if (held && !top) { await press(held); await sleep(330); return false; }
     await dismissIntervening(Boolean(top));
     return false;
   }, title);

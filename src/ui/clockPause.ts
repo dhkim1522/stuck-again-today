@@ -25,6 +25,16 @@ export function shownChoices(g: Game, at: GameTime): string[] {
   return [...cards, ...stories];
 }
 
+/**
+ * 고르지 않은 카드 때문에 세워 둔 시계라면 아직 고를 수 있는 그 카드의 키('card:…' 또는 'story:…').
+ * 알림을 한 번 보고 닫은 카드도 세워 두므로, 화면은 이 키로 알림을 다시 띄워 멈춘 이유와 여는 곳을 보여 준다.
+ */
+export function heldChoice(g: Game): string | undefined {
+  if (!pausable(g) || !g.clock.paused || !g.heldFor?.length) return undefined;
+  const shown = shownChoices(g, g.clock.game);
+  return g.heldFor.find(key => shown.includes(key));
+}
+
 /** at에 아직 창이 열려 있는 카드 (화면에 띄우는 때를 미루는 것도 열린 것으로 본다) */
 function openChoices(g: Game, at: GameTime): Set<string> {
   return new Set([

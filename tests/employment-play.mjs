@@ -32,6 +32,9 @@ const { chapterMarketCalendar } = await tsImport('../src/engine/chapterMarket.ts
 const { weekendAfter } = await tsImport('../src/engine/blindDateWindows.ts', import.meta.url);
 
 let app, browser;
+// 알림으로 연 생활 카드별 횟수. 닫아도 같은 알림이 다시 뜨면 시계를 세운 카드라 골라야 지나간다.
+const alertOpens = new Map();
+let lastAlert = null;
 
 try {
   const entry = await readFile(resolve(build, 'index.html'), 'utf8');
@@ -292,15 +295,34 @@ async function newsRegression() {
 }
 
 async function dismissBlocking() {
+  const open = await browser.eval(`Boolean(${query(dialog)})`);
+  if (open && lastAlert && alertOpens.get(lastAlert) >= 2) {
+    const point = await browser.eval(`(() => {
+      const btn = [...document.querySelectorAll(${JSON.stringify(dialog + ' .btns > button:not(:disabled)')})].at(-1);
+      if (!btn) return;
+      const { x, y, width, height } = btn.getBoundingClientRect();
+      const point = { x: x + width / 2, y: y + height / 2 };
+      if (btn.contains(document.elementFromPoint(point.x, point.y))) return point;
+    })()`);
+    if (point) {
+      lastAlert = null;
+      await press(point);
+      return;
+    }
+  }
   const controls = [
     ['.settle-modal [aria-label="결산 닫기"]'], ['.settle-modal button', '닫기'],
     ['.event-layer.brk button[aria-label$="닫기"]'], ['.event-layer.brk .news-actions button', '닫기'],
     ['.sheet.open [aria-label="주식 닫기"]'], ['button[aria-label="복귀 요약 닫기"]'],
-    [`${dialog} button`, '확인'], [closeLife], ['button.alert[aria-label^="생활 ·"]'],
+    [`${dialog} button`, '확인'], [closeLife], ['button[aria-label="생활 이야기 닫기"]'], ['button.alert[aria-label^="생활 ·"]'],
   ];
   for (const [selector, label = null] of controls) {
     const point = await browser.eval(clickable(selector, label));
     if (point) {
+      if (selector.startsWith('button.alert')) {
+        lastAlert = await browser.eval(`${query(selector)}?.getAttribute('aria-label')`);
+        alertOpens.set(lastAlert, (alertOpens.get(lastAlert) ?? 0) + 1);
+      }
       await press(point);
       return;
     }
@@ -521,8 +543,26 @@ async function playCareer(first, companies) {
 async function move(day, minute) {
   const [, month, date] = (await jump(day, minute)).split('-').map(Number);
   const display = [Math.floor(minute / 60), minute % 60].map(part => String(part).padStart(2, '0')).join(':');
-  await waitFor(`${query(clock)}?.textContent === ${JSON.stringify(display)} && ${has('.hud .clock > .sub', `${month}월 ${date}일`)}`,
-    `시각 이동 ${month}월 ${date}일 ${display}`, dismissBlocking);
+  for (let i = 0; i < 12 && process.env.TRACE; i++) {
+    const s = await savedWhere();
+    const b = await browser.eval(`[...document.querySelectorAll('button')].map(b => b.getAttribute('aria-label') || b.textContent.trim()).filter(Boolean).slice(0, 12).join('|')`);
+    console.log('TRACE', month, date, i, JSON.stringify(s.play.clock), JSON.stringify(s.play.heldFor), await browser.eval('Date.now()'), await browser.eval(`document.querySelector('.hud')?.textContent.slice(0,40)`), b);
+    await sleep(300);
+  }
+  try {
+    await waitFor(`${query(clock)}?.textContent === ${JSON.stringify(display)} && ${has('.hud .clock > .sub', `${month}월 ${date}일`)}`,
+      `시각 이동 ${month}월 ${date}일 ${display}`, async () => {
+        await dismissBlocking();
+        // 고르지 않은 카드에 시계가 섰다가 풀리면 그 시각부터 다시 흐른다. 검사 시계는 멈춰 있으니 목표 시각까지 다시 옮긴다
+        const saved = await savedWhere();
+        if (!saved.play.clock.paused && clockTarget(saved, day, minute) > await browser.eval('Date.now()')) await jump(day, minute);
+      });
+  } catch (error) {
+    const saved = await savedWhere();
+    const buttons = await browser.eval(`[...document.querySelectorAll('button')].map(b => b.getAttribute('aria-label') || b.textContent.trim()).filter(Boolean).slice(0, 40)`);
+    console.log('DIAG', JSON.stringify({ clock: saved.play.clock, heldFor: saved.play.heldFor, now: await browser.eval('Date.now()'), buttons }));
+    throw error;
+  }
 }
 
 async function checkHiddenProgress(selector) {

@@ -92,8 +92,9 @@ try {
       if (step === 'retire-offer-rumor') officePlace = await place();
     }
     if (route === 'morning') {
-      // 마감 전날 20:30에 잠자기를 누르면 21:00 카드 시각에서 멈춘다(goToNightStory). 카드를 고르지 않은 채 게임을 닫고
-      // 마감 날 07:36에 다시 열면, 닫지 않은 카드가 그날 글(「마감 날」)로 열린다
+      // 마감 전날 20:30에 잠자기를 누르면 21:00 카드 시각에서 멈춘다(goToNightStory). 카드를 고르지 않은 채 게임을 닫았다
+      // 다시 열면 시계는 멈춘 자리(21:0x)에서 잇고 카드도 그대로다(새 판 시계 규칙). 카드를 띄운 채 마감 날 07:36이 되면
+      // 닫지 않은 카드가 그날 글(「마감 날」)로 바뀐다
       const decide = (await progress()).windows.find(window => window.step === 'retire-offer-decide');
       await jump(decide.from.day, 20 * 60 + 30);
       await reach((await progress()).dates.eve);
@@ -102,13 +103,18 @@ try {
         '잠자기 앞의 마감 전날 밤');
       const stopped = await chrome.eval('document.querySelector(".hud .crow span")?.innerText');
       assert.match(stopped, /^21:0\d$/, '잠자기는 21:00 카드 시각에서 멈춘다');
-      await jump(decide.from.day + 1, 7 * 60 + 36);
       await reopen();
+      await poll(async () => await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText') === '마감 전날 밤',
+        '다시 연 뒤의 마감 전날 밤');
+      assert.match(await chrome.eval('document.querySelector(".hud .crow span")?.innerText'), /^21:0\d$/,
+        '카드를 띄운 채 닫았다 열면 멈춘 자리에서 잇는다');
+      await jump(decide.from.day + 1, 7 * 60 + 36);
       const card = async () => {
         await poll(async () => {
           const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
           if (top === '마감 날') return true;
-          await dismissIntervening(Boolean(top));
+          // 시계가 다음 날로 넘어가는 동안은 같은 카드가 전날 글로 남아 있다. 닫으면 그 창이 끝나므로 기다린다
+          if (top !== '마감 전날 밤') await dismissIntervening(Boolean(top));
           return false;
         }, '마감 날 카드');
         const text = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] .scene-event-content")?.innerText');

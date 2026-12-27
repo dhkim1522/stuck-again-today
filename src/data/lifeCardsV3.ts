@@ -1268,7 +1268,7 @@ const FROM_67: LifeCardV3[] = [
     text: '공원에서 열댓 명이 음악에 맞춰 체조를 한다. 맨 뒷줄에 한 자리가 비어 있다.',
     choices: [
       { label: '끼어 본다', cash: 0, minutes: 30, after: '반 박자씩 늦게 따라 했다. 끝나고 요구르트를 하나 받았다.' },
-      { label: '구경한다', cash: 0, after: '벤치에 앉아 끝까지 봤다. 앉아서 보기만 했는데 숨이 찼다.' },
+      { label: '구경한다', cash: 0, minutes: 30, after: '벤치에 앉아 끝까지 봤다. 앉아서 보기만 했는데 숨이 찼다.' },
     ],
     when: { weather: ['clear', 'cloudy'], months: [4, 5, 6, 7, 8, 9, 10] },
     weight: 1,
@@ -1284,8 +1284,8 @@ const FROM_67: LifeCardV3[] = [
     title: '체조 모임의 막내',
     text: '체조 모임에서 회비 걷는 일을 맡으라고 한다. 이유는 하나다. 내가 제일 젊다.',
     choices: [
-      { label: '맡는다', cash: 0, after: '회비 봉투와 요구르트 상자를 넘겨받았다. 예순일곱에 막내가 됐다.' },
-      { label: '사양한다', cash: 0, after: '사양했다. 다음 날 요구르트를 두 개 받았다. 포기할 생각이 없어 보인다.' },
+      { label: '맡는다', cash: 0, minutes: 20, after: '회비 봉투와 요구르트 상자를 넘겨받았다. 예순일곱에 막내가 됐다.' },
+      { label: '사양한다', cash: 0, minutes: 10, after: '사양했다. 다음 날 요구르트를 두 개 받았다. 포기할 생각이 없어 보인다.' },
     ],
     when: { weather: ['clear', 'cloudy'], months: [4, 5, 6, 7, 8, 9, 10, 11] },
     weight: 4,
@@ -1405,7 +1405,7 @@ const FROM_67: LifeCardV3[] = [
     text: '친구가 손주 사진을 보여 준다. 380장이라고 한다. 지금 30장째다.',
     choices: [
       { label: '끝까지 본다', cash: 0, minutes: 60, after: '380장을 다 봤다. 친구가 말했다. "동영상도 있다."' },
-      { label: '화제를 바꾼다', cash: 0, after: '날씨 얘기를 꺼냈다. 친구가 받았다. "우리 손주가 비를 좋아한다."' },
+      { label: '화제를 바꾼다', cash: 0, minutes: 20, after: '날씨 얘기를 꺼냈다. 친구가 받았다. "우리 손주가 비를 좋아한다."' },
     ],
     weight: 1,
     cooldown: ONCE,
@@ -1453,7 +1453,7 @@ const FROM_67: LifeCardV3[] = [
     text: '동네 도서관에서 대출증을 만들었다. 한 번에 다섯 권, 2주라고 한다.',
     choices: [
       { label: '다섯 권', cash: 0, minutes: 20, after: '대출대에 다섯 권을 쌓았다. 반납일을 보니 벌써 두 권쯤 덜고 싶다.' },
-      { label: '한 권만', cash: 0, after: '얇은 것으로 골랐다. 글씨가 시원하다. 큰글자책 서가에서 골랐기 때문이다.' },
+      { label: '한 권만', cash: 0, minutes: 20, after: '얇은 것으로 골랐다. 글씨가 시원하다. 큰글자책 서가에서 골랐기 때문이다.' },
     ],
     weight: 1,
     cooldown: ONCE,
@@ -1656,7 +1656,7 @@ const LATE_67: LifeCardV3[] = [
     text: '반찬 가게 사장님이 전단 사진을 찍자고 한다. 맛있게 먹는 얼굴이 필요하단다.',
     choices: [
       { label: '찍는다', cash: 0, minutes: 30, after: '계란말이를 스물세 번 먹었다. 전단에는 스물세 번째 얼굴이 실린다. 배부른 얼굴이다.' },
-      { label: '됐다고 한다', cash: 0, after: '사장님이 자기 얼굴을 찍었다. 화면을 보여 줬다. 맛있게 먹는 얼굴은 아니었다.' },
+      { label: '됐다고 한다', cash: 0, minutes: 10, after: '사장님이 자기 얼굴을 찍었다. 화면을 보여 줬다. 맛있게 먹는 얼굴은 아니었다.' },
     ],
     weight: 1,
     cooldown: ONCE,
@@ -1751,7 +1751,7 @@ const LATE_67: LifeCardV3[] = [
     title: '종이비행기 주문',
     text: '놀이터에서 아이가 공책 한 장을 내민다. 종이비행기를 접을 줄 아느냐고 묻는다.',
     choices: [
-      { label: '접어 준다', cash: 0, after: '접어 줬다. 두 번 날고 처박혔다. 아이가 물었다. "원래 이래요?" 원래 이렇다.' },
+      { label: '접어 준다', cash: 0, minutes: 10, after: '접어 줬다. 두 번 날고 처박혔다. 아이가 물었다. "원래 이래요?" 원래 이렇다.' },
       { label: '같이 접는다', cash: 0, minutes: 20, after: '한 장씩 나눠 접었다. 아이 것이 더 멀리 갔다. 접는 법은 내가 알려 줬다.' },
     ],
     when: { months: [3, 4, 5, 6, 7, 8, 9, 10, 11], weather: ['clear', 'cloudy'] },
@@ -1802,7 +1802,7 @@ const LATE_67: LifeCardV3[] = [
     text: '초등학교 앞 건널목에서 깃발 들 사람을 찾는다. 하굣길 한 시간에 1만 5천 원이다.',
     choices: [
       { label: '해 본다', cash: 15000, minutes: 60, after: '깃발을 들었다. 아이 하나가 알려 줬다. "할아버지, 지금 초록불이에요."' },
-      { label: '못 본 척', cash: 0, after: '못 본 척 지나갔다. 깃발은 다른 분이 들었다. 그분도 아이에게 뭔가 배우고 있었다.' },
+      { label: '못 본 척', cash: 0, minutes: 10, after: '못 본 척 지나갔다. 깃발은 다른 분이 들었다. 그분도 아이에게 뭔가 배우고 있었다.' },
     ],
     when: { months: [3, 4, 5, 6, 9, 10, 11, 12], weather: ['clear', 'cloudy'] },
     weight: 1,
@@ -1850,7 +1850,7 @@ const LATE_67: LifeCardV3[] = [
     title: '자판기가 두 개를 줬다',
     text: '자판기에서 캔이 두 개 나왔다. 값은 하나만 냈다. 옆 벤치에 학생이 앉아 있다.',
     choices: [
-      { label: '하나 건넨다', cash: 0, after: '학생에게 건넸다. 학생이 물었다. "이상한 거 아니죠?" 자판기를 가리켰다.' },
+      { label: '하나 건넨다', cash: 0, minutes: 10, after: '학생에게 건넸다. 학생이 물었다. "이상한 거 아니죠?" 자판기를 가리켰다.' },
       { label: '둘 다 챙긴다', cash: 0, after: '둘 다 가방에 넣었다. 걸을 때마다 부딪치는 소리가 났다. 자판기가 따라오는 것 같았다.' },
     ],
     when: { months: [3, 4, 5, 6, 7, 8, 9, 10, 11], weather: ['clear', 'cloudy'] },
@@ -1888,8 +1888,8 @@ const LATE_55_67: LifeCardV3[] = [
     title: '먼저 보는 사람이 산다',
     text: '친구와 전화기를 엎어 놓았다. 먼저 보는 사람이 커피를 산다. 내 것이 두 번 울렸다.',
     choices: [
-      { label: '본다', cash: -9000, after: '광고였다. 치킨 쿠폰 두 장. 커피값 9천 원을 냈다. 쿠폰은 친구가 가져갔다.' },
-      { label: '참는다', cash: 0, after: '참았다. 세 번째에는 친구 것이 울렸다. 친구는 날씨 알림에 9천 원을 냈다.' },
+      { label: '본다', cash: -9000, minutes: 20, after: '광고였다. 치킨 쿠폰 두 장. 커피값 9천 원을 냈다. 쿠폰은 친구가 가져갔다.' },
+      { label: '참는다', cash: 0, minutes: 20, after: '참았다. 세 번째에는 친구 것이 울렸다. 친구는 날씨 알림에 9천 원을 냈다.' },
     ],
     weight: 1,
     cooldown: ONCE,
@@ -2066,7 +2066,7 @@ const MIDLIFE_45: LifeCardV3[] = [
     text: '화재 경보가 울린다. 복도에 나와 보니 연기도 냄새도 없다. 다른 집 문은 다 닫혀 있다.',
     choices: [
       { label: '계단으로 간다', cash: 0, minutes: 10, after: '계단 앞. 복도 끝에서 두 사람이 더 나왔다. 셋 다 손엔 전화기뿐이다. 그때 오작동이라는 방송이 나왔다.' },
-      { label: '문을 두드린다', cash: 0, after: '옆집 문을 두드렸다. 잠옷 차림의 이웃이 나왔다. 둘 다 처음 보는 얼굴이다. 경보는 그때 꺼졌다.' },
+      { label: '문을 두드린다', cash: 0, minutes: 10, after: '옆집 문을 두드렸다. 잠옷 차림의 이웃이 나왔다. 둘 다 처음 보는 얼굴이다. 경보는 그때 꺼졌다.' },
     ],
     when: { months: [7, 8, 9, 10, 11, 12] },
     weight: 1,

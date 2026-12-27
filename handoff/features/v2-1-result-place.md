@@ -7,6 +7,9 @@
 - 기준은 [결과 시안 1안](../../docs/screens/game-2.0/result-at-place/design.md)이다. `src/ui/PlaceResult.tsx`가 `UiChrome.tsx`의 ActionButton과 `onboard.css`의 오프닝 자막을 사용한다. [그림과 원화 비교](v2-1-result-art.md)는 정적 파일 검수다.
 - 실제 연결표는 `src/data/resultPlaces.ts`, 날씨·계절 선택은 `src/ui/placeScenes.ts`에 있다. 병원·식사·산책·결혼식·친구 집 방문 등 시간과 장소, 거절과 제자리 활동은 `src/data/resultPlaces.test.ts`에서 구분한다. 서버 재생은 `server/test/verifiedLifeCards.test.ts`에서 같은 선택의 시간과 금액, 중복 거절을 확인한다.
 - 낮 시간표와 강수 제한은 무작위 야외 생활 카드에 적용한다. 고정 약속은 별도로 유지한다. 비 없는 밤 공원 원화가 없어 지안과의 저녁 재회, 늦게 끝난 이웃 약속에 낮 공원이 보일 수 있다. 돌잔치·미용실·안경점·차량 검사·파출소 등 추가 후보는 전용 원화와 동선 확정 전까지 시간을 늘리지 않았다.
+- 생활 카드 장소 전수 판정(2026-12-28): fire-alarm:1이 집 책상 앞에서 나오던 결함을 복도로 고쳤다. 같은 판정으로 park-exercise:1, exercise-youngest:0·1, paper-plane:0, vending-two:0(공원), crossing-flag:1(건널목), library-card:1(도서관), flyer-face:1(반찬 가게), friend-grandkids:1(찻집), phone-face-down:0·1(카페)을 이었다. 새로 장소가 생긴 선택에는 `lifeCardsV3.ts`에 기존 관례대로 10·20·30분을 넣었다(v1·v2 카드는 그대로). 남긴 선택과 사유는 아래 「그림이 없는 장소」에 있다. `resultPlaces.test.ts`는 시간이 드는 생활 선택이 장소를 갖거나 그 자리 목록에 있는지, 장소로 옮기는 선택에 시간이 드는지, fire-alarm 두 선택이 복도인지 확인한다.
+  - 320×568에서 네 줄 결과 자막(leaf-robot:1)이 「내 투자」 패널 위에 놓이는 것은 공통 `.place-result` 읽기 층이 누르면 닫히는 동작이라 결함으로 보지 않았다.
+  - 남은 확인: vending-two:0 공원 그림에는 자판기가 없다. exercise-youngest:1 결과 글에 "다음 날"이 있다. phone-face-down은 out 카드라 22시에 고르면 22:20이 되므로 막차·결산 경계를 실제 판에서 봐야 한다.
 - [검수 전 목록](v2-1-pending-checks.md)에 실제 두 폭, 느린 그림, 저장 복구, 결과와 결산 전환 절차를 남겼다.
 
 ## 이전 인수인계
@@ -68,16 +71,18 @@
 
 ## 그림이 없는 장소
 
-이 선택들은 지금 그림으로는 장소를 보여 줄 수 없다. 집이나 회사로 대신하지 않고 Codex에서 그림을 새로 만든다(사용자 결정, 2026-12-26).
+예전 표의 friend-cast:0(친구 집), friend-grandkids:0(찻집), returned-rain-ex·returned-rain-partner(비 오는 공원 입구·버스 정류장), three-days-clothes2의 honest·smile(역 앞)은 새 그림으로 이었다. life-v3 생활 카드 전수 판정(2026-12-28)에서 남긴 선택은 아래와 같다. 집이나 회사로 대신하지 않는다(사용자 결정, 2026-12-26).
 
-| 선택 | 장소 | 시간 |
-|---|---|---|
-| friend-cast:0 | 친구 집 또는 병실 | 60분 |
-| friend-grandkids:0 | 만남 자리 | 60분 |
-| returned-rain-ex, returned-rain-partner의 hold·let | 비 오는 공원·버스 정류장 | 60분 |
-| three-days-clothes2-35/45/55의 honest·smile | 역 앞 | 30분 |
-
-아직 확인하지 않은 후보도 있다: housewarming, first-birthday-party, hair-dye, dye-cycle, silver-hair, font-max, laptop-coffee, molar-crack, car-inspection, lost-wallet1. 글을 읽고 장소와 시간이 있는 선택인지 판정해야 한다.
+| 사유 | 선택 |
+|---|---|
+| 새 그림이 곧 온다(미용실·돌잔치·안경점·치과·정비소·파출소) | hair-dye, dye-cycle, silver-hair, first-birthday-party, font-max:0, molar-crack:0·1, car-inspection, lost-wallet |
+| 맞는 그림이 없다: 식당 | reading-glasses, retro-menu, young-man, two-servings |
+| 맞는 그림이 없다: 공연장·빵집·마트 | kid-twenty-one:0, christmas-cake, basil-pot, tasting-robot, short-two-thousand |
+| 맞는 그림이 없다: 길·역·지하철 | wave-stranger, job-blank, photo-booth, leaf-robot, driverless-bus, vending-two:1, seat-offer, senior-gate |
+| 맞는 그림이 없다: 집 앞 | gym-pass:1 |
+| 억지로 잇지 않는다 | free-tissue:1 |
+| 지금 장면이 글과 맞다 | spring-one-tree:1, blood-donation:1, fish-bread, laundry-coat:1, friend-cast:1, laptop-coffee(집 책상) |
+| 문자·전화·송금으로 그 자리에서 끝난다 | wrong-chat, housewarming-sent:1, father-new-phone:1, father-emoji:0, travel-fund, kid-eleven:1, travel-photo, father-center:0, father-pingpong, alumni-room·alumni-fee·alumni-hike, alumni-talk:1, obituary-text:1, old-loan, garden-plot, garden-stranger, own-voice-call:0, anniversary-alert, kid-twenty-one:1, gym-text:1, friend-moving:1, guitar-f-chord, knee-stairs:1, wrist-band:1 |
 
 ## 글과 장소가 어긋나는 카드 (메인이 정할 것)
 

@@ -6,26 +6,38 @@ import { BUNDLE_CARD_LIST } from './lifeStoryBundle.ts';
 import { blindDateChoiceResultPlace, LIFE_RESULT_PLACES, lifeChoiceResultPlace, storyChoiceResultPlace } from './resultPlaces.ts';
 
 describe('새 판의 결과 장소', () => {
-  it('통화와 집안일 외에 시간이 드는 모든 생활 선택이 장소와 연결된다', () => {
-    const here = new Set([
-      'mom-sidedish:0', 'father-new-phone:0', 'father-emoji:1', 'kid-eleven:0', 'father-center:1',
-      'new-washer-song:0', 'three-glasses:1', 'alumni-talk:0', 'friends-mother:1', 'sleep-order:0', 'own-voice-call:1',
-    ]);
-    const away: string[] = [];
-    for (const card of [...LIFE_CARDS, ...LIFE_CARDS_V3]) {
-      card.choices?.forEach((choice, i) => {
-        const key = `${card.id}:${i}`;
-        if (choice.minutes && !here.has(key)) away.push(key);
-      });
-    }
+  // 시간이 들어도 그 자리에서 끝나는 선택. 통화·집안일처럼 장면이 바뀌지 않으므로 장소를 잇지 않는다.
+  const STAYS_HERE = new Set([
+    'mom-sidedish:0', 'father-new-phone:0', 'father-emoji:1', 'kid-eleven:0', 'father-center:1',
+    'new-washer-song:0', 'three-glasses:1', 'alumni-talk:0', 'friends-mother:1', 'sleep-order:0', 'own-voice-call:1',
+  ]);
+  const lifeChoices = [...LIFE_CARDS, ...LIFE_CARDS_V3].flatMap(card =>
+    (card.choices ?? []).map((choice, i) => ({ key: `${card.id}:${i}`, minutes: choice.minutes ?? 0 })));
+
+  it('시간이 드는 생활 선택은 장소가 있거나 그 자리에서 끝나는 목록에 있다', () => {
+    const away = lifeChoices.filter(c => c.minutes > 0 && !STAYS_HERE.has(c.key)).map(c => c.key);
     expect(Object.keys(LIFE_RESULT_PLACES).sort()).toEqual(away.sort());
     expect(lifeChoiceResultPlace('weekday-lunch', 0)?.scene).toBe('placeDiner');
     expect(lifeChoiceResultPlace('weekday-lunch', 1)?.scene).toBe('placePark');
   });
 
+  it('장소로 옮기는 선택은 시간이 들고, 그 자리 목록에는 시간이 드는 선택만 있다', () => {
+    const minutes = new Map(lifeChoices.map(c => [c.key, c.minutes]));
+    for (const key of Object.keys(LIFE_RESULT_PLACES)) expect(minutes.get(key), key).toBeGreaterThan(0);
+    for (const key of STAYS_HERE) {
+      expect(minutes.get(key), key).toBeGreaterThan(0);
+      expect(LIFE_RESULT_PLACES[key], key).toBeUndefined();
+    }
+  });
+
+  it('옆집 문을 두드리는 결과는 집 책상이 아니라 복도에서 나온다', () => {
+    expect(lifeChoiceResultPlace('fire-alarm', 0)?.scene).toBe('placeHallway');
+    expect(lifeChoiceResultPlace('fire-alarm', 1)?.scene).toBe('placeHallway');
+  });
+
   it('야외 생활 카드는 비·눈과 밤에 뜨지 않고 예식도 낮에만 열린다', () => {
     for (const id of ['park-exercise', 'exercise-youngest', 'weekday-lunch', 'paper-plane', 'janggi-coffee',
-      'exit-three', 'crossing-flag', 'spring-one-tree', 'wrist-band', 'checkup-clean', 'kid-wedding']) {
+      'exit-three', 'crossing-flag', 'spring-one-tree', 'wrist-band', 'checkup-clean', 'vending-two', 'kid-wedding']) {
       const card = LIFE_CARDS_V3.find(c => c.id === id)!;
       if (id !== 'kid-wedding') expect(card.when?.weather, id).toEqual(['clear', 'cloudy']);
       for (const employed of [false, true]) {

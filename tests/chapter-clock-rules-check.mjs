@@ -303,10 +303,11 @@ try {
       // 마지막 버튼(회식이면 「집에 간다」)을 고른다
       const choiceLabel = await page.eval(`[...document.querySelectorAll('.card-modal button')].at(-1).textContent.trim()`);
       await tap('.card-modal button', choiceLabel);
-      // 고른 뒤 결과 글이 같은 창에 남으면 확인으로 닫는다
-      await waitFor(`!${exists('.card-modal')} || [...document.querySelectorAll('.card-modal button')].some(b => b.textContent.trim() === '확인')`, '선택 결과');
-      if (await page.eval(exists('.card-modal button'))) await tap('.card-modal button', '확인');
-      await waitFor(`!${exists('.card-modal')}`, '카드 닫힘');
+      // 고른 뒤 시계가 돌고 그 장소에서 결과가 나오면 눌러 닫는다
+      await waitFor(`!${exists('.card-modal')} && !${exists('.choice-feedback')}`, '고른 뒤 시계가 끝남');
+      await sleep(400);
+      if (await page.eval(exists('button.place-result'))) await tap('button.place-result');
+      await waitFor(`!${exists('.place-result')}`, '결과 닫힘');
     } else if (!last.card) break;
   }
   console.log(`지켜보기: ${endings.join(' / ')} · 지나간 날 ${[...days].join(', ')}`);

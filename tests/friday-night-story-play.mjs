@@ -10,6 +10,7 @@ import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
+import { closePlaceResult } from './lib/place-result.mjs';
 
 const width = Number(process.env.STORY_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어야 한다.');
@@ -67,6 +68,7 @@ try {
   await chrome.shot(resolve(shots, 'night-card.png'));
   await tap('잘됐다고 답한다', options);
   await poll(async () => (await progress()).ids.includes('three-days-day3:seen'), '카드 선택 기록');
+  await closePlaceResult(chrome, poll, press, TITLE);
   console.log('  카드', TITLE, '21:00');
 
   // 2. 카드 뒤 잠자기: 주말 창 → 경마장 출전표 → 뒤로 → 주말 창의 「월요일로 넘기기」
@@ -219,6 +221,10 @@ async function tap(text, scope, onBlocked) {
     await sleep(325);
     return chrome.eval(target);
   }, scope + ' > ' + text);
+  await press(point);
+}
+
+async function press(point) {
   for (const type of ['mousePressed', 'mouseReleased']) {
     await chrome.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
   }

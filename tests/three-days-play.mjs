@@ -22,6 +22,7 @@ import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { expectCardArt } from './lib/story-art.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
+import { closePlaceResult } from './lib/place-result.mjs';
 
 const ROUTES = ['call', 'dawn', 'dawn-spring', 'credit', 'retired', 'repaid', 'outfit', 'outfit-smile', 'outfit-missed', 'outfit-broke'];
 const requested = process.argv.slice(2).length ? process.argv.slice(2) : ROUTES;
@@ -371,8 +372,10 @@ async function rebuyStock(from, all = false) {
   await poll(async () => (await progress()).buys.length === 1, '다시 산 주식');
   await tap('확인', '.trade-done .acts');
   await tap('주식 닫기', '.sheet.open');
-  console.log('  다시 산 날', buyDay);
-  return buyDay;
+  // 저장된 시계는 화면보다 늦게 쓰여 센 날과 하루 어긋날 수 있다. 산 날은 장부에서 읽는다
+  const { buyDays: [bought] } = await progress();
+  console.log('  다시 산 날', bought);
+  return bought;
 }
 
 /** 열린 카드의 버튼 이름이 이 순서인지 본다 */
@@ -466,6 +469,7 @@ async function choose(route, step, title, label, id, check) {
   await chrome.shot(resolve(shots, `${route}-${step}.png`));
   await tap(label, options);
   await poll(async () => (await progress()).ids.includes(id), id);
+  await closePlaceResult(chrome, poll, press, title);
   console.log('  selected', id);
 }
 
@@ -639,6 +643,7 @@ async function readProgress() {
     owned: progress.ownedWardrobe ?? [], wardrobe: progress.wardrobe, outfitSale: progress.account.outfitSale,
     recovery: progress.account.recovery?.phase, cash: progress.account.cash,
     buys: progress.account.ledger.filter(e => e.kind === 'buy').map(e => e.amount),
+    buyDays: progress.account.ledger.filter(e => e.kind === 'buy').map(e => e.day),
     borrowed: progress.account.ledger.filter(e => e.kind === 'borrow').map(e => e.debt ?? 0),
     windows: bundleWindows(progress.age, progress.account, deadline, ids, calendar)
       .map(({ step, from, until, weekendDate }) => ({ step, from, until, weekendDate })) };

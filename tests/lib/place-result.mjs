@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 export async function closePlaceResult(chrome, poll, press, title, required = false) {
   const original = `[...document.querySelectorAll('.scene-event-card[role=dialog] h1')].some(h => h.innerText === ${JSON.stringify(title)})`;
   await poll(() => chrome.eval(`!${original} && !document.querySelector('.choice-feedback')`), title + ' 선택 연출 끝');
+  // 카드가 사라진 뒤 결과가 뜨기까지의 짧은 틈에 「결과 없음」으로 읽지 않는다
+  await new Promise(done => setTimeout(done, 500));
   const point = await chrome.eval(`(() => {
     const button = document.querySelector('button.place-result');
     if (!button) return null;

@@ -164,6 +164,16 @@
 - 45세 12-05 겹침 해소 `98eae3d`(위 「일곱 편을 한 판에」).
 - 그림 검수 지적 수정: 「지안의 메시지」「그 사람의 메시지」 제목과 첫머리, 「비 오는 공원 입구」 세 본문, 골목·식당·카페·고깃집 거리 배경, 일곱 편 다음 날 판(`nextDay`, 위 「다음 날에 열리는 카드」), 사흘 옷 길 브라우저 `outfit-broke`와 되산 옷 다시 입기.
 - 시험 보강: 새벽 길 W2 뒤·W4 뒤와 동기 길 D4 뒤 저장 다시 읽기([threeDaysStory.test.ts](../../src/ui/threeDaysStory.test.ts)), 놓친 판·평소대로 판의 뒤 카드 없음(같은 파일), 담보 부족 20:00 예고 → 다음 거래일 08:00 반대매매 알림([pushPlan.test.ts](../../src/ui/pushPlan.test.ts)), 오른 값 매도의 빌린 돈·이자 정산([credit.test.ts](../../src/engine/credit.test.ts)).
+- 3회차 재주행 수정(`out/handover/story-fixes-3.md` 1~22, 이슈 #321). 새 판(life-v3)만 바꾸고 예전 판의 글·추첨·저장·서버 재생은 그대로다.
+  - 1·3·9: 파산 뒤 「두 달」 다리 카드는 마지막 파산 뒤 완납부터 세어 한 달 치 현금이 있는 첫 저녁(바쁜 날·사흘 제외)에 연다. 그런 날이 없으면 닫는다([bridgeStory.ts](../../src/engine/bridgeStory.ts)).
+  - 2·6: 완료 기록 `newStory`와 결말 문장 둘, 정리 화면의 「밀린 돈」「정리 뒤 남는 빚」([RecoveryBudget.tsx](../../src/ui/RecoveryBudget.tsx)).
+  - 7·12·13·16: 소개팅 마무리·재회 글(`BLIND_DATE_CLOSING_V3`, `BLIND_DATE_REUNION_V3`, `blindDateReconnectKey`).
+  - 8·10·22: 그날 회사에 다니는 판 표시 `@work-story`([lifeStoryBundle.ts](../../src/engine/lifeStoryBundle.ts)). 퇴근길 골목, 반차 병원, 55세 「창가의 자리」 새 글([copyFixes.ts](../../src/data/stories/copyFixes.ts)).
+  - 11: 점심 내기 말은 `mood`가 없는 판만 세어 다섯 줄을 돌려 쓴다([lunchBet.ts](../../src/engine/lunchBet.ts)).
+  - 14: 저녁 18:40 새 판 카드의 장소(경비실·우편함·골목, [returned.ts](../../src/data/stories/returned.ts)).
+  - 17·21: 지안 첫 소개 글, 희망퇴직 「아직 말하지 못했다」.
+  - 19: 같은 장 두 번째 회사의 면접 연락 글(`interviewTextV3Again`, `isRepeatInterviewContact`).
+  - 4·5·18: 생활 카드 글과 선택지(저장된 기록 글에는 옛 문구가 남는다. 표시용이라 그대로 둔다).
 
 ## 확인 방법
 

@@ -17,7 +17,9 @@ export function RetirementBudget({ budget, source }: {
     <h2 id={title}>{source ? '은퇴 후 생활 준비' : '이월금으로 본 생활비'}</h2>
     <dl>
       <dt>{source ? '67세 한 해 기본 지출' : '67세 남은 기본 지출'}</dt><dd>{choiceWon(expenses, plan)}</dd>
-      <dt>{source ? '현재 정리 예상액' : '실제 이월금'}</dt><dd>{choiceWon(available, plan)}</dd>
+      {/* 이월금이 음수면 빚이라 이름과 색을 바꾼다. 금액은 절댓값으로 쓴다. */}
+      <dt>{available < 0 ? source ? '정리 뒤 남는 빚' : '밀린 돈' : source ? '현재 정리 예상액' : '실제 이월금'}</dt>
+      <dd className={available < 0 ? 'down' : undefined}>{choiceWon(available, plan)}</dd>
       <dt>{source ? '예상 ' : ''}{balance < 0 ? '부족액' : '여유액'}</dt>
       <dd className={balance < 0 ? 'down' : undefined}>{choiceWon(Math.abs(balance), plan)}</dd>
     </dl>

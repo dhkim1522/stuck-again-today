@@ -8,6 +8,7 @@ import type { GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
 import type { RecoveryEvent } from '../engine/recovery.ts';
 import { canDriveTonight } from './designatedDriver.ts';
+import { lastBankruptDebt, repayingEnding } from './recoveryMemories.ts';
 import { signedWon, won } from './format.ts';
 import { pendingSideJobScene, type Game } from './game.ts';
 import { canChooseRecoveryEvening, canReviewRecoveryClose, previewRecoveryClose, recoveryCloseEvent } from './recoveryPlay.ts';
@@ -47,8 +48,26 @@ function shortfallDetail(game: Game, at: GameTime): string | undefined {
 
 /** 새 판(life-v3)은 빚을 갚는 날의 결산 창에 그날의 한 줄을 쓴다. 그날의 일이 따로 있는 묶음(월급날 등)과 기존 판은 고정 문장.
  *  갚는 중 묶음(마·나·다)이 같은 문장을 너무 자주 내면 다른 묶음으로 넘기므로(DAILY_LINE_GAP_V3), 그 날도 고정 문장으로 모이지 않게 한다 */
-function repayingLine(game: Game, rec: DayRecord): string {
-  return isNewStoryMarket(game.world.calendar) && rec.lineRule && !DAILY_LINE_V3_EVENTS.includes(rec.lineRule) ? rec.line : story.ending.repaying;
+function repayingLine(game: Game, rec: DayRecord, debt: number, at: GameTime): string {
+  if (!isNewStoryMarket(game.world.calendar)) return story.ending.repaying;
+  const finalLife = game.life?.age === 67 && at.day === game.life.deadline.day;
+  const atBankrupt = lastBankruptDebt(game.account.recovery!);
+  if (finalLife && atBankrupt !== undefined && debt > atBankrupt) return story.ending.debtGrew;
+  if (rec.lineRule && !DAILY_LINE_V3_EVENTS.includes(rec.lineRule)) return rec.line;
+  const before = previousDebt(game, rec);
+  return repayingEnding(undefined, debt, before !== undefined && debt < before);
+}
+
+/** 지난 결산 뒤의 빚. 그날 결산을 마친 뒤 파산했으면 파산 때 남은 빚이다 */
+function previousDebt(game: Game, rec: DayRecord): number | undefined {
+  const days = game.account.days;
+  let prev: DayRecord | undefined;
+  for (let i = days.length - 1; i >= 0 && !prev; i--) if (days[i]!.day < rec.day) prev = days[i];
+  const events = game.account.recovery?.events ?? [];
+  let bankrupt: RecoveryEvent | undefined;
+  for (let i = events.length - 1; i >= 0 && !bankrupt; i--) if (events[i]!.kind === 'bankrupt') bankrupt = events[i];
+  if (bankrupt && (!prev || bankrupt.date >= prev.date)) return bankrupt.amount;
+  return prev && Math.max(0, -prev.cash);
 }
 
 export function recoverySettlementNotice(game: Game, at: GameTime, rec: DayRecord): SettlementNotice | undefined {
@@ -77,7 +96,7 @@ export function recoverySettlementNotice(game: Game, at: GameTime, rec: DayRecor
     return {
       phase: 'repaying', title: copy.repaying.title,
       detail: remaining ? copy.repaying.detail : copy.repaying.awaitingClose,
-      line: remaining ? repayingLine(game, rec) : story.ending.repaidPending,
+      line: remaining ? repayingLine(game, rec, remaining, at) : story.ending.repaidPending,
       rows: [[copy.rows.remaining, `${won(remaining)}원`]],
     };
   }

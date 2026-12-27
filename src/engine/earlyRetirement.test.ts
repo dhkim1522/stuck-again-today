@@ -495,7 +495,7 @@ describe('나간 판의 은퇴 소식', () => {
     if (!running) return expect(windows.map(window => window.step)).toContain('running-retirement');
     expect(c.calendar.dateOf(running.from.day).slice(5)).toBe('05-01');
     expect(running.from.minute).toBe(18 * 60 + 15);
-    expect(running.card.text).toBe('4월 30일이 마지막 출근이었다. 지안에게 희망퇴직했다는 이야기를 전할까.');
+    expect(running.card.text).toBe('4월 30일이 마지막 출근이었다. 지안에게는 아직 말하지 못했다. 이제 전할까.');
     expect(running.card.choices.send!.fact).toBe('지안에게 회사를 나왔다고 전했다.');
   });
 

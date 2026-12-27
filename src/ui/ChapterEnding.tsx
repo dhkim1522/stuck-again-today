@@ -45,7 +45,7 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene', r
   const lastChapter = record.chapters.at(-1);
   const ages = `${record.chapters[0]?.age ?? 29}세부터 ${lastChapter?.age ?? 67}세까지`;
   const lifeMemory = lifeStoryEnding(record.facts);
-  const financialMemory = record.recovery && recoveryEnding(record.recovery, record.finalCash);
+  const financialMemory = record.recovery && recoveryEnding(record.recovery, record.finalCash, record.newStory);
   const memory = lifeMemory === ordinaryEndingMemory && financialMemory ? financialMemory : lifeMemory;
 
   useLayoutEffect(() => {

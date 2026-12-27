@@ -220,7 +220,8 @@ export const EARLY_RETIREMENT_CARD_VARIANTS = {
   'running-retirement': [{
     ...moved, minute: 18 * 60 + 15, days: 3,
     title: '지안에게 전할 소식',
-    text: '4월 30일이 마지막 출근이었다. 지안에게 희망퇴직했다는 이야기를 전할까.',
+    // 3회차 검수 21번: 3월에 지안은 「정하면 말해 줘」라고 했다. 아직 말하지 않은 소식이다
+    text: '4월 30일이 마지막 출근이었다. 지안에게는 아직 말하지 못했다. 이제 전할까.',
     choices: {
       send: { label: '퇴직 소식을 전한다', fact: '지안에게 회사를 나왔다고 전했다.' },
       defer: { label: '다음에 한다', fact: '지안에게 퇴직 소식을 전하는 일은 다음으로 미뤘다.' },

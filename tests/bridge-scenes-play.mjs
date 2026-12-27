@@ -355,7 +355,7 @@ try {
           console.log('  selected blind-date-retirement-walk → blind-date-retirement-walk-walk');
         } else if (jian) {
           await choose(route, 'running-retirement', '다음에 한다', 'running-retirement:defer', text => {
-            assert.equal(text, '4월 30일이 마지막 출근이었다. 지안에게 희망퇴직했다는 이야기를 전할까.');
+            assert.equal(text, '4월 30일이 마지막 출근이었다. 지안에게는 아직 말하지 못했다. 이제 전할까.');
           });
         } else {
           await choose(route, 'reunion-retirement', '다음에 한다', 'reunion-retirement:defer', text => {

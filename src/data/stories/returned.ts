@@ -49,6 +49,9 @@ const PARK_PLACE = { label: '공원', street: true } as const;
 const DINNER_PLACE = { label: '식당', street: true } as const;
 const CAFE_PLACE = { label: '카페', street: true } as const;
 const ALLEY_PLACE = { label: '골목', street: true } as const;
+// 3회차 검수 14번: 18:40에 건물 앞에서 여는 카드. 장소가 없으면 시간표의 편의점이 뜬다.
+const GUARD_PLACE = { label: '경비실', street: true } as const;
+const MAILBOX_PLACE = { label: '우편함', street: true } as const;
 
 /** 기존 연애 이야기의 `weekend()`와 같은 틀. 평일 청첩장에서 가겠다고 한 판의 주말 화면에만 장소가 나온다. */
 function wedding(age: number, date: string, place: WeekendPlace, declined: string, missed: string) {
@@ -209,12 +212,12 @@ export const RETURNED_CARDS = {
   },
   // R4c
   'returned-left': {
-    ...at(35, '11-15', evening, 4), art: 'returned-umbrella-left',
+    ...at(35, '11-15', evening, 4), art: 'returned-umbrella-left', place: GUARD_PLACE,
     when: { any: ['returned-second:desk', 'returned-second:missed', 'returned-rain-ex:missed'] },
     title: '경비실의 우산',
     text: '경비실에 우산이 맡겨져 있다. 손잡이에 쪽지가 묶여 있다. “그동안 고마웠어. 이제 돌려줄게. 지안.”',
-    // 다음 날은 집 밖에서 열 수 있어 경비실 앞이 아니라 지안의 메시지로 쓴다.
-    nextDay: { art: 'messages', text: '지안의 메시지다. “우산은 경비실에 맡겼어. 손잡이에 쪽지도 묶어 뒀어. 그동안 고마웠어.”' },
+    // 다음 날은 집 밖에서 열 수 있어 경비실 앞이 아니라 지안의 메시지로 쓰고, 장소는 시간표대로 둔다.
+    nextDay: { art: 'messages', place: undefined, text: '지안의 메시지다. “우산은 경비실에 맡겼어. 손잡이에 쪽지도 묶어 뒀어. 그동안 고마웠어.”' },
     variants: [{
       when: 'returned-rain-ex:missed',
       text: '경비실에 우산이 맡겨져 있다. 손잡이에 쪽지가 묶여 있다. “한 시간 기다리다 가. 비 맞지 말고. 지안.”',
@@ -334,7 +337,7 @@ export const RETURNED_CARDS = {
   },
   // R5c
   'returned-again': {
-    ...at(35, '11-26', evening, 0, late), art: 'returned-park-again',
+    ...at(35, '11-26', evening, 0, late), art: 'returned-park-again', place: ALLEY_PLACE,
     when: { any: [RETURNED_BREAK, { all: [NONE, 'returned-rain-ex:hold'] }] },
     title: '열하루 만의 답',
     text: '지안에게 말하고 왔다고 보낸 지 열하루째다. 오늘 답이 왔다. “일곱 시 반, 공원 입구. 우산은 내가 들고 갈게.”',
@@ -355,13 +358,13 @@ export const RETURNED_CARDS = {
   },
   // R5d
   'returned-settle': {
-    ...at(35, '11-22', evening, 4), art: 'commute',
+    ...at(35, '11-22', evening, 4), art: 'commute', place: GUARD_PLACE,
     when: { any: ['returned-confess:stay', 'returned-confess:missed'] },
     title: '한 주 뒤의 경비실',
     text: '해원이 한 주 만에 연락했다. “일요일에 밥 먹자. 물어볼 게 많아.” 경비실에는 우산과 쪽지가 있다. “붙잡지 말지 그랬어. 지안.”',
-    // 다음 날은 집 밖에서 열 수 있어 경비실의 쪽지를 지안의 메시지로 쓴다.
+    // 다음 날은 집 밖에서 열 수 있어 경비실의 쪽지를 지안의 메시지로 쓰고, 장소는 시간표대로 둔다.
     nextDay: {
-      art: 'messages',
+      art: 'messages', place: undefined,
       text: '해원이 한 주 만에 연락했다. “일요일에 밥 먹자. 물어볼 게 많아.” 지안의 메시지도 와 있다. “우산은 경비실에 맡겼어. 붙잡지 말지 그랬어.”',
     },
     variants: [
@@ -479,12 +482,12 @@ export const RETURNED_CARDS = {
   },
   // S4c
   'returned-left-45': {
-    ...at(45, '11-17', evening, 4), art: 'messages', factStep: 'returned-left',
+    ...at(45, '11-17', evening, 4), art: 'messages', place: MAILBOX_PLACE, factStep: 'returned-left',
     when: { all: [CAFE, { any: ['returned-second:desk', 'returned-second:missed', 'returned-rain-ex:missed'] }] },
     title: '우편함의 봉투',
     text: '우편함에 봉투가 있다. 열쇠와 쪽지가 들었다. “십 년 동안 고마웠어요. 메뉴판은 이제 한 번만 읽으세요.”',
-    // 다음 날은 집 밖에서 열 수 있어 우편함 앞이 아니라 그 사람의 메시지로 쓴다.
-    nextDay: { text: '그 사람의 메시지다. “열쇠는 우편함에 넣어 뒀어요. 십 년 동안 고마웠어요. 메뉴판은 이제 한 번만 읽으세요.”' },
+    // 다음 날은 집 밖에서 열 수 있어 우편함 앞이 아니라 그 사람의 메시지로 쓰고, 장소는 시간표대로 둔다.
+    nextDay: { place: undefined, text: '그 사람의 메시지다. “열쇠는 우편함에 넣어 뒀어요. 십 년 동안 고마웠어요. 메뉴판은 이제 한 번만 읽으세요.”' },
     variants: [{
       when: 'returned-rain-ex:missed',
       text: '우편함에 봉투가 있다. 열쇠와 쪽지가 들었다. “한 시간 기다렸어요. 차는 두 잔 시켰고요. 열쇠 넣어 둡니다.”',
@@ -507,7 +510,7 @@ export const RETURNED_CARDS = {
   },
   // S6
   'returned-again-45': {
-    ...at(45, '11-28', evening, 0, late), art: 'returned-key-clear', factStep: 'returned-again',
+    ...at(45, '11-28', evening, 0, late), art: 'returned-key-clear', place: ALLEY_PLACE, factStep: 'returned-again',
     when: { all: [CAFE, 'returned-rain-ex:hold'] },
     title: '두 주 뒤의 그 카페',
     text: '그 사람의 메시지다. “오늘 일곱 시 반, 그 카페요. 열쇠는 들고 갈게요. 다음 갱신 때는 미리 얘기해요.”',

@@ -67,3 +67,13 @@ it('보수 없이 끝낸 근무는 일대기에 완료 횟수만 남긴다', () 
     '동네 가게 마감을 1번 마쳤다.',
   ]);
 });
+
+it('새 판(life-v3) 일대기: 갚는 중인 빚을 파산 때 금액과 견준다', () => {
+  const state = history('repaying', event('bankrupt', '2065-01-02', 300_000));
+  expect(recoveryEnding(state, -200_000, true)).toBe('파산 뒤 남은 채무를 갚아 나가고 있다.');
+  expect(recoveryEnding(state, -300_000, true)).toBe('파산 뒤 남은 빚을 아직 다 갚지 못했다.');
+  expect(recoveryEnding(state, -400_000, true)).toBe('파산한 뒤로도 생활비가 밀려 빚이 더 늘었다.');
+  expect(recoveryEnding(state, 0, true)).toContain('정상 결산을 기다린다');
+  // 예전 기록(newStory 없음)은 기존 문장
+  expect(recoveryEnding(state, -400_000)).toBe('파산 뒤 남은 채무를 갚아 나가고 있다.');
+});

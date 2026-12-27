@@ -72,9 +72,28 @@ export function recoveryTimeline(state?: RecoveryHistory) {
   return facts.sort((a, b) => a.fact.date.localeCompare(b.fact.date) || a.index - b.index).map(({ fact }) => fact);
 }
 
-export function recoveryEnding(state: RecoveryHistory, finalCash: number) {
+/** 마지막 파산 때 남은 빚. 파산하지 않았으면 undefined */
+export function lastBankruptDebt(state: RecoveryHistory): number | undefined {
+  for (let i = state.events.length - 1; i >= 0; i--) {
+    const event = state.events[i]!;
+    if (event.kind === 'bankrupt') return event.amount;
+  }
+}
+
+/** 새 판(life-v3)에서 갚는 중인 빚의 문장. 파산 때보다 늘었으면 늘었다고, 그대로면 아직 다 못 갚았다고 쓴다 */
+export function repayingEnding(atBankrupt: number | undefined, debt: number, reduced: boolean) {
+  if (atBankrupt !== undefined && debt > atBankrupt) return copy.ending.debtGrew;
+  return reduced ? copy.ending.repaying : copy.ending.repayingStalled;
+}
+
+export function recoveryEnding(state: RecoveryHistory, finalCash: number, newStory = false) {
   const { ending } = copy;
   if (state.phase === 'grace') return finalCash < 0 ? ending.grace : ending.graceCleared;
+  if (state.phase === 'repaying' && finalCash < 0 && newStory) {
+    // 마지막 장부에는 지난 결산이 없어, 파산 때 금액보다 줄었는지로 본다
+    const atBankrupt = lastBankruptDebt(state);
+    return repayingEnding(atBankrupt, -finalCash, atBankrupt !== undefined && -finalCash < atBankrupt);
+  }
   if (state.phase === 'repaying') return finalCash < 0 ? ending.repaying : ending.repaidPending;
   if (finalCash < 0) return ending.shortfall;
   if (state.phase === 'recovered') {

@@ -1334,7 +1334,7 @@ const FROM_67: LifeCardV3[] = [
     id: 'fridge-quiet',
     pic: 'bill',
     title: '조용해진 냉장고',
-    text: '한여름에 냉장고가 조용해졌다. 조용한 냉장고는 좋은 냉장고가 아니다.',
+    text: '날이 더워지자 냉장고가 조용해졌다. 조용한 냉장고는 좋은 냉장고가 아니다.',
     choices: [
       { label: '새로 산다', cash: -900000, after: '새 냉장고는 문을 열면 안에 뭐가 있는지 말해 준다. 김치뿐이다.' },
       { label: '고쳐 쓴다', cash: -180000, after: '기사님이 부품을 갈았다. "5년은 더 갑니다." 나한테 하는 말 같았다.' },
@@ -1434,7 +1434,7 @@ const FROM_67: LifeCardV3[] = [
     id: 'weekday-lunch',
     pic: 'meal',
     title: '평일 낮의 식당',
-    text: '평일 낮 한 시 반에 점심을 먹는다. 식당이 한산하다. 줄을 안 서는 것이 아직 어색하다.',
+    text: '평일 낮 한 시 반에 점심을 먹는다. 식당이 한산하다. 아무 자리에나 앉아도 된다.',
     choices: [
       { label: '천천히 먹는다', cash: -9000, minutes: 40, after: '국물까지 다 먹었다. 주인이 반찬을 한 번 더 채워 줬다. 서두를 일이 없다.' },
       { label: '싸 간다', cash: -9000, minutes: 40, after: '싸 들고 공원으로 갔다. 비둘기가 먼저 와 있었다. 자리는 넉넉하다.' },
@@ -2106,7 +2106,7 @@ const ANY_AGE: LifeCardV3[] = [
     text: '빵집 앞에 줄이 길다. 제일 작은 케이크가 3만 8천 원이다.',
     choices: [
       { label: '산다', cash: -38000, minutes: 10, after: '초는 하나만 달라고 했다. 점원이 묻지도 않고 세 개를 넣어 줬다.' },
-      { label: '지나간다', cash: -4500, after: '편의점에서 조각 케이크를 샀다. 포크가 두 개 들어 있었다.' },
+      { label: '편의점에 간다', cash: -4500, after: '편의점에서 조각 케이크를 샀다. 포크가 두 개 들어 있었다.' },
     ],
     when: { special: ['christmasEve'] },
     weight: 3,

@@ -146,6 +146,22 @@ export const BLIND_DATE_RECONNECT_MEMORIES = {
   introduced: '29세에 동기의 소개로 이 사람을 처음 만났다.',
 };
 
+/** life-v3 판의 29·35세 연락 문장(재주행 검수 3차 12·13·16). 35세 안부는 29세 갈래에 맞춘 첫 문장 하나로 시작한다 */
+export const BLIND_DATE_REUNION_V3 = {
+  connection: '주말에 같이 걸은 사람에게 메시지가 왔다. “헤어질 때 하려던 말이 있었어요. 요즘 일이 바빠서 자주는 못 볼 것 같아요. 그래도 가끔 안부는 물어요.”',
+  reunionFollowUp: '다시 만난 그 사람에게서 짧은 연락이 왔다. 이번 주말에도 시간이 있냐고 묻는다.',
+  reconnectMessage: '“오늘 그 카페 앞을 지나는데 메뉴판을 세 번 읽었다던 얘기가 생각났어요. 오랜만에 차 한잔할래요?”',
+  reconnectFrom: {
+    yes: '스물아홉에 차를 마셨던 사람에게서 메시지가 왔다.',
+    walk: '스물아홉에 차 대신 동네를 같이 걸었던 사람에게서 메시지가 왔다.',
+    no: '스물아홉에 다시 만나기로 했다가 못 간다고 답했던 사람에게서 메시지가 왔다.',
+    missed: '스물아홉에 다시 만나기로 했지만 만나지 못했던 사람에게서 메시지가 왔다.',
+    reschedule: '스물아홉에 약속 날짜를 한 번 바꿨던 사람에게서 메시지가 왔다.',
+    booked: '스물아홉에 다시 만나기로 했던 사람에게서 메시지가 왔다.',
+    introduced: '스물아홉에 동기의 소개로 만났던 사람에게서 메시지가 왔다.',
+  },
+} as const;
+
 export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   offer: {
     title: '동기가 소개팅을 제안했다',
@@ -331,6 +347,12 @@ export const BLIND_DATE_SOLO_HOUSING: StoryCard = {
   art: houseArt,
   actions: [{ choice: 'apart', label: '지금 집에 계속 산다', fact: '지금 살고 있는 집의 계약을 갱신했다.' }],
 };
+
+/** 67세 폐점 카페(만나는 중, 함께 가기로 한 갈래)의 새 판 글(story-fixes-3 7번) */
+export const BLIND_DATE_CLOSING_V3 = {
+  invite: '이 사람이 사진 한 장을 보냈다. 우리가 처음 만난 카페의 폐점 안내다. 문을 닫기 전에 함께 들를까.',
+  together: '이 사람과 처음 마주 앉았던 카페다. 문을 닫기 전에 함께 차를 마시기로 한 날이다.',
+} as const;
 
 export const BLIND_DATE_CLOSING_VISITS: Record<'alone' | 'walk', StoryCard> = {
   alone: {

@@ -59,6 +59,40 @@ describe('공통 바탕', () => {
     expect(Object.keys(STORY_CARDS).every(isStoryStep)).toBe(true);
   });
 
+  it('회사에 다니는 판과 아닌 판은 퇴근길 골목과 반차 병원 글이 갈린다', () => {
+    const at = (markets: typeof seededLifeMarketsV3 extends (seed: string) => infer R ? R : never, age: 45 | 55, step: string, employed: boolean) => {
+      const chapter = LIFE_AGES.indexOf(age);
+      const { world, entryDay } = openChapterMarket(markets[chapter]!);
+      const deadline = chapterDeadline(world.calendar, entryDay);
+      const base = { ...newAccount(world, world.calendar.dateOf(entryDay)), startDay: entryDay };
+      const date = world.calendar.dateOf(entryDay);
+      const account = employed ? base : {
+        ...base, employment: {
+          version: 1 as const, applications: [], completedTradingDays: 0,
+          history: [{ mode: 'unemployed' as const, age, at: { day: entryDay, minute: 0 }, date }],
+        },
+      };
+      const ids = step === 'photo-last-commute' ? ['photo-outing:solo'] : step === 'lease-retirement' ? ['lease-contract:stay'] : [];
+      return bundleWindows(age, account, deadline, ids, world.calendar, undefined, { day: entryDay, minute: 0 })
+        .find(window => window.step === step)?.card;
+    };
+    const v3 = seededLifeMarketsV3(SEED);
+    const v2 = seededLifeMarketsV2(SEED);
+    expect(at(v3, 55, 'photo-last-commute', true)?.title).toBe('퇴근길의 골목');
+    expect(at(v3, 55, 'photo-last-commute', true)?.text).toContain('퇴근길');
+    expect(at(v3, 55, 'photo-last-commute', false)?.title).toBe('익숙한 골목');
+    expect(at(v2, 55, 'photo-last-commute', true)?.title).toBe('마지막 출근길의 골목');
+    const fact = (markets: typeof v3, employed: boolean) => (at(markets, 45, 'family-hospital-visit', employed)
+      ?.choices as Record<string, { fact?: string }> | undefined)?.accompany?.fact;
+    expect(fact(v3, true)).toBe('반차를 내고 누나와 병원에 다녀왔다.');
+    expect(fact(v3, false)).toBe('누나와 병원에 다녀왔다.');
+    expect(fact(v2, true)).toBe('가족과 병원에 다녀왔다.');
+    expect(at(v3, 55, 'lease-retirement', true)?.title).toBe('집에서 맞을 아침');
+    expect(at(v3, 55, 'lease-retirement', false)?.title).toBe('창가의 자리');
+    expect(at(v3, 55, 'lease-retirement', false)?.text).toBe('아침이면 볕이 드는 창가다. 쌓인 물건을 옮기면 의자 하나쯤 놓을 수 있겠다.');
+    expect(at(v2, 55, 'lease-retirement', false)?.text).toMatch(/^아침에 볕이 드는 창가를 바라본다/);
+  });
+
   it('다음 날 판 글이 있는 카드는 본문을 바꾸는 변형마다 다음 날 판 글도 따로 둔다', () => {
     const cards = STORY_CARDS as Readonly<Record<string, BundleCard>>;
     const missing = Object.entries(cards).flatMap(([step, card]) => card.nextDay?.text === undefined ? [] : [
@@ -71,6 +105,23 @@ describe('공통 바탕', () => {
       expect(card.nextDay.text ?? card.nextDay.title ?? card.nextDay.art ?? card.nextDay.place, step).toBeDefined();
       expect(card.nextDay.text ?? '', step).not.toMatch(/내일|어젯밤/);
     }
+  });
+
+  it('편의점 시간대(18:35~18:50)에 여는 카드는 장소를 두고, 다음 날 메시지 판은 장소를 비운다', () => {
+    const cards = STORY_CARDS as Readonly<Record<string, BundleCard>>;
+    const unplaced = Object.entries(cards)
+      .filter(([, card]) => card.minute >= 18 * 60 + 35 && card.minute <= 18 * 60 + 50 && !card.place)
+      .map(([step]) => step);
+    expect(unplaced).toEqual([]);
+    for (const step of ['returned-left', 'returned-settle']) {
+      expect(cards[step]!.place, step).toEqual({ label: '경비실', street: true });
+      expect('place' in cards[step]!.nextDay!, step).toBe(true);
+      expect(cards[step]!.nextDay!.place, step).toBeUndefined();
+    }
+    expect(cards['returned-left-45']!.place).toEqual({ label: '우편함', street: true });
+    expect(cards['returned-left-45']!.nextDay!.place).toBeUndefined();
+    expect(cards['returned-again']!.place?.label).toBe('골목');
+    expect(cards['returned-again-45']!.place?.label).toBe('골목');
   });
 
   it('비로 정해 둔 날과 맑음으로 정해 둔 날은 겹치지 않는다', () => {

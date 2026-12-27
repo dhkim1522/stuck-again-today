@@ -30,6 +30,13 @@ describe('결과 장소 그림의 날씨·계절 판', () => {
     }
   });
 
+  it('밤의 역 앞은 비와 겨울을 따로 고른다', () => {
+    expect(placeSceneFor('placeStationNight', 'cloudy', 'autumn')).toBe('placeStationNight');
+    expect(placeSceneFor('placeStationNight', 'rain', 'spring')).toBe('placeStationRainNight');
+    expect(placeSceneFor('placeStationNight', 'clear', 'winter')).toBe('placeStationNightWinter');
+    expect(placeSceneFor('placeStationNight', 'rain', 'winter')).toBe('placeStationRainNightWinter');
+  });
+
   it('벚꽃길은 흐림 판만 있고 겨울 판이 없다', () => {
     expect(placeSceneFor('placeBlossom', 'clear', 'spring')).toBe('placeBlossom');
     expect(placeSceneFor('placeBlossom', 'clear', 'winter')).toBe('placeBlossom');
@@ -44,7 +51,7 @@ describe('결과 장소 그림의 날씨·계절 판', () => {
 
   it('고를 수 있는 모든 그림 파일이 있다', () => {
     const names = new Set(PLACE_SCENES.flatMap(base => WEATHERS.flatMap(weather => SEASONS.map(season => placeSceneFor(base, weather, season)))));
-    expect(names.size).toBe(PLACE_SCENES.length + 3 * 3 + 1);
+    expect(names.size).toBe(PLACE_SCENES.length + 4 * 3 + 1);
     for (const name of names) expect(fs.existsSync(art(name)), name).toBe(true);
   });
 

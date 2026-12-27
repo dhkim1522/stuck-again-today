@@ -6,10 +6,11 @@
 
 - 기준은 [결과 시안 1안](../../docs/screens/game-2.0/result-at-place/design.md)이다. `src/ui/PlaceResult.tsx`가 `UiChrome.tsx`의 ActionButton과 `onboard.css`의 오프닝 자막을 사용한다. [그림과 원화 비교](v2-1-result-art.md)는 정적 파일 검수다.
 - 실제 연결표는 `src/data/resultPlaces.ts`, 날씨·계절 선택은 `src/ui/placeScenes.ts`에 있다. 병원·식사·산책·결혼식·친구 집 방문 등 시간과 장소, 거절과 제자리 활동은 `src/data/resultPlaces.test.ts`에서 구분한다. 서버 재생은 `server/test/verifiedLifeCards.test.ts`에서 같은 선택의 시간과 금액, 중복 거절을 확인한다.
-- 낮 시간표와 강수 제한은 무작위 야외 생활 카드에 적용한다. 고정 약속은 별도로 유지한다. 비 없는 밤 공원 원화가 없어 지안과의 저녁 재회, 늦게 끝난 이웃 약속에 낮 공원이 보일 수 있다. 돌잔치·미용실·안경점·차량 검사·파출소 등 추가 후보는 전용 원화와 동선 확정 전까지 시간을 늘리지 않았다.
+- 낮 시간표와 강수 제한은 무작위 야외 생활 카드에 적용한다. 고정 약속은 별도로 유지한다. 저녁·밤의 공원은 `skyAt`이 밤이면 placeParkNight(겨울 placeParkNightWinter, 비·눈 placeParkRainNight)를 쓴다.
 - 생활 카드 장소 전수 판정(2026-12-28): fire-alarm:1이 집 책상 앞에서 나오던 결함을 복도로 고쳤다. 같은 판정으로 park-exercise:1, exercise-youngest:0·1, paper-plane:0, vending-two:0(공원), crossing-flag:1(건널목), library-card:1(도서관), flyer-face:1(반찬 가게), friend-grandkids:1(찻집), phone-face-down:0·1(카페)을 이었다. 새로 장소가 생긴 선택에는 `lifeCardsV3.ts`에 기존 관례대로 10·20·30분을 넣었다(v1·v2 카드는 그대로). 남긴 선택과 사유는 아래 「그림이 없는 장소」에 있다. `resultPlaces.test.ts`는 시간이 드는 생활 선택이 장소를 갖거나 그 자리 목록에 있는지, 장소로 옮기는 선택에 시간이 드는지, fire-alarm 두 선택이 복도인지 확인한다.
   - 320×568에서 네 줄 결과 자막(leaf-robot:1)이 「내 투자」 패널 위에 놓이는 것은 공통 `.place-result` 읽기 층이 누르면 닫히는 동작이라 결함으로 보지 않았다.
   - 남은 확인: vending-two:0 공원 그림에는 자판기가 없다. exercise-youngest:1 결과 글에 "다음 날"이 있다. phone-face-down은 out 카드라 22시에 고르면 22:20이 되므로 막차·결산 경계를 실제 판에서 봐야 한다.
+- 새 장소 연결(2026-12-28, 이슈 #320): 미용실·안경점·치과·정비소·파출소·돌잔치·전골집·국숫집·마라탕집·마트·빵집·지하철·역 앞(낮)·공연장 그림을 들여 결과 문장이 그 장소 안의 말인 선택에 이었다(아래 연결표). 새로 장소가 생긴 선택에 10·20·30분을 넣고, 가게·돌잔치·공연 카드 5종(silver-hair, car-inspection, lost-wallet, first-birthday-party, kid-twenty-one)을 `lifeCardTimes.ts`에 넣어 재직 판 근무 중에는 뜨지 않게 했다. `placeSceneFor`는 도착 시각을 받아 공원·역 앞의 낮과 밤을 `skyAt`으로 가른다. placeStationDay는 맑고 겨울이 아닌 낮에만 쓰고, 흐림·비·눈·겨울 낮은 placeExit 판으로 대신한다(역 앞 겨울 낮 원화 미도착).
 - [검수 전 목록](v2-1-pending-checks.md)에 실제 두 폭, 느린 그림, 저장 복구, 결과와 결산 전환 절차를 남겼다.
 
 ## 이전 인수인계
@@ -32,7 +33,7 @@
 
 ## 생활 카드 연결안 (3번)
 
-선택 키는 `카드 id:선택 번호`다. 글 내용과 장소가 맞는지는 아래 「글과 장소가 어긋나는 카드」를 먼저 정한 뒤 넣는다.
+선택 키는 `카드 id:선택 번호`다. 결과 문장이 그 장소 안의 말인 선택만 잇는다.
 
 | 장소 이름 | 그림 | 선택 |
 |---|---|---|
@@ -55,6 +56,20 @@
 | 복도 | placeHallway | fire-alarm:0 |
 | 친구 이삿집 | placeMoving | friend-moving:0 |
 | 빈소 | placeFuneral | obituary-text:0 |
+| 미용실 | placeHairSalon | hair-dye:0·1, dye-cycle:0·1, silver-hair:0·1 |
+| 안경점 | placeOptician | font-max:0 |
+| 치과 | placeDentist | molar-crack:0·1 |
+| 정비소 | placeCarInspection | car-inspection:0·1 |
+| 파출소 | placePoliceBox | lost-wallet:0·1 |
+| 돌잔치 | placeBirthdayHall | first-birthday-party:0·1 |
+| 전골집 | placeHotpotDiner | two-servings:0 |
+| 국숫집 | placeNoodleStall | two-servings:1, young-man:0 |
+| 마라탕집 | placeMalaDiner | retro-menu:0 |
+| 마트 | placeMart | short-two-thousand:0·1, basil-pot:1 |
+| 빵집 | placeBakery | christmas-cake:0 |
+| 지하철 | placeSubway | seat-offer:0·1 |
+| 역 앞 | placeStationDay | job-blank:0·1 |
+| 공연장 | placeSmallStage | kid-twenty-one:0 |
 | 예식장 | placeWedding | kid-wedding:0, kid-wedding:1 |
 | 카페 | placeCafe | cafe-regular:0, cafe-regular:1 |
 
@@ -75,20 +90,14 @@
 
 | 사유 | 선택 |
 |---|---|
-| 새 그림이 곧 온다(미용실·돌잔치·안경점·치과·정비소·파출소) | hair-dye, dye-cycle, silver-hair, first-birthday-party, font-max:0, molar-crack:0·1, car-inspection, lost-wallet |
-| 맞는 그림이 없다: 식당 | reading-glasses, retro-menu, young-man, two-servings |
-| 맞는 그림이 없다: 공연장·빵집·마트 | kid-twenty-one:0, christmas-cake, basil-pot, tasting-robot, short-two-thousand |
-| 맞는 그림이 없다: 길·역·지하철 | wave-stranger, job-blank, photo-booth, leaf-robot, driverless-bus, vending-two:1, seat-offer, senior-gate |
+| 맞는 그림이 없다: 식당 | reading-glasses |
+| 맞는 그림이 없다: 가게 | tasting-robot |
+| 맞는 그림이 없다: 길·역 | wave-stranger, photo-booth, leaf-robot, driverless-bus, vending-two:1, senior-gate |
+| 들르지 않거나 다른 곳에서 끝난다 | basil-pot:0(집 창가), christmas-cake:1(편의점), font-max:1, young-man:1, retro-menu:1 |
 | 맞는 그림이 없다: 집 앞 | gym-pass:1 |
 | 억지로 잇지 않는다 | free-tissue:1 |
 | 지금 장면이 글과 맞다 | spring-one-tree:1, blood-donation:1, fish-bread, laundry-coat:1, friend-cast:1, laptop-coffee(집 책상) |
 | 문자·전화·송금으로 그 자리에서 끝난다 | wrong-chat, housewarming-sent:1, father-new-phone:1, father-emoji:0, travel-fund, kid-eleven:1, travel-photo, father-center:0, father-pingpong, alumni-room·alumni-fee·alumni-hike, alumni-talk:1, obituary-text:1, old-loan, garden-plot, garden-stranger, own-voice-call:0, anniversary-alert, kid-twenty-one:1, gym-text:1, friend-moving:1, guitar-f-chord, knee-stairs:1, wrist-band:1 |
-
-## 글과 장소가 어긋나는 카드 (메인이 정할 것)
-
-- fire-alarm:0 — 글에서는 건물 밖으로 나와 있다. 복도 그림과 맞지 않는다.
-- laundry-coat:0 — 글이 세탁소에서 돌아온 뒤의 이야기다.
-- library-card:0 — 글에서는 집에 있다.
 
 ## 시간 보강안 (4번)
 

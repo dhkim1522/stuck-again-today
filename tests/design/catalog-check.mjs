@@ -79,7 +79,8 @@ async function getAttribute(page, selector, name) {
 }
 
 async function capture(page, name) {
-  await page.eval(`Promise.all([document.fonts.ready, ...document.getAnimations().map(animation => animation.finished.catch(() => {}))])
+  await page.eval(`Promise.all([document.fonts.ready, ...document.getAnimations()
+    .filter(animation => animation.effect.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {}))])
     .then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))`);
   await page.shot(join(output, `${name}.png`));
 }

@@ -3590,5 +3590,197 @@
     "assets": {
       "src/assets/chapter-interlude/proofRoomMay.webp": "5a1067e318b5343661fbe196796865c4e16c91a7a1a191157f2bc567c85d5710"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-2.jpg",
+    "originalSha256": "e5b2821725717012665aa746fe9bf75b35fd79dc8680ebab596aa51c4b42873e",
+    "assets": {
+      "src/assets/redesign/scenes/placeParkNight.png": "f5a575aed97dec550fa1183d1b472295988a5d41fb6850e92c32bd850d417449"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-2.jpg",
+    "originalSha256": "24575be88fb626d88ffd35551626f4af34a4ddd07c4c105f37f18ab9f27edd67",
+    "assets": {
+      "src/assets/redesign/scenes/placeParkNightWinter.png": "e94141cb5c6f8a0bd6d95677e7eaae0ddeba51c7925039be46c17d80bfde415d"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-2.jpg",
+    "originalSha256": "d84f382dc869c185ce33adf8fcb2edeb1372c373fa1b438a96f08df016b8f467",
+    "assets": {
+      "src/assets/redesign/scenes/placeBirthdayHall.png": "0b2213f322f1a4426415a533dc590cc2a31437b405578c9f3409ae5c33a061d6"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-2.jpg",
+    "originalSha256": "b768c831f1370edd7b39928110ed0c2034f7da474c2b65dbe61d272f0450fd53",
+    "assets": {
+      "src/assets/redesign/scenes/placeHairSalon.png": "c9ccc8470be2eefdc7e08d3680c43a234e6761ea18e2162ced851607c71ae830"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-2.jpg",
+    "originalSha256": "be4de1a6050957b94b7354294fe21f59c226b8a04f31b5920c1a952d59b195a2",
+    "assets": {
+      "src/assets/redesign/scenes/placeOptician.png": "59cc80ac91a9d94b1b17b2cec95648c613a18892ef4c3a4cc3bf730455f56f70"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-2.jpg",
+    "originalSha256": "f12149481e9ad9a567ed8301e4ed5cf4145cac00061a6b5a0b424b432a54f309",
+    "assets": {
+      "src/assets/redesign/scenes/placeDentist.png": "6480bfcaa182e287bbe2eb380a63ea04cf0481e5056d7a161a15b7537e2ee0c8"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-2.jpg",
+    "originalSha256": "5993f6aecd1d5ca64658ace958e3675ad5ec9db46c316003dd94562c8f115216",
+    "assets": {
+      "src/assets/redesign/scenes/placeCarInspection.png": "6c30b231fa994981440d20fdb25c2e74f5b856bacfa14a8e3c0d62f9c876b45d"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-2.jpg",
+    "originalSha256": "24a21bfa90f5bca01b6295e96a627b9b0da972b00d3586dbe675dd99ec18d7f7",
+    "assets": {
+      "src/assets/redesign/scenes/placePoliceBox.png": "d45e66df5e2229b26fa864a44313c394f3ace5424f134db39f514268dda2e515"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-3.jpg",
+    "originalSha256": "1943eb88a7d8a6108584a5fb40264c5fbce80c028f1f749e321cc896b941f2c5",
+    "assets": {
+      "src/assets/redesign/scenes/placeHotpotDiner.png": "0ddaaf45289d3b41ecc08f64808b6895dd69689df7d822c39e6820cc1c017e0b"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-3.jpg",
+    "originalSha256": "aa427e22d99f85d35bb148a3abc0435d2b4e96c3881b7b5cef28320d2a39f0d3",
+    "assets": {
+      "src/assets/redesign/scenes/placeNoodleStall.png": "7b58b853824197654be75d76b20fa80dcee57976df3d7f962915021ab9d416c4"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-3.jpg",
+    "originalSha256": "18d9efa4e245b97d7fff2e5c3939e41730e7193d0c10ea9a33441d81f7b8036d",
+    "assets": {
+      "src/assets/redesign/scenes/placeMalaDiner.png": "6e60436338880d6fc0775ced386c07f929d0296a009d718d4acbf7fa704b2996"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-3.jpg",
+    "originalSha256": "c6442a9216309da5ddbe76e42aefcb0700307733262e4d610c8d12c11be5af79",
+    "assets": {
+      "src/assets/redesign/scenes/placeMart.png": "ba9f6e8d4711986268421b4626a96ea51dc2465732f312257f5334cb546f3def"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-3.jpg",
+    "originalSha256": "46222697166a9bb32ff2f4388e2f91c674095ff0dfecf7a82088a677e3c25655",
+    "assets": {
+      "src/assets/redesign/scenes/placeBakery.png": "43e8e7253c2a69b654eda563b7e6dd0bf5e114e50132a64a24ca1856a27a42a1"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-3.jpg",
+    "originalSha256": "d4381554222c132d5bb3a94bb54166ae99e14db4f96587073ea54bc04a118d64",
+    "assets": {
+      "src/assets/redesign/scenes/placeSubway.png": "59e2041260b3e011d60573cb029cee1e74ba39c9b79c5cf4fd2d2a3714bc9b47"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-3.jpg",
+    "originalSha256": "330e4d3c22c1df1608f962c97c9daae2255c634eb18f6053b0d9599f80949563",
+    "assets": {
+      "src/assets/redesign/scenes/placeStationDay.png": "e45fa23b1309d40eede5a59252e0b2724e2825b3bdf078e5568e80932f5bfa19"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/result-additions.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-result-art.md",
+    "capture": "docs/screens/game-2.0/result-at-place/result-art-comparison-3.jpg",
+    "originalSha256": "23cd12b453570395c33b26c2a9af023d1ba2a1a2bbba7d21ba0ed22092e6dc3f",
+    "assets": {
+      "src/assets/redesign/scenes/placeSmallStage.png": "a9b1ab1a1808c975839ced4f6ba71b0416771b36c6edfdd5daaace018b22d81f"
+    }
   }
 ]

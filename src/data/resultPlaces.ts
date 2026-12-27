@@ -1,6 +1,6 @@
 // life-v3에서 시간이 걸리는 선택을 고른 뒤 결과를 읽는 장소.
 // 장면 그림은 src/assets/redesign/scenes/<scene>.png 이고, 날씨·계절 변형이 있는 장소는
-// src/ui/placeScenes.ts 의 placeSceneName이 그날에 맞는 그림을 고른다.
+// src/ui/placeScenes.ts 의 placeSceneName이 그날·그 시각에 맞는 그림을 고른다.
 
 import type { BlindDateChoice, BlindDateStep } from '../engine/blindDateWindows.ts';
 
@@ -10,6 +10,9 @@ export const PLACE_SCENES = [
   'placeLaundry', 'placeLibrary', 'placeMeeting', 'placeMoving', 'placePark', 'placePromo',
   'placeRestaurant', 'placeWedding', 'placeFriendRoom', 'placeTeaHouse', 'placeParkRainNight',
   'placeBusStopRainNight', 'placeStationNight', 'dayAlley',
+  'placeHairSalon', 'placeBirthdayHall', 'placeOptician', 'placeDentist', 'placeCarInspection',
+  'placePoliceBox', 'placeHotpotDiner', 'placeNoodleStall', 'placeMalaDiner', 'placeMart',
+  'placeBakery', 'placeSubway', 'placeStationDay', 'placeSmallStage',
 ] as const;
 export type PlaceSceneBase = typeof PLACE_SCENES[number];
 
@@ -21,6 +24,15 @@ const cafe: ResultPlace = { label: '카페', scene: 'placeCafe' };
 const friendHome: ResultPlace = { label: '친구 집', scene: 'placeFriendRoom' };
 const park: ResultPlace = { label: '공원', scene: 'placePark' };
 const restaurant: ResultPlace = { label: '고깃집', scene: 'placeRestaurant' };
+const salon: ResultPlace = { label: '미용실', scene: 'placeHairSalon' };
+const dentist: ResultPlace = { label: '치과', scene: 'placeDentist' };
+const garage: ResultPlace = { label: '정비소', scene: 'placeCarInspection' };
+const policeBox: ResultPlace = { label: '파출소', scene: 'placePoliceBox' };
+const birthdayHall: ResultPlace = { label: '돌잔치', scene: 'placeBirthdayHall' };
+const noodles: ResultPlace = { label: '국숫집', scene: 'placeNoodleStall' };
+const mart: ResultPlace = { label: '마트', scene: 'placeMart' };
+const subway: ResultPlace = { label: '지하철', scene: 'placeSubway' };
+const station: ResultPlace = { label: '역 앞', scene: 'placeStationDay' };
 
 /** 생활 카드 선택(v3)의 결과 장소. 키는 카드 id와 선택 번호. */
 export const LIFE_RESULT_PLACES: Readonly<Record<string, ResultPlace>> = {
@@ -76,6 +88,35 @@ export const LIFE_RESULT_PLACES: Readonly<Record<string, ResultPlace>> = {
   'cafe-regular:1': cafe,
   'phone-face-down:0': cafe,
   'phone-face-down:1': cafe,
+  // 카드 글이 이미 가게 안의 말이면 고르지 않는 선택도 그 가게에서 결과를 읽는다
+  'hair-dye:0': salon,
+  'hair-dye:1': salon,
+  'dye-cycle:0': salon,
+  'dye-cycle:1': salon,
+  'silver-hair:0': salon,
+  'silver-hair:1': salon,
+  'font-max:0': { label: '안경점', scene: 'placeOptician' },
+  'molar-crack:0': dentist,
+  'molar-crack:1': dentist,
+  'car-inspection:0': garage,
+  'car-inspection:1': garage,
+  'lost-wallet:0': policeBox,
+  'lost-wallet:1': policeBox,
+  'first-birthday-party:0': birthdayHall,
+  'first-birthday-party:1': birthdayHall,
+  'two-servings:0': { label: '전골집', scene: 'placeHotpotDiner' },
+  'two-servings:1': noodles,
+  'young-man:0': noodles,
+  'retro-menu:0': { label: '마라탕집', scene: 'placeMalaDiner' },
+  'short-two-thousand:0': mart,
+  'short-two-thousand:1': mart,
+  'basil-pot:1': mart,
+  'christmas-cake:0': { label: '빵집', scene: 'placeBakery' },
+  'seat-offer:0': subway,
+  'seat-offer:1': subway,
+  'job-blank:0': station,
+  'job-blank:1': station,
+  'kid-twenty-one:0': { label: '공연장', scene: 'placeSmallStage' },
 };
 
 export function lifeChoiceResultPlace(cardId: string, pick: number): ResultPlace | undefined {

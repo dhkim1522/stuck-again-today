@@ -151,4 +151,10 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   'checkup-two-stars': { time: 'office', why: '그림이 first-checkup과 같은 사무실 책상 위의 결과지(별표 둘)' },
   'molar-again': { time: 'meal', why: '"깍두기 앞에서 무너졌다". 그림이 국밥집 탁자' },
   'dye-cycle': { time: 'out', why: '"미용실 적립 도장". 그림이 미용실 계산대' },
+  // 결과가 가게 안에서 이어지는 카드. 재직 판의 out·dinner는 퇴근 뒤 저녁에만 맞아 근무 중에 가게에 가지 않는다
+  'silver-hair': { time: 'out', why: '"미용사가 이 색은". 결과가 미용실 의자' },
+  'car-inspection': { time: 'out', why: '"정비소에서는 타이어도". 결과가 정비소' },
+  'lost-wallet': { time: 'out', why: '"파출소에서 전화가 왔다". 지갑을 찾으러 파출소에 간다' },
+  'first-birthday-party': { time: 'dinner', why: '"뷔페를 두 접시". 돌잔치 저녁 자리' },
+  'kid-twenty-one': { time: 'dinner', why: '"학교 앞 공연장에서 노래한다". 저녁 공연' },
 };

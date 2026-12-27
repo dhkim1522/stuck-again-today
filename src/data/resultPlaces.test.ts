@@ -46,6 +46,42 @@ describe('새 판의 결과 장소', () => {
     }
   });
 
+  it('가게 안에서 결과를 읽는 카드는 그 가게로 잇는다', () => {
+    const scene = (id: string, i: number) => lifeChoiceResultPlace(id, i)?.scene;
+    for (const id of ['hair-dye', 'dye-cycle', 'silver-hair']) for (const i of [0, 1]) expect(scene(id, i), id).toBe('placeHairSalon');
+    expect(scene('font-max', 0)).toBe('placeOptician');
+    for (const i of [0, 1]) {
+      expect(scene('molar-crack', i)).toBe('placeDentist');
+      expect(scene('car-inspection', i)).toBe('placeCarInspection');
+      expect(scene('lost-wallet', i)).toBe('placePoliceBox');
+      expect(scene('first-birthday-party', i)).toBe('placeBirthdayHall');
+      expect(scene('short-two-thousand', i)).toBe('placeMart');
+      expect(scene('seat-offer', i)).toBe('placeSubway');
+      expect(scene('job-blank', i)).toBe('placeStationDay');
+    }
+    expect(scene('two-servings', 0)).toBe('placeHotpotDiner');
+    expect(scene('two-servings', 1)).toBe('placeNoodleStall');
+    expect(scene('young-man', 0)).toBe('placeNoodleStall');
+    expect(scene('retro-menu', 0)).toBe('placeMalaDiner');
+    expect(scene('basil-pot', 1)).toBe('placeMart');
+    expect(scene('christmas-cake', 0)).toBe('placeBakery');
+    expect(scene('kid-twenty-one', 0)).toBe('placeSmallStage');
+    // 집에 두거나 편의점에서 사거나 응원만 하는 선택은 그 자리에서 끝난다
+    for (const [id, i] of [['basil-pot', 0], ['christmas-cake', 1], ['font-max', 1], ['kid-twenty-one', 1]] as const)
+      expect(lifeChoiceResultPlace(id, i), `${id}:${i}`).toBeUndefined();
+  });
+
+  it('가게·돌잔치·공연 카드는 재직 판의 근무 중에 뜨지 않고, 문을 연 시각에는 뜬다', () => {
+    const shops = ['hair-dye', 'dye-cycle', 'silver-hair', 'font-max', 'molar-crack', 'car-inspection', 'lost-wallet',
+      'first-birthday-party', 'kid-twenty-one', 'two-servings', 'young-man', 'retro-menu', 'short-two-thousand',
+      'basil-pot', 'christmas-cake', 'job-blank'];
+    for (const id of shops) {
+      for (const minute of [10 * 60, 11 * 60, 15 * 60, 17 * 60]) expect(lifeCardTimeFits(id, minute, true), `${id} ${minute}`).toBe(false);
+      expect([18 * 60 + 20, 19 * 60 + 20].some(m => lifeCardTimeFits(id, m, true)), id).toBe(true);
+      expect([11 * 60, 12 * 60 + 20, 15 * 60, 18 * 60 + 20, 19 * 60 + 20].some(m => lifeCardTimeFits(id, m, false)), id).toBe(true);
+    }
+  });
+
   it('시간이 드는 이야기는 별도 주말 장면·제자리 활동을 제외하고 모두 장소를 갖는다', () => {
     const here: string[] = [];
     for (const [id, card] of Object.entries(BUNDLE_CARD_LIST)) {

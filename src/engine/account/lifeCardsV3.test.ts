@@ -564,7 +564,8 @@ describe('45세 가을·연말 카드(#50, 13-midlife-cards)', () => {
   };
   const CARDS = [
     ['leaf-robot', [10, 11], 'out'],
-    ['laundry-coat', [10, 11], 'out'],
+    // 세탁소에 코트를 맡기는 글이라 문 연 때에만 뜬다(#320)
+    ['laundry-coat', [10, 11], 'shopHours'],
     ['fish-bread', [11, 12], 'out'],
     ['self-review', [11, 12], 'office'],
     ['wish-tree', [12], 'office'],
@@ -612,9 +613,10 @@ describe('45세 가을·연말 카드(#50, 13-midlife-cards)', () => {
     expect(daysOf(moved.a, moved.world, moved.last, 'wish-tree').length).toBeGreaterThan(0);
   });
 
-  it('밖(out)의 카드는 재직 판에서 근무 시간에 맞지 않고, 그만둔 판에서는 낮에도 맞는다', () => {
+  it('밖(out)·영업시간(shopHours)의 카드는 재직 판에서 근무 시간에 맞지 않고, 그만둔 판에서는 낮에도 맞는다', () => {
     for (const id of ['leaf-robot', 'laundry-coat', 'fish-bread']) {
-      expect(lifeCardTimeFits(id, 7 * 60 + 40, true), id).toBe(true);
+      // 세탁소는 출근길 07:40에 문을 열지 않았다(#320)
+      expect(lifeCardTimeFits(id, 7 * 60 + 40, true), id).toBe(id !== 'laundry-coat');
       expect(lifeCardTimeFits(id, 12 * 60 + 30, true), id).toBe(false);
       expect(lifeCardTimeFits(id, 18 * 60 + 20, true), id).toBe(true);
       expect(lifeCardTimeFits(id, 12 * 60 + 30, false), id).toBe(true);

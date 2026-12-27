@@ -46,7 +46,7 @@ describe('생활 카드 시각 표', () => {
         const fits = (first: number) => candidates(first).some(m => windows.some(([from, to]) => m >= from && m < to));
         const firsts = Array.from({ length: LIFE.to - LIFE.from + 1 }, (_, i) => LIFE.from + i);
         expect(firsts.some(fits), `${time} ${employed}`).toBe(true);
-        if (['home', 'out', 'commute', 'meal', 'dinner'].includes(time)) expect(fits(LIFE.to), `${time} ${employed}`).toBe(true);
+        if (['home', 'out', 'commute', 'meal', 'dinner', 'shopHours'].includes(time)) expect(fits(LIFE.to), `${time} ${employed}`).toBe(true);
       }
     }
   });
@@ -71,12 +71,13 @@ describe('생활 카드 시각 표', () => {
     ['meetup', at(13, 10), true, false],
     ['meetup', at(13, 10), false, false],
     ['meetup', at(18, 20), true, true],
-    // 재직 판의 밖(out) 카드는 점심에 뜨지 않는다. 시계 옆이 「회사」인 때다(#50)
+    // 재직 판의 밖(out)·영업시간(shopHours) 카드는 점심에 뜨지 않는다. 시계 옆이 「회사」인 때다(#50)
     ['laundromat-sock', at(12, 20), true, false],
     ['hair-dye', at(12, 20), true, false],
     ['gym-pass', at(12, 20), true, false],
     ['blood-donation', at(12, 20), true, false],
-    ['blood-donation', at(7, 40), true, true],
+    // 헌혈 버스는 아침 출근길에 서 있지 않는다(영업시간)
+    ['blood-donation', at(7, 40), true, false],
     ['blood-donation', at(18, 20), true, true],
     ['hair-dye', at(12, 20), false, true],
     ['janggi-coffee', at(12, 20), true, false],
@@ -111,7 +112,7 @@ describe('정류장 그림의 교통비 카드는 출퇴근길에 뜬다 (재주
 
 describe('그림이 집·식탁인 카드는 재직 판에서 집 시각에 뜬다', () => {
   it.each([
-    'friends-mother', 'three-glasses', 'font-max', 'bp-pills', 'coin-jar', 'mom-sidedish', 'mosquito',
+    'friends-mother', 'three-glasses', 'bp-pills', 'coin-jar', 'mom-sidedish', 'mosquito',
     'old-me-mail', 'friend-medal', 'year-spending',
   ])('%s', id => {
     expect(LIFE_CARD_TIMES[id]?.time).toBe('home');
@@ -142,6 +143,60 @@ describe('재직 중 화장실 칸 장면 시각에는 생활 카드를 열지 �
         expect(stall, `${run.age}세 ${run.world.calendar.dateOf(card.day)} ${card.card} ${card.minute}`).toBe(false);
       }
     }
+  });
+});
+
+describe('문 닫는 시각이 있는 곳의 카드는 영업시간에 뜬다 (#320)', () => {
+  // 치과·안경점·미용실·정비소 카드가 아침 출근길이나 밤 9시 뒤에 떠서, 그 시각에 진료·염색·점검을 받았다
+  const SHOP = [
+    'molar-crack', 'implant-done', 'molar-again', 'font-max', 'hair-dye', 'dye-cycle', 'silver-hair', 'car-inspection',
+    'library-card', 'song-contest', 'laundry-coat', 'blood-donation',
+  ];
+
+  it.each(SHOP)('%s: 영업시간 카드다', id => {
+    expect(LIFE_CARD_TIMES[id]?.time).toBe('shopHours');
+  });
+
+  it('빵집 케이크 줄은 아침이 아니라 저녁에 선다', () => {
+    expect(LIFE_CARD_TIMES['christmas-cake']?.time).toBe('dinner');
+    expect(lifeCardTimeFits('christmas-cake', at(7, 40), true)).toBe(false);
+    expect(lifeCardTimeFits('christmas-cake', at(18, 20), true)).toBe(true);
+  });
+
+  it('재직 판은 퇴근 뒤 18:00~19:30, 일하지 않는 판은 10:00~17:30이다', () => {
+    expect(LIFE_CARD_TIME_WINDOWS.shopHours).toEqual({ employed: [[at(18), at(19, 30)]], jobless: [[at(10), at(17, 30)]] });
+    for (const id of SHOP) {
+      for (const minute of [at(7, 40), at(12, 20), at(17, 59), at(19, 30), at(21), at(23)]) expect(lifeCardTimeFits(id, minute, true), `${id} ${minute}`).toBe(false);
+      for (const minute of [at(18), at(18, 20), at(19, 20), at(19, 29)]) expect(lifeCardTimeFits(id, minute, true), `${id} ${minute}`).toBe(true);
+      for (const minute of [at(7, 40), at(9, 59), at(17, 30), at(18, 20), at(19, 20)]) expect(lifeCardTimeFits(id, minute, false), `${id} ${minute}`).toBe(false);
+      for (const minute of [at(10), at(11), at(12, 20), at(17), at(17, 29)]) expect(lifeCardTimeFits(id, minute, false), `${id} ${minute}`).toBe(true);
+    }
+  });
+
+  it('두 판 모두 매 거래일 창 안에 드는 후보 시각이 있다(재직 18:20·19:20, 일하지 않는 날 11:00~17:00과 12:20)', () => {
+    const { employed, jobless } = LIFE_CARD_TIME_WINDOWS.shopHours;
+    const inside = (windows: readonly (readonly [number, number])[], m: number) => windows.some(([from, to]) => m >= from && m < to);
+    for (let first = LIFE.from; first <= LIFE.to; first++) {
+      const candidates = [first, ...LIFE.laterSlots.filter(m => m > first)];
+      expect(candidates.some(m => inside(employed, m)), `재직 ${first}`).toBe(true);
+      expect(inside(jobless, first), `일하지 않음 ${first}`).toBe(true);
+    }
+  });
+
+  it('재생에서 영업시간 카드가 실제로 뜨고, 뜬 시각이 모두 창 안이다', { timeout: 360_000 }, () => {
+    let shown = 0;
+    for (const seed of SEEDS) {
+      for (const run of runOf(seed)) {
+        const employed = isEmployed(run.account);
+        for (const card of run.cards) {
+          if (LIFE_CARD_TIMES[card.card]?.time !== 'shopHours') continue;
+          shown++;
+          const [[from, to]] = LIFE_CARD_TIME_WINDOWS.shopHours[employed ? 'employed' : 'jobless'] as [[number, number]];
+          expect(card.minute >= from && card.minute < to, `${seed} ${run.age}세 ${card.card} ${card.minute} 재직 ${employed}`).toBe(true);
+        }
+      }
+    }
+    expect(shown).toBeGreaterThan(SEEDS.length);
   });
 });
 

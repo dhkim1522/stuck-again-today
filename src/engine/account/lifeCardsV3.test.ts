@@ -713,16 +713,27 @@ describe('만나는 사람이 있는 판의 카드(3회차 재주행 15번)', ()
   const monthOf = (world: GameWorld, day: number) => Number(world.calendar.dateOf(day).slice(5, 7));
   const cardOf = (id: string) => LIFE_CARDS_V3.find(c => c.id === id)!;
 
+  // 한 장을 한 번만 훑어 네 장이 후보에 든 날을 모은다(카드마다 다시 훑으면 느리다)
+  const partnerDays = (age: number, log: Partial<LifeCardLog>) => {
+    const { a, world, last } = setup(age, log);
+    const out = new Map<string, number[]>(PARTNER_CARDS.map(id => [id, []]));
+    for (let day = a.startDay; day <= last; day++) {
+      for (const c of newStoryCandidates(a, world, { day, minute: MORNING })) out.get(c.id)?.push(day);
+    }
+    return out;
+  };
+
   it('교제하지 않는 판에는 뜨지 않고, 교제 중인 판에는 그 나이에 뜬다', () => {
     for (const id of PARTNER_CARDS) {
-      const card = cardOf(id);
-      expect(card.partner, id).toBe('dating');
-      expect(card.once, id).toBe('chapter');
-      for (const age of card.ages) {
-        const alone = setup(age);
-        expect(daysOf(alone.a, alone.world, alone.last, id), `${id} ${age} 혼자`).toEqual([]);
-        const dating = setup(age, { partner: true });
-        expect(daysOf(dating.a, dating.world, dating.last, id).length, `${id} ${age} 교제`).toBeGreaterThan(0);
+      expect(cardOf(id).partner, id).toBe('dating');
+      expect(cardOf(id).once, id).toBe('chapter');
+    }
+    for (const age of [35, 45, 55, 67] as const) {
+      const alone = partnerDays(age, {});
+      const dating = partnerDays(age, { partner: true });
+      for (const id of PARTNER_CARDS) {
+        expect(alone.get(id), `${id} ${age} 혼자`).toEqual([]);
+        if (cardOf(id).ages.includes(age)) expect(dating.get(id)!.length, `${id} ${age} 교제`).toBeGreaterThan(0);
       }
     }
   });

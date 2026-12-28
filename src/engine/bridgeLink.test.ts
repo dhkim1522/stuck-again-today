@@ -10,6 +10,7 @@ import { RUNNING_DATING } from '../data/romanceStoryCopy.ts';
 import { LUNCH_BET_RULES } from '../data/stories/lunchBet.ts';
 import { TIME } from '../data/time.ts';
 import { bridgeMinutesOn, noteBridgeTimes, validLifeCardLog } from './account/lifeCardLog.ts';
+import { livingCosts } from './account/milestones.ts';
 import type { Account } from './account/state.ts';
 import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
 import { openChapterMarket } from './chapterMarket.ts';
@@ -192,7 +193,7 @@ describe('겹치는 날', () => {
     lifeCardsClear(account, tell.day);
   });
 
-  it('45세 다 갚은 날: 결산 전에는 열릴 수 있는 때로 적어 12:10의 점심 내기가 쉬고, 결산에서 닫혀도 그날 기록은 남는다', () => {
+  it('45세 다 갚은 날: 결산 전에는 열릴 수 있는 때로 적어 12:10의 점심 내기가 쉬고, 결산에서 한 달 치가 모자라 닫히면 다음 저녁을 기다린다', () => {
     const c = chapter(45);
     const day = c.lunchDays().find(candidate => candidate > c.entryDay + 30)!;
     const account = { ...c.fresh(), recovery: recovery(c, 'recovered', day) };
@@ -200,16 +201,25 @@ describe('겹치는 날', () => {
     expect(bridgeMinutesOn(account, day)).toEqual([21 * 60 + 10]);
     expect(isLunchScheduled(account, c.world, day)).toBe(false);
     expect(isLunchScheduled({ ...c.fresh(), recovery: recovery(c, 'recovered', day) }, c.world, day)).toBe(true);
-    // 결산에서 현금이 마이너스라 닫혀도 그날 판정은 그대로다
+    // 결산 현금이 한 달 치(월세 + 하루 생활비×30)에 못 미치면 그날은 열지 않는다.
+    // 그날 판정은 그대로 두고, 아직 기록이 없는 다음 저녁 21:10을 기다린다(3회차 재주행 1·3·9번)
     const closed = structuredClone(account);
     closed.days = [dayRecord(c, day, -1)];
     note(c, closed, [], { day, minute: TIME.afterClose + 10 });
-    expect(bridgeCardTimes(45, closed, c.deadline, [], c.calendar)).toEqual([]);
+    const waiting = bridgeCardTimes(45, closed, c.deadline, [], c.calendar);
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]?.day).toBeGreaterThan(day);
+    expect(waiting[0]?.minute).toBe(21 * 60 + 10);
     expect(bridgeMinutesOn(closed, day)).toEqual([21 * 60 + 10]);
     expect(isLunchScheduled(closed, c.world, day)).toBe(false);
-    // 현금이 남으면 21:10에 뜬다
+    // 결산 현금이 한 달 치 이상이면 21:10에 뜨고, 1원이라도 모자라면 그날은 열지 않는다
+    const costs = livingCosts(account);
+    const month = costs.rent + costs.livingPerDay * 30;
     const paid = structuredClone(account);
-    paid.days = [dayRecord(c, day, 10_000)];
+    paid.days = [dayRecord(c, day, month)];
     expect(bridgeOpen(c, paid, [], 'bridge-paid-off-45', { day, minute: 21 * 60 + 10 })).toBe(true);
+    const short = structuredClone(account);
+    short.days = [dayRecord(c, day, month - 1)];
+    expect(bridgeOpen(c, short, [], 'bridge-paid-off-45', { day, minute: 21 * 60 + 10 })).toBe(false);
   });
 });

@@ -1,0 +1,31 @@
+.summary-details { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.summary-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--reading-meta);
+  line-height: 1.4;
+  color: var(--sub);
+}
+.summary-pair, .summary-values {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.summary-pair strong { color: var(--ink); }
+.summary-pair > span { margin-inline-start: auto; }
+.summary-arrow { display: flex; }
+[aria-expanded=true] .summary-arrow { transform: rotate(180deg); }
+.summary-content { padding: 8px 5px 10px; font-size: var(--reading-meta); overflow-wrap: anywhere; }
+.summary-content > * + * { margin-block-start: 6px; }
+.summary-values { font-size: var(--reading-meta); color: var(--sub); }
+
+/* oneLine: 이름은 그대로 두고 요약만 남은 폭에 맞춰 줄인다. 금액·등락률 같은 짧은 요약은 통째로 읽힌다. */
+.summary-details.one-line .summary-pair { flex-wrap: nowrap; white-space: nowrap; min-width: 0; gap: 6px; }
+.summary-details.one-line .summary-pair > strong { flex: none; }
+.summary-details.one-line .summary-pair > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

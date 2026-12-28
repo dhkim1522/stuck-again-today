@@ -701,7 +701,7 @@ async function checkPurchaseFailures(page, base, width, fixture) {
   await openShop({ ...fixture, account: { ...fixture.account, cash: 24_999 } });
   const insufficient = purchaseRecord(await read());
   await waitFor(page, `document.querySelector('${BUY}')?.disabled &&
-    document.querySelector('.wardrobe-shop-confirm')?.innerText.includes('보유 현금이 부족해요')`,
+    document.querySelector('.wardrobe-shop-confirm')?.innerText.includes('현금이 부족해요')`,
   '현금 부족일 때 확인을 막고 이유 표시');
   await tap(page, SHOP_ACTION, 0, '취소');
   await focusOn(page, item, '잔액이 부족해 취소하면 원래 상품에 초점');

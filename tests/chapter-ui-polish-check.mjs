@@ -236,7 +236,7 @@ async function checkEmptyAndNews(page, width, fixture, at) {
     await tap(page, '.news-actions button', '닫기');
     await waitFor(page, `!${select('.modal.nw')}`, '뉴스로 복귀');
   }
-  await tap(page, '.news-feed .ui-filter-group button', '내 종목 관련');
+  await tap(page, '.news-feed .ui-filter-group button', '보유 종목');
   await capture(page, `${width}-empty-news-filter`);
   await tap(page, `.news-feed ${empty} button`, '전체 뉴스 보기');
   assert.equal(await page.eval(`document.activeElement.textContent.trim() === '전체' &&
@@ -407,7 +407,7 @@ try {
       const marketTitle = items.find(item => item.title.length >= 28)?.title;
       if (marketTitle) return { fixture, lifeAt, newsAt, marketTitle };
     }
-    throw new Error('전체 기사와 빈 내 종목 필터를 함께 검사할 거래일이 없어요');
+    throw new Error('전체 기사와 빈 보유 종목 필터를 함께 검사할 거래일이 없어요');
   })()`);
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `Date.now = () => ${fixture.play.clock.real}` });
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });

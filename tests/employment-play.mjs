@@ -703,7 +703,7 @@ async function finishLifetime(runId) {
   await checkHiddenProgress('.life-ending-body');
   await browser.eval(`[...document.querySelectorAll('.life-ending-chapter li')].find(row => row.textContent.includes('퇴사했다'))?.scrollIntoView({ block: 'center' })`);
   await shot('67-memoir');
-  await tap('.life-ending-nav button', '투자 성적 보기');
+  await tap('.life-ending-nav button', '주식 성적 보기');
   await waitFor(query('.life-ending-saved'), '이 기기의 완주 기록');
   console.log('PASS 같은 생애의 67세 회고·직업 이력·완주 기록');
 }

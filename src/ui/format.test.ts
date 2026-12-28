@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { choiceWon, clockDateLabel, dateLabel, signedChoiceWon } from './format.ts';
+import { choiceWon, clockDateLabel, dateLabel, roughWon, signedChoiceWon } from './format.ts';
 
 describe('날짜 표시', () => {
   it('창과 문장은 괄호 요일, 장면 시계는 띄어 쓴 요일을 쓴다', () => {
@@ -26,5 +26,19 @@ describe('선택지 금액', () => {
     expect(signedChoiceWon(-50_000)).toBe('-5만 원');
     expect(signedChoiceWon(12_345)).toBe('+12,345원');
     expect(signedChoiceWon(0)).toBe('0원');
+  });
+});
+
+describe('어림 금액', () => {
+  it('10만 원 미만은 그대로, 그 위는 만 원 단위로 쓴다', () => {
+    expect(roughWon(-48_000)).toBe('48,000원');
+    expect(roughWon(3_200_000)).toBe('320만 원');
+    expect(roughWon(3_215_400)).toBe('약 322만 원');
+  });
+  it('억이 넘으면 억과 만으로 나눈다', () => {
+    expect(roughWon(1_218_690_000)).toBe('12억 1,869만 원');
+    expect(roughWon(-1_218_694_321)).toBe('약 12억 1,869만 원');
+    expect(roughWon(300_000_000)).toBe('3억 원');
+    expect(roughWon(99_999_999)).toBe('약 1억 원');
   });
 });

@@ -322,7 +322,7 @@ async function checkFundingDecisions() {
       const sinceDecision = choice === 'hold' ? price - openingPrices[stock.id] : 0;
       const holdingText = (await present(`${detail} .stock-hold`)).replaceAll('−', '-');
       if (choice === 'hold') assert.ok(holdingText.includes(pnl.toLocaleString('ko-KR') + '원'), '실제 보유 손익');
-      if (choice === 'watch') assert.match(holdingText, /보유 주식이 없어요/);
+      if (choice === 'watch') assert.match(holdingText, /보유한 주식이 없어요/);
       await browser.eval(`document.querySelector('${detail} .stock-hold')?.scrollIntoView({ block: 'nearest' })`);
       await shotBoth(`funding-cost-${choice}-${stock.id}`);
       results.push({ stock: stock.name, before: initial ?? null, first: openingPrices[stock.id], followup: price, pnl, sinceDecision });
@@ -424,7 +424,7 @@ async function checkInvestmentDecisions(event) {
     await openStock(stock?.name ?? stocks[0].name);
     const holdingText = (await present(`${detail} .stock-hold`)).replaceAll('−', '-');
     if (stock) assert.ok(holdingText.includes(pnl.toLocaleString('ko-KR') + '원'), '실제 보유 손익');
-    else assert.match(holdingText, /보유 주식이 없어요/);
+    else assert.match(holdingText, /보유한 주식이 없어요/);
     await browser.eval(`document.querySelector('${detail} .stock-hold')?.scrollIntoView({ block: 'nearest' })`);
     await shotBoth(`${screenshotPrefix}-result-${choice}`);
 

@@ -62,7 +62,7 @@ export function ownText(item: NewsItem, a: Account): string {
     return q > 0 ? `보유 ${q.toLocaleString('ko-KR')}주` : '';
   }
   const n = myStocks(item, a).length;
-  return n ? `내 종목 ${n}개` : '';
+  return n ? `보유 종목 ${n}개` : '';
 }
 
 /** 종목 직접 소식, 관련 업종 소식, 시장 전체 소식은 주문에 영향을 줄 수 있다. */

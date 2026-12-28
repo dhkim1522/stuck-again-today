@@ -31,6 +31,7 @@ const database = 'stuck-again-today-chapters';
 const elapsedKey = 'designated-drive-test-elapsed';
 const clockText = minute => [Math.floor(minute / 60), minute % 60].map(value => String(value).padStart(2, '0')).join(':');
 let browser;
+const incomeList = '.chapter-more .summary-content:not([hidden]) .nb-budget-details';
 let app;
 let fixtures;
 let fixtureUrl;
@@ -106,7 +107,7 @@ try {
   assert.equal(await browser.eval(`!!document.querySelector('${receipt}')`), false, '확인한 대리운전 완료 창을 재접속 때 다시 표시하지 않음');
   assert.deepEqual((await storedProgress()).account.ledger, confirmed.account.ledger, '완료 확인 후 이어하기에서 중복 입금 없음');
   const incomeAfter = await openIncome();
-  await waitFor('document.querySelector(".nb-budget-details:not([hidden])")?.innerText.includes("대리운전")', '가계부 대리운전 항목');
+  await waitFor(`document.querySelector("${incomeList}")?.innerText.includes("대리운전")`, '가계부 대리운전 항목');
   assert.equal(incomeAfter, incomeBefore + 40_000);
   await press('메뉴 닫기', '.chapter-more');
   await press('잠자기');
@@ -433,8 +434,11 @@ async function confirmWithKeyboard() {
 async function openIncome() {
   await press('메뉴');
   await press('자산', '.chapter-more');
-  await press('이번 달 수입', '.chapter-more');
-  const label = await waitFor('document.querySelector(".nb-budget-totals [aria-selected=true] strong")?.innerText', '가계부 수입 합계');
+  // 2.0 자산 탭은 접힌 「이번 달」을 펼쳐야 수입 내역(첫 번째 목록)이 보인다.
+  const month = 'Array.from(document.querySelectorAll(".chapter-more .summary-details > button")).find(el => el.querySelector("strong")?.textContent === "이번 달")';
+  await waitFor(`${month}?.getAttribute("aria-expanded") === "false"`, '접힌 이번 달');
+  await browser.eval(`${month}.click()`);
+  const label = await waitFor(`${month}.getAttribute("aria-expanded") === "true" && document.querySelector("${incomeList} > .summary-values > span")?.innerText`, '가계부 수입 합계');
   return Number(label.replace(/[^\d+-]/g, ''));
 }
 

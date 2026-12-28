@@ -14,14 +14,17 @@ const shots = resolve(process.env.BUDGET_SHOTS ?? 'out/balance-audit/budget-shot
 const menu = '.chapter-more-button';
 const assetsTab = '.chapter-more-tabs [id$="-assets-tab"]';
 const budget = '.chapter-more [id$="-assets"]:not([hidden])';
-const tabs = `${budget} .nb-budget-totals`;
-const details = `${budget} .nb-budget-details:not([hidden])`;
+// 2.0 자산 탭은 수입·지출을 「이번 달」 요약 하나에 접어 두고, 펼치면 수입 목록과 지출 목록을 함께 보인다.
+const monthSummary = `[...document.querySelectorAll(${JSON.stringify(`${budget} .summary-details > button`)})]
+  .find(button => button.querySelector('.summary-pair > strong')?.innerText === '이번 달')`;
+const monthContent = `${budget} .summary-content:not([hidden])`;
+const details = `${monthContent} .nb-budget-details`;
 const settings = '.chapter-more-tabs [id$="-settings-tab"]';
 const festival = '.card-modal[aria-label="생활: 명절이 코앞이다"]';
 const dinner = '.card-modal[aria-label="생활: 동기가 저녁을 먹자고 했다"]';
 const settlement = '.settle-modal';
-const expenseTab = `${tabs} [id$="-expense-tab"]`;
-const incomeTab = `${tabs} [id$="-income-tab"]`;
+const incomeList = 0;
+const expenseList = 1;
 const select = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const exists = selector => `Boolean(${select(selector)})`;
 const previews = [];
@@ -153,28 +156,29 @@ async function tap(selector, label) {
   await browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-async function openAssets() {
+async function openAssets(month = '2월') {
   await tap(menu);
   await tap(assetsTab, '자산');
-  await waitFor(`${select(expenseTab)}?.getAttribute('aria-selected') === 'true'`, '지출 탭 기본 선택');
-  assert.equal(await browser.eval(`${select(budget + ' .nb-asset-month')}.textContent`), '2월 수입·지출');
+  await waitFor(`(${monthSummary})?.getAttribute('aria-expanded') === 'false'`, '이번 달 요약 기본 접힘');
+  await browser.eval(`(${monthSummary}).click(); true`);
+  await waitFor(`(${monthSummary}).getAttribute('aria-expanded') === 'true'`, '이번 달 요약 펼침');
+  assert.equal(await browser.eval(`${select(monthContent + ' > strong')}.textContent`), `${month} 수입·지출`);
 }
 
-async function budgetTab(tab, expectedRow, name) {
-  await tap(tab);
-  await waitFor(`${select(tab)}?.getAttribute('aria-selected') === 'true'`, '선택 탭');
-  const rows = await browser.eval(`[...${select(details)}.querySelectorAll('.nb-led')].map(row => ({
+async function budgetList(list, expectedRow, name) {
+  const pane = `document.querySelectorAll(${JSON.stringify(details)})[${list}]`;
+  const rows = await browser.eval(`[...${pane}.querySelectorAll('.nb-led')].map(row => ({
     label: row.querySelector('.kv span').textContent,
     amount: row.querySelector('.kv span:nth-child(2)').textContent,
     count: row.querySelector('.kv + .kv span').textContent,
   }))`);
   assert.deepEqual(rows.filter(row => row.label === '생활 카드'), expectedRow ? [{ label: '생활 카드', ...expectedRow }] : []);
-  assert.equal(await browser.eval(`[...${select(budget)}.querySelectorAll('.nb-budget-totals [role="tab"] strong, .nb-budget-details:not([hidden]) .nb-led')].every(el =>
+  assert.equal(await browser.eval(`[...${select(monthContent)}.querySelectorAll('.summary-values, .nb-led')].every(el =>
     el.scrollWidth <= el.clientWidth + 1)`), true, '합계와 내역 가로 넘침 없음');
   if (!name) return;
   await browser.shot(resolve(shots, name + '.png'));
   const scrolled = await browser.eval(`(() => {
-    const row = [...${select(details)}.querySelectorAll('.nb-led')].find(el => el.textContent.startsWith('생활 카드'));
+    const row = [...${pane}.querySelectorAll('.nb-led')].find(el => el.textContent.startsWith('생활 카드'));
     const pane = ${select(budget)};
     if (!row || row.getBoundingClientRect().bottom <= pane.getBoundingClientRect().bottom) return false;
     row.scrollIntoView({ block: 'end' });
@@ -186,15 +190,17 @@ async function budgetTab(tab, expectedRow, name) {
 async function checkBudget(before, cash, shotName) {
   await openAssets();
   const snapshot = await browser.eval(`({
-    totals: [...${select(tabs)}.querySelectorAll('strong')].map(el => el.textContent),
+    totals: [...document.querySelectorAll(${JSON.stringify(details + ' > .summary-values > span')})].map(el => el.textContent),
+    summary: (${monthSummary}).querySelector('.summary-pair > span').textContent,
     balance: ${select(budget + ' .nb-balance strong')}.textContent,
-    cash: ${select(budget + ' .nb-chapter-cash dd')}.textContent,
+    cash: ${select(budget + ' .asset-amounts > div:first-child dd')}.textContent,
   })`);
-  assert.deepEqual(snapshot.totals, before ? ['+120,000원', '-1,125,000원'] : ['+320,000원', '-1,325,000원']);
+  assert.deepEqual(snapshot.totals, before ? ['120,000원', '1,125,000원'] : ['320,000원', '1,325,000원']);
+  assert.equal(snapshot.summary, '1,005,000원 더 씀');
   assert.equal(snapshot.balance, cash.toLocaleString('ko-KR') + '원');
   assert.equal(snapshot.cash, snapshot.balance);
-  await budgetTab(expenseTab, before ? null : { amount: '-200,000원', count: '1번' }, shotName && shotName + '-expense');
-  await budgetTab(incomeTab, { amount: before ? '+120,000원' : '+320,000원', count: before ? '2번' : '1번' }, shotName && shotName + '-income');
+  await budgetList(expenseList, before ? null : { amount: '-200,000원', count: '1번' }, shotName && shotName + '-expense');
+  await budgetList(incomeList, { amount: before ? '+120,000원' : '+320,000원', count: before ? '2번' : '1번' }, shotName && shotName + '-income');
 }
 
 async function resumeFixture(site, fixture) {
@@ -232,10 +238,8 @@ async function checkLateDinner(site, fixture, before, suffix) {
   await waitFor(`!${exists(dinner)} && !${exists('.card-modal')}`, '저녁을 고른 뒤 카드 닫힘');
   await sleep(1500);
   assert.equal(await browser.eval(exists(settlement)), false, '저녁을 고른 뒤 결산을 다시 띄우지 않음');
-  await tap(menu);
-  await tap(assetsTab, '자산');
-  await waitFor(`${select(expenseTab)}?.getAttribute('aria-selected') === 'true'`, '지출 탭 기본 선택');
-  const rows = await browser.eval(`[...${select(details)}.querySelectorAll('.nb-led')].map(row => ({
+  await openAssets('1월');
+  const rows = await browser.eval(`[...document.querySelectorAll(${JSON.stringify(details)})[${expenseList}].querySelectorAll('.nb-led')].map(row => ({
     label: row.querySelector('.kv span').textContent,
     amount: row.querySelector('.kv span:nth-child(2)').textContent,
     count: row.querySelector('.kv + .kv span').textContent,

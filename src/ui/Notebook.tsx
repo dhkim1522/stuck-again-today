@@ -1,6 +1,6 @@
 // 생애 수첩에는 자산 내역을 보여 준다. 기존 수첩에서는 보던 칸과 일기 열람 상태를 기억한다.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { EARLY_RETIREMENT_COPY } from '../data/stories/earlyRetirement.ts';
@@ -13,16 +13,18 @@ import { Icon, paintRows } from './art.tsx';
 import { essentialBudget, monthBudget, retirementBudget } from './budget.ts';
 import { upcomingSalary } from './earlyRetirement.ts';
 import { DexView, Stamp } from './DexView.tsx';
-import { dateLabel, pct, signedWon, won } from './format.ts';
+import { dateLabel, pct, roughWon, signedWon, won } from './format.ts';
 import type { Game } from './game.ts';
 import { rentAndPreviousChoice } from './lifeContinuity.ts';
-import { holdingEvaluation } from './market.ts';
+import { holdingEvaluation, stockOf } from './market.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
-import { EssentialBudget, RetirementBudget } from './RecoveryBudget.tsx';
+import { EssentialBudget, essentialBudgetName, RetirementBudget } from './RecoveryBudget.tsx';
+import { SummaryDetails } from './SummaryDetails.tsx';
 import { DisclosureButton, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import './notebook.css';
+import './recoveryBudget.css';
 import './lifeContinuity.css';
 
 const TAB: Record<NoteTab, string> = {
@@ -135,39 +137,37 @@ function PageHead({ title, side }: { title: string; side: string }) {
 }
 
 // ───────── 가계부: 현금, 이번 달 수입·지출 (시안 notebook.src.html #home) ─────────
-// 예정 항목은 합계에서 뺀다. 챕터 자산의 지출 탭에는 실제로 나간 금액만 표시한다.
+// 예정 항목은 합계에서 뺀다. 2.0 자산 탭은 「이번 달」을 펼쳐야 수입·지출 내역이 보이고, 지출에는 실제로 나간 금액만 쓴다.
 
 type BudgetTab = 'income' | 'expense';
 
-function ChapterAssetBreakdown({ assets }: { assets: Portfolio }) {
-  const heading = useId();
-  const principal = Math.round(assets.stocks - holdingEvaluation(assets).pnl);
-  const current = Math.round(assets.stocks);
-  const pnl = current - principal;
 
-  return (
-    <>
-      <section className="nb-chapter-assets" aria-labelledby={heading}>
-        <h3 id={heading}>투자</h3>
-        <dl>
-          <div className="kv"><dt>원금</dt><dd>{won(principal)}원</dd></div>
-          <div className="kv"><dt>현재 금액</dt><dd>{won(current)}원</dd></div>
-          <div className="kv"><dt>평가 손익</dt><dd className={amountTone(pnl)}>{signedWon(pnl)}</dd></div>
-        </dl>
-      </section>
-      <dl className="nb-chapter-cash">
-        <div className="kv">
-          <dt>보유 현금</dt>
-          <dd className={assets.cash < 0 ? 'down' : undefined}>{won(assets.cash)}원</dd>
-        </div>
-      </dl>
-    </>
-  );
+function AssetMix({ assets }: { assets: Portfolio }) {
+  const { cash, stocks, debt } = assets;
+  const gross = cash + stocks;
+  const showRatio = cash >= 0 && gross > 0;
+  const share = showRatio ? cash / gross * 100 : 0;
+  return <div className="asset-mix">
+    {showRatio && <>
+      {debt > 0 && <span className="sub">빚을 빼기 전 비율</span>}
+      <div className="asset-track" aria-hidden="true"><div style={{ width: share + '%' }} /></div>
+    </>}
+    <dl className="asset-amounts">
+      <div>
+        <dt>현금{showRatio && ` ${Math.round(share)}%`}</dt>
+        <dd className={cash < 0 ? 'warn-t' : undefined}>{won(cash)}원</dd>
+      </div>
+      <div>
+        <dt>주식{showRatio && ` ${100 - Math.round(share)}%`}</dt>
+        <dd>{won(stocks)}원</dd>
+      </div>
+    </dl>
+    {debt > 0 && <span className="warn-t">신용 빚 {won(debt)}원</span>}
+  </div>;
 }
 
 export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: GameTime; chapter?: boolean }) {
-  const [selected, setSelected] = useState<BudgetTab | null>(chapter ? 'expense' : null);
-  const budgetId = useId();
+  const [selected, setSelected] = useState<BudgetTab | null>(null);
   const a = game.account;
   const b = monthBudget(a, game.world.calendar, t);
   const month = Number(b.month.slice(5));
@@ -200,111 +200,123 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
   ] as const;
   const salaryLeft = b.salary.daysLeft === 0 ? '오늘' : `${b.salary.daysLeft}일 남음`;
 
-  function detailsProps(key: BudgetTab) {
-    return {
-      id: chapter ? `${budgetId}-${key}` : `nb-${key}`,
-      role: chapter ? 'tabpanel' : undefined,
-      'aria-labelledby': chapter ? `${budgetId}-${key}-tab` : undefined,
-      tabIndex: chapter ? 0 : undefined,
-      hidden: selected !== key,
-    };
+  const ledger = <>
+    <div className="nb-budget-details" id={chapter ? undefined : 'nb-income'} hidden={!chapter && selected !== 'income'}>
+      {chapter && <div className="summary-values"><strong>수입</strong><span>{won(inSum)}원</span></div>}
+      {(got || expectedSalary > 0) && <Ledger
+        name="월급"
+        amount={got ? b.salary.amount : expectedSalary}
+        soon={!got}
+        left={got ? '매달 25일' : `매달 25일 · ${salaryLeft}`}
+        right={got ? undefined : '예정'}
+      />}
+      {b.bonus.date && b.bonus.amount > 0 && <Ledger name={EARLY_RETIREMENT_COPY.bonusLabel} amount={b.bonus.amount} left={dateLabel(b.bonus.date)} />}
+      {b.severance.date && b.severance.amount > 0 &&
+        <Ledger name={EARLY_RETIREMENT_COPY.severanceLabel} amount={b.severance.amount} left={dateLabel(b.severance.date)} />}
+      {cardIn && <Ledger name="생활 카드" amount={incomeCard.amount} left={`${incomeCard.count}번`} />}
+      {lottery && <Ledger name="복권" amount={b.lottery.amount} left={`${b.lottery.count}번 당첨`} />}
+      {b.race.income > 0 && <Ledger name="경마 수익" amount={b.race.income} left={`${b.race.wins}번 적중`} />}
+      {b.designatedDrive.count > 0 && <Ledger name={DESIGNATED_DRIVER.label} amount={b.designatedDrive.amount} left={`${b.designatedDrive.count}건`} />}
+      {b.shopShift.count > 0 && <Ledger name="가게 마감" amount={b.shopShift.amount} left={`${b.shopShift.count}번 완료`} />}
+      {chapter && !expectedSalary && !inSum && <div className="nb-empty">수입 내역 없음</div>}
+    </div>
+    <div className="nb-budget-details" id={chapter ? undefined : 'nb-expense'} hidden={!chapter && selected !== 'expense'}>
+      {chapter && <div className="summary-values"><strong>지출</strong><span>{won(Math.abs(outSum))}원</span></div>}
+      {(paid || !chapter) && <Ledger name="월세" amount={paid ? b.rent.amount : -costs.rent} soon={!paid}
+        left={rent ? `${dateLabel(rent.date)} · 납부` : '매달 1일'} right={paid ? undefined : b.rent.nextMonth ? '다음 달부터' : '예정'} />}
+      {previous && <aside className="life-continuity-result nb-previous-choice" aria-label="월세 전 생활 기록">
+        <span className="t9 sub"><time dateTime={previous.date}>{dateLabel(previous.date)}</time> · 소개팅 이야기</span>
+        <strong>{previous.title}</strong>
+        {previous.amount !== undefined && <p className="t9 sub">
+          {previous.amount < 0 ? `찻값 ${won(-previous.amount)}원 지출` : '지출 없음'}
+        </p>}
+      </aside>}
+      {(b.living.amount < 0 || !chapter) && <Ledger name="생활비" amount={b.living.amount}
+        left={`하루 ${won(costs.livingPerDay)}원 · ${b.living.days}일`}
+        right={b.living.saved ? `${won(b.living.saved)}원 절약` : undefined} />}
+      {cardOut && <Ledger name="생활 카드" amount={expenseCard.amount} left={`${expenseCard.count}번`} />}
+      {interest && <Ledger name="신용 이자" amount={b.interest.amount} left={`빌린 돈에 붙음 · ${b.interest.days}일`} />}
+      {b.race.expense < 0 && <Ledger name="경마 손실" amount={b.race.expense} left={`${b.race.losses}번 낙첨`} />}
+      {b.race.watches > 0 && <Ledger name="경마 관전" amount={0} left={`${b.race.watches}번 관전`} />}
+      {b.wardrobePurchases.map(purchase => (
+        <Ledger key={purchase.item} name={purchase.label} amount={purchase.amount} left={dateLabel(purchase.date)} />
+      ))}
+      {chapter && !paid && b.living.amount === 0 && !cardOut && !b.race.losses && !b.race.watches &&
+        !b.wardrobePurchases.length && <div className="nb-empty">지출 내역 없음</div>}
+    </div>
+    {recovery && b.recoveryAdjustment.count > 0 && <section className="nb-budget-adjustment" aria-label="이번 달 채무 조정">
+      <h3>이번 달 채무 조정</h3>
+      <Ledger name="조정액" amount={b.recoveryAdjustment.amount} left="파산 정리에서 줄어든 채무" />
+    </section>}
+  </>;
+
+  if (assets) {
+    const principal = Math.round(assets.stocks - holdingEvaluation(assets).pnl);
+    const pnl = Math.round(assets.stocks) - principal;
+    const net = inSum + outSum;
+    const retirement = recovery && game.life?.age === 55 ? retirementBudget(a, assets) : null;
+    return <div className="calm-assets">
+      <div className="nb-balance">
+        <span className="sub">총자산</span>
+        <strong>{won(balance)}<small>원</small></strong>
+        <AssetMix assets={assets} />
+      </div>
+      {recovery && (recovery.unpaid > 0 || recovery.phase === 'grace' || recovery.phase === 'repaying') && (
+        <section className="nb-recovery-status" aria-label="납부 상태">
+          <h2>{recovery.phase === 'grace' ? '지급 유예 중' : recovery.phase === 'repaying' ? '상환 중' : '현금 부족'}</h2>
+          <dl>
+            <dt>{recovery.phase === 'repaying' ? '남은 채무' : '생활비 미납'}</dt><dd>{won(recovery.unpaid)}원</dd>
+            {recovery.remaining !== null && <><dt>남은 결산 기회</dt><dd>{recovery.remaining}회</dd></>}
+          </dl>
+          {recovery.phase === 'repaying' ? <p>{recovery.unpaid ? '입금액은 남은 채무에 먼저 쓰여요.' : '미납 없는 결산 뒤에 다시 매수할 수 있어요.'}</p>
+            : assets.stocks > 0 && <p>보유 종목은 장이 열리면 팔 수 있어요.</p>}
+        </section>
+      )}
+      {/* 보유 종목이 없으면 위 비율 막대의 주식 0원이 같은 말이라 접는 칸을 두지 않는다 */}
+      {assets.holdings.length > 0 && <SummaryDetails label="주식" summary={<span className={amountTone(pnl)}>평가 손익 {signedWon(pnl)}</span>}>
+        <div className="summary-values"><span>매수 금액</span><span>{won(principal)}원</span></div>
+        <div className="summary-values"><strong>보유 종목</strong><strong>평가 손익</strong></div>
+        {assets.holdings.map(holding => (
+          <div key={holding.stock} className="summary-values">
+            <span>{stockOf(holding.stock).name}</span>
+            <span className={amountTone(Math.round(holding.pnl))}>{signedWon(holding.pnl)}</span>
+          </div>
+        ))}
+      </SummaryDetails>}
+      <SummaryDetails label="이번 달" summary={!inSum && !outSum ? '수입·지출 없음' : net < 0 ? (inSum ? `${won(-net)}원 더 씀` : `${won(-net)}원 씀`) : `${won(net)}원 남음`}>
+        <strong>{month}월 수입·지출</strong>
+        {ledger}
+      </SummaryDetails>
+      {retirement && <SummaryDetails label="은퇴 준비" summary={<span className={retirement.balance < 0 ? 'warn-t' : undefined}>
+        {roughWon(retirement.balance)} {retirement.balance < 0 ? '부족' : '여유'}
+      </span>}>
+        <RetirementBudget budget={retirement} source={assets} heading={false} />
+      </SummaryDetails>}
+      {forecast && forecast.days > 0 && <SummaryDetails label={essentialBudgetName(forecast.days)}
+        summary={forecast.shortfall > 0 ? <span className="warn-t">현금 {won(forecast.shortfall)}원 부족 예상</span> : '부족 없음'}>
+        <EssentialBudget budget={forecast} heading={false} />
+      </SummaryDetails>}
+    </div>;
   }
 
   return (
     <>
-      {!assets && <PageHead title={`${month}월 가계부`} side={dateLabel(game.world.calendar.dateOf(t.day))} />}
+      <PageHead title={`${month}월 가계부`} side={dateLabel(game.world.calendar.dateOf(t.day))} />
       <div className="nb-balance">
-        <span className="t9 ps">{assets ? '총 자산' : '현재 현금'}</span>
+        <span className="t9 ps">현재 현금</span>
         <strong className={balance < 0 ? 'down' : undefined}>{won(balance)}<small>원</small></strong>
       </div>
-      {assets && (
-        <>
-          <ChapterAssetBreakdown assets={assets} />
-          {recovery && game.life?.age === 55 && <RetirementBudget budget={retirementBudget(a, assets)} source={assets} />}
-          {recovery && (recovery.unpaid > 0 || recovery.phase === 'grace' || recovery.phase === 'repaying') && (
-            <section className="nb-recovery-status" aria-label="납부 상태">
-              <h2>{recovery.phase === 'grace' ? '지급 유예 중' : recovery.phase === 'repaying' ? '상환 중' : '현금 부족'}</h2>
-              <dl>
-                <dt>{recovery.phase === 'repaying' ? '남은 채무' : '생활비 미납'}</dt><dd>{won(recovery.unpaid)}원</dd>
-                <dt>순자산</dt><dd>{won(balance)}원</dd>
-                {recovery.remaining !== null && <><dt>남은 결산 기회</dt><dd>{recovery.remaining}회</dd></>}
-              </dl>
-              {recovery.phase === 'repaying' ? <p>{recovery.unpaid ? '입금액은 남은 채무에 먼저 쓰여요.' : '미납 없는 결산 뒤에 다시 매수할 수 있어요.'}</p>
-                : assets.stocks > 0 && <p>보유 주식은 장이 열리면 팔 수 있어요.</p>}
-            </section>
-          )}
-          {forecast && forecast.shortfall > 0 && forecast.days > 0 && <EssentialBudget budget={forecast} />}
-          <h3 className="nb-asset-month">{month}월 수입·지출</h3>
-        </>
-      )}
-      {chapter ? (
-        <TabBar className="nb-budget-totals" aria-label="이번 달 수입과 지출">
-          {totals.map(([key, label, amount]) => (
-            <TabButton key={key} id={`${budgetId}-${key}-tab`}
-              selected={selected === key} aria-controls={detailsProps(key).id} onClick={() => setSelected(key)}>
-              {label}
-              <strong className={`nb-budget-amount ${amountTone(amount)}`}>{signedWon(amount)}</strong>
-            </TabButton>
-          ))}
-        </TabBar>
-      ) : (
-        <div className="nb-budget-totals" aria-label="이번 달 수입과 지출" role="group">
-          {totals.map(([key, label, amount]) => (
-            <DisclosureButton key={key} className="nb-budget-total"
-              expanded={selected === key} aria-controls={detailsProps(key).id}
-              onClick={() => setSelected(selected === key ? null : key)}>
-              <span className="nb-budget-label t9">{label}<Icon name="chevron-down" size={18} /></span>
-              <strong className={`nb-budget-amount ${amountTone(amount)}`}>{signedWon(amount)}</strong>
-            </DisclosureButton>
-          ))}
-        </div>
-      )}
-      <div className="nb-budget-details" {...detailsProps('income')}>
-        {(got || expectedSalary > 0) && <Ledger
-          name="월급"
-          amount={got ? b.salary.amount : expectedSalary}
-          soon={!got}
-          left={got ? '매달 25일' : `매달 25일 · ${salaryLeft}`}
-          right={got ? undefined : '예정'}
-        />}
-        {b.bonus.date && b.bonus.amount > 0 && <Ledger name={EARLY_RETIREMENT_COPY.bonusLabel} amount={b.bonus.amount} left={dateLabel(b.bonus.date)} />}
-        {b.severance.date && b.severance.amount > 0 &&
-          <Ledger name={EARLY_RETIREMENT_COPY.severanceLabel} amount={b.severance.amount} left={dateLabel(b.severance.date)} />}
-        {cardIn && <Ledger name="생활 카드" amount={incomeCard.amount} left={`${incomeCard.count}번`} />}
-        {lottery && <Ledger name="복권" amount={b.lottery.amount} left={`${b.lottery.count}번 당첨`} />}
-        {b.race.income > 0 && <Ledger name="경마 수익" amount={b.race.income} left={`${b.race.wins}번 적중`} />}
-        {b.designatedDrive.count > 0 && <Ledger name={DESIGNATED_DRIVER.label} amount={b.designatedDrive.amount} left={`${b.designatedDrive.count}건`} />}
-        {b.shopShift.count > 0 && <Ledger name="가게 마감" amount={b.shopShift.amount} left={`${b.shopShift.count}번 완료`} />}
-        {chapter && !expectedSalary && !inSum && <div className="nb-empty">수입 내역 없음</div>}
-      </div>
-      <div className="nb-budget-details" {...detailsProps('expense')}>
-        {(paid || !chapter) && <Ledger name="월세" amount={paid ? b.rent.amount : -costs.rent} soon={!paid}
-          left={rent ? `${dateLabel(rent.date)} · 납부` : '매달 1일'} right={paid ? undefined : b.rent.nextMonth ? '다음 달부터' : '예정'} />}
-        {previous && <aside className="life-continuity-result nb-previous-choice" aria-label="월세 전 생활 기록">
-          <span className="t9 sub"><time dateTime={previous.date}>{dateLabel(previous.date)}</time> · 소개팅 이야기</span>
-          <strong>{previous.title}</strong>
-          {previous.amount !== undefined && <p className="t9 sub">
-            {previous.amount < 0 ? `찻값 ${won(-previous.amount)}원 지출` : '지출 없음'}
-          </p>}
-        </aside>}
-        {(b.living.amount < 0 || !chapter) && <Ledger name="생활비" amount={b.living.amount}
-          left={`하루 ${won(costs.livingPerDay)}원 · ${b.living.days}일`}
-          right={b.living.saved ? `${won(b.living.saved)}원 절약` : undefined} />}
-        {cardOut && <Ledger name="생활 카드" amount={expenseCard.amount} left={`${expenseCard.count}번`} />}
-        {interest && <Ledger name="신용 이자" amount={b.interest.amount} left={`빌린 돈에 붙음 · ${b.interest.days}일`} />}
-        {b.race.expense < 0 && <Ledger name="경마 손실" amount={b.race.expense} left={`${b.race.losses}번 낙첨`} />}
-        {b.race.watches > 0 && <Ledger name="경마 관전" amount={0} left={`${b.race.watches}번 관전`} />}
-        {b.wardrobePurchases.map(purchase => (
-          <Ledger key={purchase.item} name={purchase.label} amount={purchase.amount} left={dateLabel(purchase.date)} />
+      <div className="nb-budget-totals" aria-label="이번 달 수입과 지출" role="group">
+        {totals.map(([key, label, amount]) => (
+          <DisclosureButton key={key} className="nb-budget-total"
+            expanded={selected === key} aria-controls={`nb-${key}`}
+            onClick={() => setSelected(selected === key ? null : key)}>
+            <span className="nb-budget-label t9">{label}<Icon name="chevron-down" size={18} /></span>
+            <strong className={`nb-budget-amount ${amountTone(amount)}`}>{signedWon(amount)}</strong>
+          </DisclosureButton>
         ))}
-        {chapter && !paid && b.living.amount === 0 && !cardOut && !b.race.losses && !b.race.watches &&
-          !b.wardrobePurchases.length && <div className="nb-empty">지출 내역 없음</div>}
       </div>
-      {recovery && b.recoveryAdjustment.count > 0 && <section className="nb-budget-adjustment" aria-label="이번 달 채무 조정">
-        <h3>이번 달 채무 조정</h3>
-        <Ledger name="조정액" amount={b.recoveryAdjustment.amount} left="파산 정리에서 줄어든 채무" />
-      </section>}
-      {forecast && forecast.shortfall === 0 && forecast.days > 0 && <EssentialBudget budget={forecast} />}
+      {ledger}
     </>
   );
 }

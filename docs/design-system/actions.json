@@ -126,6 +126,12 @@
     "differences": ["55세는 현재 자산 정리 예상액과 그 근거", "67세는 실제 이월금과 남은 지출"]
   },
   {
+    "id": "summary-details", "title": "합산 요약 펼치기", "component": "SummaryDetails", "source": "SummaryDetails.tsx",
+    "routes": {"2.0 자산 탭": "Notebook.tsx", "2.0 오늘의 결산": "Settle.tsx"},
+    "states": ["접힘", "펼침", "초점"],
+    "differences": ["자산 탭은 이름과 합산을 두 줄로, 결산은 한 줄로 줄여 보여 줌", "펼친 내용은 각 화면의 내역 목록"]
+  },
+  {
     "id": "duration", "title": "소요 시간 읽기", "component": "ChoiceDuration", "source": "ChoiceDuration.tsx",
     "routes": {"생활 카드": "LifeCard.tsx", "생활 이야기": "BlindDateCard.tsx", "선택지": "LifeChoiceActions.tsx", "갈림길": "ForkCard.tsx", "일정": "ChapterSchedule.tsx", "결산": "Settle.tsx", "주말 장소": "WeekendPlaceCard.tsx"},
     "states": ["시간 없음", "분", "시간과 분"],

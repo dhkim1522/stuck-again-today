@@ -52,7 +52,7 @@ describe('새 29세 판의 AI 기사와 주문', () => {
     expect(buy(game.account, world, before, mirae, 1).ok).toBe(true);
     expect(ownText(article, game.account)).toBe('');
     expect(buy(game.account, world, before, kkaebi, 3)).toMatchObject({ ok: true, price: prior });
-    expect(ownText(article, game.account)).toBe('내 종목 1개');
+    expect(ownText(article, game.account)).toBe('보유 종목 1개');
     expect(sell(game.account, world, at, kkaebi, 1)).toMatchObject({ ok: true, price: after });
     sync(game.account, world, { day, minute: TIME.afterClose });
     expect(game.account.ledger.filter(row => row.stock === kkaebi).map(row => [row.kind, row.minute, row.price])).toEqual([

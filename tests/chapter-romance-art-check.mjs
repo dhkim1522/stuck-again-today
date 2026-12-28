@@ -61,7 +61,8 @@ const CASES = [
   // 사무실에서 여는 카드라 모든 판이 그 주말 뒤에 온 메시지로 읽힌다
   ...[['question', 'blindDateQuestion'], ['question-april', 'lifeMessagesOffice', '2032-04']].flatMap(([id, art, month]) => [false, true].map((v3) => ({
     id: v3 ? id + '-v3' : id, age: 35, title: '앞으로도 만날까요', art, month, v3, step: 'relationship',
-    text: '주말에 같이 걸은 사람의 메시지다.',
+    // 새 판에서 답을 여러 주 미루면 미뤄 둔 메시지로 읽히는 글로 바뀐다
+    text: v3 && month ? '답장을 미룬 사이' : '주말에 같이 걸은 사람의 메시지다.',
     earlier: [bd('offer', 'yes'), bd('weekend', 'yes')],
     facts: [bd('reconnect', 'walk'), bd('reunion', 'walk'), bd('reunion-follow-up', 'weekend'), bd('reunion-weekend', 'walk')] }))),
   // 45세 4월 저녁 집 이야기: 사귀는 판은 둘이 앉은 식탁(C4), 가끔 보는 판의 안부 글은 지금의 집 그림

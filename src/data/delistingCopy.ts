@@ -25,6 +25,6 @@ export function delistingCopy(
     case 'decision':
       return { title: `${stock}, 상장폐지 확정`, body: `청산이 확정됐다. 최종 거래일은 ${date}이며, 이날 20:00에 거래가 종료된다. 잔여재산이 없어 남은 주식은 0원으로 처리된다.` };
     case 'exit':
-      return { title: `${stock}, 거래 종료`, body: `최종 거래일 ${date} 20:00에 거래가 종료됐다. 잔여재산이 없어 보유 주식은 0원으로 처리됐다.` };
+      return { title: `${stock}, 거래 종료`, body: `최종 거래일 ${date} 20:00에 거래가 종료됐다. 잔여재산이 없어 보유 종목은 0원으로 처리됐다.` };
   }
 }

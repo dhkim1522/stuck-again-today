@@ -157,7 +157,8 @@ async function checkReading({ label, root, body, footer, fonts, stress }) {
   const checkActions = async (state) => {
     await checkLayout(browser, `${label} · ${state}`, { root, touch: [`${footer} button`], scroll: [body] });
     const buttons = await browser.eval(bounds);
-    assert.ok(buttons.every(({ width, height }) => width >= 44 && height >= 44), `${label}: 44px 터치 영역`);
+    // 정확히 44px인 버튼도 화면 좌표의 소수 오차로 43.99997이 나올 수 있다.
+    assert.ok(buttons.every(({ width, height }) => width >= 44 - 0.001 && height >= 44 - 0.001), `${label}: 44px 터치 영역`);
     await checkActionHeights(browser, `${label} · ${state}`, `${root} ${footer} button`);
     if (root === order) {
       const readable = await browser.eval(`(() => {

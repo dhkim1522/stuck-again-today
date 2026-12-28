@@ -7,6 +7,7 @@ import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
 import { openChapterMarket } from './chapterMarket.ts';
 import { WeatherBook } from './conditions.ts';
 import type { BundleCard } from '../data/lifeStoryBundle.ts';
+import { RUNNING_DATING_FACTS, RUNNING_FRIEND } from '../data/romanceStoryCopy.ts';
 import { bundleWindows, isStoryStep } from './lifeStoryBundle.ts';
 import { newAccount } from './player.ts';
 import { isNewStoryMarket, matchesStory } from './storyConditions.ts';
@@ -91,6 +92,21 @@ describe('공통 바탕', () => {
     expect(at(v3, 55, 'lease-retirement', false)?.title).toBe('창가의 자리');
     expect(at(v3, 55, 'lease-retirement', false)?.text).toBe('아침이면 볕이 드는 창가다. 쌓인 물건을 옮기면 의자 하나쯤 놓을 수 있겠다.');
     expect(at(v2, 55, 'lease-retirement', false)?.text).toMatch(/^아침에 볕이 드는 창가를 바라본다/);
+  });
+
+  it('45세 공원 벤치 카드는 지안과 사귀는 새 판에서만 연인에게 하는 말로 바뀐다', () => {
+    const card = (markets: ReturnType<typeof seededLifeMarketsV3>, ids: string[]) => {
+      const { world, entryDay } = openChapterMarket(markets[LIFE_AGES.indexOf(45)]!);
+      const account = { ...newAccount(world, world.calendar.dateOf(entryDay)), startDay: entryDay };
+      return bundleWindows(45, account, chapterDeadline(world.calendar, entryDay), ids, world.calendar, undefined, { day: entryDay, minute: 0 })
+        .find(window => window.step === 'running-midlife')?.card;
+    };
+    const met = ['running-second-run:yes'];
+    const dating = [...met, RUNNING_DATING_FACTS[0]];
+    const send = (value: ReturnType<typeof card>) => (value?.choices as Record<string, { label: string }> | undefined)?.send?.label;
+    expect(send(card(seededLifeMarketsV3(SEED), dating))).toBe('알려 준다');
+    expect(send(card(seededLifeMarketsV3(SEED), [...met, RUNNING_FRIEND]))).toBe('안부를 전한다');
+    expect(send(card(seededLifeMarketsV2(SEED), dating))).toBe('안부를 전한다');
   });
 
   it('다음 날 판 글이 있는 카드는 본문을 바꾸는 변형마다 다음 날 판 글도 따로 둔다', () => {

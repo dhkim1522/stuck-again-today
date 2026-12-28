@@ -6,6 +6,10 @@
  * - 나2 「가족」을 누나로: 45세 병원, 55세 다시 온 연락, 67세 내 진료 일정과 그 컷.
  */
 import type { StoryVariant } from '../lifeStoryBundle.ts';
+import { RUNNING_DATING_FACTS } from '../romanceStoryCopy.ts';
+
+/** 옛 연인과 다시 만나기로 한 기록(`src/engine/datingNow.ts`의 RETURNED_AGAIN과 같다) */
+const RETURNED_AGAIN = 'returned-again:go';
 
 /** 언제나 맞는 조건. 이 파일의 변형은 life-v3 판에만 쓴다(`STORY_CARD_VARIANTS`는 새 판에서만 읽는다) */
 const ALWAYS = { all: [] } as const;
@@ -53,6 +57,15 @@ export const COPY_FIX_CARD_VARIANTS: Readonly<Record<string, readonly StoryVaria
   'lease-retirement': [{
     when: NOT_AT_WORK,
     text: '아침이면 볕이 드는 창가다. 쌓인 물건을 옮기면 의자 하나쯤 놓을 수 있겠다.',
+  }],
+  // 사귀는 지안에게 안부를 전한다고 하면 남처럼 읽힌다. 헤어졌거나 연락만 하는 판은 원래 글 그대로다
+  'running-midlife': [{
+    when: { any: [...RUNNING_DATING_FACTS, RETURNED_AGAIN] },
+    text: '지안과 처음 함께 달리던 길의 벤치가 새로 바뀌었다. 지안에게도 알려 줄까.',
+    choices: {
+      send: { label: '알려 준다', fact: '지안에게 함께 달리던 길의 벤치가 바뀌었다고 알려 줬다.' },
+      defer: { fact: '지안에게 벤치 이야기는 다음에 하기로 했다.' },
+    },
   }],
   'family-own-appointment': [{
     when: ALWAYS,

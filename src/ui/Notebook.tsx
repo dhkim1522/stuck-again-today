@@ -162,7 +162,7 @@ function AssetMix({ assets }: { assets: Portfolio }) {
         <dd>{won(stocks)}원</dd>
       </div>
     </dl>
-    {debt > 0 && <span className="warn-t">신용 빚 {won(debt)}원</span>}
+    {debt > 0 && <span className="warn-t">신용 빌린 돈 {won(debt)}원</span>}
   </div>;
 }
 

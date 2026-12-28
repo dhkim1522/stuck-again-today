@@ -93,6 +93,8 @@ const CASES = [
   // 답하지도 닫지도 않고 새로고침하면 새 판은 같은 카드가 다시 열리고, 기존 판은 연 때 읽음이라 다시 열리지 않는다(2026-12-26).
   // X로 닫은 카드·알림에서 연 카드는 다시 열리지 않고, 일정에서 열어 고른 돈은 한 번만 나간다. 닫아 둔 동안 하루가 지나도 다시 열리지 않는다
   { name: 'reopen-after-refresh', pick: ['two-servings', 'cafe-regular', 'christmas-cake'], reopen: true },
+  // 같은 저장을 두 창에서 열고 같은 카드를 서로 다르게 고르면 먼저 고른 것만 남고, 늦은 창은 최신 기록으로 이어진다
+  { name: 'two-windows', pick: ['meetup', 'cafe-regular', 'gym-text', 'two-servings', 'christmas-cake'], twoWindows: true },
   { name: 'v2-reopen-after-refresh', version: 'v2', pick: ['tip', 'meetup', 'subscriptions', 'umbrella', 'wedding'], reopen: true },
 ].filter(test => !process.env.LIFE_CASES || process.env.LIFE_CASES.split(',').includes(test.name));
 
@@ -142,6 +144,10 @@ try {
     }
     if (test.reopen) {
       await reopenAfterRefresh(test, fixture, card, title);
+      continue;
+    }
+    if (test.twoWindows) {
+      await chooseInTwoWindows(test, fixture, card, title);
       continue;
     }
     const art = artOf(card, test.version);
@@ -250,6 +256,53 @@ async function reopenAfterRefresh(test, fixture, card, title) {
   assert.equal(left.flows, 0, `${card.id}: 고르기 전에는 돈이 나가지 않음`);
   await page.eval('sessionStorage.removeItem("lifeCardsTime")');
   console.log(`${test.name}: ${fixture.age}세 ${card.id} ${fixture.date} ${fixture.time} 새로고침 뒤 다시 열림 → X·알림 → 일정에서 고름(돈 ${after - before}번) → 닫아 둔 뒤 ${left.card?.missed ? '저절로 정함' : left.card?.pending ? '남음' : '정함'}, 돈 ${left.flows}번`);
+}
+
+async function chooseInTwoWindows(test, fixture, card, title) {
+  const first = page;
+  const paid = card.choices.findIndex(choice => choice.cash);
+  assert.ok(paid >= 0 && card.choices.length > 1, `${card.id}: 돈이 드는 선택`);
+  const cardOpen = `${exists(modal)} && ${query(modal)}.textContent.includes(${title})`;
+  const state = `${readProgress()}.then(p => ({ cash: p.account.cash, revision: p.revision,
+    flows: p.account.ledger.filter(entry => entry.card === ${JSON.stringify(card.id)}).length,
+    choice: p.account.cards.find(c => c.key === ${JSON.stringify(fixture.key)})?.choice }))`;
+  const second = await first.newWindow();
+  try {
+    const now = await first.eval('Date.now()');
+    await second.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await second.send('Page.addScriptToEvaluateOnNewDocument', { source: `Date.now = () => ${now}` });
+    page = second;
+    await page.goto(app.resolvedUrls.local[0], 100);
+    await tap('.lobby-continue', '이어하기');
+    await waitFor(cardOpen, `${test.name}: 둘째 창에도 같은 카드`);
+    const before = await page.eval(state);
+    page = first;
+    assert.equal(await page.eval(cardOpen), true, `${test.name}: 첫째 창 카드 유지`);
+    // 나중에 연 창에서 돈이 드는 쪽을 먼저 고르고, 먼저 열려 있던 창에서 다른 쪽을 고른다
+    page = second;
+    await tap(`${modal} .ui-action`, card.choices[paid].label);
+    await waitFor(`${state}.then(s => s.choice === ${paid})`, `${test.name}: 먼저 고른 기록`);
+    const chosen = await page.eval(state);
+    assert.equal(chosen.flows - before.flows, 1, `${test.name}: 장부 한 건`);
+    assert.equal(chosen.cash - before.cash, card.choices[paid].cash, `${test.name}: 돈 한 번`);
+    page = first;
+    await tap(`${modal} .ui-action`, card.choices[paid === 0 ? 1 : 0].label);
+    await waitFor(`document.querySelector('.chapter-save-status [role="alert"]')?.textContent.includes('더 최근에 저장된 기록')`, `${test.name}: 늦은 창 안내`);
+    assert.equal(await page.eval(exists('.place-result')), false, `${test.name}: 늦은 창은 결과를 보여 주지 않음`);
+    await shot(test.name);
+    const { revision, ...kept } = await page.eval(state);
+    assert.deepEqual(kept, { cash: chosen.cash, flows: chosen.flows, choice: paid }, `${test.name}: 먼저 고른 기록 유지`);
+    await tap('.chapter-save-status button', '최신 기록 불러오기');
+    await tap('.lobby-continue', '이어하기');
+    await waitFor(exists('.chapter-more-button'), `${test.name}: 늦은 창 이어하기`);
+    await sleep(1_500);
+    assert.equal(await page.eval(cardOpen), false, `${test.name}: 고른 카드는 다시 열리지 않음`);
+    assert.equal(await page.eval(`${state}.then(s => s.flows)`), chosen.flows, `${test.name}: 이어한 뒤에도 돈 한 번`);
+    console.log(`${test.name}: ${fixture.age}세 ${card.id} 한 번만 반영, 늦은 창 안내와 이어하기`);
+  } finally {
+    page = first;
+    second.close?.();
+  }
 }
 
 async function afterChoice(test, card, pick) {

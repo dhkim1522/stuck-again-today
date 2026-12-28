@@ -297,7 +297,7 @@ it('살림 카드가 실제 월세·현금·손익을 읽고 마지막 주 주�
   game.account.realized = 14_500;
   expect(card()).toContain('이번 장에서 투자로 14,500원을 벌었다.');
   game.account.realized = 0;
-  expect(card()).toContain('투자 손익은 0원');
+  expect(card()).toContain('주식 손익은 0원');
 
   const last = fixture(67);
   const finalWeek = last.window('household-final-week')!;
@@ -318,7 +318,7 @@ it('살림 카드가 실제 월세·현금·손익을 읽고 마지막 주 주�
   account.ledger.push(receipt);
   const after = finalHouseholdFact(last.game, account, { ...account, everBought: true, realized: 120, cash: 115_000 }, deadline.day)!;
   expect(after.text).toContain('마지막 주에 주문 1건이 체결됐다.');
-  expect(after.text).toContain('투자 손익 120원, 정산 후 순자산 115,000원');
+  expect(after.text).toContain('주식 손익 120원, 정산 후 순자산 115,000원');
   expect(lifeStoryEnding([after])).toBe('오늘은 천천히 하루를 시작해도 된다.');
   const handover: LifeFact = { ...after, id: 'career-handover-share', storyId: 'career',
     chapter: 4, age: 55, date: '2053-01-07' };

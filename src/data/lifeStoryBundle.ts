@@ -211,7 +211,7 @@ export const BUNDLE_CARDS = {
     text: '장부를 펼치고 주식 계좌를 열어 둔다.',
     art: 'bills',
     choices: {
-      record: { label: '두 숫자를 적는다', fact: '생활비와 투자 손익을 장부에 따로 적었다.' },
+      record: { label: '두 숫자를 적는다', fact: '생활비와 주식 손익을 장부에 따로 적었다.' },
       check: { label: '계좌만 살펴본다', fact: '투자 계좌와 남은 현금을 살펴봤다.' },
     },
   },
@@ -364,12 +364,12 @@ export const FAMILY_CHECK_IN_MEMORY = {
 export const householdCopy = {
   costs: (rent: string, daily: string, cash: string) => `월세 ${rent}, 하루 생활비 ${daily}, 남은 현금 ${cash}.`,
   noTrade: '이 장에서 매매한 기록은 아직 없다.',
-  flat: '이 장의 투자 손익은 0원이다.',
+  flat: '이 장의 주식 손익은 0원이다.',
   profit: (amount: string) => `이번 장에서 투자로 ${amount}을 벌었다.`,
   loss: (amount: string) => `이번 장에서 투자로 ${amount}을 잃었다.`,
   shortfall: '지금 현금으로는 다음 달 월세와 생활비를 모두 내기 어렵다.',
   orders: (count: number) => count ? `마지막 주에 주문 ${count}건이 체결됐다.` : '마지막 주에 직접 체결한 주문은 없었다.',
   final: (cash: string, trades: boolean, pnl: string) => trades
-    ? `마지막 정산을 마쳤다. 투자 손익 ${pnl}, 정산 후 순자산 ${cash}.`
+    ? `마지막 정산을 마쳤다. 주식 손익 ${pnl}, 정산 후 순자산 ${cash}.`
     : `67세에는 매매 없이 마지막 정산을 마쳤다. 정산 후 순자산 ${cash}.`,
 };

@@ -291,7 +291,7 @@ export const INTERLUDE_CLIPS: readonly InterludeClip[] = [
   work('career-revise-together', 45, 25, 'demonstrate', '회사에서는 후배와 월말 검산 순서를 고쳤다.', [earlierCoworker]),
   work('career-revise-alone', 45, 25, 'desk', '팀 작업표의 월말 검산 순서를 고쳤다.'),
   work('career-revise-kept', 45, 13, 'desk', '작업 순서는 그대로 두고 맡은 일을 마쳤다.'),
-  everyday('household-book-and-account:record', 45, 'home', 'household', 22, 'ledger', '생활비와 투자 손익을 장부에 따로 적었다.'),
+  everyday('household-book-and-account:record', 45, 'home', 'household', 22, 'ledger', '생활비와 주식 손익을 장부에 따로 적었다.'),
 
   relation('retirement-walk', 55, 'retirement-walk', 'walk', 28, 'weekend',
     '은퇴를 앞두고 오랫동안 만난 사람과 평일 오전에 동네를 걸었다.', [dating, dateFact('retirement', 'walk', 55)]),

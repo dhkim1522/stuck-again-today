@@ -110,3 +110,5 @@ tester-v2-1-d, 기준 origin/main 5c7b791a, 검수 빌드 HEAD f1c99e46(`out/cha
 - 확인(재주행 353ceb2b, 390×844): ChapterEnding.tsx와 ChapterInterlude.tsx는 HEAD와 diff가 없다. 67세 big-loss 마지막 화면 3장(아침 컷, 일대기, 투자 기록)에 넘침·잘림이 없고 버튼 4개(랭킹 보기, 나이별 투자 성적, 일대기, 완료)가 보인다(`life/d-ending-bankrupt-390.png`). 파산·빚 기록이 있는 삶인데 아침 컷은 지안 이야기만 하고 파산을 언급하지 않는다(취향 의견, 결함 아님). 55세 도착 「지난 장 결산」 카드는 `life/d-interlude-arrival55-390.png`.
 - 지켜보기 행의 이전 캡처는 이전 빌드 `watch-before-390.png`(버튼 없음), 이후는 `d-watch-button-390.png`다.
 - 미확인: 320 폭의 ChapterEnding과 지난 장 결산 카드는 열지 않았다(재주행이 390 전용이고 완료 저장 주입 경로가 없다). 장 일정 화면은 별도 캡처 없이 검사 통과로만 확인했다.
+- 확인(story-cards 시안 카드, 390·320): 점심 내기 제안·결과와 수익 인증방 공지 카드를 BlindDateCard로 직접 열어 읽었다. 결과 문장의 조사가 맞고 320에서 잘림이 없으며 카드 틀은 실제 캡처 `life/d-lunch-result-390.png`와 같다(`docs/screens/game-2.0/story-cards/{offer,result,room}-390.png`). 「여덟 시 십 분의 공지」는 실제 재생 캡처에서 보지 못해 실게임 등장은 미확인이다. 「새벽종 인증 1관」 카드는 이전 빌드 재생에서 확인했다.
+- 확인(매수 주문, 재주행 353ceb2b, 390×844): 주문 화면의 예상 752원, 사용 가능한 현금 1,516,353원, 주문 후 잔액 1,515,601원이 로그와 맞고 버튼은 「1주 매수」다(`docs/screens/game-2.0/v2-1-review/market/d-buy-executed-390.png`). 매도 체결은 재주행에 매도 기록이 없어 미검증이다.

@@ -1,10 +1,12 @@
 {
   "author": "dhkim1522",
   "changes": {
+    "docs/screens/game-2.0/story-cards/preview.tsx": "f4b961b46c529a46ec60a9f558f7ef7dfe6b2608",
     "src/ui/App.tsx": "a2a57c1f191ace04f0c8245ac342cc6ed9c168ae",
     "src/ui/BackView.tsx": "711855e4d930e7147631a5ed20af599f87c384ee",
     "src/ui/BlindDateCard.tsx": "85877b1c943917fda74dc1782de36a78d5acd8b7",
     "src/ui/CardPreview.tsx": "eb7b46e3a562cefdb2b012426bed93372966989c",
+    "src/ui/ChapterEnding.tsx": "faf2aafc613599153ebffe270243124e5d146bec",
     "src/ui/ChapterInterlude.tsx": "1e4155690971d86d2d4b1b8424b8b5fb1b562370",
     "src/ui/ChapterMore.tsx": "6ddd715ff7ae18b02c1e6ca0083455e2df678321",
     "src/ui/CompanyAnnouncement.tsx": "5dc7b35be71d6583654357c6f884536e79f2f1bc",
@@ -63,12 +65,9 @@
         "src/ui/PlaceResult.tsx",
         "src/ui/WeekendPlaceCard.tsx",
         "src/ui/blindDate.ts",
-        "src/ui/gameCommands.ts",
         "src/ui/life-choice.css",
         "src/ui/lifeStoryBundle.ts",
-        "src/ui/lunchBet.ts",
-        "src/ui/placeScenes.ts",
-        "src/ui/proofRoomText.ts"
+        "src/ui/placeScenes.ts"
       ],
       "pattern": "일곱-유형의-적용-방법",
       "component": {
@@ -85,7 +84,7 @@
           "conditions": "390×844, 기본 글자 크기. 이전 빌드는 같은 생활 카드 선택 직후 집 장면에서 결과가 따로 없던 화면, 현재 빌드는 헬스장 회원증을 고른 뒤 20:15 헬스장 장면 위에 문구와 -150,000원이 나온 상태."
         },
         {
-          "before": "docs/screens/game-2.0/v2-1-review/result/place-result-before-390.png",
+          "before": "docs/screens/game-2.0/v2-1-review/result/age45-amount-320.png",
           "after": "docs/screens/game-2.0/v2-1-review/result/age45-amount-after-320.png",
           "conditions": "320 폭, 45세 금액이 있는 선택 결과. 문구 아래 끝이 내 투자 판 위에 닿지 않는 현재 상태(2차의 겹침 수정 확인)."
         }

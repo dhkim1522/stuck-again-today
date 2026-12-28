@@ -1,25 +1,59 @@
 {
   "author": "dhkim1522",
   "changes": {
-    "src/ui/StockDetail.tsx": "7cea984d47d9194c80497491b91dc9eda7ca89de",
-    "src/ui/Phone.tsx": "49a34711cd8d6de31483e264d9f782b50e0ae1c3",
+    "docs/screens/game-2.0/story-cards/preview.tsx": "f4b961b46c529a46ec60a9f558f7ef7dfe6b2608",
+    "src/ui/App.tsx": "a2a57c1f191ace04f0c8245ac342cc6ed9c168ae",
+    "src/ui/BackView.tsx": "711855e4d930e7147631a5ed20af599f87c384ee",
+    "src/ui/BlindDateCard.tsx": "85877b1c943917fda74dc1782de36a78d5acd8b7",
+    "src/ui/CardPreview.tsx": "eb7b46e3a562cefdb2b012426bed93372966989c",
+    "src/ui/ChapterEnding.tsx": "faf2aafc613599153ebffe270243124e5d146bec",
+    "src/ui/ChapterInterlude.tsx": "1e4155690971d86d2d4b1b8424b8b5fb1b562370",
+    "src/ui/ChapterMore.tsx": "6ddd715ff7ae18b02c1e6ca0083455e2df678321",
     "src/ui/CompanyAnnouncement.tsx": "5dc7b35be71d6583654357c6f884536e79f2f1bc",
-    "src/ui/broker-trade.css": "4a18bb41f1433ca67c16e413e9e79bc7e0728af3",
-    "src/ui/investment-readability.css": "f3002ffb9ec3bd505ae4992c0de64206d60fa6d1",
+    "src/ui/DailyAttention.tsx": "ca632dfac31dbd1fbe66d24fb15754e6966bea94",
+    "src/ui/DexView.tsx": "338ee1d03f9d19190f0ae285570cee46718b66a3",
     "src/ui/EmploymentPanel.tsx": "0d1f0fa0331de29b029153634ffc0f67807aad42",
+    "src/ui/EveningLife.tsx": "2e8acd0e79af8e869865ac3130cc4374bf97471a",
+    "src/ui/EventModal.tsx": "43ec993eb5b9292038b9d063dbaab7a6be25ce4d",
+    "src/ui/LifeCard.tsx": "fb6eb3657029aadcad6d57da18159d3aa8d29535",
+    "src/ui/Notebook.tsx": "554202fd115d5a3affe3b49b46d77cfd00f604a0",
+    "src/ui/Phone.tsx": "49a34711cd8d6de31483e264d9f782b50e0ae1c3",
+    "src/ui/PlaceResult.tsx": "9f05955a35ef79da021cb37f36724e07d36446a2",
+    "src/ui/RecoveryBudget.tsx": "224046a4a5199463bd1a5c63c3a8295cf49384af",
+    "src/ui/RecoverySettlement.tsx": "a9b9ffb4f1f6f1f25a0ad0ffa345e20194d7b96a",
+    "src/ui/Settings.tsx": "d4cad72f4b45a7e85b88e3b1699ea889a026b704",
+    "src/ui/Settle.tsx": "b5ce091d0bcb92bfdc21adb694b84080370e30de",
     "src/ui/ShiftScene.tsx": "d385dd141cfa4e7e8810ab11de10dcd272431119",
-    "src/ui/shift-scene.css": "358d21f3edd2f138016e69a4100aec9d71b298d9",
-    "src/ui/side-job-completion.css": "89d9ff0cf8af5d26260094fd54ee0f2ce56b3167",
+    "src/ui/StockDetail.tsx": "7cea984d47d9194c80497491b91dc9eda7ca89de",
     "src/ui/WeekendPlaceCard.tsx": "9f9f5616fcfd0f7cfcee36db726a8777af5243f3",
-    "src/ui/weekend-place.css": "5192bd2440914c6d3eb0ff351be9221993e5da7a",
     "src/ui/WeekendRace.tsx": "b14a90047c613eaa2e6bac3dae517aaa7f5ea7e2",
-    "src/ui/weekend-race.css": "699361244c10ca6b016ab8cc4fa4500710eba006",
-    "src/ui/lobby.css": "08f5c2ef2000d2e31b225fa433c1877ad24d5cb2",
-    "src/ui/style.css": "3ca082ddfc4b9107bd3e3e9bd133cc4f3f9f4460",
+    "src/ui/blindDate.ts": "09d34d74a08c0983e245bb0495942e3c8eb734f3",
+    "src/ui/broker-trade.css": "4a18bb41f1433ca67c16e413e9e79bc7e0728af3",
+    "src/ui/chapterInterlude.css": "fc4685ec19298704db754df6db1a4109a1f43b7b",
+    "src/ui/chapterInterludeStory.ts": "2771e49b2c34bc6fa55074f49e558bfc256672ab",
+    "src/ui/chapterPlay.ts": "89c4e96f7fd58efcfa66ceec502ba639be191726",
+    "src/ui/chapterStore.ts": "98e77681e5b223b2777413aa7dceddd38e389dc4",
     "src/ui/console-ui.css": "5aef3529c05902084b66d2106e20406ffd629959",
+    "src/ui/dialogFocus.ts": "9bb9daf75e99665e225ec867e20130da72df3968",
+    "src/ui/event-layout.css": "f7f3607fc833a84f3282204568e8deeaa1c7d56b",
+    "src/ui/game.ts": "9ca532908577cfbc76797d4004f12b59d28f552b",
+    "src/ui/gameCommands.ts": "0b3392547efd62facf58330f0bc7e8d4d2e74d85",
+    "src/ui/investment-readability.css": "f3002ffb9ec3bd505ae4992c0de64206d60fa6d1",
+    "src/ui/life-choice.css": "59e3964fded9b473cbba0db1af76682852bc273f",
+    "src/ui/lifeStoryBundle.ts": "4bafad94df9ac6eccf5012d85a9df9c9e172f59d",
+    "src/ui/lobby.css": "08f5c2ef2000d2e31b225fa433c1877ad24d5cb2",
+    "src/ui/lunchBet.ts": "46edc8e98de6a383e6c6b9d7ee6b9ed5e702e5fc",
+    "src/ui/pixel.ts": "800baee357a20cc94960fab30811cdbb8cc6fbb1",
+    "src/ui/placeScenes.ts": "ebf7f216ddc55ac50147431b70f774705cca47c2",
+    "src/ui/proofRoomText.ts": "c64ff9cb0f4ebd298cb152658c2a1a44acd2bf66",
+    "src/ui/reading-layout.css": "ee7b5e2f7d94a16cc49e8167497c341bab089e10",
     "src/ui/settlementNews.ts": "b5d44098b871974e94c0e905db1ada572db1d0d1",
     "src/ui/shareCard.ts": "702c6ef1a8b71bafb0fdd24fe39893c5ceb5f84c",
-    "src/ui/DexView.tsx": "338ee1d03f9d19190f0ae285570cee46718b66a3"
+    "src/ui/shift-scene.css": "358d21f3edd2f138016e69a4100aec9d71b298d9",
+    "src/ui/side-job-completion.css": "89d9ff0cf8af5d26260094fd54ee0f2ce56b3167",
+    "src/ui/style.css": "3ca082ddfc4b9107bd3e3e9bd133cc4f3f9f4460",
+    "src/ui/weekend-place.css": "5192bd2440914c6d3eb0ff351be9221993e5da7a",
+    "src/ui/weekend-race.css": "699361244c10ca6b016ab8cc4fa4500710eba006"
   },
   "actions": [
     {
@@ -324,6 +358,34 @@
         "record": "handoff/features/v2-1-review-market.md#독립-검수",
         "steps": "2.0 장 빌드에서는 도감 탭이 숨겨져 개발용 기존 모드에서 이전·현재를 같은 해시로 열어 28칸을 대조했다.",
         "observed": "처음 본 날이 1월 8일, 1월 13일로 두 빌드에서 같고 괄호나 요일이 남지 않았다. 도감은 출시 장 빌드에서 들어갈 수 없어 그 경로는 확인하지 못했다."
+      }
+    },
+    {
+      "action": "주문 명령을 거쳐 종목을 매수하고 현금 변화 확인하기",
+      "files": [
+        "src/ui/gameCommands.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/StockDetail.tsx",
+        "name": "StockDetail"
+      },
+      "callers": [
+        "src/ui/Phone.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/buy-order-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/d-buy-executed-390.png",
+          "conditions": "390×844. 이전 빌드의 매수 주문 입력 화면과, 재주행(353ceb2b) 35세 시드에서 땅속자원을 1주 매수한 직후 주문 화면(events 577번)."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-d",
+        "record": "handoff/features/v2-1-review-result.md#4차-확인",
+        "result": "pass",
+        "steps": "재주행 events.jsonl 577번(2032-06-28 10:00 땅속자원 1주 매수)의 현금 전후를 읽고 같은 번호의 캡처를 열었다. 신용 매수 292번(23,319주)의 기록도 읽었으나 캡처는 열지 않았다.",
+        "observed": "현금 매수 1주 752원의 현금이 1,516,353원에서 1,515,601원으로 752원 줄었고, 캡처의 예상 금액 752원, 사용 가능한 현금 1,516,353원, 주문 후 잔액 1,515,601원, 버튼 「1주 매수」가 기록과 맞다. 신용 매수는 기록상 현금 24,952,062원이 0원이 되고 빌린 돈이 24,950,598원이다. 매도 주문은 재주행에 매도 기록이 없어 실행 전후 현금을 확인하지 못했고 입력 화면만 열었다."
       }
     }
   ]

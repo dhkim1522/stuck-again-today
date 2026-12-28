@@ -74,12 +74,25 @@ function progressSlot(value) {
 const progress = (page, value) => page.eval(`(${progressSlot})(${value ? JSON.stringify(value) : ''})`);
 const account = async page => (await progress(page)).account;
 
+// 주식창은 어떤 내용이 들어 있어도 같은 윗선에서 열린다. 화면 키보드가 올라온 주문만 예외다.
+const SHEET_TOP = 96;
+async function assertSheetTop(page, label) {
+  const found = await page.eval(`(() => {
+    const sheet = ${select(sheet)};
+    const header = sheet.querySelector('.portfolio-header');
+    return { top: sheet.offsetTop, bottom: sheet.offsetTop + sheet.offsetHeight - ${select('#stage')}.offsetHeight,
+      header: !!header && header.offsetHeight > 0, close: !!sheet.querySelector('[aria-label="주식 닫기"]') };
+  })()`);
+  assert.deepEqual(found, { top: SHEET_TOP, bottom: 0, header: true, close: true }, `${label}에서도 주식창 자리와 머리줄이 같음`);
+}
+
 async function enterStock(page) {
   if (!(await page.eval(exists(sheet)))) await tap(page, '.sheet .peek-row');
   await waitFor(page, `(() => {
     const sheet = ${select(sheet)};
     return sheet && new DOMMatrix(getComputedStyle(sheet).transform).m42 === 0;
   })()`, '주식창 열림');
+    await assertSheetTop(page, '목록');
   if (!(await page.eval(exists('.stock-detail')))) {
     await tap(page, `${sheet} .tabs button`, '종목');
     await tap(page, `${sheet} button.stock-row`);
@@ -89,6 +102,7 @@ async function enterStock(page) {
 async function enterOrder(page, side) {
   await tap(page, `.stock-detail .act.${side}`);
   await waitFor(page, exists(order));
+  await assertSheetTop(page, `주문(${side})`);
   assert.equal(await page.eval(`document.querySelectorAll('${order} .acts button').length`), 1);
   assert.equal(await page.eval(`(() => {
     const button = ${select(`${order} .acts button`)};
@@ -224,21 +238,32 @@ try {
   assert.deepEqual(await account(page), fixture.account, '뒤로가기와 바깥 탭에 계좌 유지');
 
   await enterStock(page);
-  // 장면 알림이 있는 종목 상세는 주문창과 다른 시트 위치를 쓴다.
+  await assertSheetTop(page, '종목 상세');
+  // 열린 주식창의 알림은 앱 머리 안에 겹친다. 상세에서도 주문에서도 시트를 밀지 않고 같은 자리에서 닫힌다.
   await page.eval(`(() => {
-    window.testAlertOpened = false;
-    const alert = document.createElement('button');
-    alert.className = 'alert';
+    const alert = document.createElement('div');
+    alert.className = 'alert px6';
     alert.id = 'test-alert';
-    alert.textContent = '검수 알림';
-    alert.onclick = () => { window.testAlertOpened = true; };
-    ${select('.phone-area')}.prepend(alert);
+    alert.dataset.placement = 'phone';
+    alert.innerHTML = '<span class="ttl-line">검수 알림</span>';
+    ${select(sheet)}.append(alert);
   })()`);
-  await watchCloseMotion(page, '.stock-detail');
-  await click(page, await point(page, '#test-alert', undefined, '.chapter-phone-shade'));
+  const alertInHeader = `(() => {
+    const alert = ${select('#test-alert')}.getBoundingClientRect(), header = ${select(sheet + ' .portfolio-header')}.getBoundingClientRect();
+    return alert.top >= header.top && alert.bottom <= header.bottom;
+  })()`;
+  await assertSheetTop(page, '알림이 있는 상세');
+  assert.equal(await page.eval(alertInHeader), true, '상세의 알림이 앱 머리 안에 있음');
+  await enterOrder(page, 'buy');
+  // 제품의 알림은 늘 시트의 마지막 자식이다(Phone.tsx).
+  await page.eval(`${select(sheet)}.append(${select('#test-alert')})`);
+  await assertSheetTop(page, '알림이 있는 주문');
+  assert.equal(await page.eval(alertInHeader), true, '주문 중 알림도 앱 머리 안에 있음');
+  await capture(page, 'alert-390.png');
+  await watchCloseMotion(page, order);
+  await click(page, menuPoint);
   await assertCloseMotion(page);
-  assert.equal(await page.eval('window.testAlertOpened'), false, '상세 위 알림에 클릭 관통 없음');
-  await page.eval(`${select('#test-alert')}.remove()`);
+  await page.eval(`${select('#test-alert')}?.remove()`);
 
   await enterStock(page);
   await enterOrder(page, 'buy');
@@ -254,6 +279,7 @@ try {
     await page.eval('window.releaseOrderSave = true');
   }
   await waitFor(page, `${select('.trade-done')}?.textContent.includes('1주를 매수했어요')`);
+  await assertSheetTop(page, '체결 완료');
   await tap(page, '.trade-done button', '확인');
   await waitFor(page, `!${select('.trade-done')}`, '매수 확인 뒤 종목 상세');
 
@@ -264,6 +290,7 @@ try {
   await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 440, deviceScaleFactor: 1, mobile: false });
   await waitFor(page, exists('#stage[data-keyboard-panel="order"] .trade-order'), '수량 포커스에서 키보드가 열린 높이로 축소');
   assert.equal(await page.eval(`document.activeElement === ${select(input)}`), true);
+  assert.equal(await page.eval(`!${select(sheet + ' .portfolio-header')} && ${select(sheet)}.offsetTop + ${select(sheet)}.offsetHeight < ${select('#stage')}.offsetHeight`), true, '키보드가 올라온 주문만 앱 머리를 접고 키보드 위에서 끝남');
   await capture(page, 'keyboard-320.png');
   await touch(page, await point(page, '.hud .clock', undefined, '.chapter-phone-shade'));
   await waitFor(page, `!${select(sheet)}`, '축소 화면에서 실제 터치로 접힘');
@@ -271,6 +298,7 @@ try {
   assert.equal(await page.eval(`document.activeElement.tagName`), 'BODY');
   await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 1, mobile: false });
   await enterStock(page);
+  await assertSheetTop(page, '키보드를 접은 뒤');
   await enterOrder(page, 'sell');
   await enterQuantity(page);
   await tap(page, `${order} .acts button`, '1주 매도');

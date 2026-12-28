@@ -39,32 +39,12 @@
 .stock-announcement-article { margin: 0 16px 8px; }
 .stock-detail > .acts .act { border-radius: var(--ui-radius); }
 
-/* 주문과 상환에서 앱 머리와 거래 머리를 하나로 쓴다. 위쪽 알림 자리는 화면이 바뀌어도 고정이다. */
-#stage .phone-area:has(> .sheet.open > :is(.trade-order, .trade-repay, .trade-done)) {
+/* 주문·상환·완료도 시트 자리와 앱 머리는 종목 상세와 같다. 화면 키보드로 짧아진 주문만 위로 올린다. */
+#stage[data-keyboard-panel="order"] .phone-area:has(> .sheet.open > .trade-order) {
   --trade-alert-top: 90px;
   --trade-top: calc(var(--trade-alert-top) + var(--ui-touch) + 4px);
 }
-#stage .phone-area:has(> .sheet.open > :is(.trade-order, .trade-repay, .trade-done)):has(> .alert) {
-  position: static;
-  display: contents;
-  pointer-events: auto;
-}
-#stage .phone-area:has(> .sheet.open > :is(.trade-order, .trade-repay, .trade-done)) > .sheet {
-  --phone-top: var(--trade-top);
-  position: absolute;
-  inset: var(--phone-top) 0 0;
-  min-height: 0;
-}
-#stage .phone-area:has(> .sheet.open > :is(.trade-order, .trade-repay, .trade-done)) > .alert {
-  position: absolute;
-  inset: var(--trade-alert-top) 16px auto;
-  margin: 0;
-  height: var(--ui-touch);
-}
-.sheet.open:has(> :is(.trade-order, .trade-repay, .trade-done)) > :is(.portfolio-header, .grip) {
-  display: none;
-}
-.sheet > :is(.trade-order, .trade-repay, .trade-done) { inset: 0; }
+[data-keyboard-panel="order"] .sheet > .trade-order { inset: 0; }
 #stage .sheet > :is(.trade-order, .trade-repay) { overflow: hidden; }
 #stage .sheet > :is(.trade-order, .trade-repay) > .bar,
 #stage .sheet > :is(.trade-order, .trade-repay) > .bar .ic {

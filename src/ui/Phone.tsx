@@ -12,6 +12,7 @@ import { pct, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { todayPnl } from './market.ts';
 import { useDragClose } from './drag.ts';
+import { useKeyboardPanel } from './keyboardPanel.ts';
 import type { NewsEntry } from './news.ts';
 import { hasUnseen, NewsTab } from './NewsTab.tsx';
 import type { PhoneTab } from './phoneMode.ts';
@@ -164,7 +165,11 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
   // 열린 폰은 맨 윗줄(손잡이)을 잡고 아래로 끌어 닫는다
   const sheet = useRef<HTMLDivElement>(null);
   const grip = useRef<HTMLButtonElement>(null);
-  useDragClose(grip, sheet, 'sheet', () => setOpen(false), undefined, open && !leaving && !covered);
+  // 주문 화면에서도 머리줄 X와 손잡이로 폰을 닫는다. 주문을 저장하는 동안은 닫지 않는다.
+  const closeSheet = () => { if (!placingOrder.current) setOpen(false); };
+  useDragClose(grip, sheet, 'sheet', closeSheet, undefined, open && !leaving && !covered);
+  // 화면 키보드로 짧아진 주문에서만 앱 머리를 접는다. 손잡이는 끌어 닫기가 잡고 있어 숨기기만 한다.
+  const shortOrder = useKeyboardPanel() === 'order';
   // 다시 열 때 신용 갚기 입력이 남아 있지 않게 한다.
   useEffect(() => { if (!open) setRepay(false); }, [open]);
 
@@ -174,13 +179,13 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
     {covered && <Panel framed={false} className="sheet px-top chapter-phone phone-menu-preview">{peek}</Panel>}
     <Panel framed={open} className={sheetClass} ref={sheet} inert={open && leaving}>
       {/* 맨 윗줄(48px)은 앱 이름·손잡이 전용. 아래 내용과 겹치지 않는다 */}
-      {open && (
-        <PanelHeader className="portfolio-header" title="주식" icon="chart" closeLabel="주식 닫기" onClose={() => setOpen(false)} />
+      {open && !shortOrder && (
+        <PanelHeader className="portfolio-header" title="주식" icon="chart" closeLabel="주식 닫기" onClose={closeSheet} />
       )}
-      <button type="button" className="grip" ref={grip} aria-label={open ? '주식 접기' : '주식 열기'} onClick={() => setOpen(!open)}>
+      <button type="button" className="grip" ref={grip} hidden={shortOrder} aria-label={open ? '주식 접기' : '주식 열기'} onClick={() => (open ? closeSheet() : setOpen(true))}>
         <i />
       </button>
-      {alert}
+      {shortOrder && alert}
       {!open && peek}
       {/* 상세 뒤에는 열던 목록을 숨겨 두어 필터와 스크롤을 유지한다. */}
       {(open || detail) && tab === 'news' && <NewsTab game={game} t={t} onOpen={onNewsListArticle} hidden={!open || detail} />}
@@ -239,6 +244,8 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
           )}
         </>
       )}
+      {/* 앱 머리가 보이면 알림은 주문 중에도 그 머리 안에 겹친다. 머리를 접은 때만 주문 위의 자리를 쓴다(style.css의 phone 알림 규칙) */}
+      {!shortOrder && alert}
     </Panel>
   </>);
 }

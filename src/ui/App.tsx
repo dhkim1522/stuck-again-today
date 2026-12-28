@@ -85,6 +85,7 @@ import { useBackStep } from './backstep.ts';
 import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { sourceDayNews } from './marketNews.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
+import { KeyboardPanelContext } from './keyboardPanel.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
 import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
 import { shortPlace } from './hudPlace.ts';
@@ -213,6 +214,7 @@ export function App() {
 /** 세로 폰에서는 390칸을 가로폭에 맞추고, 세로 칸 수를 화면 높이에 맞춘다. */
 export function Stage({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [activeKeyboardPanel, setActiveKeyboardPanel] = useState<string>();
   useLayoutEffect(() => {
     const stage = ref.current!;
     const root = stage.parentElement!;
@@ -274,6 +276,7 @@ export function Stage({ children }: { children: ReactNode }) {
       if (portrait || keyboardPanel) root.style.height = `${screenHeight}px`;
       else root.style.removeProperty('height');
 
+      setActiveKeyboardPanel(keyboardPanel);
       if (keyboardPanel) {
         // 브라우저가 입력칸에 맞춰 화면을 밀면 게임 화면의 원래 위치를 보정한다.
         const stageTop = (screenHeight - height * scale) / 2;
@@ -315,7 +318,7 @@ export function Stage({ children }: { children: ReactNode }) {
   }, []);
   return (
     <div id="stage" ref={ref} data-chapter-edition={chapterEdition || undefined}>
-      {children}
+      <KeyboardPanelContext value={activeKeyboardPanel}>{children}</KeyboardPanelContext>
     </div>
   );
 }

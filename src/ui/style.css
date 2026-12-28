@@ -299,9 +299,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .phone-area:has(> .alert):has(> .sheet.open):not(:has(> .sheet .over:not(.done))) { position: absolute; inset: var(--alert-top) 0 0; display: flex; flex-direction: column; pointer-events: none; }
 .phone-area:has(> .alert):not(:has(> .sheet .over:not(.done))) > .sheet.open { position: relative; inset: auto; height: auto; flex: 1; min-height: 0; pointer-events: auto; }
 .phone-area:has(> .sheet.open):not(:has(> .sheet .over:not(.done))) > .alert { position: relative; inset: auto; flex: none; margin: 0 16px 8px; }
-/* 주문·상환은 안내가 없어도 같은 자리를 쓴다. 알림이 바뀌어도 주문 조작부는 움직이지 않는다. */
-.phone-area:has(> .sheet.open .over:not(.done)) > .sheet { top: var(--order-top); }
-.phone-area:has(> .sheet.open .over:not(.done)) > .alert { top: 94px; height: 48px; }
+/* 1.0의 주문·상환은 안내가 없어도 같은 자리를 쓴다. 2.0 시트는 알림과 내용에 상관없이 늘 --phone-top에 선다. */
+#stage:not([data-chapter-edition]) .phone-area:has(> .sheet.open .over:not(.done)) > .sheet { top: var(--order-top); }
+#stage:not([data-chapter-edition]) .phone-area:has(> .sheet.open .over:not(.done)) > .alert { top: 94px; height: 48px; }
 .phone-area > button { pointer-events: auto; }
 .alert { position: absolute; left: 16px; right: 16px; top: var(--alert-top); height: var(--alert-height); background: var(--ui-header); color: var(--ink); display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; z-index: 4; animation: drop 280ms var(--ease-out) both; border-radius: var(--ui-radius); clip-path: none; box-shadow: inset 0 0 0 1px var(--edge); }
 .alert .tag { background: var(--bg); color: var(--sun); }
@@ -503,7 +503,7 @@ button:not(:disabled):focus-visible {
 
 /* 브라우저 표시 영역이 낮아도 숫자판과 주문 버튼은 보이고, 주문 정보만 스크롤된다. */
 #stage[data-compact] { --order-top: 202px; --phone-grip: 44px; }
-[data-compact] .phone-area:has(> .sheet.open .over:not(.done)) > .alert { top: 88px; height: 44px; }
+#stage[data-compact]:not([data-chapter-edition]) .phone-area:has(> .sheet.open .over:not(.done)) > .alert { top: 88px; height: 44px; }
 [data-compact] .over:not(.done) { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
 [data-compact] .over:not(.done) > .bar, [data-compact] .over:not(.done) > .bar .ic { height: 44px; }
 [data-compact] .over:not(.done) > .acts .act { height: max(44px, var(--touch-size)); }

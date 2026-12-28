@@ -316,7 +316,7 @@ export function WeekendRace({ cash, budgetRestricted, winter, appointmentNotices
             ))}
           </div>
           {phase === 'running' && <div className="weekend-race-controls">
-            <ActionButton variant="primary" ref={skipButton} onClick={() => showOutcome.current(result)}>결과 바로 보기</ActionButton>
+            <ActionButton variant="primary" size="scene" ref={skipButton} onClick={() => showOutcome.current(result)}>결과 바로 보기</ActionButton>
           </div>}
         </>
       ) : (
@@ -347,8 +347,8 @@ export function WeekendRace({ cash, budgetRestricted, winter, appointmentNotices
                 ? RECOVERY_COPY.budgetWeek.raceBlocked : '베팅할 현금이 부족해요.'}</p>}
               {notices}
               <div className="weekend-race-actions">
-                <ActionButton disabled={unableToCommit} onClick={() => void startRace({ horse: null, stake: 0 })}>관전만 하기</ActionButton>
-                <ActionButton variant="primary" ref={amountButton} disabled={unableToCommit || !selectedHorse || !canBet} onClick={() => {
+                <ActionButton size="scene" disabled={unableToCommit} onClick={() => void startRace({ horse: null, stake: 0 })}>관전만 하기</ActionButton>
+                <ActionButton variant="primary" size="scene" ref={amountButton} disabled={unableToCommit || !selectedHorse || !canBet} onClick={() => {
                   setStake(null);
                   setFailure(null);
                   setPhase('stake');
@@ -371,7 +371,7 @@ export function WeekendRace({ cash, budgetRestricted, winter, appointmentNotices
                 <div><dt>낙첨 시 손실</dt><dd>{chosenStake === null ? '—' : signedWon(-chosenStake)}</dd></div>
               </dl>
               {notices}
-              <ActionButton variant="primary" disabled={unableToCommit || chosenStake === null} onClick={() => {
+              <ActionButton variant="primary" size="scene" disabled={unableToCommit || chosenStake === null} onClick={() => {
                 if (chosenStake !== null) void startRace({ horse: selectedHorse.number, stake: chosenStake });
               }}>{chosenStake === null ? '금액을 골라 주세요' : `${won(chosenStake)}원 베팅하기`}</ActionButton>
             </div>

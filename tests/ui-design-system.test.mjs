@@ -10,7 +10,8 @@ import { findUiStandards } from './lib/ui-standards.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
-const uiClasses = /\bui-[a-z-]+\b/g;
+// CSS 변수(--ui-…)는 클래스가 아니다.
+const uiClasses = /(?<!-)\bui-[a-z-]+\b/g;
 
 describe('제품에서 읽는 디자인 토큰', () => {
   it('공개 파일은 실제 CSS와 동기화되어 있다', () => {

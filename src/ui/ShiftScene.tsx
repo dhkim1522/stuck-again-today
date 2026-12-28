@@ -244,7 +244,7 @@ export function ShiftScene(props: ShiftSceneProps) {
           <span aria-hidden="true">{elapsedTime}</span>
         </span>
         <div className="shift-scene__actions">
-          <ActionButton variant="primary" textSize="inherit" className="shift-scene__clock-out"
+          <ActionButton variant="primary" size="scene" textSize="inherit" className="shift-scene__clock-out"
             aria-disabled={pending} onClick={() => clockOut.current()}>퇴근하기</ActionButton>
         </div>
       </>}

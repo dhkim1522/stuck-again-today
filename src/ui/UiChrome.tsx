@@ -31,11 +31,13 @@ function actionClass(variant: ActionVariant, textSize?: ActionText, className?: 
   return [style, 'ui-action', size, className].filter(Boolean).join(' ');
 }
 
-type ActionButtonProps = ButtonProps & { variant?: ActionVariant; textSize?: ActionText };
+/** size="scene"은 장면 위에 바로 놓인 버튼의 높이(56)다. 창 안의 버튼은 기본 높이(52)를 쓴다. */
+type ActionButtonProps = ButtonProps & { variant?: ActionVariant; textSize?: ActionText; size?: 'scene' };
 
-export function ActionButton({ variant = 'secondary', textSize, className, type = 'button', ...button }: ActionButtonProps) {
+export function ActionButton({ variant = 'secondary', textSize, size, className, style, type = 'button', ...button }: ActionButtonProps) {
   const listTone = variant === 'listRow' ? 'list-row' : variant === 'stockRow' ? 'stock-row' : undefined;
-  return <button data-tone={listTone} {...button} type={type} className={actionClass(variant, textSize, className)} />;
+  const sized = size === 'scene' ? { minHeight: 'var(--ui-scene-action-size)', ...style } : style;
+  return <button data-tone={listTone} {...button} style={sized} type={type} className={actionClass(variant, textSize, className)} />;
 }
 
 type ActionLinkProps = ComponentPropsWithRef<'a'> & { textSize?: ActionText };

@@ -15,7 +15,7 @@
     "id": "stock-detail", "title": "종목 상세", "component": "StockDetail", "source": "StockDetail.tsx",
     "routes": {"내 주식": "Phone.tsx", "종목": "Phone.tsx", "기사 관련 종목": "Phone.tsx"},
     "states": ["기본", "보유", "미보유", "주문"],
-    "differences": ["연결된 기사", "원래 탭과 목록 위치"]
+    "differences": ["연결된 기사", "원래 탭과 목록 위치", "주문·상환·완료에서도 시트 높이와 앱 머리(X·손잡이)를 유지하고 실제 키보드가 올라온 동안에만 머리를 접는다", "주문을 저장하는 동안에는 X·손잡이·뒤로 가기로 닫지 않는다"]
   },
   {
     "id": "article", "title": "기사 읽기", "component": "EventModal", "source": "EventModal.tsx",

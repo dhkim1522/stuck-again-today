@@ -230,7 +230,7 @@ export const EARLY_RETIREMENT_CARD_VARIANTS = {
   'reunion-retirement': [{
     ...moved, minute: 18 * 60 + 30, days: 3,
     title: '해원에게 전할 소식',
-    text: '4월 30일이 마지막 출근이었다. 예전에 서로의 일 이야기를 나눴던 해원이 떠오른다.',
+    text: '4월 30일이 마지막 출근이었다. 해원에게는 아직 말하지 못했다. 이제 전할까.',
     choices: {
       send: { label: '퇴직 소식을 전한다', fact: '해원에게 회사를 나왔다고 전했다.' },
       defer: { label: '다음에 한다', fact: '해원에게 퇴직 소식을 전하는 일은 다음으로 미뤘다.' },

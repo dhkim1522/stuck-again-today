@@ -66,10 +66,11 @@ describe('새 판의 결과 장소', () => {
     expect(scene('basil-pot', 1)).toBe('placeMart');
     expect(scene('christmas-cake', 0)).toBe('placeBakery');
     expect(scene('kid-twenty-one', 0)).toBe('placeSmallStage');
-    expect(scene('partner-blue-number', 1)).toBe('placeDiner');
+    expect(scene('partner-blue-number', 1)).toBe('placeRestaurant');
+    expect(scene('partner-one-glasses', 0)).toBe('placeHotpotDiner');
+    expect(scene('partner-one-glasses', 1)).toBe('placeMalaDiner');
     for (const i of [0, 1]) {
       expect(scene('partner-toothbrush', i)).toBe('placeMart');
-      expect(scene('partner-one-glasses', i)).toBe('placeDiner');
       expect(scene('partner-bench', i)).toBe('placePark');
     }
     // 집에 두거나 편의점에서 사거나 응원만 하는 선택은 그 자리에서 끝난다

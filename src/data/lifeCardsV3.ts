@@ -2208,7 +2208,7 @@ const ANY_AGE: LifeCardV3[] = [
     text: '마트에서 칫솔을 두 개 집었다. 만나는 사람 것까지 챙기는 버릇이 들었다.',
     choices: [
       { label: '두 개 산다', cash: -6000, minutes: 10, after: '파란 것은 내 것, 노란 것은 그 사람 것. 말 안 해도 그렇게 정해져 있다.' },
-      { label: '하나만 산다', cash: -3000, minutes: 10, after: '저녁에 그 사람이 칫솔 두 개를 사 왔다.' },
+      { label: '하나만 산다', cash: -3000, minutes: 10, after: '계산하고 나오는데 그 사람에게 문자가 왔다. "칫솔 두 개 샀어."' },
     ],
     when: { months: [2, 3] },
     weight: 1,
@@ -2225,7 +2225,7 @@ const ANY_AGE: LifeCardV3[] = [
     title: '돋보기는 하나',
     text: '식당 메뉴판 앞에서 만나는 사람과 동시에 팔을 뻗었다. 가져온 돋보기는 하나다.',
     choices: [
-      { label: '먼저 건넨다', cash: -18000, minutes: 40, after: '내 것까지 골라 줬다. 뭘 시켰는지는 나와 봐야 안다.' },
+      { label: '먼저 건넨다', cash: -18000, minutes: 40, after: '내 것까지 골라 줬다. 뭘 시켰는지는 나와 보고 알았다.' },
       { label: '윗줄을 시킨다', cash: -18000, minutes: 40, after: '매운 게 나왔다. 둘 다 못 먹는다는 게 그제야 생각났다.' },
     ],
     weight: 1,

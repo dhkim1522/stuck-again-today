@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { RecordedWorld } from '../../server/src/lifeMarket.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
+import { REUNION_DATING_FACTS, RUNNING_DATING_FACTS, RUNNING_ENDED } from '../data/romanceStoryCopy.ts';
+import { RETURNED_AGAIN, RETURNED_JIAN } from '../data/stories/returned.ts';
 import { lifeMarkets, seededLifeMarkets, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { shareholderDates } from '../data/shareholderStory.ts';
 import { TIME } from '../data/time.ts';
@@ -512,5 +514,67 @@ describe('55세 「같이 동네 한 바퀴」의 때(#50)', () => {
     expect(walk.until.minute).toBe(12 * 60);
     expect(walk.evening).toBeUndefined();
     expect(retirement.until).toEqual(walk.from);
+  });
+});
+
+describe('지안·해원과 사귀는 새 판은 옛 소개팅 상대 갈래를 열지 않는다(#321 20번)', () => {
+  const v3 = seededLifeMarketsV3(runSeed(5));
+  const v2 = seededLifeMarkets(runSeed(5));
+  function at(age: 45 | 55 | 67, ids: readonly string[], markets = v3) {
+    const market = markets[LIFE_AGES.indexOf(age)]!;
+    const calendar = chapterMarketCalendar(market);
+    const start = calendar.indexOf(market.entryDate);
+    const deadline = chapterDeadline(calendar, start);
+    const windows = blindDateWindows(age, start, deadline, ids, calendar);
+    return { windows, deadline, step: (step: BlindDateStep) => windows.find(w => w.step === step) };
+  }
+  const met = ['blind-date-weekend-yes', 'blind-date-relationship-occasional'];
+  const partners: [string, string[]][] = [
+    ['지안(달리기)', [RUNNING_DATING_FACTS[0]]],
+    ['지안(돌아온 사람)', [`${RETURNED_JIAN}jian`, RETURNED_AGAIN]],
+    ['해원', [REUNION_DATING_FACTS[0]]],
+  ];
+
+  for (const [name, partner] of partners) {
+    it(`${name}와 사귀면 45세 4월·55세 퇴직 소식·67세 연락을 열지 않는다`, () => {
+      const ids = [...met, ...partner];
+      const c45 = at(45, ids);
+      expect(c45.step('april')).toBeUndefined();
+      expect(c45.step('housing')?.options).toEqual(['apart']);
+      const c55 = at(55, ids);
+      expect(c55.step('retirement')).toBeUndefined();
+      expect(c55.step('retirement-walk')).toBeUndefined();
+      expect(at(67, ids).step('closing')?.options).toEqual(['alone', false]);
+      for (const age of [45, 55, 67] as const) {
+        const { windows, deadline } = at(age, ids);
+        expect(blindDateMissedWindows(windows, deadline).map(w => w.step)).not.toContain('april');
+        expect(blindDateMissedWindows(windows, deadline).map(w => w.step)).not.toContain('retirement');
+      }
+    });
+  }
+
+  it('이미 답한 기록이 있는 저장은 그 답으로 끝난 것으로 본다', () => {
+    const base = [...met, RUNNING_DATING_FACTS[0]];
+    // 연락을 보낸 67세 기록은 닫힌 갈래의 답이어도 끝난 것으로 잡혀 카드가 다시 열리지 않는다
+    expect(at(67, [...base, 'blind-date-closing-message']).step('closing')).toBeUndefined();
+    expect(at(67, [...base, 'blind-date-closing-alone']).step('closing')).toBeUndefined();
+    expect(at(67, [...base, 'blind-date-closing-alone']).step('closing-visit')?.options).toEqual([true, 'reschedule', false]);
+    // 45세 4월에 답했으면 그 뒤 집 이야기는 예전처럼 이어진다
+    const april = [...base, 'blind-date-april-occasional'];
+    expect(at(45, april).step('april')).toBeUndefined();
+    expect(at(45, april).step('housing')?.options).toEqual(['apart']);
+    expect(at(55, [...base, 'blind-date-retirement-message']).step('retirement')).toBeUndefined();
+  });
+
+  it('헤어진 뒤나 소개팅 상대와 사귀는 판, 예전 판은 그대로다', () => {
+    const ended = [...met, RUNNING_DATING_FACTS[0], RUNNING_ENDED];
+    expect(at(45, ended).step('april')?.options).toEqual(['occasional', 'end']);
+    expect(at(67, ended).step('closing')?.options).toEqual(['alone', 'message', false]);
+    const blind = ['blind-date-weekend-yes', 'blind-date-relationship-dating', RUNNING_DATING_FACTS[0]];
+    expect(at(45, blind).step('april')?.options).toEqual([true, 'occasional', 'end']);
+    const old = [...met, RUNNING_DATING_FACTS[0]];
+    expect(at(45, old, v2).step('april')?.options).toEqual(['occasional', 'end']);
+    expect(at(55, old, v2).step('retirement')).toBeDefined();
+    expect(at(67, old, v2).step('closing')?.options).toEqual(['alone', 'message', false]);
   });
 });

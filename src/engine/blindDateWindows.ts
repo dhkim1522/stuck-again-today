@@ -4,7 +4,9 @@ import { EARLY_RETIREMENT_BLIND_DATE as RETIRE_OFFER_DATE } from '../data/storie
 import { isNewStoryMarket } from './storyConditions.ts';
 import { MONEY } from '../data/money.ts';
 import { LIFE_MEETING_TIMING } from '../data/lifeMeetingTiming.ts';
-import { RUNNING_DATING_FACTS, RUNNING_ENDED, RUNNING_FOLLOW_UP_ENDED } from '../data/romanceStoryCopy.ts';
+import {
+  REUNION_DATING_FACTS, REUNION_FOLLOW_UP_ENDED, RUNNING_DATING_FACTS, RUNNING_ENDED, RUNNING_FOLLOW_UP_ENDED,
+} from '../data/romanceStoryCopy.ts';
 import { TIME } from '../data/time.ts';
 import { epochDayToDate, weekday, type Calendar } from './calendar.ts';
 import { BLIND_DATE_DAYS as D, chapterMeetingDays } from './chapterEvents.ts';
@@ -13,7 +15,8 @@ import { specialDaysOf } from './conditions.ts';
 import { storyHidesChoice } from './lifeStoryBundle.ts';
 import { canStartRelationship } from './romanceRelationships.ts';
 import {
-  RETURNED_AGAIN, RETURNED_BLIND, RETURNED_BREAK, RETURNED_LET_PARTNER, RETURNED_PARTNER_BLIND,
+  RETURNED_AGAIN, RETURNED_BLIND, RETURNED_BREAK, RETURNED_JIAN, RETURNED_LET_PARTNER, RETURNED_PARTNER_BLIND,
+  RETURNED_PARTNER_HAEWON,
 } from '../data/stories/returned.ts';
 
 export const FIRST = { cost: 18_000, minutes: 120 };
@@ -213,6 +216,14 @@ export function reunionSchedule35(ids: readonly string[]): 'hidden' | 'moved' | 
   return runningNow && !begun ? 'hidden' : 'planned';
 }
 
+/** 지금 연인이 지안이나 해원이다. bridgePartner와 같은 판정이고, 순환 import를 피해 여기에 둔다. */
+function otherPartnerNow(ids: readonly string[]): boolean {
+  if (ids.some(id => id.startsWith(RETURNED_JIAN)) && ids.includes(RETURNED_AGAIN)) return true;
+  const haewonLeft = ids.includes(RETURNED_PARTNER_HAEWON) && (ids.includes(RETURNED_BREAK) || ids.includes(RETURNED_LET_PARTNER));
+  if (REUNION_DATING_FACTS.some(id => ids.includes(id)) && !haewonLeft && !ids.includes(REUNION_FOLLOW_UP_ENDED)) return true;
+  return RUNNING_DATING_FACTS.some(id => ids.includes(id)) && !ids.includes(RUNNING_ENDED) && !ids.includes(RUNNING_FOLLOW_UP_ENDED);
+}
+
 export function blindDateWindows(
   age: number, start: number, deadline: GameTime, ids: readonly string[], calendar?: Calendar, account?: Account,
   storyAt: GameTime | undefined = account?.at,
@@ -316,14 +327,19 @@ export function blindDateWindows(
   if (!calendar || relationship === 'none') return windows;
 
   const year = calendar.dateOf(start).slice(0, 4);
+  // 새 판에서 지금 연인이 지안이나 해원이면 옛 소개팅 상대에게 안부·소식을 전하는 갈래를 열지 않는다(#321 20번).
+  // 그 단계에 이미 열렸거나 답한 기록이 있으면 예전 규칙을 그대로 따른다.
+  const recorded = (step: BlindDateStep) => ids.some(id => id.startsWith(`blind-date-${step}-`));
+  const quietOld = isNewStoryMarket(calendar) && relationship !== 'dating' && relationship !== 'ended' && otherPartnerNow(ids);
   if (age === 45) {
     const from = { day: playerStart(calendar, `${year}-04-01`).day, minute: EVENING };
     const until = playerStart(calendar, `${year}-05-01`);
-    if (relationship === 'dating' || relationship === 'occasional') {
+    const quietApril = quietOld && !recorded('april');
+    if (!quietApril && (relationship === 'dating' || relationship === 'occasional')) {
       add('april', { from, until }, relationship === 'dating' ? [true, 'occasional', 'end'] : ['occasional', 'end']);
     }
-    if (!endedByReturned(ids) &&
-        (relationship === 'met' || relationship === 'ended' || has('april', 'yes') || has('april', 'occasional'))) {
+    if (!endedByReturned(ids) && (quietApril ||
+        relationship === 'met' || relationship === 'ended' || has('april', 'yes') || has('april', 'occasional'))) {
       add('housing', { from, until }, relationship === 'dating' ? ['apart', 'view'] : ['apart']);
     }
     if (has('housing', 'view')) add('housing-follow-up', { from, until }, ['quote', 'defer']);
@@ -349,7 +365,7 @@ export function blindDateWindows(
         : has('april', 'yes') && has('housing', 'apart') ? 'apart' : undefined;
       if (relationship === 'ended') {
         add('retirement-reflection', dates, [true], { housingMemory, ...(personal && { personal }) });
-      } else {
+      } else if (!quietOld || recorded('retirement')) {
         add('retirement', dates, relationship === 'dating' ? ['walk', 'message', false] : ['message', false],
           { housingMemory, ...(personal && { personal }), ...(exited && { exited }), ...(eveningWalk && { evening: true }) });
         if (has('retirement', 'walk')) promised('retirement-walk', walk, ['walk', 'reschedule', false], undefined, personal, exited, eveningWalk);
@@ -360,7 +376,7 @@ export function blindDateWindows(
     const from = playerStart(calendar, `${year}-11-01`);
     const visit = evening(playerStart(calendar, `${year}-11-16`).day);
     const options: readonly BlindDateChoice[] = relationship === 'dating' ? ['together', 'alone', 'walk', 'message', false]
-      : relationship === 'ended' ? ['alone', false] : ['alone', 'message', false];
+      : relationship === 'ended' || (quietOld && !recorded('closing')) ? ['alone', false] : ['alone', 'message', false];
     add('closing', { from, until: visit.from }, options);
     const plan = (['together', 'alone', 'walk'] as const).find(choice => has('closing', choice));
     if (plan) promised('closing-visit', visit, plan === 'together' ? [true, 'walk', 'reschedule', false] : [true, 'reschedule', false], plan);

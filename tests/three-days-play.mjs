@@ -451,10 +451,16 @@ async function arrive(step) {
 
 async function choose(route, step, title, label, id, check) {
   await arrive(step);
+  // 가는 길에 다른 카드가 끼면 시계가 거기서 멈춘다. 닫고 난 뒤 열리는 때까지 다시 간다
+  let retryAt = Date.now() + 5000;
   await poll(async () => {
     const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
     if (top === title) return true;
     await dismissIntervening(Boolean(top));
+    if (!top && Date.now() > retryAt) {
+      await arrive(step);
+      retryAt = Date.now() + 5000;
+    }
     return false;
   }, title);
   await checkLayout(chrome, `다시 일어서는 사흘 · ${title}`, {

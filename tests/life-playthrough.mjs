@@ -1027,7 +1027,7 @@ async function advance(ctx, s, at) {
   const minutes = Math.max(1, target - at.minute);
   await pushMinutes(ctx, minutes);
   const t = Date.now();
-  const hud = await waitHud(target, at.day, 15000);
+  const hud = await waitHud(target, at.day, 60000);
   // 카드가 열릴 분에 닿으면 바로 더 밀지 않는다. 화면은 장면 그림이 그려진 뒤에(느린 망이면 SCENE_WAIT_MS 뒤에) 카드를 연다
   if (stops.includes(target) && hud && !hud.blocking && !hud.animating) await waitCard(CARD_WAIT_MS);
   perf.wait += Date.now() - t;

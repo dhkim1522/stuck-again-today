@@ -55,7 +55,7 @@ export const LIFE_RESULT_PLACES: Readonly<Record<string, ResultPlace>> = {
   'vending-two:0': park,
   'janggi-coffee:0': { label: '공원 정자', scene: 'placePark' },
   'janggi-coffee:1': { label: '공원 정자', scene: 'placePark' },
-  'weekday-lunch:0': { label: '식당', scene: 'placeDiner' },
+  'weekday-lunch:0': noodles,
   'crossing-flag:0': { label: '건널목', scene: 'placeCrossing' },
   'crossing-flag:1': { label: '건널목', scene: 'placeCrossing' },
   'exit-three:0': { label: '3번 출구', scene: 'placeExit' },

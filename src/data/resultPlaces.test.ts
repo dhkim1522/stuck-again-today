@@ -17,7 +17,7 @@ describe('새 판의 결과 장소', () => {
   it('시간이 드는 생활 선택은 장소가 있거나 그 자리에서 끝나는 목록에 있다', () => {
     const away = lifeChoices.filter(c => c.minutes > 0 && !STAYS_HERE.has(c.key)).map(c => c.key);
     expect(Object.keys(LIFE_RESULT_PLACES).sort()).toEqual(away.sort());
-    expect(lifeChoiceResultPlace('weekday-lunch', 0)?.scene).toBe('placeDiner');
+    expect(lifeChoiceResultPlace('weekday-lunch', 0)?.scene).toBe('placeNoodleStall');
     expect(lifeChoiceResultPlace('weekday-lunch', 1)?.scene).toBe('placePark');
   });
 

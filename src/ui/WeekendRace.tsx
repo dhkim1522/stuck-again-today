@@ -327,7 +327,7 @@ export function WeekendRace({ cash, budgetRestricted, winter, appointmentNotices
               {phase === 'stake' && selectedHorse ? `${selectedHorse.number}번 ${selectedHorse.name} · ${selectedHorse.odds}배` : '오늘의 출전표'}
             </h1>
             {phase === 'entries' && <p>한 경주에서 1등을 맞혀요.</p>}
-            <p>사용 가능 현금 <strong>{won(availableCash)}원</strong></p>
+            <p>현금 <strong>{won(availableCash)}원</strong></p>
           </header>
           {phase === 'entries' ? (
             <div className="weekend-race-controls">

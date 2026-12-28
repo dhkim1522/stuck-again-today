@@ -55,7 +55,7 @@ const midchapterEvents = [
   ] },
   { id: 'clinical-safety-review', chapter: 4, anchor: '2052-06-03', resultDate: '2052-06-06', subject: '새싹바이오', stages: [
     { offset: 0, at: 640, title: '새싹바이오, 항암 후보 효능 공개', art: 'drugVial', stocks: { 새싹바이오: 1 } },
-    { offset: 3, at: 770, title: '새싹바이오, 안전성 자료 추가 요청', art: 'marketBoard', stocks: { 새싹바이오: -1 } },
+    { offset: 3, at: 770, title: '새싹바이오, 안전성 자료 추가 요청', art: 'drugSetback', stocks: { 새싹바이오: -1 } },
   ], choices: [{ id: 'saessak-bio', name: '새싹바이오', direction: -1 }] },
   { id: 'grocery-coupon-pilot', chapter: 5, anchor: '2064-06-05', resultDate: '2064-06-09', sector: '식품·유통', stages: [
     { offset: 0, at: 610, title: '장보기 쿠폰 시범안 발표…가맹 기준 예고', art: 'govBrief', stocks: { 큰마트: 1, 편의점24: 1 } },
@@ -217,7 +217,11 @@ async function checkNewGame() {
   await clock(480, '1월 12일');
   const progress = await stored();
   assert.equal(progress.age, 29);
-  assert.deepEqual(progress.market, expected, '새 게스트는 변경된 시장 일정에서 시작한다');
+  // 새 게임은 life-v3 시장으로 시작한다. 아래 기사 검사는 이어 하던 판(life-v1)의 저장으로 본다.
+  const { seed, dataVersion, ...dates } = progress.market;
+  assert.match(seed, /^life-v3:/, '새 게스트의 시장 시드');
+  assert.match(dataVersion, /^life-v3-/, '새 게스트의 시장 자료');
+  assert.deepEqual(dates, { startDate: expected.startDate, entryDate: expected.entryDate }, '새 게스트의 시작 날짜');
   assert.deepEqual(orders(progress), []);
   await shotBoth('new-game-first-office');
   console.log(`29세 새 게스트 최초 출근 · ${progress.market.dataVersion}`);
@@ -510,8 +514,8 @@ async function checkClosure() {
   assert.equal(previous.closedIndex, -1, '임시 휴장일은 거래일 번호가 없다');
   assert.equal(previous.following, reopenedDate, '휴장일을 건너뛰고 재개장한다');
   await clock(1200, koreanDate(closureAnchor));
-  const settlement = await present('.settle-modal');
-  assert.match(settlement, /제비항공/);
+  await press('.settle-modal .summary-details > button', '보유 종목', 'strong');
+  assert.match(await present('.settle-modal'), /제비항공/);
   await press('.settle-btns button', '닫기');
   await closeSheet();
   const before = await stored();
@@ -602,6 +606,7 @@ async function checkClosure() {
   assert.equal(reconnected.account.cash, bought.account.cash);
   await advanceMinutes(1200 - 481);
   await clock(1200, koreanDate(reopenedDate));
+  await press('.settle-modal .summary-details > button', '보유 종목', 'strong');
   assert.match(await present('.settle-modal'), /제비항공/);
   const closed = await stored();
   const reopeningSettlement = closed.account.days.find(day => day.day === previous.day + 1);

@@ -122,7 +122,7 @@ try {
   await waitFor(`!!document.querySelector('.sheet .peek-row, .sheet.open .tabs')`, 'broker entry');
   if (await browser.eval(`!document.querySelector('.sheet.open .tabs')`)) await tap('.sheet .peek-row');
   await waitFor(`!!document.querySelector('.sheet.open .tabs')`, 'broker tabs');
-  await tap('.sheet.open .tabs button', '발견');
+  await tap('.sheet.open .tabs button', '종목');
   await waitFor(`!!document.querySelector('.discover-list:not([hidden])')`, 'stock discovery');
   await tap('.discover-list:not([hidden]) button:is(.stock-row, .row)', '미래칩스');
   await waitFor(`document.querySelector('.stock-detail .bar .nm .t11b')?.textContent==='미래칩스'`, '29-year-old stock detail');

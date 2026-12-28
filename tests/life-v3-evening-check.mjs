@@ -62,15 +62,13 @@ try {
       assert.ok(!text.includes('오전'), '산책 카드에 오전이 없다');
       assert.equal(await page.eval(`${query('.hud .clock .crow .t14')}?.textContent`), '19:00', '산책 카드가 19시에 열린다');
       // 카드 그림이 밤 판으로 다 그려지고 뒤 장면이 칠해질 때까지 기다린다(tests/lib/story-art.mjs)
-      await expectCardArt(page, '19시 산책 카드', 'blindDateWalkEvening');
+      await expectCardArt(page, '19시 산책 카드', 'blindDateWalkWinter');
       await shot('walk');
       await tap(`${story} button`, '같이 걷는다');
       assert.equal(await waitFor(walkFact, '같이 걸은 기록'), '은퇴를 앞두고 저녁에 함께 동네를 걸었다.');
-      // 결과를 읽는 동안 시계가 멈추므로 확인하고 닫는다
-      await waitFor(`[...document.querySelectorAll(${JSON.stringify(story + ' button')})].some(b => b.textContent.trim() === '확인')`, '산책 결과');
-      await tap(`${story} button`, '확인');
-      // 걸은 60분 뒤가 20시 결산이다. 시계를 1시간 남짓 민다(1배속 1분 = 1초)
-      await page.eval(`sessionStorage.eveningTime = ${realStart + 61 * minute}`);
+      // 걷는 60분이 먼저 흐르고, 도착한 곳에서 결과를 눌러 넘긴 뒤 20시 결산이 열린다
+      await tap('button.place-result');
+      await page.eval(`sessionStorage.eveningTime = ${realStart + minute}`);
       await waitFor(`Boolean(${query(settle)})`, '산책 뒤 20시 결산');
       const settled = await page.eval(`${readProgress()}.then(p => p.account.days.at(-1)?.day)`);
       assert.equal(settled, fixture.day, '산책한 날의 결산');

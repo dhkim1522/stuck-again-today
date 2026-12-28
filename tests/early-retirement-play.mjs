@@ -10,6 +10,7 @@
 // STORY_WIDTH=320이면 320×568, 기본은 390×844다. STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고,
 // 성공하거나 오류가 나면 서버와 Chrome을 모두 닫는다.
 import assert from 'node:assert/strict';
+import { closePlaceResult } from './lib/place-result.mjs';
 import { access, mkdir } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
@@ -92,8 +93,9 @@ try {
       if (step === 'retire-offer-rumor') officePlace = await place();
     }
     if (route === 'morning') {
-      // 마감 전날 20:30에 잠자기를 누르면 21:00 카드 시각에서 멈춘다(goToNightStory). 카드를 고르지 않은 채 게임을 닫고
-      // 마감 날 07:36에 다시 열면, 닫지 않은 카드가 그날 글(「마감 날」)로 열린다
+      // 마감 전날 20:30에 잠자기를 누르면 21:00 카드 시각에서 멈춘다(goToNightStory). 카드를 고르지 않은 채 게임을 닫았다
+      // 다시 열면 시계는 멈춘 자리(21:0x)에서 잇고 카드도 그대로다(새 판 시계 규칙). 카드를 띄운 채 마감 날 07:36이 되면
+      // 닫지 않은 카드가 그날 글(「마감 날」)로 바뀐다
       const decide = (await progress()).windows.find(window => window.step === 'retire-offer-decide');
       await jump(decide.from.day, 20 * 60 + 30);
       await reach((await progress()).dates.eve);
@@ -102,13 +104,18 @@ try {
         '잠자기 앞의 마감 전날 밤');
       const stopped = await chrome.eval('document.querySelector(".hud .crow span")?.innerText');
       assert.match(stopped, /^21:0\d$/, '잠자기는 21:00 카드 시각에서 멈춘다');
-      await jump(decide.from.day + 1, 7 * 60 + 36);
       await reopen();
+      await poll(async () => await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText') === '마감 전날 밤',
+        '다시 연 뒤의 마감 전날 밤');
+      assert.match(await chrome.eval('document.querySelector(".hud .crow span")?.innerText'), /^21:0\d$/,
+        '카드를 띄운 채 닫았다 열면 멈춘 자리에서 잇는다');
+      await jump(decide.from.day + 1, 7 * 60 + 36);
       const card = async () => {
         await poll(async () => {
           const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
           if (top === '마감 날') return true;
-          await dismissIntervening(Boolean(top));
+          // 시계가 다음 날로 넘어가는 동안은 같은 카드가 전날 글로 남아 있다. 닫으면 그 창이 끝나므로 기다린다
+          if (top !== '마감 전날 밤') await dismissIntervening(Boolean(top));
           return false;
         }, '마감 날 카드');
         const text = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] .scene-event-content")?.innerText');
@@ -334,14 +341,8 @@ async function choose(route, step, title, label, id, check, pick) {
   console.log('  selected', id);
 }
 
-/** 1안(2026-12-26 비교 시안): 고른 뒤 같은 창에 남은 글과 「확인」이 있으면 닫는다. 닫아야 시간 연출과 다음 시각으로 간다 */
 async function closeAfter(title) {
-  const open = `[...document.querySelectorAll('.scene-event-card[role=dialog]')].find(d => d.querySelector('h1')?.innerText === ${JSON.stringify(title)})`;
-  await poll(() => chrome.eval(`(d => !d || [...d.querySelectorAll('.ui-action')].map(b => b.textContent.trim()).join('|') === '확인')(${open})`), title + ' 뒷글');
-  if (await chrome.eval(`!!${open}`)) {
-    await tap('확인', '.scene-event-card[role=dialog]');
-    await poll(() => chrome.eval(`!${open}`), title + ' 뒷글 닫힘');
-  }
+  await closePlaceResult(chrome, poll, press, title);
 }
 
 /** 장 마감 뒤 전환 컷을 끝까지 넘기며 문장을 모으고, 다음 나이의 아침으로 들어간다. */
@@ -493,12 +494,12 @@ function popupClose(allowOtherStory) {
       if (btn.contains(document.elementFromPoint(x, y))) return { x, y };
     }
   }
-  // 이야기 밖의 생활 카드가 앞에 있으면 확인하거나 마지막 선택을 누른다.
+  // 이야기 밖의 생활 카드가 앞에 있으면 확인만 누른다. 선택을 임의로 확정하지 않는다.
   const dialogs = [...document.querySelectorAll('.event-layer.life .scene-event-card[role=dialog]')]
     .filter(dialog => !dialog.querySelector('.blind-date-options') && !dialog.inert);
   for (const dialog of dialogs) {
     const buttons = [...dialog.querySelectorAll('.btns > button:not(:disabled)')];
-    const btn = buttons.find(button => button.textContent.trim() === '확인') ?? buttons.at(-1);
+    const btn = buttons.find(button => button.textContent.trim() === '확인');
     if (btn) {
       const { x, y, width, height } = btn.getBoundingClientRect();
       const point = { x: x + width / 2, y: y + height / 2 };

@@ -16,6 +16,7 @@ import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 import { expectCardArt } from './lib/story-art.mjs';
+import { closePlaceResult } from './lib/place-result.mjs';
 
 const ROUTES = ['break', 'hold', 'cafe', 'left'];
 const requested = process.argv.slice(2).length ? process.argv.slice(2) : ROUTES;
@@ -223,6 +224,7 @@ async function choose(route, step, title, label, id, check) {
   await chrome.shot(resolve(shots, `${route}-${step}.png`));
   await tap(label, options);
   await poll(async () => (await progress()).ids.includes(id), id);
+  await closePlaceResult(chrome, poll, press, title);
   console.log('  selected', id);
 }
 

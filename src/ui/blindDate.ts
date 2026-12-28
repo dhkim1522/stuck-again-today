@@ -1,9 +1,10 @@
 import {
-  BLIND_DATE_APRIL_OCCASIONAL_ART, BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_RELATIONSHIP_LATE_TEXT, BLIND_DATE_RELATIONSHIP_RECALL,
+  BLIND_DATE_APRIL_OCCASIONAL_ART, BLIND_DATE_CARDS, BLIND_DATE_CLOSING_V3, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_REUNION_V3, BLIND_DATE_RELATIONSHIP_LATE_TEXT, BLIND_DATE_RELATIONSHIP_RECALL,
   BLIND_DATE_RETIREMENT_COPY, BLIND_DATE_RETIREMENT_MEMORIES, BLIND_DATE_PERSONAL_COPY,
   BLIND_DATE_HOUSING_FOLLOW_UP_V3, BLIND_DATE_RETIREMENT_MEMORIES_V3, BLIND_DATE_RETIREMENT_WALK_EVENING, BLIND_DATE_RETIREMENT_WALK_EVENING_TEXT, BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
   type BlindDateCardId,
 } from '../data/blindDateCards.ts';
+import { blindDateChoiceResultPlace } from '../data/resultPlaces.ts';
 import { walkArtFor, walkDayArt } from './walkArt.ts';
 import { EARLY_RETIREMENT_BLIND_DATE as RETIRE_OFFER_DATE } from '../data/stories/earlyRetirement.ts';
 import { APRIL_END_KEY_FACT } from '../data/stories/returned.ts';
@@ -18,7 +19,7 @@ import {
 } from '../engine/blindDateWindows.ts';
 import { sync } from '../engine/player.ts';
 import { isNewStoryMarket } from '../engine/storyConditions.ts';
-import { blindDateReconnectMemory } from './blindDatePresentation.ts';
+import { blindDateReconnectKey, blindDateReconnectMemory } from './blindDatePresentation.ts';
 import { appointmentSkipLabel } from './format.ts';
 import { goToSleep, now, type ChoiceReceipt, type Game } from './game.ts';
 
@@ -67,6 +68,10 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
   if (step === 'closing-visit' && window.plan && window.plan !== 'together') {
     return BLIND_DATE_CLOSING_VISITS[window.plan];
   }
+  if (step === 'closing-visit' && isNewStoryMarket(game.world.calendar)) return { ...copy, text: BLIND_DATE_CLOSING_V3.together };
+  // life-v3 판의 29세 안부와 다시 만난 뒤의 연락(재주행 검수 3차 12·16)
+  if (step === 'connection' && isNewStoryMarket(game.world.calendar)) return { ...copy, text: BLIND_DATE_REUNION_V3.connection };
+  if (step === 'reunion-follow-up' && isNewStoryMarket(game.world.calendar)) return { ...copy, text: BLIND_DATE_REUNION_V3.reunionFollowUp };
   if ((step === 'tea' || step === 'reunion') && window.plan === 'walk') {
     return {
       ...copy, title: '같이 동네 한 바퀴', text: '차 대신 밖에서 만나기로 한 저녁이다. 함께 동네를 걸을까.',
@@ -76,7 +81,7 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
   }
   if (step === 'closing') {
     const text = window.options.includes('together')
-      ? '처음 만났던 카페의 폐점 안내 사진이 왔다. 문을 닫기 전에 함께 들를까.'
+      ? isNewStoryMarket(game.world.calendar) ? BLIND_DATE_CLOSING_V3.invite : '처음 만났던 카페의 폐점 안내 사진이 왔다. 문을 닫기 전에 함께 들를까.'
       : '동네를 지나다가 처음 소개팅했던 카페의 폐점 안내를 봤다.';
     return { ...copy, text };
   }
@@ -146,6 +151,17 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
   return copy;
 }
 
+/** 35세 안부는 29세 기록을 앞에 붙인다. life-v3 판은 그 기록을 보낸 사람의 소개 한 문장으로 바꾼다(재주행 검수 3차 13) */
+function reconnectText(game: Game, step: BlindDateCard, text: string) {
+  if (step !== 'reconnect' || !game.life) return text;
+  if (isNewStoryMarket(game.world.calendar)) {
+    const key = blindDateReconnectKey(game.life.facts);
+    return key ? `${BLIND_DATE_REUNION_V3.reconnectFrom[key]} ${BLIND_DATE_REUNION_V3.reconnectMessage}` : text;
+  }
+  const memory = blindDateReconnectMemory(game.life.facts);
+  return memory ? `${memory} ${text}` : text;
+}
+
 export function blindDateCardDetails(game: Game, t: GameTime) {
   const window = cardWindow(game, t);
   if (!window || !game.life) return;
@@ -153,11 +169,13 @@ export function blindDateCardDetails(game: Game, t: GameTime) {
   const deadline = game.life.deadline;
   const actions = copy.actions.flatMap(action => {
     const decision = resolveBlindDateChoice(window, action.choice, t, deadline, Infinity);
-    return decision ? [{ ...action, cost: decision.cost, requiredCash: decision.requiredCash, minutes: decision.minutes }] : [];
+    const picked = window.plan === 'walk' && action.choice === true ? 'walk' : action.choice;
+    const resultPlace = isNewStoryMarket(game.world.calendar) && blindDateChoiceResultPlace(window.step, picked);
+    return decision ? [{ ...action, cost: decision.cost, requiredCash: decision.requiredCash, minutes: decision.minutes,
+      ...(resultPlace && { resultPlace }) }] : [];
   });
-  const memory = window.step === 'reconnect' && blindDateReconnectMemory(game.life.facts);
   const place = isNewStoryMarket(game.world.calendar) ? BLIND_DATE_STORY_PLACES[window.step] : undefined;
-  return { ...copy, text: memory ? `${memory} ${copy.text}` : copy.text, id: window.step, from: window.from, actions, ...(place && { place }) };
+  return { ...copy, text: reconnectText(game, window.step, copy.text), id: window.step, from: window.from, actions, ...(place && { place }) };
 }
 
 export function blindDateUrgent(game: Game, t: GameTime): boolean {
@@ -178,7 +196,7 @@ export function blindDateWeekend(game: Game, t: GameTime) {
   if (!decision) return;
   const { art, place } = BLIND_DATE_WEEKENDS[window.step];
   return {
-    art: walkArtFor(art, t.minute, seasonOf(game.world.calendar.dateOf(t.day))), place, cost: decision.cost, minutes: decision.minutes,
+    art: walkArtFor(art, t.minute, seasonOf(game.world.calendar.dateOf(t.day)), isNewStoryMarket(game.world.calendar)), place, cost: decision.cost, minutes: decision.minutes,
     affordable: !decision.requiredCash || game.account.cash >= decision.requiredCash,
     canReschedule: window.options.includes('reschedule'),
   };

@@ -16,6 +16,26 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 // 묶음: 기록 문서와 실제 화면 캡처
 const GROUPS = {
+  result: {
+    source: 'docs/art/v2-1/result-additions.md',
+    review: 'handoff/features/v2-1-result-art.md',
+    capture: 'docs/screens/game-2.0/result-at-place/result-art-comparison.jpg',
+  },
+  result2: {
+    source: 'docs/art/v2-1/result-additions.md',
+    review: 'handoff/features/v2-1-result-art.md',
+    capture: 'docs/screens/game-2.0/result-at-place/result-art-comparison-2.jpg',
+  },
+  result3: {
+    source: 'docs/art/v2-1/result-additions.md',
+    review: 'handoff/features/v2-1-result-art.md',
+    capture: 'docs/screens/game-2.0/result-at-place/result-art-comparison-3.jpg',
+  },
+  result4: {
+    source: 'docs/art/v2-1/result-additions.md',
+    review: 'handoff/features/v2-1-result-art.md',
+    capture: 'docs/screens/game-2.0/result-at-place/result-art-comparison-4.jpg',
+  },
   home: { source: 'docs/art/v2-1/d9-d12-home-winter-dusk.md', capture: 'docs/screens/game-2.0/home-day/winter-dusk-390.jpg' },
   street: { source: 'docs/art/v2-1/l1-l2-morning-alley.md', capture: 'docs/screens/game-2.0/street/morning-alley-390.jpg' },
   race: { source: 'docs/art/v2-1/b4-b6-race-winter.md', capture: 'docs/screens/game-2.0/weekend-race/winter-390.jpg' },
@@ -98,6 +118,26 @@ export const JOBS = [
   place('placeCrossingWinter'), place('placeCrossingCloudyWinter'), place('placeExit'), place('placeExitCloudy'),
   place('placeExitWinter'), place('placeExitCloudyWinter'), place('placePark'), place('placeParkCloudy'),
   place('placeParkWinter'), place('placeParkCloudyWinter'),
+  ...[
+    'placeBusStopRainNight', 'placeFriendRoom', 'placeParkRainNight', 'placeTeaHouse',
+    'placeStationNight', 'placeStationNightWinter', 'placeStationRainNight', 'placeStationRainNightWinter',
+    'specialLimitUpCar', 'specialLimitUpRain', 'specialLimitUpSnowWinter',
+  ].map(name => ({ ...scene(name, name), group: 'result' })),
+  ...['blindDateWalkWinter', 'reunionWalkPark'].map(name => ({ ...card(name, name, 'result'), kind: 'illustration' })),
+  { src: 'racecourseCardWinter', group: 'result', asset: 'src/assets/weekend/racecourse-card-winter.webp', size: [212, 224], format: 'webp', quality: 90 },
+  { src: 'proofRoomMay', group: 'result', asset: 'src/assets/chapter-interlude/proofRoomMay.webp', size: [195, 422], format: 'webp', quality: 90 },
+  // 맑은 밤 공원(여름·겨울)과 카드 결과의 새 장소 여섯 곳. 원화는 art-inbox/cards2에 있다
+  ...[
+    'placeParkNight', 'placeParkNightWinter', 'placeBirthdayHall', 'placeHairSalon',
+    'placeOptician', 'placeDentist', 'placeCarInspection', 'placePoliceBox',
+  ].map(name => redo({ ...scene(name, name), group: 'result2' })),
+  // 식당·마트·빵집·지하철·낮의 역 앞·작은 공연장 여덟 곳. 원화는 art-inbox/cards2에 있다
+  ...[
+    'placeHotpotDiner', 'placeNoodleStall', 'placeMalaDiner', 'placeMart',
+    'placeBakery', 'placeSubway', 'placeStationDay', 'placeSmallStage',
+  ].map(name => redo({ ...scene(name, name), group: 'result3' })),
+  // 겨울 맑은 낮의 역 앞. 원화는 art-inbox/cards2에 있다
+  redo({ ...scene('placeStationDayWinter', 'placeStationDayWinter'), group: 'result4' }),
 ];
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -125,7 +165,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const { source, capture } = GROUPS[job.group];
     const at = entries.findIndex(item => item.assets && job.asset in item.assets);
     const before = at >= 0 ? entries[at].originalSha256 : undefined;
-    const entry = { kind: 'scene', method: 'ImageGen', source, rights, review, capture, originalSha256: original, assets: { [job.asset]: sha256(output) } };
+    const entry = { kind: job.kind ?? 'scene', method: 'ImageGen', source, rights, review: GROUPS[job.group].review ?? review, capture, originalSha256: original, assets: { [job.asset]: sha256(output) } };
     if (at >= 0) entries[at] = entry;
     else entries.push(entry);
     // 예전 원화 SHA-256이 적힌 기록은 새 값으로 바꾼다

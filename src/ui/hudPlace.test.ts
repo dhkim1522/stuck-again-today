@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { PLACES, SLEEP_PLACE } from '../data/conditions.ts';
 import { EMPLOYMENT_OPENINGS, FIRST_EMPLOYER, SCOUT_EMPLOYERS } from '../data/employment.ts';
 import { BUNDLE_CARDS, type BundleCard } from '../data/lifeStoryBundle.ts';
+import { LIFE_RESULT_PLACES, storyChoiceResultPlace } from '../data/resultPlaces.ts';
 import { SCENES } from '../data/scenes.ts';
 import { fittedPlace, HUD_PLACE_MAX, shortPlace } from './hudPlace.ts';
 
 /** 시계 옆에 뜰 수 있는 모든 장소·회사 이름 (장면표 label, 시간표, 이야기 카드 장소, 회사) */
 function hudPlaceNames(): string[] {
-  const names = new Set<string>();
+  const names = new Set(Object.values(LIFE_RESULT_PLACES).map(place => place.label));
+  for (const [id, pick] of [['shareholder-meeting', 'attend'], ['returned-rain-partner', 'hold']] as const) {
+    names.add(storyChoiceResultPlace(id, pick)!.label);
+  }
   for (const card of Object.values(BUNDLE_CARDS) as BundleCard[]) {
     if (card.place) names.add(card.place.label);
     for (const variant of card.variants ?? []) if (variant.place) names.add(variant.place.label);

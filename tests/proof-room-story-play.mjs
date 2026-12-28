@@ -18,6 +18,7 @@ import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 import { expectCardArt } from './lib/story-art.mjs';
+import { closePlaceResult } from './lib/place-result.mjs';
 
 /** 시드는 그 정체·종목이 나오는 life-v3 판이다(src/engine/proofRoomStory.test.ts의 SEEDS와 같다). */
 const ROUTES = {
@@ -41,7 +42,7 @@ const shots = resolve('out/proof-room-story-ui', String(width));
 // 휴대폰 그림은 카드가 열린 때와 곳으로 고른다(phoneArt.ts). 20:30 집은 저녁 판, 평일 08:10·10:45 사무실은 사무실 판이다
 const artOf = (route, step) => {
   const plain = route.startsWith('plain');
-  if (step === 'proof-room-look') return plain ? 'lifeMessages' : 'proofRoomFeed';
+  if (step === 'proof-room-look') return plain ? 'lifeMessagesHomeNight' : 'proofRoomFeed'; // 20:30 집
   if (step === 'proof-room-notice') return 'lifeMessagesOffice';
   if (step === 'proof-room-exit') return plain ? 'lifeMessagesOffice' : 'proofRoomSilent';
   return undefined;
@@ -116,8 +117,8 @@ try {
       await waitNews('2026-05-19', hm(10, 30), scam ? `${room.name}, 아침부터 거래량이 열 배` : `${room.name}, 납품 계약설에 오름세`);
       const day1 = await quoteAt(room.name, '2026-05-19', hm(16), '05-19 장 마감 뒤');
       assert.ok(day1.change > 0, `05-19 종가가 올랐다: ${day1.text}`);
-      await arrive('proof-room-stay', 0);
-      const day2 = await quote(room.name, '05-20 19:00 「이틀째 올랐다」');
+      // 19:00에는 카드가 먼저 열려 주식창을 가린다. 같은 날 장 마감 값을 카드 앞에서 읽는다
+      const day2 = await quoteAt(room.name, '2026-05-20', hm(16), '05-20 장 마감 뒤 「이틀째 올랐다」');
       assert.ok(day2.change > 0, `05-20도 올랐다: ${day2.text}`);
       const report = route === 'scam-report';
       await choose('proof-room-stay', '이틀째 오른 종목', report ? '신고하고 나간다' : '방에 남는다',
@@ -306,6 +307,7 @@ async function choose(step, title, label, id, check) {
   await chrome.shot(resolve(shots, `${route}-${step.replace('proof-room-', '')}.png`));
   await tap(label, options);
   await poll(async () => (await progress()).ids.includes(id), id);
+  await closePlaceResult(chrome, poll, press, title);
   console.log('  selected', id);
 }
 

@@ -35,7 +35,10 @@ import { affectsOrder, newsCue, strongest, verdictOf } from './breaking.ts';
 import { canOpenChapterBreaking, inChapterBreakingQueue, nextChapterBreakingAt, recordChapterBreaking } from './chapterBreaking.ts';
 import { devCalls } from './calls.ts';
 import { isAway, totalNow, weekendAwayFor, type Away } from './back.ts';
-import { pauseClock, returnAway, tickPlay, wakeClock, type Woke } from './clockPause.ts';
+import { PlaceResult } from './PlaceResult.tsx';
+import { lifeChoiceResultPlace, storyChoiceResultPlace, type ResultPlace } from '../data/resultPlaces.ts';
+import { placeSceneName } from './placeScenes.ts';
+import { skipReadingTime, heldChoice, pauseClock, returnAway, tickPlay, wakeClock, type Woke } from './clockPause.ts';
 import { canWatch, heldStocks, moneyDay, startWatching, WATCH_DAYS, watchNewDay, watchResult, watchTarget, type Watching, type WatchWhy } from './watch.ts';
 import { track } from './metrics.ts';
 import { recordDex, seedDex } from './dex.ts';
@@ -58,7 +61,7 @@ import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
 import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, hasBundleWeekend, romanceRaceNotices } from './lifeStoryBundle.ts';
-import { cardAtOfficeDesk, chooseLifeStoryCard, isLifeStoryDismissed, lifeCardPlace, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryCardDetails, type LifeStoryChoice } from './lifeStoryCards.ts';
+import { cardAtOfficeDesk, chooseLifeStoryCard, isLifeStoryDismissed, lifeCardPlace, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, readScheduledStory, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { WeekendRace } from './WeekendRace.tsx';
 import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
@@ -365,7 +368,7 @@ export function SceneCanvas({ frame, overlay, label, framePhase, still = false, 
       } else if (!reducedMotion()) overlayRef.current?.(ms);
       raf = requestAnimationFrame(loop);
     };
-    if (framePhase === 'payment') loop(performance.now());
+    if (framePhase === 'payment' || framePhase === 'result') loop(performance.now());
     else raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [framePhase, still]);
@@ -596,6 +599,7 @@ function storyPropOptions(game: Game, t: GameTime, moment: Moment, scene: string
 /** 사건 창 하나. 재열거나 같은 묶음의 후속 기사를 보여 줄 때는 신호음을 생략한다. */
 type Shown = { entry: NewsEntry; preview?: boolean; cue?: SoundId; automatic?: boolean; fromNewsTab?: boolean; fromSchedule?: number; returnFocus?: HTMLElement };
 type RecoveryCompletion = { cue: 'shopClose' | 'savingPlan'; incomeKey: string };
+type PlaceResultShown = { text: string; dest?: { scene: string; label: string }; openInvestment?: boolean };
 type ShiftPresentation = { kind: SideJobKind; receipt: ChoiceReceipt; elapsedMs?: number };
 
 /**
@@ -742,6 +746,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const sleepButton = useRef<HTMLButtonElement>(null);
   const restoreSleepFocus = useRef(false);
   /** 잠자는 사이 주말·공휴일을 건너뛰면 아침에 주마등 */
+  // v3는 선택이 저장된 시각에서 연출과 결과 읽기를 끝낼 때까지 멈춘다.
+  const resultShowing = useRef<number | null>(null);
   const weekendAway = useRef<Away | null>(null);
   const sleepAway = (from: GameTime) => {
     const gap = game.world.calendar.epochDayOf(from.day + 1) - game.world.calendar.epochDayOf(from.day);
@@ -757,6 +763,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     const keep = () => save(game);
     // 새 판은 앱을 닫거나 게임에서 나가면 시계가 멈춘다 (ui/clockPause.ts)
     const leave = () => {
+      if (resultShowing.current !== null) return;
       pauseClock(game);
       save(game);
     };
@@ -1008,15 +1015,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const [pendingStory, setPendingStory] = useState(false);
   const [employmentError, setEmploymentError] = useState(false);
   const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
-  // 1안(고른 뒤 같은 창에 뒷글, 2026-12-26 비교 시안): 새 판은 고른 선택을 저장한 뒤 창을 닫지 않고 그 선택의 뒷글(after)과 「확인」을 보인다.
-  // 시간·돈 연출(showReceipt)은 「확인」으로 닫을 때 나온다. 그동안 시계 표시를 고른 때에 두고 결산·다른 카드를 띄우지 않는다.
-  // 저장은 고를 때 한 번이라, 뒷글을 보는 중에 새로고침하면 카드는 다시 열리지 않고 돈·시간도 다시 들지 않는다(연출만 빠진다)
-  const heldReceipt = useRef<ChoiceReceipt | null>(null);
-  const [storyAfter, setStoryAfter] = useState<{ key: string; card: LifeStoryCardDetails; text: string; receipt: ChoiceReceipt; openInvestment: boolean } | null>(null);
   const storyCandidates = lifeStoryCardCandidates(game, t);
   const openedStory = storyCandidates.find(details => lifeStoryEventKey(details) === story);
   const nextStory = storyCandidates.find(details => !isLifeStoryDismissed(game, details));
-  const storyOpen = story != null && (!!openedStory || pendingStory || storyAfter?.key === story);
+  const storyOpen = story != null && (!!openedStory || pendingStory);
   const lifeCardExpired = chapterEdition && !!card?.pending && !card.preview &&
     !lifeChoices.some(candidate => candidate.key === card.key);
   const weekendAppointment = weekendOpen ? blindDateWeekend(game, t) : undefined;
@@ -1030,8 +1032,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const joinQ = useRef<(JoinShown & { alerted?: boolean })[]>([]);
   const [fork, setFork] = useState<ForkShown | null>(null);
   const [choice, setChoice] = useState<
+    | { receipt: ChoiceReceipt; phase: 'result'; shown: PlaceResultShown }
     | { receipt: ChoiceReceipt; phase: 'arrival' | 'payment'; start: number }
-    | { receipt: ChoiceReceipt; phase: 'clock'; start: number; scene: string; opt: ReturnType<typeof storyPropOptions>; place: string; completion?: RecoveryCompletion }
+    | { receipt: ChoiceReceipt; phase: 'clock' | 'waiting'; shown?: PlaceResultShown; start: number; scene: string; opt: ReturnType<typeof storyPropOptions>; place: string; completion?: RecoveryCompletion }
     | null
   >(null);
   const [eveningDay, setEveningDay] = useState<number | null>(() => shiftScene?.kind === 'shopShift' ? shiftScene.receipt.to.day : null);
@@ -1155,7 +1158,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   }, [game]);
   useEffect(() => {
     const visibility = () => {
-      if (raceOpen || raceSummaryOpen || shiftBusy || deciding.current || game.activeSideJob || game.designatedDrive || pendingSideJobScene(game)) return;
+      if (resultShowing.current !== null || raceOpen || raceSummaryOpen || shiftBusy || deciding.current || game.activeSideJob || game.designatedDrive || pendingSideJobScene(game)) return;
       if (document.hidden) {
         // 넘기는 중이면 그 자리에서 끝낸 뒤 멈춘다 (지켜보기는 거기까지 보낸다)
         if (game.ff) ffFinishRef.current(true);
@@ -1289,7 +1292,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     // 카드는 고른 상태 그대로 뒤에 남고, 결산을 닫으면 같은 카드와 초점으로 돌아온다. 카드를 저장하는 중이면 끝난 뒤에 띄운다.
     if (card) {
       const deadline = game.life?.deadline;
-      if (deciding.current || decidingStory.current || heldReceipt.current || placingOrder.current || ordering || !deadline ||
+      if (deciding.current || decidingStory.current || resultShowing.current !== null || placingOrder.current || ordering || !deadline ||
         note || settings || fw || chapterPanel || ffShow || compareTime(now(game), deadline) >= 0) return;
       showSettlement();
       return;
@@ -1515,7 +1518,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (raceOpen || raceSummaryOpen || shiftBusy) return;
     const id = setInterval(() => {
       // 생활 선택의 영수증에서 출발과 도착 사이 소식을 먼저 모은다.
-      if (!deciding.current && !heldReceipt.current && !game.designatedDrive && !game.confirmingDesignatedDrive && !pendingSideJobScene(game)) setT(tickPlay(game, !document.hidden));
+      if (!deciding.current && resultShowing.current === null && !game.designatedDrive && !game.confirmingDesignatedDrive && !pendingSideJobScene(game)) setT(tickPlay(game, !document.hidden));
     }, 1000);
     return () => clearInterval(id);
   }, [game, raceOpen, raceSummaryOpen, shiftBusy]);
@@ -1729,7 +1732,31 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   };
 
   useEffect(() => {
-    if (!choice) return;
+    if (!choice || choice.phase === 'result') return;
+    if ((choice.phase === 'clock' || choice.phase === 'waiting') && choice.shown) {
+      const { receipt, shown, completion } = choice;
+      let active = true;
+      let fallback: number | undefined;
+      const present = () => {
+        if (!active) return;
+        active = false;
+        clearTimeout(fallback);
+        setChoice({ phase: 'result', receipt, shown });
+        if (receipt.cash < 0) play('payment');
+        else playReceiptCompletion(receipt, completion);
+      };
+      const ready = preparePixelDesign(shown.dest?.scene ?? choice.scene);
+      const delay = choice.phase === 'clock' ? Math.max(0, choice.start + CHOICE_CLOCK_MS - performance.now()) : 0;
+      const timer = window.setTimeout(() => {
+        fallback = window.setTimeout(present, 1000);
+        void ready.then(present, present);
+      }, delay);
+      return () => {
+        active = false;
+        clearTimeout(timer);
+        clearTimeout(fallback);
+      };
+    }
     const duration = choice.phase === 'clock' ? CHOICE_CLOCK_MS : choice.phase === 'payment' ? CHOICE_PAYMENT_MS : 0;
     const destination = choice.phase !== 'payment' && choice.receipt.cash < 0 ? preparePixelDesign(live.current.sceneName) : undefined;
     let active = true;
@@ -1802,6 +1829,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     let animatedDate: string | undefined;
     let ff = false;
     let zn = 0;
+    const dest = choice && 'shown' in choice ? choice.shown?.dest : undefined;
+    if (dest) {
+      name = dest.scene;
+      opt = undefined;
+      placeText = `${clockDateLabel(chapterDate ?? cond.date)} · ${dest.label}`;
+    }
     if (choice?.phase === 'clock') {
       const f = Math.max(0, Math.min(1, (ms - choice.start) / CHOICE_CLOCK_MS));
       // 어두운 막이 걷히기 전에 도착 장면을 그린다.
@@ -2012,7 +2045,13 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       if (await rescheduleBlindDateWeekend(game)) {
         restoreSleepFocus.current = true;
         setWeekendDay(null);
-        setStoryResult({ day: t.day, text: '다음 주말에 걷기로 일정을 다시 잡았다.' });
+        const text = '다음 주말에 걷기로 일정을 다시 잡았다.';
+        if (isNewStoryMarket(game.world.calendar)) {
+          const at = now(game);
+          showReceipt({ from: at, to: at, minutes: 0, cash: 0 }, undefined, { text });
+          return;
+        }
+        setStoryResult({ day: t.day, text });
       }
       setT(tick(game));
     } finally {
@@ -2159,12 +2198,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   };
   ffFinishRef.current = ffFinish;
   /** 지켜보기를 끝낸다. 지난 시간이 있으면 결과 한 줄을 남긴다 */
-  const endWatch = () => {
+  const endWatch = (moveAt?: GameTime) => {
     const w = watching.current;
     if (!w) return;
     watching.current = null;
     setWatchOn(false);
-    const line = watchResult(game, w, now(game));
+    const line = watchResult(game, w, now(game), moveAt);
     if (line) setWatchDone(line);
   };
   endWatchRef.current = endWatch;
@@ -2208,7 +2247,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     watched.current = at;
     setT(tick(game));
     // 20:00 결산과 보유와 무관한 속보는 창을 닫으면 이어 간다. 그 밖에는 여기서 끝
-    if (stopped || compareTime(at, seg.limit) < 0 || (seg.why !== 'settle' && seg.why !== 'breaking')) endWatch();
+    if (stopped || compareTime(at, seg.limit) < 0) endWatch();
+    else if (seg.why !== 'settle' && seg.why !== 'breaking') endWatch(seg.why === 'move' ? seg.limit : undefined);
   };
   const startWatch = () => {
     const at = tick(game);
@@ -2268,7 +2308,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     const at = tick(game);
     if (!heldStocks(game).length || (game.life && compareTime(at, game.life.deadline) >= 0)) return endWatch();
     if (canFastForward(at)) {
-      if (!w.days.includes(at.day) && (watchNewDay(game, w, at) === 'move' || moneyDay(game, at.day))) return endWatch();
+      if (!w.days.includes(at.day)) {
+        if (watchNewDay(game, w, at) === 'move') return endWatch(at);
+        if (moneyDay(game, at.day)) return endWatch();
+      }
       if (!watchGo()) endWatch();
       return;
     }
@@ -2320,11 +2363,18 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     watched.current = result.to;
     setT(result.to);
   };
-  const showReceipt = (result: ChoiceReceipt, completion?: RecoveryCompletion) => {
+  const destination = (place?: ResultPlace) => place && { label: place.label, scene: placeSceneName(game, place.scene) };
+  const showReceipt = (result: ChoiceReceipt, completion?: RecoveryCompletion, shown?: PlaceResultShown) => {
     recordReceiptTime(result);
-    if (result.minutes && !reducedMotion()) {
+    const wind = result.minutes && !reducedMotion();
+    if (shown) {
+      resultShowing.current = Date.now();
+      // 답장이나 그 자리에서 한 일은 카드를 닫아도 읽던 장면과 장소가 바뀌지 않는다.
+      if (!shown.dest) shown = { ...shown, dest: { scene: live.current.sceneName, label: place } };
+    }
+    if (wind || shown) {
       const { sceneName: scene, opt, place } = live.current;
-      setChoice({ receipt: result, phase: 'clock', start: performance.now(), scene, opt, place, completion });
+      setChoice({ receipt: result, phase: wind ? 'clock' : 'waiting', start: performance.now(), scene, opt, place, completion, shown });
     } else if (result.cash < 0) {
       setChoice({ receipt: result, phase: result.minutes ? 'arrival' : 'payment', start: performance.now() });
       if (!result.minutes) play('payment');
@@ -2388,8 +2438,11 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       if (receipt) {
         setEveningDay(null);
         eveningFocus.current = 'sleep';
-        showReceipt(receipt);
-        setStoryResult({ day: receipt.to.day, text: receipt.after });
+        if (isNewStoryMarket(game.world.calendar)) showReceipt(receipt, undefined, { text: receipt.after });
+        else {
+          showReceipt(receipt);
+          setStoryResult({ day: receipt.to.day, text: receipt.after });
+        }
       } else setEmploymentError(true);
     } catch {
       setEmploymentError(true);
@@ -2414,7 +2467,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       setRecoverySaving(false);
     }
   };
-  useLayoutEffect(() => () => { deciding.current = false; heldReceipt.current = null; }, [game]);
+  useLayoutEffect(() => () => { deciding.current = false; resultShowing.current = null; }, [game]);
   const clearLifeAlert = (key: string) => {
     setAlert(current => current?.lifeKey === key ? null : current);
   };
@@ -2436,8 +2489,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       markSeen(game, lifeAlertKey(event.card));
       showLifeCard(event.card, key);
     } else {
-      markSeen(game, lifeStoryDismissedKey(event.card));
-      if (chapterEdition) markSeen(game, lifeStoryReadKey(event.card));
+      readScheduledStory(game, event.card, chapterEdition);
       setStory(key);
     }
   };
@@ -2473,16 +2525,18 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       const result = game.commands ? await game.commands.decide(decision) : commitLifeDecision(game, decision);
       if (!deciding.current) return;
       const shown = lifeView;
-      if (result && decision.kind === 'card' && shown && shown !== firstDayDinner && isNewStoryMarket(game.world.calendar) &&
-        lifeCardById(shown.card, true)?.choices?.[decision.pick]?.after) {
-        heldReceipt.current = result;
-        setCard({ ...shown, pending: false, choice: decision.pick });
-        return;
+      let outcome: PlaceResultShown | undefined;
+      if (result && decision.kind === 'card' && shown && shown !== firstDayDinner && isNewStoryMarket(game.world.calendar)) {
+        const after = lifeCardById(shown.card, true)?.choices?.[decision.pick]?.after;
+        if (after) outcome = {
+          text: after.replaceAll('{stock}', shown.stock ? stockOf(shown.stock).name : ''),
+          dest: destination(lifeChoiceResultPlace(shown.card, decision.pick)),
+        };
       }
       closeLifeCard();
       setFork(null);
       leaveLife(!result);
-      if (result) showReceipt(result);
+      if (result) showReceipt(result, undefined, outcome);
       else setT(tick(game));
     } finally {
       deciding.current = false;
@@ -2507,15 +2561,16 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
         setT(tick(game));
         return;
       }
-      if (result?.after && isNewStoryMarket(game.world.calendar)) {
-        heldReceipt.current = result;
-        setStoryAfter({ key: story!, card: openedStory, text: result.after, receipt: result,
-          openInvestment: 'openInvestment' in result && !!result.openInvestment });
-        return;
-      }
       setStory(null);
       leaveLife(!result);
       if (result) {
+        if (result.after && isNewStoryMarket(game.world.calendar)) {
+          const place = openedStory.actions.find(action => action.choice === choice)?.resultPlace
+            ?? storyChoiceResultPlace(openedStory.id, String(choice), openedStory.place?.label);
+          showReceipt(result, undefined, { text: result.after, dest: destination(place),
+            openInvestment: 'openInvestment' in result && !!result.openInvestment });
+          return;
+        }
         showReceipt(result);
         if (result.after) setStoryResult({ day: result.to.day, text: result.after });
         if ('openInvestment' in result && result.openInvestment) {
@@ -2532,14 +2587,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       setPendingStory(false);
     }
   };
-  const finishStoryAfter = () => {
-    if (!storyAfter) return;
-    heldReceipt.current = null;
-    setStoryAfter(null);
-    setStory(null);
-    leaveLife(false);
-    showReceipt(storyAfter.receipt);
-    if (storyAfter.openInvestment) {
+  const closeResult = () => {
+    if (choice?.phase !== 'result' || resultShowing.current === null) return;
+    skipReadingTime(game, resultShowing.current);
+    resultShowing.current = null;
+    setChoice(null);
+    if (choice.shown.openInvestment) {
       setTab('mine');
       setView({ kind: 'list' });
       setOpen(true);
@@ -2554,7 +2607,14 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     tag: '생활', life: true, title: storyForAlert.title,
     open: () => openScheduledLife(lifeStoryEventKey(storyForAlert), false),
   };
-  const visibleAlert = alert ?? storyAlert;
+  // 고르지 않은 카드 때문에 시계가 섰으면, 알림을 이미 보고 닫았어도 그 카드를 다시 띄워 멈춘 이유와 여는 곳을 보여 준다
+  const held = !ordering && !guideCovered ? heldChoice(game) : undefined;
+  const heldEvent = held ? scheduledLifeEvents(game, t).find(event => event.key === (held.startsWith('card:') ? held.slice('card:'.length) : held)) : undefined;
+  const heldAlert = heldEvent && {
+    tag: '생활', life: true, title: heldEvent.title,
+    open: () => openScheduledLife(heldEvent.key, false),
+  };
+  const visibleAlert = alert ?? heldAlert ?? storyAlert;
   const alertItem = orderNotice ? { tag: orderNotice.tag, title: orderNotice.title } : visibleAlert;
   const alertInPhone = chapterEdition && open && !anim;
   const topAlert = alertItem && <TopAlert item={alertItem} phoneOpen={open} placement={alertInPhone ? 'phone' : 'scene'} />;
@@ -2704,7 +2764,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     <>
       <div className="play-surface" inert={playBlocked || exitConfirmOpen || eveningOpen}>
       <div className="play-surface" ref={sceneControls} inert={chapterEdition && !!settle && !summaryOpen}>
-      <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} framePhase={choice?.phase} onPainted={setPaintedScene} />
+      <SceneCanvas frame={frame} overlay={overlay} label={`${choice?.phase === 'result' ? choice.shown.dest?.label ?? place : place} 장면`} framePhase={choice?.phase} onPainted={setPaintedScene} />
       <div className="cover" ref={coverRef} />
       <div className="night" ref={nightRef} />
       <div className="zbox" ref={zRef} aria-hidden="true">
@@ -2866,18 +2926,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
           // 그림이 보는 자리는 시계 옆 자리와 같은 cond.place다. 집 시간에 밖(「동네」, lifeCardPlace)에서 연 카드도 home이라 사무실 판이 나오지 않는다
           artAt={{ place: cond.place, minute: t.minute, season: cond.season, newStory: isNewStoryMarket(game.world.calendar) }}
           cash={isNewStoryMarket(game.world.calendar) ? game.account.cash : undefined}
-          dismissible={chapterEdition && !card.preview && (!!card.pending || !!heldReceipt.current)}
+          dismissible={chapterEdition && !card.preview && !!card.pending}
           onChoose={(pick) => decide({ kind: 'card', key: card.key, pick })}
           onClose={() => {
             if (deciding.current) return;
-            const held = heldReceipt.current;
-            if (held) {
-              heldReceipt.current = null;
-              closeLifeCard();
-              leaveLife(false);
-              showReceipt(held);
-              return;
-            }
             if (card === firstDayDinner && !card.pending) setFirstDayPhase(game, 'settle');
             if (chapterEdition && card.pending && !card.preview) showLifeAlert(card);
             closeLifeCard();
@@ -3015,12 +3067,13 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       {driveReceipt && !shiftScene &&
         <SideJobCompletion kind="designatedDrive" amount={driveReceipt.cash} minute={driveReceipt.to.minute}
           minutes={driveReceipt.minutes} pending={driveSaving} onConfirm={() => void confirmDesignatedDrive()} />}
-      {storyOpen && (storyAfter?.card ?? openedStory) && <BlindDateCard key={story!} card={storyAfter?.card ?? openedStory!} pending={pendingStory}
-        cash={game.account.cash} after={storyAfter?.text}
+      {storyOpen && openedStory && <BlindDateCard key={story!} card={openedStory} pending={pendingStory}
+        cash={game.account.cash}
         feedback={employmentError ? EMPLOYMENT_COPY.retry : undefined} onChoose={choice => void chooseStory(choice)}
-        onDismiss={storyAfter ? finishStoryAfter : dismissStory} />}
+        onDismiss={dismissStory} />}
       {weekendOpen && (
         <WeekendPlaceCard
+          winter={isNewStoryMarket(game.world.calendar) && seasonOf(game.world.calendar.dateOf(t.day)) === 'winter'}
           nextDay={WEEKDAY_NAMES[weekday(game.world.calendar.epochDayOf(t.day + 1))]!}
           moved={variants.home === 'tworoom'}
           appointment={weekendAppointment}
@@ -3036,8 +3089,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
           }}
         />
       )}
-      {choice && (
-        <div className={`choice-feedback choice-${choice.phase}`} role="status" aria-label={choice.phase === 'clock' ? `${formatMinute(choice.receipt.to.minute)} 도착` : undefined}>
+      {choice?.phase === 'result' ? (
+        <PlaceResult text={choice.shown.text} cash={choice.receipt.cash} onClose={closeResult} />
+      ) : choice && (
+        <div className={`choice-feedback choice-${choice.phase}${choice.phase === 'clock' && choice.shown ? ' choice-to-result' : ''}`} role="status" aria-label={choice.phase === 'clock' ? `${formatMinute(choice.receipt.to.minute)} 도착` : undefined}>
           {choice.phase === 'payment' && <strong className="choice-amount">−{won(-choice.receipt.cash)}원</strong>}
         </div>
       )}

@@ -165,20 +165,22 @@ export function lunchOfferStep(a: Account, world: GameWorld, day: number): void 
   const previous = bets.filter(bet => bet.workplace === workplace).at(-1);
   const streak = lunchStreak(bets, workplace);
   const mood: LunchOfferMood | undefined = streak >= 5 ? 'streak5' : streak >= 3 ? 'streak3' : streak <= -3 ? 'lose3' : undefined;
-  const line: LunchOfferLine = previous ? laterLine(a, bets, workplace, previous.line, day) : 0;
+  // 바로 앞에 화면에 나간 줄: 연승·연패·「인증방 뒤 한 번」 글이 나간 날의 줄은 보이지 않았다
+  const shown = bets.filter(bet => bet.workplace === workplace && !bet.mood).at(-1) ?? previous;
+  const line: LunchOfferLine = previous ? laterLine(a, bets, workplace, shown!.line, day) : 0;
   bets.push({ day, workplace, line, ...(mood && { mood }) });
 }
 
 /**
- * 두 번째부터의 줄: 같은 상대(동기·막내)와 한 이 나이의 내기에서 가장 덜 쓴 줄. 같으면 바로 앞 줄을 빼고 시드로 고른다.
- * 연승·연패·「인증방 뒤 한 번」 글을 쓴 날의 줄도 센다. 「인증방 뒤 한 번」은 제안에 답할 때 정해지므로, 세지 않으면
- * 판의 기록에 따라 뒷날의 줄이 달라진다.
+ * 두 번째부터의 줄: 같은 상대(동기·막내)와 한 이 나이의 내기에서 가장 덜 쓴 줄. 같으면 바로 앞에 나간 줄을 빼고 시드로 고른다.
+ * 연승·연패·「인증방 뒤 한 번」 글이 나간 날(`mood`가 남은 날)의 줄은 화면에 나가지 않았으므로 세지 않는다(3회차 재주행 11).
+ * 세면 아직 안 나간 줄이 남았는데 이미 나간 줄이 다시 나온다. 저장된 `mood`만 보므로 화면과 서버 재생이 같은 줄을 고른다.
  */
 function laterLine(a: Account, bets: readonly LunchBet[], workplace: string, previous: LunchOfferLine, day: number): LunchOfferLine {
   const rival = lunchRival({ workplace }, a.lifeEventAge);
   const used = new Map<number, number>();
   for (const bet of bets) {
-    if (bet.line && lunchRival(bet, a.lifeEventAge) === rival) used.set(bet.line, (used.get(bet.line) ?? 0) + 1);
+    if (bet.line && !bet.mood && lunchRival(bet, a.lifeEventAge) === rival) used.set(bet.line, (used.get(bet.line) ?? 0) + 1);
   }
   const fewest = Math.min(...LUNCH_LATER_LINES.map(line => used.get(line) ?? 0));
   const least = LUNCH_LATER_LINES.filter(line => (used.get(line) ?? 0) === fewest);

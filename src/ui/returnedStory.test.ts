@@ -139,7 +139,8 @@ it('「다」 해원과 헤어지고 지안에게 돌아간 판은 서버 재생
   await run.choose('returned-confess', 'break');
   expect(run.placeOf('returned-answer')).toEqual({ label: '식당', street: true });
   await run.choose('returned-answer', 'seen');
-  expect(run.placeOf('returned-again')).toBeUndefined();
+  // 3회차 검수 14번: 18:40이 아닌 늦은 저녁 카드도 골목 장소를 쓴다
+  expect(run.placeOf('returned-again')).toEqual({ label: '골목', street: true });
   await run.choose('returned-again', 'go');
   const ids = returned(run.ids());
   expect(ids).toEqual(['returned-board:seen', RETURNED_PARTNER_HAEWON, 'returned-contact:reply', 'returned-tell:tell',

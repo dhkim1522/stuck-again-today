@@ -55,6 +55,19 @@ function rejectedCard(application: EmploymentApplication): LifeStoryCardDetails 
   };
 }
 
+/**
+ * 같은 나이(장)에 다른 회사의 면접 연락이 이미 온 뒤의 연락인지 저장된 지원 기록만으로 정한다.
+ * 면접을 본 지원은 readyAt이 결과 날로 덮이므로 지원 순서로, 아직 안 본 지원은 연락 시각으로 비교한다.
+ */
+export function isRepeatInterviewContact(applications: readonly EmploymentApplication[], application: EmploymentApplication) {
+  const order = applications.indexOf(application);
+  return applications.some((other, index) => other !== application && other.age === application.age &&
+    other.source === 'direct' && !other.deferred && other.employer.id !== application.employer.id && other.status !== 'applied' &&
+    (other.interviewAt
+      ? compareTime(other.appliedAt, application.appliedAt) < 0 || (compareTime(other.appliedAt, application.appliedAt) === 0 && index < order)
+      : compareTime(other.readyAt, application.readyAt) < 0));
+}
+
 export function employmentCards(game: Game, at: GameTime): LifeStoryCardDetails[] {
   const view = employmentForGame(game, at);
   if (!view) return [];
@@ -66,7 +79,8 @@ export function employmentCards(game: Game, at: GameTime): LifeStoryCardDetails[
       id: `employment:${kind}:${id}`,
       from, answerBy: deadline,
       title: interview ? `${employer} 면접 연락` : scout ? `${employer} 스카우트 제안` : `${employer} 최종 합격`,
-      text: interview ? copy.interviewText : !scout ? (isNewStoryMarket(game.world.calendar) ? copy.offerTextV3 : copy.offerText)
+      text: interview ? (isNewStoryMarket(game.world.calendar) && isRepeatInterviewContact(view.applications, application)
+        ? copy.interviewTextV3Again : copy.interviewText) : !scout ? (isNewStoryMarket(game.world.calendar) ? copy.offerTextV3 : copy.offerText)
         : application.contribution === 'audit' ? copy.auditScoutText : copy.scoutText,
       details: [
         { label: '월 실수령', value: interview ? employmentRange(application.minSalary, application.maxSalary) : choiceWon(application.offerSalary!), emphasis: true },

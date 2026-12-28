@@ -6,16 +6,13 @@ import { LifeChoiceActions } from './LifeChoiceActions.tsx';
 import { choiceWon, signedChoiceWon, tone } from './format.ts';
 import { LifeChoiceDialog } from './LifeChoiceDialog.tsx';
 import { phoneArtFamily } from './phoneArt.ts';
-import { ActionButton, ActionRow } from './UiChrome.tsx';
 import { isWalkArt, walkDayArt } from './walkArt.ts';
 
-export function BlindDateCard({ card, pending, cash, feedback, after, onChoose, onDismiss }: {
+export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismiss }: {
   card: LifeStoryCardDetails;
   pending: boolean;
   cash: number;
   feedback?: string;
-  /** 고른 뒤의 글(1안 비교 시안). 주면 같은 창이 이 글과 「확인」으로 바뀌고, 「확인」·닫기는 onDismiss다 */
-  after?: string;
   onChoose: (choice: LifeStoryChoice) => void;
   onDismiss: () => void;
 }) {
@@ -41,11 +38,7 @@ export function BlindDateCard({ card, pending, cash, feedback, after, onChoose, 
     if (confirming) setConfirmWalk(false);
     else onDismiss();
   };
-  const actions = after !== undefined ? (
-    <ActionRow>
-      <ActionButton variant="primary" onClick={onDismiss}>확인</ActionButton>
-    </ActionRow>
-  ) : card.actions.length > 0 && <LifeChoiceActions className="blind-date-options" choices={confirming ? [
+  const actions = card.actions.length > 0 && <LifeChoiceActions className="blind-date-options" choices={confirming ? [
     {
       key: 'walk',
       label: '같이 걷는다',
@@ -73,10 +66,9 @@ export function BlindDateCard({ card, pending, cash, feedback, after, onChoose, 
   }))} />;
 
   return (
-    <LifeChoiceDialog title={title} description={after ?? (confirming ? '밖에서 걷자는 말에 상대도 좋다고 했다.' : card.text)}
-      afterChoice={after !== undefined} hasArt focusableContent focusKey={JSON.stringify([confirming, feedback, after !== undefined])}
-      onDismiss={after !== undefined ? onDismiss : close} hideClose={pending} actions={actions}>
-      {after === undefined && <>
+    <LifeChoiceDialog title={title} description={confirming ? '밖에서 걷자는 말에 상대도 좋다고 했다.' : card.text}
+      hasArt focusableContent focusKey={JSON.stringify([confirming, feedback])}
+      onDismiss={close} hideClose={pending} actions={actions}>
       {!confirming && card.details && <dl className="life-card-details">
         {card.details.map(({ label, value, emphasis }) => (
           <Fragment key={label}>
@@ -87,9 +79,8 @@ export function BlindDateCard({ card, pending, cash, feedback, after, onChoose, 
       </dl>}
       {!confirming && card.status && <p className="t9 txt warn-t">{card.status}</p>}
       {feedback && <p className="t9 txt warn-t" role="alert">{feedback}</p>}
-      </>}
       {art && <img className="life-illustration" src={art} alt="" decoding="async" />}
-      {after === undefined && !confirming && underfunded && <p className="t9 warn-t">{card.shortfall ? card.shortfall : card.id === 'offer'
+      {!confirming && underfunded && <p className="t9 warn-t">{card.shortfall ? card.shortfall : card.id === 'offer'
         ? '소개팅 비용이 부족해요.'
         : card.id === 'lease-contract' ? '이사비가 부족해요.'
         : card.id === 'dinner-later' ? '저녁값이 부족해요. 안부는 전할 수 있어요.'

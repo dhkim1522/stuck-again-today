@@ -54,6 +54,8 @@ export const SKY_ART: readonly SkyArt[] = [
   // 노을 판은 원화가 있을 때만 고르는 줄(art)이라 파일이 없으면 평소 노을 골목이 나온다. 겨울밤 판은 없으면 같은 달 그림에 겨울 빛을 덧입힌다.
   // 차를 산 사람은 같은 차의 하늘 판이다: 노을은 노을 차 안(V2), 겨울밤은 겨울밤 차 안(V5), 봄·여름·가을 밤은 맑은 밤 차 안(V1).
   // 상한가 노을 줄은 봄·여름·가을뿐이다(겨울 노을 16:50~17:40은 18:00 퇴근 전에 끝난다)
+  { scenes: /^specialLimitUpRainCar$/, asset: 'specialLimitUpCar', original: 'specialLimitUpCar', fallback: 'carNightRain' },
+  { scenes: /^specialLimitUpSnowWinter$/, asset: 'specialLimitUpSnowWinter', original: 'specialLimitUpSnowWinter', winter: true, fallback: 'nightWinter' },
   { scenes: /^specialLimitUpDusk.*Car$/, asset: 'carDusk', original: 'V2-1', fallback: 'nightClearCar' },
   { scenes: /^specialLimitUpWinter.*Car$/, asset: 'carNightWinter', original: 'V5-1', winter: true, fallback: 'carNight' },
   { scenes: /^specialLimitUp.*Car$/, asset: 'carNight', original: 'V1-1', fallback: 'nightClearCar' },

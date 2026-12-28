@@ -173,11 +173,13 @@ describe('고르기와 결산', () => {
     sync(account, world, deadline);
     const bets = account.lunchBets!;
     expect(bets.every(bet => bet.result)).toBe(true);
-    bets.slice(1).forEach((bet, i) => expect(bet.line).not.toBe(bets[i]!.line));
+    // 연승·연패 글이 나간 날의 줄은 화면에 나가지 않았다. 나간 줄만 본다(3회차 재주행 11)
+    const shown = bets.filter(bet => !bet.mood);
+    shown.slice(1).forEach((bet, i) => expect(bet.line).not.toBe(shown[i]!.line));
     // 둘째 회부터 다섯 줄을 가장 덜 쓴 것부터 돌려 쓴다: 어느 때든 많이 쓴 줄과 적게 쓴 줄의 차이가 한 번을 넘지 않는다
     expect(bets[0]!.line).toBe(0);
     const used = new Map<number, number>();
-    for (const bet of bets.slice(1)) {
+    for (const bet of shown.slice(1)) {
       expect(bet.line).toBeGreaterThan(0);
       used.set(bet.line, (used.get(bet.line) ?? 0) + 1);
       const counts = [1, 2, 3, 4, 5].map(line => used.get(line) ?? 0);
@@ -188,6 +190,34 @@ describe('고르기와 결산', () => {
     expect(totals.played).toBe(bets.length);
     expect(totals.paid).toBe(bets.filter(bet => bet.result!.rank === 3 && bet.result!.paid).length);
     expect(new Set(bets.map(bet => bet.result!.rank)).size).toBeGreaterThan(1);
+  });
+});
+
+describe('같은 말 다시 쓰지 않기 (3회차 재주행 11)', () => {
+  it('연승·연패 글이 나간 날의 줄은 세지 않아, 다섯 줄을 다 보이기 전에는 같은 권유가 다시 나오지 않는다', () => {
+    const { world, account, days } = chapter(45);
+    const done = (rank: 1 | 2 | 3) => ({ rank, loser: rank === 3 ? 'me' as const : 'up' as const,
+      changes: [0, 0, 0] as [number, number, number], paid: false, broke: false });
+    const [first, ...rest] = days();
+    noon(world, account, first!);
+    const bets = account.lunchBets!;
+    bets[0]!.result = done(2);
+    // 매번 세 번째 날에 3연승 글이 나가게 둔다: 그날의 줄은 화면에 나가지 않는다
+    let shown: number[] = [];
+    for (const day of rest) {
+      const offset = bets.length % 4;
+      noon(world, account, day);
+      const bet = lunchBetOn(account, day);
+      if (!bet) continue;
+      bet.result = done(offset === 3 ? 2 : 1);
+      if (!bet.mood) shown.push(bet.line);
+      if (shown.length === 5) {
+        expect(new Set(shown).size).toBe(5);
+        shown = [];
+      }
+    }
+    expect(bets.some(bet => bet.mood)).toBe(true);
+    expect(bets.filter(bet => !bet.mood).length).toBeGreaterThan(5);
   });
 });
 
@@ -368,11 +398,16 @@ describe('인증방 뒤 한 번', () => {
     const base = plainly();
     expect(plainly([PROOF_ROOM_SCAM, 'proof-room-coworker:missed'])).toEqual(base);
     expect(plainly([PROOF_ROOM_PLAIN, 'proof-room-coworker:seen'])).toEqual(base);
-    // 조건이 맞는 판도 6월 첫 내기의 동료 종목 말고는 일정·줄·후보·내 종목·동기 종목이 같다.
+    // 조건이 맞는 판도 6월 첫 내기의 동료 종목 말고는 일정·후보·내 종목·동기 종목이 같다.
     const seen = plainly(SEEN);
-    const strip = (bets: LunchBet[]) => bets.map(({ day, line, options, pick }) => ({ day, line, options, me: pick?.me, down: pick?.down }));
+    const strip = (bets: LunchBet[]) => bets.map(({ day, options, pick }) => ({ day, options, me: pick?.me, down: pick?.down }));
     expect(strip(seen)).toEqual(strip(base));
     const differs = seen.filter((bet, i) => bet.pick!.up !== base[i]!.pick!.up);
     expect(differs.map(bet => bet.mood)).toEqual(['proofRoom']);
+    // 줄은 「인증방 뒤 한 번」까지 같다. 그날의 줄은 화면에 나가지 않았으므로 세지 않아, 뒷날의 줄은 달라질 수 있다(3회차 재주행 11).
+    const room = seen.findIndex(bet => bet.mood === 'proofRoom');
+    expect(seen.slice(0, room + 1).map(bet => bet.line)).toEqual(base.slice(0, room + 1).map(bet => bet.line));
+    const shown = seen.filter(bet => !bet.mood && bet.line).map(bet => bet.line);
+    for (let i = 0; i + 5 <= shown.length; i += 5) expect(new Set(shown.slice(i, i + 5)).size).toBe(5);
   });
 });

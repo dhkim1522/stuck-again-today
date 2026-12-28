@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { BLIND_DATE_CARDS, BLIND_DATE_RELATIONSHIP_LATE_TEXT, BLIND_DATE_RELATIONSHIP_RECALL, BLIND_DATE_RETIREMENT_MEMORIES } from '../data/blindDateCards.ts';
+import { BLIND_DATE_CARDS, BLIND_DATE_CLOSING_V3, BLIND_DATE_RELATIONSHIP_LATE_TEXT, BLIND_DATE_RELATIONSHIP_RECALL, BLIND_DATE_RETIREMENT_MEMORIES, BLIND_DATE_REUNION_V3 } from '../data/blindDateCards.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { lifeMarkets, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { TIME } from '../data/time.ts';
@@ -365,4 +365,99 @@ it('예전 판의 「앞으로도 만날까요」는 그대로 판 끝까지 남
   const deadline = { day: game.account.startDay + 400, minute: TIME.afterClose };
   const window = blindDateWindows(35, game.account.startDay, deadline, RELATIONSHIP_IDS, world.calendar).find(w => w.step === 'relationship');
   expect(window?.until).toEqual(deadline);
+});
+
+function closingCard(market: ReturnType<typeof seededLifeMarketsV3>[number], ids: string[], step: 'closing' | 'closing-visit') {
+  const { world } = openChapterMarket(market, HOLIDAYS);
+  const game = newGame('봄', market.entryDate, world);
+  const facts: LifeFact[] = ids.map(id => ({ id, kind: 'choice', chapter: 1, age: 55, date: '2052-04-07', storyId: 'blind-date', text: id }));
+  const progress = createChapterProgress('closing-check', { age: 67, target: 0, market }, game.account);
+  playingSession(game, { ...progress, facts }, vi.fn(), async (_expected, next) => ({ ok: true, progress: next }));
+  const window = blindDateWindows(67, game.account.startDay, game.life!.deadline, ids, world.calendar).find(window => window.step === step)!;
+  game.account.at = { day: window.from.day, minute: TIME.wakeMinute - 1 };
+  game.account.livingPaidThrough = world.calendar.epochDayOf(window.from.day) - 1;
+  sync(game.account, world, window.from);
+  game.clock = { ...game.clock, game: window.from, real: Date.now() };
+  return game;
+}
+
+it.each([
+  ['예전 판', lifeMarkets[4]!, '처음 만났던 카페의 폐점 안내 사진이 왔다. 문을 닫기 전에 함께 들를까.', BLIND_DATE_CARDS['closing-visit'].text],
+  ['새 판', seededLifeMarketsV3('a'.repeat(32))[4]!, BLIND_DATE_CLOSING_V3.invite, BLIND_DATE_CLOSING_V3.together],
+] as const)('67세 폐점 카페는 %s에서 만나는 중인 사람의 연락과 함께 가는 약속으로 읽힌다', (_, market, invite, together) => {
+  const dating = ['blind-date-weekend-yes', 'blind-date-relationship-dating'];
+  expect(blindDateCardDetails(closingCard(market, dating, 'closing'), now(closingCard(market, dating, 'closing')))?.text).toBe(invite);
+  const visit = closingCard(market, [...dating, 'blind-date-closing-together'], 'closing-visit');
+  expect(blindDateCardDetails(visit, now(visit))).toMatchObject({ id: 'closing-visit', text: together });
+  const alone = closingCard(market, [...dating, 'blind-date-closing-alone'], 'closing-visit');
+  expect(blindDateCardDetails(alone, now(alone))?.text).not.toBe(BLIND_DATE_CLOSING_V3.together);
+  const single = closingCard(market, ['blind-date-weekend-yes', 'blind-date-relationship-end'], 'closing');
+  expect(blindDateCardDetails(single, now(single))?.text).toBe('동네를 지나다가 처음 소개팅했던 카페의 폐점 안내를 봤다.');
+});
+
+type StoryFact = readonly [age: 29 | 35, id: string];
+
+function storyStepCard(market: (typeof lifeMarkets)[number], age: 29 | 35, entries: readonly StoryFact[], step: string) {
+  const { world } = openChapterMarket(market, HOLIDAYS);
+  const game = newGame('봄', market.entryDate, world);
+  const ids = entries.map(([, id]) => id);
+  const facts: LifeFact[] = entries.map(([factAge, id]) => ({
+    id, kind: 'choice', chapter: factAge === 29 ? 1 : 2, age: factAge, date: factAge === 29 ? '2026-04-07' : '2032-01-31', storyId: 'blind-date', text: id,
+  }));
+  const progress = createChapterProgress('reunion-copy', { age, target: 0, market }, game.account);
+  playingSession(game, { ...progress, chapter: age === 29 ? 1 : 2, facts }, vi.fn(), async (_expected, next) => ({ ok: true, progress: next }));
+  const window = blindDateWindows(age, game.account.startDay, game.life!.deadline, ids, world.calendar).find(window => window.step === step);
+  if (!window) return;
+  game.account.at = { day: window.from.day, minute: TIME.wakeMinute - 1 };
+  game.account.livingPaidThrough = world.calendar.epochDayOf(window.from.day) - 1;
+  sync(game.account, world, window.from);
+  game.clock = { ...game.clock, game: window.from, real: Date.now() };
+  return blindDateCardDetails(game, now(game));
+}
+
+const CONNECTION_FACTS: StoryFact[] = ['offer-yes', 'weekend-yes', 'contact-yes', 'tea-yes', 'continue-weekend', 'weekend-walk-walk']
+  .map(id => [29, `blind-date-${id}`] as const);
+const RECONNECT_BRANCHES = [
+  ['introduced', ['weekend-yes']],
+  ['booked', ['weekend-yes', 'contact-yes']],
+  ['yes', ['weekend-yes', 'contact-yes', 'tea-yes']],
+  ['walk', ['weekend-yes', 'contact-walk', 'tea-walk']],
+  ['no', ['weekend-yes', 'contact-yes', 'tea-no']],
+  ['missed', ['weekend-yes', 'contact-yes', 'tea-missed']],
+  ['reschedule', ['weekend-yes', 'contact-yes', 'tea-reschedule']],
+] as const;
+const firstChapter = (ids: readonly string[]): StoryFact[] => ids.map(id => [29, `blind-date-${id}`] as const);
+
+// 새 판은 29·35세 만남이 시드에 따라 빠질 수 있으므로 해당 카드가 열리는 첫 시드를 쓴다
+function newStoryMarketWith(index: 0 | 1, age: 29 | 35, entries: readonly StoryFact[], step: string) {
+  for (let i = 1; i < 200; i++) {
+    const market = seededLifeMarketsV3(i.toString(16).padStart(32, 'b'))[index]!;
+    if (storyStepCard(market, age, entries, step)) return market;
+  }
+  throw new Error(`${step} 카드가 열리는 새 판 시드를 찾지 못했다`);
+}
+
+it('29세 「주말 뒤의 메시지」는 새 판에서 바빠서 가끔 보자는 말로 읽히고 예전 판은 그대로다', () => {
+  const market = newStoryMarketWith(0, 29, CONNECTION_FACTS, 'connection');
+  expect(storyStepCard(market, 29, CONNECTION_FACTS, 'connection')).toMatchObject({ id: 'connection', text: BLIND_DATE_REUNION_V3.connection });
+  expect(storyStepCard(lifeMarkets[0]!, 29, CONNECTION_FACTS, 'connection')).toMatchObject({ id: 'connection', text: BLIND_DATE_CARDS.connection.text });
+});
+
+it.each(RECONNECT_BRANCHES)('35세 다시 온 연락은 새 판의 29세 %s 갈래에서 그 갈래의 첫 문장과 같은 메시지로 읽힌다', (key, ids) => {
+  const entries = firstChapter(ids);
+  const market = newStoryMarketWith(1, 35, entries, 'reconnect');
+  const card = storyStepCard(market, 35, entries, 'reconnect');
+  expect(card).toMatchObject({ id: 'reconnect', text: `${BLIND_DATE_REUNION_V3.reconnectFrom[key]} ${BLIND_DATE_REUNION_V3.reconnectMessage}` });
+  expect(card?.actions.map(action => action.fact)).toEqual(BLIND_DATE_CARDS.reconnect.actions.map(action => action.fact));
+  const old = storyStepCard(lifeMarkets[1]!, 35, entries, 'reconnect');
+  expect(old?.text).toContain(BLIND_DATE_CARDS.reconnect.text);
+  expect(old?.text).not.toContain(BLIND_DATE_REUNION_V3.reconnectFrom[key]);
+});
+
+it('35세 다시 만난 뒤의 연락은 새 판에서 이번 주말을 묻는 짧은 연락으로 읽히고 예전 판은 그대로다', () => {
+  const entries: StoryFact[] = [...firstChapter(['weekend-yes', 'contact-yes', 'tea-yes']),
+    [35, 'blind-date-reconnect-yes'], [35, 'blind-date-reunion-yes']];
+  const market = newStoryMarketWith(1, 35, entries, 'reunion-follow-up');
+  expect(storyStepCard(market, 35, entries, 'reunion-follow-up')).toMatchObject({ id: 'reunion-follow-up', text: BLIND_DATE_REUNION_V3.reunionFollowUp });
+  expect(storyStepCard(lifeMarkets[1]!, 35, entries, 'reunion-follow-up')).toMatchObject({ id: 'reunion-follow-up', text: BLIND_DATE_CARDS['reunion-follow-up'].text });
 });

@@ -210,7 +210,7 @@ export const PROOF_ROOM_CARDS = {
  * 그림은 대본의 `message` 대신 `desk`다. `message`에는 손과 소매가, `coworker`에는 4월 벚꽃이 보인다.
  */
 const clip = (id: string, when: StoryClip['when'], text: string): StoryClip => ({
-  id: `proof-room-29-${id}`, age: 29, story: PROOF_ROOM_STORY, area: 'work', priority: 22, when, art: 'desk', text,
+  id: `proof-room-29-${id}`, age: 29, story: PROOF_ROOM_STORY, area: 'work', priority: 22, when, art: 'proofRoomMay', text,
 });
 const SCAM_STAYED = (...more: string[]) => ({ all: [SCAM, STAYED, ...more] });
 export const PROOF_ROOM_CLIPS: readonly StoryClip[] = [

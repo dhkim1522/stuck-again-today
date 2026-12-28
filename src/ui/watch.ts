@@ -10,7 +10,7 @@ import { pausable, shownChoices } from './clockPause.ts';
 import { canFastForward, nextStop } from './fastForward.ts';
 import { pct } from './format.ts';
 import type { Game } from './game.ts';
-import { quote } from './market.ts';
+import { quote, stockOf } from './market.ts';
 import type { NewsEntry } from './news.ts';
 import { isBigMove } from './notify.ts';
 
@@ -100,8 +100,14 @@ export function moneyDay(g: Game, day: number): boolean {
 const DAY_WORDS = ['하루', '이틀', '사흘', '나흘', '닷새'];
 
 /** 끝난 뒤 위쪽 알림 한 줄: 「사흘 동안 +12.0%」. 넘어간 시간이 없으면 없다 */
-export function watchResult(g: Game, w: Watching, t: GameTime): string | undefined {
+export function watchResult(g: Game, w: Watching, t: GameTime, moveAt?: GameTime): string | undefined {
   if (compareTime(t, w.from) <= 0 || w.startValue <= 0) return;
   const rate = valueOf(g, w.lots, t) / w.startValue - 1;
-  return `${DAY_WORDS[Math.min(w.days.length, DAY_WORDS.length) - 1]} 동안 ${pct(rate)}`;
+  const summary = `${DAY_WORDS[Math.min(w.days.length, DAY_WORDS.length) - 1]} 동안 ${pct(rate)}`;
+  if (!moveAt) return summary;
+  // 시작할 때 이미 급등락이던 종목만 제외한다. 새 날 아침에는 그날 처음 닿은 종목도 moved에 들어 있다.
+  const stock = movedStocks(g, moveAt).find(id => moveAt.day !== w.from.day || !w.moved.stocks.includes(id));
+  if (!stock) return summary;
+  const direction = quote(stock, moveAt, g.world).change > 0 ? '급등' : '급락';
+  return `${stockOf(stock).name} ${direction} · ${summary}`;
 }

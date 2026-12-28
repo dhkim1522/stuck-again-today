@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarkets } from '../data/lifeMarkets.ts';
+import { lifeMarkets, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import {
   REUNION_DATING, REUNION_FOLLOW_UP_DATING, REUNION_FOLLOW_UP, REUNION_FRIEND, REUNION_RELATIONSHIP_MISSED, REUNION_STORY,
   RUNNING_DATING, RUNNING_ENDED, RUNNING_FOLLOW_UP, RUNNING_FOLLOW_UP_DATING, RUNNING_FOLLOW_UP_FRIEND, RUNNING_STORY,
@@ -30,17 +30,17 @@ afterEach(() => vi.restoreAllMocks());
 
 const worlds = LIFE_AGES.map((_, index) => openChapterMarket(lifeMarkets[index]!, HOLIDAYS));
 
-function scenario(age: (typeof LIFE_AGES)[number], facts: readonly LifeFact[] = []) {
+function scenario(age: (typeof LIFE_AGES)[number], facts: readonly LifeFact[] = [], markets = lifeMarkets) {
   vi.spyOn(Date, 'now').mockReturnValue(100_000);
   const index = LIFE_AGES.indexOf(age);
-  const market = lifeMarkets[index]!;
-  const { world } = worlds[index]!;
+  const market = markets[index]!;
+  const { world } = markets === lifeMarkets ? worlds[index]! : openChapterMarket(market, HOLIDAYS);
   const game = newGame('검수', market.entryDate, world);
   game.account.retired = age === 67;
   const cash = game.account.cash;
   const history = LIFE_AGES.slice(0, index).map((previousAge, previousIndex) => ({
-    chapter: previousIndex + 1, age: previousAge, market: lifeMarkets[previousIndex]!, target: 0,
-    date: lifeMarkets[previousIndex]!.entryDate, startCash: cash, choice: { id: 'continue', cost: 0 },
+    chapter: previousIndex + 1, age: previousAge, market: markets[previousIndex]!, target: 0,
+    date: markets[previousIndex]!.entryDate, startCash: cash, choice: { id: 'continue', cost: 0 },
     quote: { at: { day: 5, minute: TIME.afterClose }, target: 0, cashBefore: cash, cashAfter: cash,
       sales: [], proceeds: 0, repaid: 0, realized: 0 },
   }));
@@ -190,6 +190,16 @@ it.each([
     expect(summary.happened).toContainEqual(expect.objectContaining({ text: expect.stringContaining('다른 주말 활동을 골랐다') }));
   });
 
+it('새 판에서 해원과 주말 산책을 약속하면 공원을 걷는 해원이 보인다', async () => {
+  const run = scenario(35, [], seededLifeMarketsV3('0123456789abcdef0123456789abcdef'));
+  await run.choose('reunion-offer', 'yes');
+  await run.weekend('reunion-wedding', 'reunion-wedding');
+  await run.choose('reunion-contact', 'yes');
+  const from = run.window('reunion-walk')!.from;
+  run.at(from);
+  expect(bundleWeekendOptions(run.game, from).find(plan => plan.place === 'reunion-walk')?.art).toContain('reunionWalkPark.webp');
+});
+
 it('35세 해원과 실제 결혼식과 산책 뒤에만 거리 조율로 이어지고 지안과 사귀어도 친구가 될 수 있다', async () => {
   const dated = lifeFact(RUNNING_DATING, RUNNING_STORY, 29, '2026-08-10');
   const secondRun = lifeFact('running-second-run:yes', RUNNING_STORY, 29, '2026-07-25', 'activity');
@@ -204,6 +214,7 @@ it('35세 해원과 실제 결혼식과 산책 뒤에만 거리 조율로 이어
   await run.weekend('reunion-wedding', 'reunion-wedding');
   await run.choose('reunion-contact', 'yes');
   expect(run.window('reunion-distance')).toBeUndefined();
+  expect(bundleWeekendOptions(run.game, run.window('reunion-walk')!.from)[0]?.art).toContain('park.png');
   await run.weekend('reunion-walk', 'reunion-walk');
   expect(run.window('reunion-relationship')).toBeUndefined();
   const distance = run.window('reunion-distance')!;

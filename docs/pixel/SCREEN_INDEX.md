@@ -11,6 +11,7 @@
 | 시작과 이어하기 | 목록·확인. 기록 선택, 새로 시작, 이름 입력, 실패 시 재시도 | `ChapterApp.tsx` · `App.tsx` | `lobby.css` · `chapterJourney.css` |
 | 새 게임의 내 모습 | 목록·상세. 착장 미리보기 → 시작하기 | `CharacterSetup.tsx` · `CharacterWardrobe.tsx` · `CharacterPortrait.tsx` · `LobbyWardrobe.tsx` | `character-setup.css` · `character-wardrobe.css` · `wardrobe-options.css` |
 | 첫 출근과 도움말 | 진행·알림. 장면 → 실제 조작 | `Opening.tsx` · `FirstDayCoach.tsx` · `GuideNote.tsx` | `onboard.css` |
+| 선택 뒤 장소와 쓴 돈 | 진행. 시계 감기 → 결과 자막 → 장면 복귀 | `App.tsx` · `PlaceResult.tsx` · `SceneClock.tsx` | `life-choice.css` · `onboard.css` |
 | 하루 장면과 시간 | 진행·알림. 오늘 할 일 → 시계와 다음 행동 | `App.tsx` · `SceneClock.tsx` · `DailyAttention.tsx` · `SpeedSeg.tsx` | `daily-play.css` · `hud-controls.css` |
 | 메뉴와 설정 | 목록·확인. 탭, 게임 나가기, 취소 시 원래 조작으로 복귀 | `ChapterMore.tsx` · `Settings.tsx` | `chapter-more.css` · `settings.css` |
 | 일정과 랭킹 | 목록·상세. 약속·발표, 자산 순위와 기록 | `ChapterSchedule.tsx` · `ChapterRanking.tsx` | `chapter-more.css` · `chapterRanking.css` |

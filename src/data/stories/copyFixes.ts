@@ -6,9 +6,17 @@
  * - 나2 「가족」을 누나로: 45세 병원, 55세 다시 온 연락, 67세 내 진료 일정과 그 컷.
  */
 import type { StoryVariant } from '../lifeStoryBundle.ts';
+import { RUNNING_DATING_FACTS } from '../romanceStoryCopy.ts';
 
-/** 언제나 맞는 조건. 이 파일의 변형은 모두 life-v3 판 전체에 쓴다(`STORY_CARD_VARIANTS`는 새 판에서만 읽는다) */
+/** 옛 연인과 다시 만나기로 한 기록(`src/engine/datingNow.ts`의 RETURNED_AGAIN과 같다) */
+const RETURNED_AGAIN = 'returned-again:go';
+
+/** 언제나 맞는 조건. 이 파일의 변형은 life-v3 판에만 쓴다(`STORY_CARD_VARIANTS`는 새 판에서만 읽는다) */
 const ALWAYS = { all: [] } as const;
+/** 카드가 열리는 날 회사에 다니는 판(`src/engine/lifeStoryBundle.ts` `WORK_STORY`). 직장이 없는 판은 위 글을 그대로 쓴다 */
+const AT_WORK = { all: ['@work-story'] } as const;
+/** 카드가 열리는 날 회사에 다니지 않는 판 */
+const NOT_AT_WORK = { none: ['@work-story'] } as const;
 
 export const COPY_FIX_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = {
   'family-hospital-visit': [{
@@ -19,6 +27,10 @@ export const COPY_FIX_CARD_VARIANTS: Readonly<Record<string, readonly StoryVaria
       accompany: { selected: '누나의 병원 일정에 함께 가기로 했다.', fact: '누나와 병원에 다녀왔다.' },
       share: { label: '전화로 정한다', selected: '누나와 전화로 누가 갈지 정하기로 했다.', fact: '누나와 통화해 병원에 함께 갈 사람을 정했다.' },
     },
+  }, {
+    // 3회차 검수 10번: 평일 낮 병원에 다녀온 판이 회사에 다니면 반차를 냈다
+    when: AT_WORK,
+    choices: { accompany: { fact: '반차를 내고 누나와 병원에 다녀왔다.' } },
   }],
   'family-check-in': [{
     when: ALWAYS,
@@ -26,6 +38,33 @@ export const COPY_FIX_CARD_VARIANTS: Readonly<Record<string, readonly StoryVaria
     choices: {
       reply: { fact: '다시 온 연락에 누나와 안부를 나눴다.' },
       read: { fact: '누나가 보낸 안부를 읽어 뒀다.' },
+    },
+  }],
+  // 3회차 검수 8번: 55세 「마지막 출근길의 골목」은 저녁(18시)에 열린다. 회사에 다니는 판은 퇴근길이다.
+  // 직장이 없는 판은 개인판(`PERSONAL_LATE_LIFE_CARDS`) 「익숙한 골목」 그대로다. 기록 글은 바꾸지 않는다
+  'photo-last-commute': [{
+    when: AT_WORK,
+    title: '퇴근길의 골목',
+    text: '은퇴를 앞둔 퇴근길에 익숙한 골목 쪽으로 시선이 간다. 오래전 휴대폰을 들고 멈췄던 자리다.',
+  }],
+  // 3회차 검수 17번: 첫 달리기에서는 이름을 듣지 못했다. 이름이 처음 나오는 카드다
+  'running-second-offer': [{
+    when: ALWAYS,
+    text: '모임에서 나란히 달린 사람의 메시지다. 이름은 지안이라고 했다. 이번에도 같이 달릴 생각이냐고 묻는다.',
+  }],
+  // 3회차 검수 22번: 개인판(`PERSONAL_LATE_LIFE_CARDS`) 「창가의 자리」는 저녁에 열린다. 아침 볕은 창가의 성질로 쓴다.
+  // 회사에 다니는 판의 「집에서 맞을 아침」은 그대로다
+  'lease-retirement': [{
+    when: NOT_AT_WORK,
+    text: '아침이면 볕이 드는 창가다. 쌓인 물건을 옮기면 의자 하나쯤 놓을 수 있겠다.',
+  }],
+  // 사귀는 지안에게 안부를 전한다고 하면 남처럼 읽힌다. 헤어졌거나 연락만 하는 판은 원래 글 그대로다
+  'running-midlife': [{
+    when: { any: [...RUNNING_DATING_FACTS, RETURNED_AGAIN] },
+    text: '지안과 처음 함께 달리던 길의 벤치가 새로 바뀌었다. 지안에게도 알려 줄까.',
+    choices: {
+      send: { label: '알려 준다', fact: '지안에게 함께 달리던 길의 벤치가 바뀌었다고 알려 줬다.' },
+      defer: { fact: '지안에게 벤치 이야기는 다음에 하기로 했다.' },
     },
   }],
   'family-own-appointment': [{
@@ -47,6 +86,7 @@ export const COPY_FIX_CLIP_TEXTS: Readonly<Record<string, string>> = {
   // 놓친 판의 기록 글은 `src/engine/blindDateWindows.ts`가 정한다. 그 글이 새 판에서 이 문장이 되면 컷도 같은 문장이다
   '함께 살 집은 정하지 못했다. 계약은 각자 집으로 이어졌다.': '함께 살 집은 정하지 못했다. 계약은 각자 집으로 이어졌다.',
   '누나와 병원에 다녀왔다.': '마흔다섯에 누나와 병원에 다녀왔다.',
+  '반차를 내고 누나와 병원에 다녀왔다.': '마흔다섯에 반차를 내고 누나와 병원에 다녀왔다.',
   '누나와 통화해 병원에 함께 갈 사람을 정했다.': '누나와 통화해 병원에 함께 갈 사람을 정했다.',
   '다시 온 연락에 누나와 안부를 나눴다.': '다시 온 연락에 누나와 안부를 나눴다.',
   '누나가 보낸 안부를 읽어 뒀다.': '누나가 보낸 안부를 읽어 뒀다.',

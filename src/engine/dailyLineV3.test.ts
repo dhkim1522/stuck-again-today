@@ -178,10 +178,15 @@ describe('새 판의 결산', () => {
     const down = account.days.at(-1)!;
     closeDay(account, world, day + 1);
     const flat = account.days.at(-1)!;
+    account.cash -= 50_000;
+    closeDay(account, world, day + 2);
+    const up = account.days.at(-1)!;
     const special = ['payday', 'rentday', 'retired-payday', 'retired-rentday'];
     if (!special.includes(down.lineRule)) expect(down.lineRule).toBe('repay-down');
     if (!special.includes(flat.lineRule)) expect(flat.lineRule).toBe('repay-still');
-    expect(['빚이 늘었다. 생활비는 성실하다.', '오늘 쓴 밥값이 장부에 올라갔다.']).not.toContain(flat.line);
+    if (!special.includes(up.lineRule)) expect(up.lineRule).toBe('repay-still');
+    expect(DAILY_LINE_V3_LINE_RULES[flat.line]?.needs ?? []).not.toContain('debtUp');
+    expect(DAILY_LINE_V3_LINE_RULES[up.line]?.unless ?? []).not.toContain('debtUp');
   });
 });
 
@@ -314,35 +319,69 @@ describe('다 판 날의 한 줄 (2026-12-26)', () => {
   });
 });
 
-describe('빚이 줄지 않는 해의 한 줄 (재주행 2, alone 35세 이후)', () => {
-  /** 무직으로 갚는 중이고 채무가 줄지 않는 한 해(245거래일)를 결산 차례 그대로 고른다. 기억은 결산과 같은 60줄 */
-  const year = (debtUp: (i: number) => boolean) => {
-    const rules = dailyLineRulesV3(false);
+describe('일터 없는 한 해의 한 줄 (#322)', () => {
+  const rules = dailyLineRulesV3(false);
+  const { world, entryDay } = chapter(35);
+  const repay = (change?: 'debtUp' | 'debtDown'): LineSituation => ({
+    ...plain, flags: ['noHoldings', 'minusCash'],
+    facts: ['repaying', 'recovery', 'buyBlocked', 'noCash', 'pnlZero', ...(change ? [change] : [])],
+  });
+  const year = (situation: (i: number) => LineSituation, pool = rules) => {
     const recent: string[] = [];
     const count = new Map<string, number>();
+    const last = new Map<string, number>();
+    let gap = Infinity;
     const rulesUsed = new Set<string>();
     for (let i = 0; i < 245; i++) {
-      // 재주행 2 alone 판과 같은 날: 주식 없이 현금이 마이너스인 채로 손익 0
-      const facts: LineFact[] = ['repaying', 'recovery', 'buyBlocked', 'noCash', 'pnlZero', ...(debtUp(i) ? (['debtUp'] as LineFact[]) : [])];
-      const date = `2032-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`;
-      const got = pickLineV3(rules, SEED, date, { ...plain, flags: ['noHoldings', 'minusCash'], facts }, recent)!;
+      const date = world.calendar.dateOf(entryDay + i);
+      const got = pickLineV3(pool, SEED, date, situation(i), recent)!;
+      const previous = last.get(got.line);
+      if (previous !== undefined) gap = Math.min(gap, i - previous);
+      last.set(got.line, i);
       count.set(got.line, (count.get(got.line) ?? 0) + 1);
       rulesUsed.add(got.rule);
       recent.push(got.line);
       recent.splice(0, recent.length - DAILY_LINE_MEMORY_V3);
     }
-    return { most: Math.max(...count.values()), kinds: count.size, rulesUsed };
+    return { most: Math.max(...count.values()), kinds: count.size, rulesUsed, gap, lines: [...count.keys()] };
   };
+
+  // 다른 묶음으로 넘어가서 부족분이 가려지지 않게 한 묶음씩 같은 조건으로 반복한다.
+  const cases: [string, LineSituation][] = [
+    ['quiet-day', { ...plain, traded: true, facts: ['quiet', 'traded', 'cardToday'] }],
+    ['repay-down', repay('debtDown')],
+    ['repay-still', repay()],
+    ['repay-still', repay('debtUp')],
+    ['jobless-day', { ...plain, facts: ['jobless', 'incomeToday', 'appliedToday', 'cardToday'] }],
+    ['retired-minus-cash', { ...plain, flags: ['minusCash'], facts: ['noCash', 'buyBlocked'] }],
+    ['retired-no-holdings', { ...plain, flags: ['noHoldings'], facts: ['noCash', 'buyBlocked'] }],
+  ];
+  it.each(cases)('%s에서 조건을 거르고도 21줄 이상이며 20거래일 안에 반복하지 않는다 (%#)', (id, situation) => {
+    const rule = rules.find(r => r.id === id)!;
+    const { most, kinds, gap, lines } = year(() => situation, [rule]);
+    expect(kinds).toBeGreaterThan(20);
+    expect(gap).toBeGreaterThan(20);
+    expect(most).toBeLessThanOrEqual(12);
+    if (id === 'repay-still') {
+      const up = situation.facts!.includes('debtUp');
+      for (const key of ['needs', 'unless'] as const) {
+        const guarded = rule.lines.filter(line => DAILY_LINE_V3_LINE_RULES[line]?.[key]?.includes('debtUp'));
+        expect(guarded.length).toBeGreaterThanOrEqual(2);
+        for (const line of guarded) expect(lines.includes(line), line).toBe(up === (key === 'needs'));
+      }
+    }
+  });
 
   it('같은 문장이 한 해에 12번을 넘지 않는다', () => {
     for (const [name, up] of [['그대로', () => false], ['늘기만', () => true], ['섞임', (i: number) => i % 3 === 0]] as const) {
-      const { most, kinds } = year(up);
+      const { most, kinds, gap } = year(i => repay(up(i) ? 'debtUp' : undefined));
+      expect(gap, name).toBeGreaterThan(20);
       expect(most, name).toBeLessThanOrEqual(12);
       expect(kinds, name).toBeGreaterThan(20);
     }
   });
 
   it('갚는 중 묶음(repay-still)은 여전히 먼저 쓰인다', () => {
-    expect(year(() => false).rulesUsed.has('repay-still')).toBe(true);
+    expect(year(() => repay()).rulesUsed.has('repay-still')).toBe(true);
   });
 });

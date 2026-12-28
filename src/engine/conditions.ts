@@ -43,6 +43,7 @@ export interface OngoingStory {
 }
 
 export interface TodayConditions {
+  newStory?: boolean;
   date: string;
   day: number;
   minute: number;
@@ -277,6 +278,7 @@ export function todayConditions(
   return {
     date,
     day: t.day,
+    ...(isNewStoryMarket(world.calendar) && { newStory: true }),
     minute,
     weekday: weekday(world.calendar.epochDayOf(t.day)),
     place: place.id,

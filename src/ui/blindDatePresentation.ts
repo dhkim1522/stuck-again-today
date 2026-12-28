@@ -13,14 +13,21 @@ export function blindDateTeaOutcome(facts: readonly LifeFact[]) {
   }
 }
 
-export function blindDateReconnectMemory(facts: readonly LifeFact[]) {
+/** 35세 안부 카드가 떠올리는 29세 갈래 */
+export function blindDateReconnectKey(facts: readonly LifeFact[]) {
   const firstChapter = facts.filter(fact => fact.age === 29 && fact.storyId === 'blind-date');
   const outcome = blindDateTeaOutcome(firstChapter);
-  if (outcome) return BLIND_DATE_TEA_OUTCOMES[outcome].memory;
+  if (outcome) return outcome;
   if (firstChapter.some(fact => fact.id === blindDateFactId('contact', 'yes') || fact.id === blindDateFactId('contact', 'walk'))) {
-    return BLIND_DATE_RECONNECT_MEMORIES.booked;
+    return 'booked' as const;
   }
-  if (firstChapter.some(fact => fact.id === blindDateFactId('weekend', 'yes'))) return BLIND_DATE_RECONNECT_MEMORIES.introduced;
+  if (firstChapter.some(fact => fact.id === blindDateFactId('weekend', 'yes'))) return 'introduced' as const;
+}
+
+export function blindDateReconnectMemory(facts: readonly LifeFact[]) {
+  const key = blindDateReconnectKey(facts);
+  if (!key) return;
+  return key === 'booked' || key === 'introduced' ? BLIND_DATE_RECONNECT_MEMORIES[key] : BLIND_DATE_TEA_OUTCOMES[key].memory;
 }
 
 export function blindDateTransition(age: number, facts: readonly LifeFact[]): string | undefined {

@@ -1,9 +1,8 @@
 # 그 장소에서 읽는 결과
 
-[고깃집 1안](index.html?case=a&option=1) · [병원 1안](index.html?case=b&option=1) · [회사 1안](index.html?case=c&option=1)  
-[고깃집 2안](index.html?case=a&option=2) · [병원 2안](index.html?case=b&option=2) · [회사 2안](index.html?case=c&option=2)
+구현 전 시안 기록이다. 1안이 채택돼 실제 부품 [`src/ui/PlaceResult.tsx`](../../../../src/ui/PlaceResult.tsx)(스타일 `src/ui/life-choice.css`의 `.place-result`)로 만들어졌다. 시안 페이지(index.html·preview.tsx·preview.js·render.py)는 실제 부품을 렌더하지 않아 지웠다. 장소 그림을 늘어놓은 캡처는 [places-390.jpg](places-390.jpg)에 남아 있다. 지금 화면은 제품 빌드에서 `tests/life-cards-v3-check.mjs`로 잰다.
 
-index.html을 파일로 연다. 새로고침하면 다시 읽을 수 있다. preview.js는 preview.tsx와 실제 제품 부품을 묶은 결과물이다. 변경 후에는 이 폴더에서 `python3 render.py`로 다시 만든다. 설치된 esbuild와 로컬 SVG만 사용한다.
+- 제품에서 바뀐 것: 자막 묶음은 아래 6%가 아니라 「내 투자 / 오늘 손익」 패널 위(`--phone-peek-height` + `--ui-gutter`)에 놓인다. 키보드로 왔을 때만 자막 상자에 `--ui-focus` 초점선이 보인다.
 
 ## 권장 1안 · 장면 아래 한 호흡
 
@@ -32,4 +31,4 @@ src/ui/GuideNote.tsx를 placement=scene으로 직접 렌더한다. 위 --alert-t
 
 src/ui/App.tsx의 지출은 독립 부품이 없어 src/ui/format.ts의 won과 src/ui/life-choice.css의 .choice-amount(2rem, --down, --bg 외곽선)를 그대로 쓴다. 금액에만 기존 .reduce-motion을 적용해 1350ms 자동 소멸을 막았다. 무료인 두 경우에는 금액 영역 자체가 없다.
 
-src/ui/style.css와 src/ui/console-ui.css가 공통 토큰 원본이다. index.html에 추가한 CSS는 전체 화면 누름과 동시 퇴장, 금액 배치, 진행 아이콘 움직임을 위한 시안 전용이다. 기존 안내는 X만 누를 수 있고 오프닝은 다음 컷으로 이동하므로 이 상호작용을 분리했다. 제품 부품과 CSS는 변경하지 않았다.
+src/ui/style.css와 src/ui/console-ui.css가 공통 토큰 원본이다. 시안 페이지(지금은 지움)에 추가했던 CSS는 전체 화면 누름과 동시 퇴장, 금액 배치, 진행 아이콘 움직임을 위한 시안 전용이었다. 기존 안내는 X만 누를 수 있고 오프닝은 다음 컷으로 이동하므로 이 상호작용을 분리했다. 제품에서는 `src/ui/PlaceResult.tsx`와 `src/ui/life-choice.css`의 `.place-result`가 이 역할을 맡는다.

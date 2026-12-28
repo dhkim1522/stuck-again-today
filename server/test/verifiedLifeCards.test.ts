@@ -22,6 +22,28 @@ const EVENING = 18 * 60;
 const cap = (at: GameTime, end: GameTime) => compareTime(at, end) < 0 ? at : end;
 
 describe('새 판 생활 카드 서버 재생', () => {
+  it('식사와 방문 선택의 돈과 시간이 서버에서도 한 번만 반영된다', () => {
+    const market = seededLifeMarketsV3('7d3a9c1e5b2f48a6907c3e1d5a2b4f68')[0]!;
+    const { world } = openChapterMarket(market);
+    for (const [card, pick, minutes] of [
+      ['gym-pass', 0, 20], ['cafe-regular', 0, 20], ['cafe-regular', 1, 20],
+      ['weekday-lunch', 0, 40], ['weekday-lunch', 1, 40], ['kid-wedding', 0, 120], ['kid-wedding', 1, 120],
+      ['housewarming-carried', 0, 60], ['housewarming-carried', 1, 60], ['housewarming-sent', 0, 60],
+    ] as const) {
+      const run = applyLifeInput(freshLife(1, undefined, market), { kind: 'start', speed: 1 }, world, 0);
+      const at = run.clock;
+      const cash = run.account.cash;
+      const key = `${at.day}:${card}`;
+      run.account.cards.push({ ...at, key, card, pending: true });
+      const input = { kind: 'card', key, pick, at } as const;
+      applyLifeInput(run, input, world, 0);
+      expect(run.clock, key).toEqual(advance(at, minutes));
+      expect(run.account.at, key).toEqual(run.clock);
+      expect(() => applyLifeInput(run, { ...input, at: run.clock }, world, 0)).toThrow();
+      expect(run.account.cash, key).toBe(cash + lifeCardById(card, true)!.choices![pick].cash);
+    }
+  });
+
   it('다섯 나이를 이어도 서버와 클라이언트가 같은 카드와 같은 돈이 된다', { timeout: 120_000 }, () => {
     const runSeed = '7d3a9c1e5b2f48a6907c3e1d5a2b4f68';
     const markets = seededLifeMarketsV3(runSeed);
@@ -70,6 +92,7 @@ describe('새 판 생활 카드 서버 재생', () => {
           expect(chooseCard(a, card.key, pick, t)).toBe(true);
           run = applyLifeInput(run, { kind: 'card', at: t, key: card.key, pick }, server, 0);
           t = cap(advance(t, lifeCardById(card.card)!.choices![pick].minutes ?? 0), deadline);
+          expect(run.account.at, card.card).toEqual(t);
           sync(a, world, t);
           notePartner(a, world.calendar, datingNow(facts));
           // 다 카드 때도 같은 자리에서 적는다(chapterPlay.ts persist)

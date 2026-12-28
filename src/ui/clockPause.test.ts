@@ -18,9 +18,10 @@ import { missCards } from '../engine/account/lifeCards.ts';
 vi.stubGlobal('location', { hash: '' });
 const { playingSession } = await import('./chapterPlay.ts');
 const { newGame, now } = await import('./game.ts');
-const { pauseClock, pauseOnOpen, returnAway, shownChoices, skipReadingTime, tickPlay, wakeClock } = await import('./clockPause.ts');
+const { heldChoice, pauseClock, pauseOnOpen, returnAway, shownChoices, skipReadingTime, tickPlay, wakeClock } = await import('./clockPause.ts');
 const { backSummary, passedChoices } = await import('./back.ts');
-const { chooseLifeStoryCard } = await import('./lifeStoryCards.ts');
+const { chooseLifeStoryCard, readScheduledStory, lifeStoryReadKey, isLifeStoryDismissed } = await import('./lifeStoryCards.ts');
+const { scheduledLifeEvents } = await import('./scheduledLifeEvents.ts');
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -202,6 +203,14 @@ describe('새 판의 멈추는 시계 (ui/clockPause.ts)', () => {
     expect(tickPlay(run.game, true)).toEqual(before);
     expect(run.game.clock.paused).toBe(true);
     expect(run.game.heldFor).toEqual([key]);
+    // 화면은 세운 카드를 알림으로 다시 띄운다 (일정의 열 키와 같다)
+    expect(heldChoice(run.game)).toBe(key);
+    const event = scheduledLifeEvents(run.game, before).find(event => event.key === key);
+    if (event?.kind !== 'story') throw new Error('멈춘 이야기의 일정 행 누락');
+    readScheduledStory(run.game, event.card, true);
+    expect(run.game.seen).toContain(lifeStoryReadKey(event.card));
+    expect(isLifeStoryDismissed(run.game, event.card)).toBe(false);
+    expect(heldChoice(run.game)).toBe(key);
     setReal(clockNow + HOUR);
     expect(tickPlay(run.game, true)).toEqual(before);
     // 고르면 그 자리에서 다시 간다
@@ -209,6 +218,7 @@ describe('새 판의 멈추는 시계 (ui/clockPause.ts)', () => {
     tickPlay(run.game, true);
     expect(run.game.clock.paused).toBeUndefined();
     expect(run.game.heldFor).toBeUndefined();
+    expect(heldChoice(run.game)).toBeUndefined();
     setReal(clockNow + 2 * MINUTE);
     expect(compareTime(now(run.game), before)).toBeGreaterThan(0);
   });

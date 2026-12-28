@@ -7,6 +7,7 @@ import '../../src/ui/settings.css';
 import '../../src/ui/reading-layout.css';
 import { BackButton } from '../../src/ui/BackButton.tsx';
 import { ConfirmationDialog } from '../../src/ui/ConfirmationDialog.tsx';
+import { PlaceResult } from '../../src/ui/PlaceResult.tsx';
 import { LifeChoiceActions } from '../../src/ui/LifeChoiceActions.tsx';
 import { LifeChoiceDialog } from '../../src/ui/LifeChoiceDialog.tsx';
 import {
@@ -33,6 +34,7 @@ function Catalog() {
   const [hudPressed, setHudPressed] = useState(false);
   const [result, setResult] = useState('—');
   const [confirmation, setConfirmation] = useState<ConfirmationState>('closed');
+  const [reading, setReading] = useState(false);
   const [lifeChoice, setLifeChoice] = useState<'closed' | 'offer' | 'walk'>('closed');
   const trigger = useRef<HTMLButtonElement | null>(null);
   const lifeTrigger = useRef<HTMLButtonElement>(null);
@@ -90,7 +92,7 @@ function Catalog() {
 
   return (
     <div id="stage" className="catalog-stage" data-chapter-edition="">
-      <main id="catalog" className="catalog-scroll" aria-label="공통 UI 카탈로그" inert={open || lifeOpen}>
+      <main id="catalog" className="catalog-scroll" aria-label="공통 UI 카탈로그" inert={open || lifeOpen || reading}>
         <div id="catalog-top"><PanelHeader title="공통 UI 카탈로그" density="compact" /></div>
         <nav className="catalog-nav" aria-label="카탈로그 목차">
           {sections.map(([id, title]) =>
@@ -167,6 +169,7 @@ function Catalog() {
             <ActionButton data-check="open-legacy" onClick={event => openConfirmation(event.currentTarget, 'legacy')}>로그아웃 확인</ActionButton>
             <ActionButton ref={lifeTrigger} data-check="open-life" onClick={() => setLifeChoice('offer')}>생활 카드 열기</ActionButton>
           </ActionRow>
+          <ActionButton data-check="read-result" onClick={() => setReading(true)}>선택 결과 보기</ActionButton>
           <div className="test-entry" data-specimen="ActionLink">
             <ActionLink className="tb" href="#catalog-top">목차로</ActionLink>
           </div>
@@ -204,6 +207,7 @@ function Catalog() {
           busy={saving} focus={saving ? 'dialog' : confirmation === 'failed' ? 'confirm' : 'cancel'}
           cancel={{ label: '계속하기', onClick: dismissConfirmation }}
           confirm={{ label: '로비로 나가기', onClick: () => setConfirmation('saving') }} />)}
+      {reading && <PlaceResult text="배는 든든하다. 내일 점심은 김밥이다." cash={-28000} onClose={() => setReading(false)} />}
       {lifeOpen && (
         <LifeChoiceDialog title={walk ? '같이 걸을까' : '약속'} description={walk ? '공원에서 함께 걷기로 했다.' : '산책할 시간이 있을까?'}
           hasArt={false} focusableContent focusKey={lifeChoice} still

@@ -1,5 +1,20 @@
 # 2.1 그 장소에서 결과 읽기
 
+## 오프라인 후속 작업 (#320)
+
+4b90da28에서 이어진 작업 폴더 기준이다. 아래의 2026-12-26 기록은 이전 상태다. 새 판의 생활·이야기·소개팅 선택에서 기존 확정 결과를 받아 시계 연출 뒤 실제 장소와 지출을 표시한다. 결과 화면은 저장 명령을 새로 만들지 않는다. 닫으면 읽는 시간을 빼고 원래 흐름에 복귀한다. 주식창 열기, 결산과 속보는 이때 이어진다.
+
+- 기준은 [결과 시안 1안](../../docs/screens/game-2.0/result-at-place/design.md)이다. `src/ui/PlaceResult.tsx`가 `UiChrome.tsx`의 ActionButton과 `onboard.css`의 오프닝 자막을 사용한다. [그림과 원화 비교](v2-1-result-art.md)는 정적 파일 검수다.
+- 실제 연결표는 `src/data/resultPlaces.ts`, 날씨·계절 선택은 `src/ui/placeScenes.ts`에 있다. 병원·식사·산책·결혼식·친구 집 방문 등 시간과 장소, 거절과 제자리 활동은 `src/data/resultPlaces.test.ts`에서 구분한다. 서버 재생은 `server/test/verifiedLifeCards.test.ts`에서 같은 선택의 시간과 금액, 중복 거절을 확인한다.
+- 낮 시간표와 강수 제한은 무작위 야외 생활 카드에 적용한다. 고정 약속은 별도로 유지한다. 저녁·밤의 공원은 `skyAt`이 밤이면 placeParkNight(겨울 placeParkNightWinter, 비·눈 placeParkRainNight)를 쓴다.
+- 생활 카드 장소 전수 판정(2026-12-28): fire-alarm:1이 집 책상 앞에서 나오던 결함을 복도로 고쳤다. 같은 판정으로 park-exercise:1, exercise-youngest:0·1, paper-plane:0, vending-two:0(공원), crossing-flag:1(건널목), library-card:1(도서관), flyer-face:1(반찬 가게), friend-grandkids:1(찻집), phone-face-down:0·1(카페)을 이었다. 새로 장소가 생긴 선택에는 `lifeCardsV3.ts`에 기존 관례대로 10·20·30분을 넣었다(v1·v2 카드는 그대로). 남긴 선택과 사유는 아래 「그림이 없는 장소」에 있다. `resultPlaces.test.ts`는 시간이 드는 생활 선택이 장소를 갖거나 그 자리 목록에 있는지, 장소로 옮기는 선택에 시간이 드는지, fire-alarm 두 선택이 복도인지 확인한다.
+  - 결과 자막이 「내 투자 / 오늘 손익」 패널을 덮던 것은 2차 검수에서 결함으로 판정돼 고쳤다. `.place-result-copy`의 아래 끝을 `--phone-peek-height` + `--ui-gutter`로 두어 패널 위에 간격을 두고 놓는다(`life-choice.css`). 키보드로 왔을 때 결과 버튼의 공통 초점선은 무대 전체 크기인 버튼 가장자리에 그려져 자막에서는 안 보인다. 자막 상자 초점선(`--ui-focus`, `.px6` clip-path 때문에 안쪽 offset -3px)은 공통 스타일 `src/ui/console-ui.css`의 `.place-result:focus-visible .px6`로 만들어 확인했지만 보류했다. 커밋 검사는 설치된 정책판의 공통 목록을 쓰는데, 그 목록과 main에는 이 브랜치에서 넣은 `PlaceResult` 등록(b8d391c7)이 없어 `place-result`를 공통 부품이 아닌 덮어쓰기 대상으로 본다. 등록이 main에 들어간 뒤 `out/handover/place-result-focus.patch`를 적용하고 `LIFE_FOCUS_CAP=1`로 검사한다. `life-cards-v3-check`의 age45-out·age45-amount·age45-short·age45-no-panel·age45-keyboard가 390·320에서 패널·HUD와의 간격과 초점을 잰다.
+  - 남은 확인: vending-two:0 공원 그림에는 자판기가 없다. exercise-youngest:1 결과 글에 "다음 날"이 있다. phone-face-down은 out 카드라 22시에 고르면 22:20이 되므로 막차·결산 경계를 실제 판에서 봐야 한다.
+- 새 장소 연결(2026-12-28, 이슈 #320): 미용실·안경점·치과·정비소·파출소·돌잔치·전골집·국숫집·마라탕집·마트·빵집·지하철·역 앞(낮)·공연장 그림을 들여 결과 문장이 그 장소 안의 말인 선택에 이었다(아래 연결표). 새로 장소가 생긴 선택에 10·20·30분을 넣고, 가게·돌잔치·공연 카드 5종(silver-hair, car-inspection, lost-wallet, first-birthday-party, kid-twenty-one)을 `lifeCardTimes.ts`에 넣어 재직 판 근무 중에는 뜨지 않게 했다. `placeSceneFor`는 도착 시각을 받아 공원·역 앞의 낮과 밤을 `skyAt`으로 가른다. placeStationDay는 맑은 낮에 쓰고(겨울 달은 placeStationDayWinter), 흐림·비·눈 오는 낮은 placeExit 판으로 대신한다.
+- [검수 전 목록](v2-1-pending-checks.md)에 실제 두 폭, 느린 그림, 저장 복구, 결과와 결산 전환 절차를 남겼다.
+
+## 이전 인수인계
+
 브랜치 `codex/v2.1-result-place` · 기준 커밋 `5c7b791a` · [작업서](../../docs/game-2.0/revamp/9-result-at-place.md) · [화면 시안](../../docs/screens/game-2.0/result-at-place/design.md) · [장소 그림 기록](../../docs/art/v2-1/place-scenes.md)
 
 상태: 중간 마무리(2026-12-26). 장소 그림 30장과 고르는 함수는 `codex/v2.1`에 합쳤지만 화면에는 아직 연결하지 않았다. **`codex/v2.1`의 새 판은 임시로 1안(고르면 같은 창이 결과 문장과 「확인」으로 바뀜, `cdfeadc4`)으로 동작한다.** 최종 방식이 아니므로 아래 결과 화면을 만들 때 걷어 낸다. 걷어 내는 변경은 로컬 브랜치 `codex/v2.1-result-place`의 미완성 커밋 `8116961d`에 있고, 없으면 `cdfeadc4`가 바꾼 부분을 되돌리면 된다. 아래 표의 「걷어 냈다」는 그 커밋을 말한다. 모든 변경은 life-v3 새 판에만 적용한다. v1·v2 판의 시세·기사·카드·글은 바꾸지 않는다.
@@ -18,7 +33,7 @@
 
 ## 생활 카드 연결안 (3번)
 
-선택 키는 `카드 id:선택 번호`다. 글 내용과 장소가 맞는지는 아래 「글과 장소가 어긋나는 카드」를 먼저 정한 뒤 넣는다.
+선택 키는 `카드 id:선택 번호`다. 결과 문장이 그 장소 안의 말인 선택만 잇는다.
 
 | 장소 이름 | 그림 | 선택 |
 |---|---|---|
@@ -41,6 +56,20 @@
 | 복도 | placeHallway | fire-alarm:0 |
 | 친구 이삿집 | placeMoving | friend-moving:0 |
 | 빈소 | placeFuneral | obituary-text:0 |
+| 미용실 | placeHairSalon | hair-dye:0·1, dye-cycle:0·1, silver-hair:0·1 |
+| 안경점 | placeOptician | font-max:0 |
+| 치과 | placeDentist | molar-crack:0·1 |
+| 정비소 | placeCarInspection | car-inspection:0·1 |
+| 파출소 | placePoliceBox | lost-wallet:0·1 |
+| 돌잔치 | placeBirthdayHall | first-birthday-party:0·1 |
+| 전골집 | placeHotpotDiner | two-servings:0 |
+| 국숫집 | placeNoodleStall | two-servings:1, young-man:0 |
+| 마라탕집 | placeMalaDiner | retro-menu:0 |
+| 마트 | placeMart | short-two-thousand:0·1, basil-pot:1 |
+| 빵집 | placeBakery | christmas-cake:0 |
+| 지하철 | placeSubway | seat-offer:0·1 |
+| 역 앞 | placeStationDay | job-blank:0·1 |
+| 공연장 | placeSmallStage | kid-twenty-one:0 |
 | 예식장 | placeWedding | kid-wedding:0, kid-wedding:1 |
 | 카페 | placeCafe | cafe-regular:0, cafe-regular:1 |
 
@@ -57,22 +86,18 @@
 
 ## 그림이 없는 장소
 
-이 선택들은 지금 그림으로는 장소를 보여 줄 수 없다. 집이나 회사로 대신하지 않고 Codex에서 그림을 새로 만든다(사용자 결정, 2026-12-26).
+예전 표의 friend-cast:0(친구 집), friend-grandkids:0(찻집), returned-rain-ex·returned-rain-partner(비 오는 공원 입구·버스 정류장), three-days-clothes2의 honest·smile(역 앞)은 새 그림으로 이었다. life-v3 생활 카드 전수 판정(2026-12-28)에서 남긴 선택은 아래와 같다. 집이나 회사로 대신하지 않는다(사용자 결정, 2026-12-26).
 
-| 선택 | 장소 | 시간 |
-|---|---|---|
-| friend-cast:0 | 친구 집 또는 병실 | 60분 |
-| friend-grandkids:0 | 만남 자리 | 60분 |
-| returned-rain-ex, returned-rain-partner의 hold·let | 비 오는 공원·버스 정류장 | 60분 |
-| three-days-clothes2-35/45/55의 honest·smile | 역 앞 | 30분 |
-
-아직 확인하지 않은 후보도 있다: housewarming, first-birthday-party, hair-dye, dye-cycle, silver-hair, font-max, laptop-coffee, molar-crack, car-inspection, lost-wallet1. 글을 읽고 장소와 시간이 있는 선택인지 판정해야 한다.
-
-## 글과 장소가 어긋나는 카드 (메인이 정할 것)
-
-- fire-alarm:0 — 글에서는 건물 밖으로 나와 있다. 복도 그림과 맞지 않는다.
-- laundry-coat:0 — 글이 세탁소에서 돌아온 뒤의 이야기다.
-- library-card:0 — 글에서는 집에 있다.
+| 사유 | 선택 |
+|---|---|
+| 맞는 그림이 없다: 식당 | reading-glasses |
+| 맞는 그림이 없다: 가게 | tasting-robot |
+| 맞는 그림이 없다: 길·역 | wave-stranger, photo-booth, leaf-robot, driverless-bus, vending-two:1, senior-gate |
+| 들르지 않거나 다른 곳에서 끝난다 | basil-pot:0(집 창가), christmas-cake:1(편의점), font-max:1, young-man:1, retro-menu:1 |
+| 맞는 그림이 없다: 집 앞 | gym-pass:1 |
+| 억지로 잇지 않는다 | free-tissue:1 |
+| 지금 장면이 글과 맞다 | spring-one-tree:1, blood-donation:1, fish-bread, laundry-coat:1, friend-cast:1, laptop-coffee(집 책상) |
+| 문자·전화·송금으로 그 자리에서 끝난다 | wrong-chat, housewarming-sent:1, father-new-phone:1, father-emoji:0, travel-fund, kid-eleven:1, travel-photo, father-center:0, father-pingpong, alumni-room·alumni-fee·alumni-hike, alumni-talk:1, obituary-text:1, old-loan, garden-plot, garden-stranger, own-voice-call:0, anniversary-alert, kid-twenty-one:1, gym-text:1, friend-moving:1, guitar-f-chord, knee-stairs:1, wrist-band:1 |
 
 ## 시간 보강안 (4번)
 

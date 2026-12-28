@@ -21,6 +21,8 @@ export const bridgeAs = (person: BridgePerson) => `@bridge:as:${person}` as cons
 export const BRIDGE_BANKRUPT = '@bridge:bankrupt';
 /** 다4의 계산에서 남은 돈이 0원 이하다 */
 export const BRIDGE_BROKE = '@bridge:broke';
+/** 다4를 앞 나이에 이미 본 판 */
+export const BRIDGE_TWO_MONTHS_AGAIN = '@bridge:two-months-again';
 /** 다2를 그 사람에게 연 나이. 같은 사람에게는 생애 한 번만 연다 */
 export const bridgeTellWith = (person: BridgePerson, age: number) => `bridge-tell-with-${person}:${age}`;
 /** 다8을 연 사람. 다8 뒤와 05-01 해원 카드가 읽는다 */
@@ -193,7 +195,7 @@ function firstWeekday(age: number) {
       },
       {
         when: BLIND, title: '퇴근 시간의 메시지',
-        text: '평소 퇴근하던 시각에 이 사람의 메시지가 왔다. “오늘이 첫날이죠. 점심은 제때 드셨어요? 저는 그게 제일 걱정이에요.”',
+        text: '평소 퇴근하던 시각에 이 사람의 메시지가 왔다. “회사 안 나간 첫날이죠. 점심은 제때 드셨어요? 저는 그게 제일 걱정이에요.”',
         choices: {
           first: { label: '먹었다고 한다', fact: '먹었다고 답했다. 이 사람이 답했다. “다행이에요. 내일도 물어볼게요.”' },
           second: { label: '걸렀다고 한다', fact: '걸렀다고 답했다. 이 사람이 답했다. “그럴 줄 알았어요. 저녁은 지금 드세요.”' },
@@ -214,20 +216,27 @@ function twoMonths(age: number) {
       jobs: { label: '채용 공고를 연다', fact: '채용 공고를 열었다. 첫 줄부터 읽었다.' },
       close: { label: '계산기를 덮는다', fact: '계산기를 덮었다. 고지서는 책상에 그대로 뒀다.' },
     },
+    // 뒤 변형의 글이 앞 변형을 덮는다. 돈도 없고 앞 장에서도 본 판은 마지막 변형이다
     variants: [{
       when: BRIDGE_BROKE,
       text: '고지서 두 장 옆에서 계산기를 두드렸다. 남은 돈이 없으니 나눌 것도 없다. 고지서 두 장만 더해 봤다.',
+    }, {
+      when: BRIDGE_TWO_MONTHS_AGAIN,
+      text: '고지서 두 장 옆에서 계산기를 두드렸다. 지난번에도 이 자리에서 같은 셈을 했다. 남은 돈을 한 달 쓰는 돈으로 나누면 셋이 안 된다. 한 번 더 눌러도 같다.',
+    }, {
+      when: { all: [BRIDGE_TWO_MONTHS_AGAIN, BRIDGE_BROKE] },
+      text: '고지서와 계산기를 나란히 놓았다. 지난번에도 이 자리에서 같은 셈을 했다. 이번에도 고지서만 더하다 말았다.',
     }],
   } as const satisfies BundleCard;
 }
 
-/** 다5. 밀린 돈을 다 갚은 날 */
+/** 다5. 밀린 돈을 다 갚고 한 달 치가 남은 날 */
 function paidOff(age: number) {
   return {
     ...story, age, start: { bridge: 'paid-off' }, minute: minute(21, 10), days: 0, untilMinute: late,
     art: 'bills',
     title: '줄을 긋는 밤',
-    text: '밀린 돈을 다 갚았다. 계산기를 다시 두드려도 남은 빚은 0이다. 장부를 펴서 파산한 날 적어 둔 빚에 자를 대고 줄을 그었다.',
+    text: '밀린 돈을 다 갚고도 다음 달 월세가 남았다. 이런 달은 파산하고 처음이다. 장부를 펴서 파산한 날 적어 둔 빚에 자를 대고 줄을 그었다.',
     choices: { seen: { label: '장부를 덮는다', fact: '밀린 돈을 다 갚고, 장부에 적어 둔 빚에 자를 대고 줄을 그었다.' } },
   } as const satisfies BundleCard;
 }

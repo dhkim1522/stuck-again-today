@@ -37,6 +37,7 @@ import weekend from '../assets/chapter-interlude/weekend.webp';
 import weekendMotion from '../assets/chapter-interlude/weekend-motion.webp';
 import windowSeat from '../assets/chapter-interlude/windowSeat.webp';
 import alley from '../assets/redesign/scenes/dayAlley.webp';
+import proofRoomMay from '../assets/chapter-interlude/proofRoomMay.webp';
 import desk from '../assets/redesign/scenes/deskSneak.png';
 import office from '../assets/redesign/scenes/dayOffice.png';
 import rain from '../assets/redesign/scenes/nightRain.png';
@@ -63,6 +64,7 @@ export const INTERLUDE_ART = {
   cafe: image(cafe, '찻잔 너머 맞은편에 앉은 상대', cafeMotion),
   coworker: image(coworker, '사무실의 맞은편 책상과 모니터', coworkerMotion),
   demonstrate: image(demonstrate, '같은 화면을 보며 검산하는 담당자', demonstrateMotion),
+  proofRoomMay: image(proofRoomMay, '새잎이 보이는 창가 책상 위의 휴대폰'),
   desk: image(desk, '책상 앞에서 보는 사무실'),
   doors: image(doors, '각자의 집 현관 두 곳'),
   emptyCafe: image(emptyCafe, '빈 카페 테이블과 창밖 빗길', emptyCafeMotion),

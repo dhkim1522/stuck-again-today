@@ -276,6 +276,11 @@ function storyContext(ids: readonly string[], age: number, account: BundleAccoun
   return context;
 }
 const APRIL_END = 'blind-date-april-end';
+/**
+ * 그 카드가 열리는 날 회사에 다니는 판(`workStory`). 새 판 카드 글만 이 표시로 고른다(`src/data/stories/copyFixes.ts`).
+ * 선택지 조건에는 쓰지 않는다. 55세 개인판 카드(`PERSONAL_LATE_LIFE_CARDS`)는 이 표시가 없어 그 글을 지킨다.
+ */
+export const WORK_STORY = '@work-story';
 
 /** 새 이야기의 결말이 기존 카드를 다시 열거나 닫는지 */
 function storyCardRule(step: string, context: readonly string[]): 'open' | 'close' | undefined {
@@ -377,7 +382,7 @@ function windowsFor(
       card = { ...original, ...PERSONAL_LATE_LIFE_CARDS[step] };
     }
     let hidden: readonly string[] = [];
-    if (newStories) ({ card, hidden } = storyCard(step, card, cardContext));
+    if (newStories) ({ card, hidden } = storyCard(step, card, workStory ? [...cardContext, WORK_STORY] : cardContext));
     if (marks) card = { ...card, marks } as BundleCard;
     if (isStory) {
       const story = retireOfferWindow(card, timing, account, age);

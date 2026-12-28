@@ -23,6 +23,7 @@ export const uiComponentModules = {
   UiChrome: uiChromeComponents,
   BackButton: { BackButton: ['ui-back-button-labeled'] },
   ConfirmationDialog: { ConfirmationDialog: ['exit-layer', 'exit-confirm'] },
+  PlaceResult: { PlaceResult: ['place-result'] },
   LifeChoiceDialog: { LifeChoiceDialog: ['life-choice-dialog', 'fork-modal'] },
 };
 

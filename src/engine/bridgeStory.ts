@@ -10,8 +10,8 @@
  *   `<카드>:closed`를 숨은 기록으로 남겨, 기록이 덜려 나간(70거래일) 뒤나 나중에 조건이 맞아도 지난 장면이 다시 뜨지 않게 한다.
  */
 import {
-  BRIDGE_AGES, BRIDGE_BANKRUPT, BRIDGE_BROKE, BRIDGE_CARDS, BRIDGE_MARGIN_AGES, BRIDGE_NOTICE_HEARD, BRIDGE_PAID_OFF_AGES,
-  BRIDGE_STORY, bridgeAs, bridgeNoticeWith, bridgeTellWith, type BridgePerson, type BridgeStep,
+  BRIDGE_AGES, BRIDGE_BANKRUPT, BRIDGE_BROKE, BRIDGE_CARDS, BRIDGE_CLOSED, BRIDGE_MARGIN_AGES, BRIDGE_NOTICE_HEARD, BRIDGE_PAID_OFF_AGES,
+  BRIDGE_STORY, BRIDGE_TWO_MONTHS_AGAIN, bridgeAs, bridgeNoticeWith, bridgeTellWith, type BridgePerson, type BridgeStep,
 } from '../data/stories/bridge.ts';
 import { RETIRE_OFFER, RETIRE_OFFER_APPLY } from '../data/stories/earlyRetirement.ts';
 import { RETURNED_CARDS, RETURNED_AGAIN, RETURNED_BREAK, RETURNED_JIAN, RETURNED_LET_PARTNER, RETURNED_PARTNER_HAEWON } from '../data/stories/returned.ts';
@@ -259,17 +259,44 @@ export function bridgePlan(
     }
   }
 
-  // 다5. 밀린 돈을 다 갚은 날 밤. 유예만 풀린 판(`cleared`)은 열지 않는다. 돌아온 사람 기간에도 연다
-  const recovered = eventDay('recovered');
-  if ((BRIDGE_PAID_OFF_AGES as readonly number[]).includes(age) && recovered !== undefined) {
+  // 다5. 밀린 돈을 다 갚고 한 달 치가 남은 첫 저녁. 유예만 풀린 판(`cleared`)은 열지 않는다. 돌아온 사람 기간에도 연다
+  // 마지막 파산 뒤의 완납부터 센다. 그 사이 다시 파산하면 그 완납은 버리고 다음 완납을 기다린다
+  const settled = events.filter(item => item.kind === 'bankrupt' || item.kind === 'recovered')
+    .map(item => ({ kind: item.kind, day: calendar.indexOf(item.date), minute: item.minute }))
+    .sort((a, b) => a.day - b.day || a.minute - b.minute);
+  const firstPaid = settled.find(item => item.kind === 'recovered');
+  if ((BRIDGE_PAID_OFF_AGES as readonly number[]).includes(age) && firstPaid) {
     const step = `bridge-paid-off-${age}` as BridgeStep;
     const card = BRIDGE_CARDS[step];
     if (!hasStep(step)) {
-      const day = pushed(recovered, lastDay);
-      const record = day === undefined ? undefined : account.days?.find(item => item.day === day);
-      if (day === undefined) close(step, { day: recovered, minute: card.minute });
-      else if (!record) pending?.push({ day, minute: card.minute });
-      else if (record.cash < 0 || !open(step, day, 'none')) close(step, { day, minute: card.minute });
+      const costs = livingCosts(account);
+      const month = costs.rent + costs.livingPerDay * 30;
+      const lastRecord = account.days?.reduce((most, item) => Math.max(most, item.day), -1) ?? -1;
+      let paid = false;
+      let decided = false;
+      let checked = firstPaid.day;
+      for (let day = firstPaid.day; day <= lastDay; day++) {
+        for (const item of settled) if (item.day === day) paid = item.kind === 'recovered';
+        if (!paid || busy(day) || threeDays(day)) continue;
+        const record = account.days?.find(item => item.day === day);
+        if (record) checked = day;
+        if (!record) {
+          if (day > lastRecord) {
+            pending?.push({ day, minute: card.minute });
+            decided = true;
+            break;
+          }
+          continue;
+        }
+        if (record.cash >= month && open(step, day, 'none')) {
+          decided = true;
+          break;
+        }
+      }
+      // 장 끝까지 기록이 다 모였을 때만 마지막으로 살핀 저녁에 닫는다(다시 밀린 뒤 또 갚을 수 있다).
+      // 그 저녁이 장 끝을 넘으면 장 끝 바로 전으로 당긴다
+      const at = { day: checked, minute: card.minute };
+      if (!decided && lastRecord >= lastDay) close(step, compareTime(at, deadline) < 0 ? at : { day: deadline.day, minute: deadline.minute - 1 });
     }
   }
 
@@ -292,7 +319,13 @@ export function bridgePlan(
         const costs = livingCosts(account);
         const month = costs.rent + costs.livingPerDay * 30;
         const ok = !workingAt(account, transitions, age, day) && record.total < month * TWO_MONTHS_MONTHS;
-        if (!ok || !open(step, day, 'none', { context: record.total <= 0 ? [BRIDGE_BROKE] : [] })) {
+        // 앞 나이에 이 카드가 열린 적이 있다(답하지 못한 판도 본 것으로 센다)
+        const again = context.some(id => {
+          const seen = /^bridge-two-months-(\d+):(.+)$/.exec(id);
+          return !!seen && Number(seen[1]) < age && seen[2] !== BRIDGE_CLOSED;
+        });
+        const marks = [...record.total <= 0 ? [BRIDGE_BROKE] : [], ...again ? [BRIDGE_TWO_MONTHS_AGAIN] : []];
+        if (!ok || !open(step, day, 'none', { context: marks })) {
           close(step, { day, minute: card.minute });
         }
       }

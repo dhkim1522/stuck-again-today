@@ -24,7 +24,7 @@ if (rainyNightCar) sceneImages.set('carNightRain', rainyNightCar);
 export const clearNightCarImage = import.meta.env.BASE_URL + 'assets/designated-driver-night-clear.webp';
 sceneImages.set('nightClearCar', clearNightCarImage);
 
-// 상한가 날 퇴근길은 맑거나 흐린 날의 밤 하늘에만 나온다(src/data/scenes.ts, 노을 판과 겨울밤 판은 src/ui/skyArt.ts).
+// 상한가 날 퇴근길은 새 판에서 비·눈 오는 밤에도 나온다(src/data/scenes.ts, 노을 판과 겨울밤 판은 src/ui/skyArt.ts).
 // 겨울밤 판 원화(A1-6)가 없으면 같은 달 그림에 색만 덧입힌다. 차 안은 하늘 판 표의 같은 차(V1·V2·V5)이고, 아래 줄은 그 그림이 없을 때의
 // 맑은 밤 차 안이다. 월급날 Car 판은 집으로 옮겨 이제 고르지 않는다.
 const SCENE_FAMILIES: [RegExp, string][] = [

@@ -40,7 +40,24 @@ export function installHarness(options) {
     if (path.startsWith('/api/life-')) return Promise.resolve(new Response(null, { status: 503 }));
     return normal(input, init);
   };
+  // 위쪽 시계(.hud)의 React 노드에서 위로 올라가며 Game을 품은 상태(useState·useRef)를 찾는다
+  const findGame = () => {
+    const el = document.querySelector('.hud');
+    const key = el && Object.keys(el).find(k => k.startsWith('__reactFiber$'));
+    const isGame = v => v && typeof v === 'object' && v.clock?.game && v.account && v.world?.calendar && Array.isArray(v.seen);
+    for (let f = key ? el[key] : null; f; f = f.return) {
+      let h = f.memoizedState;
+      for (let i = 0; h && typeof h === 'object' && 'next' in h && i < 200; i++, h = h.next) {
+        const v = h.memoizedState;
+        if (isGame(v)) return v;
+        if (v && typeof v === 'object' && isGame(v.current)) return v.current;
+      }
+      if (isGame(f.memoizedProps?.game)) return f.memoizedProps.game;
+    }
+    return null;
+  };
   window.__pt = {
+    findGame,
     push(ms) { store(offset + ms); return Date.now(); },
     setNow(ms) { store(ms - realNow()); return Date.now(); },
     offset: () => offset,
@@ -50,7 +67,7 @@ export function installHarness(options) {
 }
 
 /** 지금 화면 맨 앞의 창과 누를 수 있는 단추를 읽는다 */
-export function scanScreen() {
+export async function scanScreen() {
   const vis = el => {
     if (!el || el.closest('[hidden]')) return false;
     const r = el.getBoundingClientRect();
@@ -98,7 +115,7 @@ export function scanScreen() {
   const detail = clock ? [...clock.querySelectorAll('.t9')].map(e => e.textContent.trim()) : [];
   const out = {
     screen: document.querySelector('.view.lobby') ? 'lobby'
-      : document.querySelector('.opening') ? 'opening'
+      : document.querySelector('.opening:not(.place-scene)') ? 'opening'
       : document.querySelector('.character-setup-start') ? 'setup'
       : document.querySelector('.life-ending') ? 'ending'
       : document.querySelector('.chapter-interlude') ? 'interlude'
@@ -110,6 +127,19 @@ export function scanScreen() {
   const known = new Set();
   const take = el => known.add(el);
 
+  const result = document.querySelector('button.place-result');
+  if (vis(result)) {
+    take(result);
+    out.overlays.push({ type: 'result', title: '선택 결과', text: clean(result.innerText),
+      closes: [btn(result, 'close')], overflow: overflow(result), art: [] });
+  }
+  const game = window.__pt.findGame();
+  if (game?.clock.paused && game.heldFor?.length) {
+    const { heldChoice } = await import('/src/ui/clockPause.ts');
+    const { scheduledLifeEvents } = await import('/src/ui/scheduledLifeEvents.ts');
+    const key = heldChoice(game)?.replace(/^card:/, '');
+    if (key) out.heldTitle = scheduledLifeEvents(game, game.clock.game).find(e => e.key === key)?.title;
+  }
   // 확인 창(나가기 등)
   for (const cf of document.querySelectorAll('.set-confirm, .exit-confirm')) {
     if (!vis(cf)) continue;
@@ -381,7 +411,8 @@ export function readHud() {
   const clock = hudEl.querySelector('.clock');
   const detail = clock ? [...clock.querySelectorAll('.t9')].map(e => e.textContent.trim()) : [];
   const ff = hudEl.querySelector('.ff');
-  const blocking = !!document.querySelector('.scene-event-card[role=dialog], .settle-modal, .modal.nw, .weekend-places, .set-confirm, .exit-confirm, .chapter-arrival, .chapter-interlude, main.weekend-race');
+  const game = window.__pt.findGame();
+  const blocking = !!(game?.clock.paused && game.heldFor?.length) || !!document.querySelector('.place-result, .scene-event-card[role=dialog], .settle-modal, .modal.nw, .weekend-places, .set-confirm, .exit-confirm, .chapter-arrival, .chapter-interlude, main.weekend-race');
   return { time: clock?.querySelector('.crow .t14')?.textContent?.trim() ?? '', place: detail[0] ?? '', date: detail[1] ?? '',
     animating: !hudEl.querySelector('.hud-right') || (ff && !ff.hidden), blocking };
 }
@@ -391,23 +422,7 @@ export function readHud() {
  * 살아 있는 Game 객체는 React 상태에서 읽기만 한다(값을 바꾸지 않는다). 생활 카드는 계좌를 베껴 그날 끝까지 정산해 본다(fastForward.ts nextStop과 같은 방법).
  */
 export async function nextStops() {
-  // 위쪽 시계(.hud)의 React 노드에서 위로 올라가며 Game을 품은 상태(useState·useRef)를 찾는다
-  const findGame = () => {
-    const el = document.querySelector('.hud');
-    const key = el && Object.keys(el).find(k => k.startsWith('__reactFiber$'));
-    const isGame = v => v && typeof v === 'object' && v.clock?.game && v.account && v.world?.calendar && Array.isArray(v.seen);
-    for (let f = key ? el[key] : null; f; f = f.return) {
-      let h = f.memoizedState;
-      for (let i = 0; h && typeof h === 'object' && 'next' in h && i < 200; i++, h = h.next) {
-        const v = h.memoizedState;
-        if (isGame(v)) return v;
-        if (v && typeof v === 'object' && isGame(v.current)) return v.current;
-      }
-      if (isGame(f.memoizedProps?.game)) return f.memoizedProps.game;
-    }
-    return null;
-  };
-  const g = findGame();
+  const g = window.__pt.findGame();
   if (!g) return { ok: false };
   const [{ now }, { loadAccount, saveAccount, sync }, { nextLifeStoryMinute }, { newsBetween }, { nextChapterBreakingAt, inChapterBreakingQueue }] = await Promise.all([
     import('/src/ui/game.ts'), import('/src/engine/player.ts'), import('/src/ui/lifeStoryCards.ts'), import('/src/ui/news.ts'), import('/src/ui/chapterBreaking.ts'),

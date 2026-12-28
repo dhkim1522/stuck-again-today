@@ -72,6 +72,12 @@
     "differences": ["시작 단계", "인증을 마친 뒤 이어갈 행동"]
   },
   {
+    "id": "place-result", "title": "선택한 장소에서 결과 읽기", "component": "PlaceResult", "source": "PlaceResult.tsx",
+    "routes": {"생활 카드": "App.tsx", "이야기": "App.tsx", "야근": "App.tsx", "주말 재일정": "App.tsx"},
+    "states": ["장면 준비", "결과 읽기", "닫기"],
+    "differences": ["장소와 시각", "지출이 있을 때 금액", "닫은 뒤 주식창 열기"]
+  },
+  {
     "id": "opening", "title": "첫 출근 이야기 보기", "component": "Opening", "source": "Opening.tsx",
     "routes": {"새 인생": "ChapterApp.tsx", "구판 시작": "App.tsx"},
     "states": ["재생", "다음", "건너뛰기"],

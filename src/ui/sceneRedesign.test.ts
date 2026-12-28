@@ -31,8 +31,8 @@ function cond(minute: number, season: SeasonId, weather: WeatherId): TodayCondit
  * 상한가 날 그 시각에 화면에 깔리는 원화. 게임(App.tsx)처럼 원화가 있는 줄(SHOWN_SCENES)에서 고른다.
  * rules에 SCENES를 주면 art 칸의 원화가 모두 있을 때를 본다
  */
-function upperDayAsset(minute: number, season: SeasonId, weather: WeatherId, car: boolean, rules = SHOWN_SCENES) {
-  const rule = pickScene(cond(minute, season, weather), rules, car ? { commute: 'car' } : {}, 'upperDay');
+function upperDayAsset(minute: number, season: SeasonId, weather: WeatherId, car: boolean, rules = SHOWN_SCENES, newStory = false) {
+  const rule = pickScene({ ...cond(minute, season, weather), newStory }, rules, car ? { commute: 'car' } : {}, 'upperDay');
   const name = car && rule!.place !== 'home' && (drawn[`${rule!.scene}Car`] || hasVariantArt(rule!.scene, 'Car', rule!.place)) ? `${rule!.scene}Car` : rule!.scene;
   return { scene: name, moment: !!rule?.moment, asset: pixelDesignAsset(name) };
 }
@@ -89,7 +89,15 @@ describe('상한가 날의 원화', () => {
     expect(upperDayAsset(COMMUTE, 'summer', 'clear', false).moment).toBe(false);
   });
 
-  it('비·눈 오는 날에는 맑은 달을 띄우지 않고 그날 날씨의 평소 골목이 나온다', () => {
+  it('새 판 상한가 밤에는 비 오는 골목·차 안과 눈 쌓인 겨울 골목을 고른다', () => {
+    expect(upperDayAsset(COMMUTE_NIGHT, 'spring', 'rain', false, SHOWN_SCENES, true).asset).toBe('specialLimitUpRain');
+    expect(upperDayAsset(COMMUTE_NIGHT, 'spring', 'rain', true, SHOWN_SCENES, true).asset).toBe('specialLimitUpCar');
+    expect(upperDayAsset(COMMUTE, 'winter', 'snow', false, SHOWN_SCENES, true).asset).toBe('specialLimitUpSnowWinter');
+    expect(upperDayAsset(COMMUTE, 'winter', 'snow', true, SHOWN_SCENES, true).moment).toBe(false);
+    expect(upperDayAsset(COMMUTE, 'summer', 'rain', false, SHOWN_SCENES, true).moment).toBe(false);
+  });
+
+  it('기존 판 비·눈 오는 날에는 맑은 달을 띄우지 않고 그날 날씨의 평소 골목이 나온다', () => {
     // 18:24는 겨울만 노을이 끝난 밤이고, 봄·여름·가을은 비 오는 낮이다 (src/data/scenes.ts DUSK)
     for (const season of SEASONS) {
       const rain = upperDayAsset(COMMUTE, season, 'rain', false);

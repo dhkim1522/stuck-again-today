@@ -262,6 +262,20 @@ describe('다4 일도 돈도 없이 두 달', () => {
     expect(rich.bridge).toContain('bridge-two-months-45:closed');
   });
 
+  it('앞 장에서 이미 이 셈을 해 본 판은 그 일을 아는 글을 쓴다. 닫히기만 한 판은 처음 글이다', () => {
+    const text = (total: number, facts: readonly string[]) =>
+      play(c, idle(total), facts).shown.find(item => item.step === 'bridge-two-months-45')!.text;
+    const first = text(1_000_000, NOBODY);
+    const again = text(1_000_000, ['bridge-two-months-35:missed']);
+    expect(again).not.toBe(first);
+    expect(again).toContain('지난번에도');
+    const againBroke = text(0, ['bridge-two-months-35:missed']);
+    expect(againBroke).toContain('지난번에도');
+    expect(againBroke).not.toBe(again);
+    expect(againBroke).not.toBe(text(0, NOBODY));
+    expect(text(1_000_000, ['bridge-two-months-35:closed'])).toBe(first);
+  });
+
   it('재직 중이거나 67세면 없다. 결산 전(그날 기록이 없음)에는 아직 정하지 않는다', () => {
     expect(play(c, { ...idle(0), employment: undefined }, NOBODY).bridge).toEqual([]);
     const c67 = chapter(67);
@@ -272,21 +286,60 @@ describe('다4 일도 돈도 없이 두 달', () => {
 
 describe('다5 밀린 돈을 다 갚은 날 밤', () => {
   const c = chapter(45);
-  const account = (kind: RecoveryEvent['kind'], cash = 10_000): Account => {
-    const day = c.day('06-09');
-    return { ...c.base, recovery: recovery([event(c, kind, day)]), days: [record(c, day, cash, cash), record(c, day + 1, cash, cash)] };
+  const ENOUGH = 2_000_000;
+  /** 사건 날부터 장 끝까지 매 거래일 결산이 있는 판. cash(day)로 그날 현금을 정한다 */
+  const account = (events: RecoveryEvent[], cash: (day: number) => number): Account => {
+    const from = Math.min(...events.map(item => c.calendar.indexOf(item.date)));
+    const days = Array.from({ length: c.deadline.day - from + 1 }, (_, index) => record(c, from + index, cash(from + index), cash(from + index)));
+    return { ...c.base, recovery: recovery(events), days };
   };
+  const paidDay = c.day('06-09');
 
-  it('다 갚은 날(recovered) 21:10에 연다. 유예만 풀린 판(cleared)은 없다', () => {
-    const run = play(c, account('recovered'), NOBODY);
-    expect(run.shown[0]).toMatchObject({ step: 'bridge-paid-off-45', minute: 21 * 60 + 10 });
-    expect(play(c, account('cleared'), NOBODY).bridge).toEqual([]);
+  it('다 갚고 한 달 치가 남은 날 21:10에 연다. 유예만 풀린 판(cleared)은 없다', () => {
+    const run = play(c, account([event(c, 'recovered', paidDay)], () => ENOUGH), NOBODY);
+    expect(run.shown[0]).toMatchObject({ step: 'bridge-paid-off-45', date: c.calendar.dateOf(paidDay), minute: 21 * 60 + 10 });
+    expect(play(c, account([event(c, 'cleared', paidDay)], () => ENOUGH), NOBODY).bridge).toEqual([]);
   });
 
-  it('그날 현금이 마이너스면 닫는다', () => {
-    const run = play(c, account('recovered', -1), NOBODY);
+  it('갚은 날 모자랐어도 장 안에 한 달 치가 모이면 그 저녁에 연다', () => {
+    const later = paidDay + 20;
+    const run = play(c, account([event(c, 'recovered', paidDay)], day => day >= later ? ENOUGH : 4_465), NOBODY);
+    expect(run.shown[0]).toMatchObject({ step: 'bridge-paid-off-45', date: c.calendar.dateOf(later) });
+  });
+
+  it('4,465원으로 다 갚고 다음 날 다시 밀려 8일 뒤 또 파산한 판에는 열지 않는다', () => {
+    const events = [event(c, 'bankrupt', paidDay - 30), event(c, 'recovered', paidDay), event(c, 'bankrupt', paidDay + 8)];
+    const run = play(c, account(events, day => day === paidDay ? 4_465 : day > paidDay ? -50_000 : 0), NOBODY);
     expect(run.shown).toEqual([]);
     expect(run.bridge).toContain('bridge-paid-off-45:closed');
+  });
+
+  it('끝까지 한 달 치가 모이지 않거나 현금이 마이너스면 장 끝에 닫는다', () => {
+    for (const cash of [4_465, -1]) {
+      const run = play(c, account([event(c, 'recovered', paidDay)], () => cash), NOBODY);
+      expect(run.shown).toEqual([]);
+      expect(run.bridge).toContain('bridge-paid-off-45:closed');
+    }
+  });
+
+  it('다시 파산한 판은 그 뒤의 완납부터 센다', () => {
+    const again = paidDay + 30;
+    const events = [event(c, 'recovered', paidDay), event(c, 'bankrupt', paidDay + 8), event(c, 'recovered', again)];
+    const run = play(c, account(events, day => day >= paidDay + 8 && day < again ? 0 : ENOUGH), NOBODY);
+    // 첫 완납 날은 넉넉해서 바로 열린다
+    expect(run.shown[0]!.date).toBe(c.calendar.dateOf(paidDay));
+    const late = play(c, account(events, day => day >= again ? ENOUGH : 4_465), NOBODY);
+    expect(late.shown[0]).toMatchObject({ step: 'bridge-paid-off-45', date: c.calendar.dateOf(again) });
+  });
+
+  it('장 중간에 다시 파산해 아직 결산이 남은 판은 닫지 않는다. 장 끝 전에 또 갚을 수 있다', () => {
+    const events = [event(c, 'recovered', paidDay), event(c, 'bankrupt', paidDay + 8)];
+    const until = paidDay + 10;
+    const days = Array.from({ length: until - paidDay + 1 }, (_, index) => record(c, paidDay + index, 4_465, 4_465));
+    const partial: Account = { ...c.base, recovery: recovery(events), days };
+    const at = { day: until, minute: 23 * 60 };
+    const ids = storyAutoFacts(c.age, { ...partial, at }, c.deadline, NOBODY, c.calendar, at).map(fact => fact.id);
+    expect(ids.some(id => id.startsWith('bridge-paid-off-45:'))).toBe(false);
   });
 });
 
@@ -398,7 +451,7 @@ describe('돌아온 사람이 진행 중인 날(35세 11월)', () => {
   });
 
   it('다5는 그 기간에도 연다(하루 한 편으로 밀릴 수 있다)', () => {
-    const days = Array.from({ length: 10 }, (_, index) => record(c, day + index, 10_000));
+    const days = Array.from({ length: 10 }, (_, index) => record(c, day + index, 2_000_000));
     const run = play(c, { ...c.base, recovery: recovery([event(c, 'recovered', day)]), days }, JIAN_ENDED, {}, day - 1);
     const card = run.shown.find(item => item.step === 'bridge-paid-off-35')!;
     expect(c.calendar.indexOf(card.date)).toBeGreaterThanOrEqual(day);

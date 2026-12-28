@@ -27,7 +27,7 @@ export function RetirementBudget({ budget, source, heading = true }: {
       <dd className={balance < 0 ? 'down' : undefined}>{choiceWon(Math.abs(balance), plan)}</dd>
     </dl>
     {source && <p className="sub">현금 {source.cash < 0 && '−'}{choiceWon(source.cash, parts)} + 평가 금액 {choiceWon(source.stocks, parts)}
-      {source.debt > 0 && ` − 신용 잔액 ${choiceWon(source.debt, parts)}`} · 지금 기준 예상</p>}
+      {source.debt > 0 && ` − 신용 빌린 돈 ${choiceWon(source.debt, parts)}`} · 지금 기준 예상</p>}
   </section>;
 }
 

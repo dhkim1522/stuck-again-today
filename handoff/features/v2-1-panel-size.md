@@ -47,9 +47,10 @@
 
 ## 남은 일
 
+- 합친 빌드의 독립 검수 통과: [5차 확인](v2-1-review-result.md#5차-확인). 화면 비교 승인(`docs/design-system/visual-approvals.json`)은 규칙상 `main`의 선행 PR이 필요하다. `main` 병합을 결정할 때 27개 상태를 비교해 함께 처리한다.
 - A3 저녁 생활을 위쪽 고정으로 할지 사용자 결정.
-- `docs/pixel/UI_RULES.md`의 "모달은 화면에서 16px 띄운다"가 2.0의 12/366과 맞지 않는다. 문서 갱신 여부를 메인이 정한다.
-- 자산 탭에서 보이는 자리 바뀜은 `scrollIntoView` 때문으로 의심된다. 다른 작업 범위(`Notebook.tsx`)라 손대지 않았다.
+- `docs/pixel/UI_RULES.md`의 모달 여백은 12px로 갱신했다.
+- 자산 탭의 자리 바뀜은 제품 문제가 아니다. 검수 스크립트의 `scrollIntoView` 때문이고, Tab·Enter로만 펼치면 `#stage`는 움직이지 않는다(390·320).
 - `CreditView.tsx`의 `.sum`은 `.back` 밖이라, `StockDetail.tsx`의 요약은 주식창이라 이번 변경에서 뺐다.
 - B1의 2.0 요약 창(`.back .sum`, `.back .card`) 12/366은 보류했다. `style.css`의 `.back` 공통 정의 옆에 두어도 커밋 검사가 막는다.
   ```

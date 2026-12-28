@@ -54,6 +54,8 @@
   background: rgba(11, 14, 28, .52);
 }
 
+#stage[data-chapter-edition] .evening-life-shade { padding: var(--panel-margin, 12px); }
+
 .evening-life-panel {
   --evening-scale: var(--reading-scale, 1);
   --evening-gold: #eac984;

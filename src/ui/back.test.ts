@@ -145,7 +145,7 @@ describe('돌아왔을 때', () => {
     expect(summary.watch).toMatchObject([{ stock, why, entry: { item: { date: saturday } } }]);
   });
 
-  it('주말: 쉰 날들, 쉰 날 몫의 생활비, 내 종목 관련 소식', () => {
+  it('주말: 쉰 날들, 쉰 날 몫의 생활비, 보유 종목 소식', () => {
     // d0 = 1월 5일 월. 금요일(d0+4) 10시에 사 두고 23:40에 잠들어 월요일(d0+5) 07:00에 깬다
     const fri = { day: d0 + 4, minute: 10 * 60 };
     sync(g.account, G.world, fri);

@@ -316,7 +316,7 @@ async function resumeFixedMarket(name) {
 async function checkFirstDayNews() {
   const filter = label => press(`${feed} .ui-filter-group button`, label);
   await openNewsTab();
-  for (const label of ['전체', '내 종목 관련']) {
+  for (const label of ['전체', '보유 종목']) {
     await filter(label);
     assert.equal(await browser.eval(content(`${feed} .ui-empty-state`)), '소식 없음',
       `08:21 ${label}에는 장 시작 전 기사와 08:22 소문이 없음`);

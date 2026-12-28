@@ -39,7 +39,7 @@ export function NewsTab({ game, t, onOpen, hidden }: { game: Game; t: GameTime; 
         <h2 className="t14">뉴스</h2>
         <div className="ui-filter-group" role="group" aria-label="소식 범위">
           <CompactFilterButton ref={allNewsButton} selected={!mine} onClick={() => setMine(false)}>전체</CompactFilterButton>
-          <CompactFilterButton selected={mine} onClick={() => setMine(true)}>내 종목 관련</CompactFilterButton>
+          <CompactFilterButton selected={mine} onClick={() => setMine(true)}>보유 종목</CompactFilterButton>
         </div>
       </div>
       {groups.length === 0 && (chapterEdition

@@ -59,7 +59,7 @@ export function WardrobeShop({ age, game, closer, browse, onClose, onOpenWardrob
   const locked = !!detail && (age < detail.item.age || failure === 'locked');
   const canBuy = kind === 'confirm' && !locked && balance >= 0;
   const message = locked ? '아직 살 수 없는 의상이에요.'
-    : balance < 0 || failure === 'insufficientCash' ? '보유 현금이 부족해요.'
+    : balance < 0 || failure === 'insufficientCash' ? '현금이 부족해요.'
     : failure === 'save' ? '구매를 완료할 수 없어요. 다시 시도해 주세요.' : '';
 
   useLayoutEffect(() => {
@@ -125,7 +125,7 @@ export function WardrobeShop({ age, game, closer, browse, onClose, onOpenWardrob
       <div className="wardrobe-shop-view" inert={detail !== null}>
         <PanelHeader title="상점" density="compact" actions={<IconButton icon="x" label="상점 닫기" ref={closeButton} onClick={dismiss} />} />
         <div className="wardrobe-shop-balance">
-          <span>보유 현금</span><strong>{won(cash)}원</strong>
+          <span>현금</span><strong>{won(cash)}원</strong>
         </div>
         <div className="wardrobe-shop-heading">
           <h2>의상</h2><small>{age}세 · 판매 중</small>

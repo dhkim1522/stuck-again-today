@@ -264,7 +264,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
           {displayedNotice && <RecoverySettlement notice={displayedNotice} />}
           {reviewFailed && <p className="t9" role="alert">{RECOVERY_COPY.saveFailed}</p>}
           <div className="pnl">
-            <span className="t9 sub settle-pnl-label">투자 손익</span>
+            <span className="t9 sub settle-pnl-label">{chapterEdition ? '주식 손익' : '투자 손익'}</span>
             <span className={`t14 big ${tone(rec.pnl)}`}>
               {rec.pnl > 0 ? '+' : rec.pnl < 0 ? '-' : ''}
               {won(Math.abs(rec.pnl))}

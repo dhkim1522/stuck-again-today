@@ -337,7 +337,7 @@ async function afterChoice(test, card, pick) {
   await page.eval(`sessionStorage.lifeCardsTime = ${real}`);
 }
 
-// 결과 자막은 아래 「내 투자 / 오늘 손익」 패널과 위 HUD 사이에 놓인다.
+// 결과 자막은 아래 「내 주식 / 오늘 손익」 패널과 위 HUD 사이에 놓인다.
 // 키보드로 고르면 결과 버튼이 :focus-visible이 되고, 마우스로 고르면 되지 않는다
 async function resultLayout(test, card) {
   const layout = await page.eval(`(() => {

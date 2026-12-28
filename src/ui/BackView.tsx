@@ -167,7 +167,7 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
             {sum.weekend
               ? sum.watch.length > 0 && (
                   <div className="box px6">
-                    <span className="t9 sub">{sum.weekdayClosure ? '내 종목 관련 휴장일 소식' : '내 종목 관련 주말 소식'}</span>
+                    <span className="t9 sub">{sum.weekdayClosure ? '보유 종목 휴장일 소식' : '보유 종목 주말 소식'}</span>
                     {sum.watch.map(({ entry, stock, why }) => (
                       <ArticleRow key={stock} id={entry.item.id} title={why} context={stockOf(stock).name}
                         onClick={event => read(entry, event.currentTarget)} />
@@ -176,7 +176,7 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
                 )
               : sum.movers.length > 0 && (
                   <div className="box px6">
-                    <span className="t9 sub">크게 움직인 내 종목</span>
+                    <span className="t9 sub">크게 움직인 보유 종목</span>
                     {sum.movers.map((m) => (
                       <div key={m.stock} className="r">
                         <span className="t11 nm">{stockOf(m.stock).name}</span>

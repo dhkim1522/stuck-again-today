@@ -675,9 +675,9 @@ async function complete(route) {
     assert.equal(neighborDate, '2064-11-25');
     await chrome.shot(resolve(shots, 'D-neighbor-memoir.png'));
   }
-  await tap('투자 성적 보기', '.life-ending-nav');
+  await tap('주식 성적 보기', '.life-ending-nav');
   await poll(async () => await chrome.eval('!!document.querySelector(".life-ending-saved")'), 'completed record');
-  await checkEndingPanel('투자 성적');
+  await checkEndingPanel('주식 성적');
   const saved = await chrome.eval("(async()=> (await (await import('/src/ui/chapterStore.ts')).loadCompletedLives()).find(record => record.runId === " + JSON.stringify(state.runId) + "))()");
   assert.ok(Number.isSafeInteger(saved?.completedAt), '정수 밀리초의 완주 날짜가 실제 보관함에 남는다.');
   assert.equal(saved.facts.filter(fact => fact.id === 'blind-date-' + endingFact).length, 1);

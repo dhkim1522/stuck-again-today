@@ -182,7 +182,7 @@ export async function playRecoveryLifetime({
   assert.ok(retired.status?.trim());
   await chrome.eval("document.querySelector('.life-ending-recovery-status').scrollIntoView({ block: 'end' })");
   await shot('67-memoir');
-  await tap('투자 성적 보기', '.life-ending-nav');
+  await tap('주식 성적 보기', '.life-ending-nav');
   await poll(() => exists('.life-ending-saved'), '동일 생애 완주 기록 저장');
   const record = await chrome.eval(`(async () => (await (await import('/src/ui/chapterStore.ts')).loadCompletedLives())
     .find(record => record.runId === ${JSON.stringify(first.runId)}))()`);

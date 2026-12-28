@@ -313,7 +313,7 @@ async function planAt55(fixtures) {
     ['67세 한 해 기본 지출', compact(expenses, plan)], ['현재 정리 예상액', compact(available, plan)],
     [balance < 0 ? '예상 부족액' : '예상 여유액', compact(Math.abs(balance), plan)],
   ]);
-  assert.match(await browser.eval(`${query(selector)}.innerText`), /현금.*주식 평가.*지금 기준 예상/s);
+  assert.match(await browser.eval(`${query(selector)}.innerText`), /현금.*평가 금액.*지금 기준 예상/s);
   await shot('55-plan');
   return actual;
 }

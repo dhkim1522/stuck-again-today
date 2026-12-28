@@ -304,7 +304,7 @@ export function StockDetail({
                 </div>
               </div>
             ) : (
-              <span className="t9 sub">보유 주식이 없어요.</span>
+              <span className="t9 sub">보유한 주식이 없어요.</span>
             )}
           </section>
           {news && (
@@ -597,7 +597,7 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
             </div>
             {chapterEdition && isBuy && (
               <div className="kv">
-                <span className="t9 sub">사용 가능한 현금</span>
+                <span className="t9 sub">현금</span>
                 <span className="t9">{won(availableCash(a))}원</span>
               </div>
             )}

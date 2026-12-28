@@ -343,7 +343,7 @@ async function checkBudget(plan, grace) {
   await openSummary('.nb-essential-budget');
   await waitFor(exists(`${budget} p`), '55세 은퇴 준비');
   await stress({ [`${budget} dd`]: '12,345,678,901원',
-    [`${budget} p`]: '현금 12,345,678,901원 + 주식 평가 9,876,543,210원 · 지금 기준 예상' });
+    [`${budget} p`]: '현금 12,345,678,901원 + 평가 금액 9,876,543,210원 · 지금 기준 예상' });
   await scroll('은퇴 예산', menuContent, { fixed: '.chapter-more-header' });
   await reveal(`${budget} p`);
   await inspect('은퇴 예산', { [`${budget} p`]: 14 }, [`${budget} dl`]);

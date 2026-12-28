@@ -109,7 +109,7 @@ function StockPeek({ amount, today, onOpen }: { amount: number; today: number; o
       <span className="broker-peek-handle" aria-hidden="true" />
       <span className="broker-peek-totals">
         <span className="col">
-          <span className="t9 sub">{chapterEdition ? '내 투자' : '총 자산'}</span>
+          <span className="t9 sub">{chapterEdition ? '내 주식' : '총 자산'}</span>
           <span className="t14 total">
             {won(amount)}
             <small>원</small>

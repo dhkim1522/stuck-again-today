@@ -97,8 +97,8 @@ async function openSettlement(page) {
   await waitFor(page, `${select('.clock .crow .t14')}?.textContent === '20:00'`, '장면 시계가 20시 표시');
   assert.equal(await page.eval(`${select(dialog)}.getAttribute('aria-modal')`), 'true');
   assert.equal(await page.eval(`${select(dialog)}.getAttribute('aria-labelledby')`), await page.eval(`${select(title)}.id`));
-  assert.equal(await page.eval(`${select(`${dialog} .settle-pnl-label`)}.textContent`), '투자 손익');
-  assert.equal(await page.eval(`${select(`${dialog} .pnl > :last-child`)}.textContent`), '0.0%', '첫날 투자 손익률에 어제 비교 문구가 없어야 함');
+  assert.equal(await page.eval(`${select(`${dialog} .settle-pnl-label`)}.textContent`), '주식 손익');
+  assert.equal(await page.eval(`${select(`${dialog} .pnl > :last-child`)}.textContent`), '0.0%', '첫날 주식 손익률에 어제 비교 문구가 없어야 함');
 }
 
 async function checkFocusCycle(page) {

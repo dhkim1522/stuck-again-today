@@ -633,7 +633,7 @@ async function settle(ctx, s, o, where) {
   const shot = forced || !ctx.firstSettleShot ? await capture(`settle-${where.date}`) : null;
   ctx.firstSettleShot = true;
   const line = /오늘의 한 줄\s*\n?(.+)/.exec(text)?.[1] ?? '';
-  const pnl = /투자 손익\s*\n?([^\n]+)/.exec(text)?.[1] ?? '';
+  const pnl = /주식 손익\s*\n?([^\n]+)/.exec(text)?.[1] ?? '';
   const event = { age: ctx.age, type: 'settle', kind: 'settle', date: where.date, time: where.time, place: where.place, weather: where.weather,
     title: o.title, body: text, summary: `손익 ${pnl}${line ? ` · 「${line}」` : ''}${forced ? ' · 강제 매도·유예 있음' : ''}`, shot };
   const button = o.closes.find(b => b.ok) ?? o.buttons?.find(b => b.ok && /닫기|확인|정리 내역/.test(b.label));
@@ -776,15 +776,15 @@ async function ending(ctx, s) {
     await settleArt();
     const name = `ending-${(ctx.endIndex = (ctx.endIndex ?? 0) + 1)}`;
     const shot = await capture(name);
-    // 일대기와 투자 성적은 칸 안에서 내려 읽는다. 끝까지 내려가며 더 찍는다
+    // 일대기와 주식 성적은 칸 안에서 내려 읽는다. 끝까지 내려가며 더 찍는다
     const more = e.controls.some(b => /^일대기 보기$/.test(b.label)) ? [] : await captureEndingBody(name);
     rec.event({ age: 67, type: 'ending', kind: 'ending', title: e.title || '마지막 화면', body: e.text, art: e.art.map(a => a.file), shot, more });
   }
-  // 마지막 하루 → 일대기 → 투자 성적까지 본다. 「완료」는 누르지 않는다(2회차 전에는 마지막 하루에서 멈춰 일대기를 못 봤다)
+  // 마지막 하루 → 일대기 → 주식 성적까지 본다. 「완료」는 누르지 않는다(2회차 전에는 마지막 하루에서 멈춰 일대기를 못 봤다)
   const control = re => e?.controls.find(b => b.ok && re.test(b.label));
   const toStory = control(/^일대기 보기$/);
   if (toStory && !ctx.endStory) { ctx.endStory = true; await press(toStory.point); await sleep(600); return false; }
-  const toResult = control(/^투자 성적 보기$/);
+  const toResult = control(/^주식 성적 보기$/);
   if (toResult && !ctx.endResult) { ctx.endResult = true; await press(toResult.point); await sleep(600); return false; }
   const next = e?.controls.find(b => b.ok && /다음|›/.test(b.label));
   if (next && (ctx.endIndex ?? 0) < 30) { await press(next.point); await sleep(400); return false; }

@@ -191,7 +191,7 @@ function MorningSummary({ arrival, pending, failed, onClose, close }: {
         <h2 id="chapter-settlement-heading">지난 장 결산</h2>
         <dl>
           {last && <>
-            <dt>투자 손익</dt><dd>{signedWon(investment)}</dd>
+            <dt>주식 손익</dt><dd>{signedWon(investment)}</dd>
             <dt>생활 수지</dt><dd>{signedWon(last.quote.cashAfter - last.startCash - investment)}</dd>
           </>}
           <dt>이번 장 시작 현금</dt><dd>{won(progress.account.cash)}원</dd>

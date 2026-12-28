@@ -4,17 +4,20 @@ import type { essentialBudget, retirementBudget } from './budget.ts';
 import { choiceWon, dateLabel } from './format.ts';
 import './recoveryBudget.css';
 
-export function RetirementBudget({ budget, source }: {
+// heading={false}: 펼침 상자처럼 바깥에 같은 제목이 이미 있을 때 제목 줄을 빼고 이름만 남긴다.
+export function RetirementBudget({ budget, source, heading = true }: {
   budget: ReturnType<typeof retirementBudget>;
   source?: { cash: number; stocks: number; debt: number };
+  heading?: boolean;
 }) {
   const title = useId();
   const { available, expenses, balance } = budget;
+  const name = source ? '은퇴 후 생활 준비' : '이월금으로 본 생활비';
   // 한 표의 금액은 같은 단위로 써서 바로 견줄 수 있게 한다 (choiceWon).
   const plan = [expenses, available, balance];
   const parts = source ? [source.cash, source.stocks, source.debt] : [];
-  return <section className="nb-retirement-plan" aria-labelledby={title}>
-    <h2 id={title}>{source ? '은퇴 후 생활 준비' : '이월금으로 본 생활비'}</h2>
+  return <section className="nb-retirement-plan" {...heading ? { 'aria-labelledby': title } : { 'aria-label': name }}>
+    {heading && <h2 id={title}>{name}</h2>}
     <dl>
       <dt>{source ? '67세 한 해 기본 지출' : '67세 남은 기본 지출'}</dt><dd>{choiceWon(expenses, plan)}</dd>
       {/* 이월금이 음수면 빚이라 이름과 색을 바꾼다. 금액은 절댓값으로 쓴다. */}
@@ -28,12 +31,17 @@ export function RetirementBudget({ budget, source }: {
   </section>;
 }
 
-export function EssentialBudget({ budget }: { budget: ReturnType<typeof essentialBudget> }) {
+export function essentialBudgetName(days: number) {
+  return days >= RECOVERY.forecastDays ? '앞으로 한 달 살림' : '이 장의 남은 살림';
+}
+
+export function EssentialBudget({ budget, heading = true }: { budget: ReturnType<typeof essentialBudget>; heading?: boolean }) {
   const title = useId();
   const { expenses, income, shortfall, days, nextPayday } = budget;
   const month = [expenses, income, shortfall];
-  return <section className="nb-essential-budget" aria-labelledby={title}>
-    <h2 id={title}>{days >= RECOVERY.forecastDays ? '앞으로 한 달 살림' : '이 장의 남은 살림'}</h2>
+  const name = essentialBudgetName(days);
+  return <section className="nb-essential-budget" {...heading ? { 'aria-labelledby': title } : { 'aria-label': name }}>
+    {heading && <h2 id={title}>{name}</h2>}
     <dl>
       <dt>필수 지출</dt><dd>{choiceWon(expenses, month)}</dd>
       <dt>예정 월급</dt><dd>{choiceWon(income, month)}</dd>

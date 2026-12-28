@@ -100,6 +100,22 @@ async function openMenuTab(label) {
   await tap(menuTabs, label);
 }
 
+// 2.0 자산 탭의 요약은 접혀 있다. 안의 문구를 재려면 해당 요약을 손가락으로 펼친다.
+async function openSummary(content) {
+  const mark = `(() => {
+    const button = document.querySelector(${JSON.stringify(content)})?.closest('.summary-content')?.previousElementSibling;
+    if (!button?.matches('.summary-details > button')) return false;
+    if (button.getAttribute('aria-expanded') === 'false') button.setAttribute('data-reading-open', '');
+    return true;
+  })()`;
+  await waitFor(mark, `${content} 요약`);
+  if (await browser.eval(`Boolean(document.querySelector('[data-reading-open]'))`)) {
+    await tap('[data-reading-open]');
+    await waitFor(`!document.querySelector(${JSON.stringify(content)})?.closest('[hidden]')`, `${content} 펼침`);
+    await browser.eval(`document.querySelector('[data-reading-open]')?.removeAttribute('data-reading-open')`);
+  }
+}
+
 function readLayout(selectors, rowSelectors) {
   const stage = document.querySelector('#stage');
   const scale = stage.getBoundingClientRect().width / stage.offsetWidth;
@@ -323,6 +339,8 @@ async function checkCharacter(plan) {
 async function checkBudget(plan, grace) {
   await resume(plan);
   await openMenuTab('자산');
+  await openSummary(budget);
+  await openSummary('.nb-essential-budget');
   await waitFor(exists(`${budget} p`), '55세 은퇴 준비');
   await stress({ [`${budget} dd`]: '12,345,678,901원',
     [`${budget} p`]: '현금 12,345,678,901원 + 주식 평가 9,876,543,210원 · 지금 기준 예상' });

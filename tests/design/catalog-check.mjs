@@ -161,6 +161,21 @@ async function inspectCatalog(page, url, size, actions) {
   await keyboard(page, 'Enter');
   await waitFor(page, `${element('#catalog-disclosure')}.hidden`);
 
+  // 합산 요약은 접힌 채 시작하고, 누르면 같은 자리에서 내용을 연다.
+  for (const name of ['summary-details', 'summary-details-line']) {
+    const button = `${check(name)} .ui-disclosure-button`;
+    const content = `${check(name)} .summary-content`;
+    assert.equal(await getAttribute(page, button, 'aria-expanded'), 'false', `${name} 처음 상태`);
+    assert.equal(await page.eval(`${element(content)}.hidden`), true, `${name} 처음 내용`);
+    const top = await page.eval(`${element(button)}.getBoundingClientRect().top`);
+    await click(page, button);
+    assert.equal(await getAttribute(page, button, 'aria-expanded'), 'true', `${name} 펼침`);
+    assert.equal(await page.eval(`${element(content)}.hidden`), false, `${name} 펼친 내용`);
+    assert.equal(await page.eval(`${element(button)}.getBoundingClientRect().top`), top, `${name} 버튼 위치`);
+    await keyboard(page, 'Enter');
+    await waitFor(page, `${element(content)}.hidden`);
+  }
+
   await click(page, check('secondary'));
   await checkResult(page, '닫기');
   await keyboard(page, 'Tab');

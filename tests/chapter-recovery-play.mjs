@@ -344,16 +344,16 @@ async function openGrace(fixtures) {
 async function checkSnapshotLabels(confirmed, capture) {
   const prefix = confirmed ? '정리 전 ' : '';
   const totalName = prefix + '총자산';
-  const holdingsName = prefix + '보유 종목 등락';
+  const holdingsName = prefix + '보유 종목';
   const body = '.settle-modal .body';
-  const holdings = `[...${query(body)}.querySelectorAll('.settle-group > .lab')]
+  const holdings = `[...${query(body)}.querySelectorAll('.summary-pair > strong')]
     .find(label => label.innerText === ${JSON.stringify(holdingsName)})`;
-  assert.equal(await browser.eval(`${query(body + ' .settle-total > .sub')}?.innerText`), totalName);
+  assert.equal(await browser.eval(`${query(body + ' .settle-total-label')}?.innerText`), totalName);
   assert.ok(await browser.eval(`Boolean(${holdings})`), holdingsName);
   if (!confirmed) return;
   const visible = await browser.eval(`(() => {
     const body = ${query(body)};
-    const total = body.querySelector('.settle-total > .sub');
+    const total = body.querySelector('.settle-total-label');
     const holding = ${holdings};
     const scroll = body.getBoundingClientRect();
     const heading = holding.getBoundingClientRect();
@@ -738,10 +738,15 @@ async function verifyBudgetRace(fixture) {
   assert.deepEqual(saved.play.weekendVisit.race.choice, { horse: null, stake: 0 });
 }
 
-async function ledgerRow(tab, label, amount, screenshot) {
+async function ledgerRow(label, amount, screenshot) {
   await openMenuTab();
-  await tap(`${assets} [id$="-${tab}-tab"]`);
-  const rows = `${assets} .nb-budget-details:not([hidden]) .nb-led`;
+  // 2.0 자산 탭은 수입·지출을 「이번 달」 요약 안에 함께 접어 둔다. 펼친 뒤 장부 줄을 확인한다.
+  const month = `[...document.querySelectorAll(${JSON.stringify(`${assets} .summary-details > button`)})]
+    .find(button => button.querySelector('.summary-pair > strong')?.innerText === '이번 달')`;
+  await waitFor(`!!(${month})`, '이번 달 요약');
+  await browser.eval(`(${month}).getAttribute('aria-expanded') === 'true' || (${month}).click(); true`);
+  await waitFor(`(${month}).getAttribute('aria-expanded') === 'true'`, '이번 달 요약 펼침');
+  const rows = `${assets} .summary-content:not([hidden]) .nb-budget-details .nb-led`;
   const findRow = `[...document.querySelectorAll(${JSON.stringify(rows)})]
     .find(row => row.innerText.startsWith(${JSON.stringify(label)}))`;
   const text = await waitFor(`(${findRow})?.innerText`, label + ' 장부 항목');
@@ -853,7 +858,7 @@ async function sleepAndCheckBudget(saved) {
   const actual = await saveWith(`progress.play.clock.game.day === ${next} && progress.account.recovery.saved === 10000`, '다음 날부터 생활비 1만 원 절약');
   assert.deepEqual(actual.account.ledger.filter(entry => entry.saved).map(entry => [entry.kind, entry.saved]), [['living', 10_000]]);
   await shot('67-budget-next-day');
-  await ledgerRow('expense', '생활비', '10,000원 절약', '67-budget-ledger');
+  await ledgerRow('생활비', '10,000원 절약', '67-budget-ledger');
 }
 
 try {
@@ -907,7 +912,7 @@ try {
     await motion('no-preference');
     const shift = await verifyAction(bankrupt, 'shopShift', 240, 80_000, '67-evening-', true);
     await motion('reduce');
-    await ledgerRow('income', '가게 마감', '+80,000원', '67-shop-ledger');
+    await ledgerRow('가게 마감', '+80,000원', '67-shop-ledger');
     phase = '67세 가게 마감 움직임 줄이기와 수동 퇴근';
     const reduced = { ...bankrupt, runId: bankrupt.runId + '-reduced' };
     await resume(reduced);

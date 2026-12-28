@@ -179,7 +179,9 @@ async function checkReading({ label, root, body, footer, fonts, stress }) {
     const [size, line] = await browser.eval(`(() => {
       const stage = ${select('#stage')};
       const scale = stage.getBoundingClientRect().width / stage.offsetWidth;
-      const style = getComputedStyle(${select(`${root} ${selector}`)});
+      const node = ${select(`${root} ${selector}`)};
+      if (!node) return [0, 0];
+      const style = getComputedStyle(node);
       return [parseFloat(style.fontSize) * scale, parseFloat(style.lineHeight) * scale];
     })()`);
     assert.ok(size >= minSize - .05 && (!minLine || line >= minLine - .05), `${label} ${selector}: ${size}px / ${line}px`);
@@ -408,7 +410,8 @@ async function firstDay(width, buy, noticePrice) {
   await browser.shot(resolve(shots, `settlement-${width}.png`));
   if (width === 320) {
     await checkReading({ label: 'settlement', root: settle, body: '.body', footer: '.settle-btns',
-      fonts: [['.pnl .big', 24], ['.lab', 16], ['.settle-total > :last-child', 20], ['.say .tx > :last-child', 16]] });
+      // 2.0 결산의 총자산은 접힌 요약과 같은 보조 글자(다른 화면의 기간·비용 줄과 같은 14px)이고, 손익 이름표가 예전 소제목(16px)의 위계를 잇는다.
+      fonts: [['.pnl .big', 24], ['.settle-pnl-label', 16], ['.settle-assets .summary-values > :first-child', 14], ['.say .tx > :last-child', 16]] });
   }
   await press(`${settle} [aria-label="결산 닫기"]`);
   await waitFor(exists(menu));

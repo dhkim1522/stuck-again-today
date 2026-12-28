@@ -97,13 +97,23 @@ async function openSettlement(page) {
   await waitFor(page, `${select('.clock .crow .t14')}?.textContent === '20:00'`, '장면 시계가 20시 표시');
   assert.equal(await page.eval(`${select(dialog)}.getAttribute('aria-modal')`), 'true');
   assert.equal(await page.eval(`${select(dialog)}.getAttribute('aria-labelledby')`), await page.eval(`${select(title)}.id`));
+  assert.equal(await page.eval(`${select(`${dialog} .settle-pnl-label`)}.textContent`), '투자 손익');
   assert.equal(await page.eval(`${select(`${dialog} .pnl > :last-child`)}.textContent`), '0.0%', '첫날 투자 손익률에 어제 비교 문구가 없어야 함');
 }
 
 async function checkFocusCycle(page) {
-  for (const [modifiers, selector] of [[8, footerClose], [0, headerClose], [0, details], [0, footerClose], [0, headerClose], [8, footerClose]]) {
+  // 2.0 결산은 목록마다 접힌 요약 버튼이 있다. 본문 다음에 그 버튼들을 차례로 지나 닫기로 간다.
+  const summaries = await page.eval(`${select(dialog)}.querySelectorAll('.summary-details > button').length`);
+  assert.ok(summaries > 0, '결산에 접힌 요약 버튼이 있어야 함');
+  const summary = (index) => ({ name: `요약 ${index + 1}`,
+    expr: `document.activeElement === ${select(dialog)}.querySelectorAll('.summary-details > button')[${index}]` });
+  const at = (selector) => ({ name: selector, expr: focused(selector) });
+  const order = [[8, at(footerClose)], [0, at(headerClose)], [0, at(details)],
+    ...Array.from({ length: summaries }, (_, index) => [0, summary(index)]),
+    [0, at(footerClose)], [0, at(headerClose)], [8, at(footerClose)]];
+  for (const [modifiers, target] of order) {
     await key(page, 'Tab', 9, modifiers);
-    assert.equal(await page.eval(focused(selector)), true, `Tab 초점 — ${selector}`);
+    assert.equal(await page.eval(target.expr), true, `Tab 초점 — ${target.name}`);
   }
 }
 

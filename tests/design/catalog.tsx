@@ -10,6 +10,7 @@ import { ConfirmationDialog } from '../../src/ui/ConfirmationDialog.tsx';
 import { PlaceResult } from '../../src/ui/PlaceResult.tsx';
 import { LifeChoiceActions } from '../../src/ui/LifeChoiceActions.tsx';
 import { LifeChoiceDialog } from '../../src/ui/LifeChoiceDialog.tsx';
+import { SummaryDetails } from '../../src/ui/SummaryDetails.tsx';
 import {
   ActionButton, ActionLink, ActionRow, CompactFilterButton,
   DisclosureButton, EmptyState, IconButton, Panel, PanelHeader,
@@ -141,6 +142,14 @@ function Catalog() {
           <DisclosureButton data-specimen="DisclosureButton" data-check="disclosure" aria-controls="catalog-disclosure"
             expanded={expanded} onClick={() => setExpanded(!expanded)}>종목 정보</DisclosureButton>
           <p id="catalog-disclosure" hidden={!expanded}>보유 수량 12주</p>
+          <div data-check="summary-details">
+            <SummaryDetails label="주식" summary={<span className="summary-values"><span>평가 금액 1,240,000원</span><span>+12,000원</span></span>}>
+              <p>보유 종목 2개</p>
+            </SummaryDetails>
+          </div>
+          <div data-check="summary-details-line">
+            <SummaryDetails oneLine label="이번 달" summary="생활 지출 -820,000원"><p>월세 -500,000원</p></SummaryDetails>
+          </div>
         </section>
 
         <section id="panels" aria-labelledby="panels-title" className="catalog-section">

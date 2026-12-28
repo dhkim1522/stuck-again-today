@@ -117,3 +117,25 @@
 @keyframes nbdrop { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
 @keyframes nbflip { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
 .reduce-motion .nb-shade, .reduce-motion .nb, .reduce-motion .nb * { animation: none !important; }
+
+.calm-assets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; font-size: var(--reading-meta); }
+.calm-assets .nb-balance { margin-bottom: 4px; }
+.calm-assets .nb-balance strong { font-size: var(--reading-amount); }
+.calm-assets .nb-balance small { font-size: var(--reading-meta); }
+.asset-mix:not(:empty) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; margin-top: 8px; }
+.asset-track { background: var(--edge); height: 5px; }
+.asset-track > div { height: 100%; background: var(--ink); }
+.calm-assets .nb-recovery-status { margin: 0; background: var(--ui-warning-surface); }
+.calm-assets .nb-recovery-status h2 { color: var(--sun); font-size: var(--reading-item); }
+.calm-assets .nb-recovery-status dl { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.calm-assets .nb-recovery-status dd { margin-inline-start: auto; overflow-wrap: anywhere; }
+.calm-assets .nb-led :is(.up, .down) { color: var(--ink); }
+.calm-assets .nb-led .kv { flex-wrap: wrap; }
+.calm-assets .nb-led .kv > :last-child:not(:first-child) { white-space: normal; }
+/* 두 금액의 실제 폭이 카드보다 크면 금액 대신 칸 단위로 줄을 바꾼다. */
+.asset-amounts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 8px; margin: 0; line-height: 1.35; }
+.asset-amounts > div { flex: 1 0 max-content; }
+.asset-amounts > div:last-child { text-align: end; }
+.asset-amounts dt { color: var(--sub); font-size: var(--reading-compact-meta); }
+.asset-amounts dd { margin: 0; font-size: var(--reading-item); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.calm-assets .summary-values > span:last-child { white-space: nowrap; margin-inline-start: auto; }

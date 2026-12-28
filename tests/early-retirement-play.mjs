@@ -187,7 +187,7 @@ try {
       // 출근 없는 아침의 한 줄은 그날 저녁이 아니라 다음 날 아침에 뜬다
       assert.equal(await settle(() => chrome.eval(`document.body.innerText.includes(${JSON.stringify(MORNING_OFF)})`), 2500), undefined,
         '4월 30일 저녁에 다음 날 아침의 한 줄이 떴다');
-      await checkMoneyRow('자산', '.nb-led', '희망퇴직 위로금', '+20,000,000', `${route}-budget-0430`, '이번 달 수입');
+      await checkMoneyRow('자산', '.nb-led', '희망퇴직 위로금', '+20,000,000', `${route}-budget-0430`, '이번 달');
       const state = await progress();
       assert.deepEqual(state.flows, [['severance', 20_000_000]]);
       await jump(state.exitDay + 1, TIME_WAKE + 1);
@@ -429,9 +429,12 @@ async function checkMoneyRow(tab, rowSelector, title, amount, capture, sub) {
   await tap('메뉴', '.hud', () => dismissIntervening(true));
   await tap(tab, '.chapter-more-tabs');
   if (sub) {
-    await chrome.eval(`[...document.querySelectorAll('.chapter-more [role="tab"]')]
-      .find(tab => tab.offsetParent && tab.textContent.includes(${JSON.stringify(sub)}))?.scrollIntoView({ block: 'center' })`);
-    await tap(sub, '.chapter-more');
+    // 2.0 자산 탭은 접힌 요약(「이번 달」)을 펼쳐야 내역이 보인다.
+    const toggle = `[...document.querySelectorAll('.chapter-more .summary-details > button')]
+      .find(button => button.querySelector('strong')?.textContent === ${JSON.stringify(sub)})`;
+    assert.equal(await poll(() => chrome.eval(`${toggle}?.getAttribute('aria-expanded')`), `${tab} · ${sub} 요약`), 'false');
+    await chrome.eval(`${toggle}.scrollIntoView({ block: 'center' }); ${toggle}.click()`);
+    await poll(() => chrome.eval(`${toggle}.getAttribute('aria-expanded') === 'true' || null`), `${tab} · ${sub} 펼침`);
   }
   const row = await poll(() => chrome.eval(`(() => {
     const row = [...document.querySelectorAll('.chapter-more ${rowSelector}')]

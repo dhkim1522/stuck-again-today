@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { selectWardrobeSlot } from './character-aging.mjs';
 import { checkLayout } from './ui-layout.mjs';
+import { openMonthSummary } from './month-summary.mjs';
 
 const CLOSET = '.chapter-more[aria-label="내 모습"]';
 const SHOP = '.chapter-more[aria-label="상점"]';
@@ -151,10 +152,8 @@ export async function checkShopDuringAge({ chrome, tap, poll, progress, shot }, 
   }
   await closeCloset();
   await tap('자산', '.chapter-more-tabs');
-  const expenses = '.nb-budget-totals button[id$="-expense-tab"]';
-  await scrollTo(expenses);
-  await tap('이번 달 지출', '.nb-budget-totals');
-  const shownDebits = await chrome.eval(`[...document.querySelectorAll('.nb-budget-details:not([hidden]) .nb-led')].map(row =>
+  await openMonthSummary(chrome, poll);
+  const shownDebits = await chrome.eval(`[...document.querySelectorAll('.chapter-more .summary-content:not([hidden]) .nb-budget-details')[1].querySelectorAll('.nb-led')].map(row =>
     [...row.querySelectorAll('.kv:first-child span')].map(span => span.textContent))`);
   for (const [, id, , label, price] of ITEMS.filter(item => BUY_AT[age].includes(item[1]))) {
     assert.deepEqual(shownDebits.filter(row => row[0] === label), [[label, won(-price)]], id);

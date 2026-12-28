@@ -188,13 +188,30 @@ async function shop(base, directory, width, report, candidate) {
   await shot(directory, width, 'menu', '.character-info-portrait [data-layer]');
   report.menu = await tabs(groups.menu, '내 정보', { candidate });
   await tap(`${groups.menu} [role="tab"]`, '자산');
-  const amount = await browser.eval(`Array.from(document.querySelectorAll('${groups.assets} strong'), el => el.textContent)`);
-  assert.equal(amount.length, 2);
-  assert.ok(amount.every(text => /[0-9]원$/.test(text)));
-  report.amount = amount;
-  await shot(directory, width, 'assets');
-  report.assets = await tabs(groups.assets, '이번 달 지출', { candidate });
-  assert.equal(await browser.eval('document.querySelector(".nb-budget-details:not([hidden])").id.endsWith("-income")'), true);
+  // 2.0 자산 탭은 수입·지출 탭 대신 접힌 「이번 달」 요약을 펼쳐 두 내역을 함께 보인다.
+  const tabbed = await browser.eval(`!!document.querySelector('${groups.assets}')`);
+  if (tabbed) {
+    const amount = await browser.eval(`Array.from(document.querySelectorAll('${groups.assets} strong'), el => el.textContent)`);
+    assert.equal(amount.length, 2);
+    assert.ok(amount.every(text => /[0-9]원$/.test(text)));
+    report.amount = amount;
+    await shot(directory, width, 'assets');
+    report.assets = await tabs(groups.assets, '이번 달 지출', { candidate });
+    assert.equal(await browser.eval('document.querySelector(".nb-budget-details:not([hidden])").id.endsWith("-income")'), true);
+  } else {
+    const month = `Array.from(document.querySelectorAll('.summary-details > button')).find(el => el.querySelector('strong')?.textContent === '이번 달')`;
+    await ready('.summary-details > button');
+    assert.equal(await browser.eval(`${month}?.getAttribute('aria-expanded')`), 'false');
+    await browser.eval(`${month}.click()`);
+    await waitFor(`${month}.getAttribute('aria-expanded') === 'true' && !document.getElementById(${month}.getAttribute('aria-controls')).hidden`, '이번 달 펼침');
+    const amount = await browser.eval(`Array.from(document.getElementById(${month}.getAttribute('aria-controls')).querySelectorAll('.nb-budget-details > .summary-values > span'), el => el.textContent)`);
+    assert.equal(amount.length, 2);
+    assert.ok(amount.every(text => /[0-9]원$/.test(text)));
+    report.amount = amount;
+    await shot(directory, width, 'assets');
+    await browser.eval(`${month}.click()`);
+    await waitFor(`${month}.getAttribute('aria-expanded') === 'false'`, '이번 달 접힘');
+  }
   await tap(`${groups.menu} [role="tab"]`, '내 정보');
 
   await tap('.character-info-wardrobe');
@@ -358,7 +375,7 @@ async function checkBuild(build, edition) {
       await shop(base, directory, width, report, candidate);
       await evening(base, directory, width, report, candidate);
       if (candidate) {
-        for (const name of ['assets', 'setup', 'wardrobe', 'evening']) {
+        for (const name of ['assets', 'setup', 'wardrobe', 'evening'].filter(name => report[name])) {
           assert.deepEqual(report[name], report.menu, `${name}의 기본·선택·초점 스타일`);
         }
       }

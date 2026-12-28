@@ -19,6 +19,7 @@ import { launch, sleep } from './lib/chrome.mjs';
 import { checkCompletedLook, checkNewCharacterAfterEnding, checkPlayingAge } from './lib/character-aging.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 import { checkShopDuringAge } from './lib/wardrobe-shop.mjs';
+import { openMonthSummary } from './lib/month-summary.mjs';
 import { checkRecoveryArrival, playRecoveryLifetime } from './lib/recovery-lifetime.mjs';
 
 const requestedRoutes = process.argv[2] ?? 'ABCD';
@@ -296,6 +297,7 @@ async function checkRentHistory(route) {
   await poll(() => chrome.eval('document.querySelector(".hud .clock > .sub")?.textContent === "2월 2일 월"'), '2월 2일 월세 날짜');
   await tap('메뉴', '.hud', () => dismissIntervening(true));
   await tap('자산', '.chapter-more-tabs');
+  await openMonthSummary(chrome, poll);
   const detail = await poll(() => chrome.eval('document.querySelector(".nb-previous-choice")?.innerText'), '월세 전 생활 기록');
   assert.ok(detail.includes('1월 21일(수) · 소개팅 이야기'), detail);
   assert.ok(detail.includes(route === 'A' ? '찻값 12,000원 지출' : '지출 없음'), detail);

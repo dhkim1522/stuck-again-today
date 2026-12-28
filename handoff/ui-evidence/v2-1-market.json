@@ -10,7 +10,7 @@
     "src/ui/ShiftScene.tsx": "d385dd141cfa4e7e8810ab11de10dcd272431119",
     "src/ui/shift-scene.css": "358d21f3edd2f138016e69a4100aec9d71b298d9",
     "src/ui/side-job-completion.css": "89d9ff0cf8af5d26260094fd54ee0f2ce56b3167",
-    "src/ui/WeekendPlaceCard.tsx": "8018ad86de8a90c57242f5fb8191dfb951fb2108",
+    "src/ui/WeekendPlaceCard.tsx": "9f9f5616fcfd0f7cfcee36db726a8777af5243f3",
     "src/ui/weekend-place.css": "5192bd2440914c6d3eb0ff351be9221993e5da7a",
     "src/ui/WeekendRace.tsx": "b14a90047c613eaa2e6bac3dae517aaa7f5ea7e2",
     "src/ui/weekend-race.css": "699361244c10ca6b016ab8cc4fa4500710eba006",

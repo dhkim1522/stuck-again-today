@@ -1,24 +1,35 @@
-# 2.1 후속 작업 검수 전
+# 2.1 후속 작업 검수 결과
 
-기준 커밋 4b90da28, 시계 패치 원본 8db2da63. 아래는 모두 **검수 전**이다. 이번 변경은 커밋 훅의 원격 확인 실패로 아직 커밋 번호가 없다. 최종 변경이 모두 포함된 작업 폴더에서 검사한다. 이미 수정된 폴더에 패치를 다시 적용하지 않는다.
+기준 커밋은 f1c99e46이다. 독립 검수의 자세한 내용은 [결과 화면 검수](v2-1-review-result.md)에 있다.
 
-## #323 시계와 지켜보기
+## 자동 검사
 
-- `npm run build:chapters` 뒤 `node tests/employment-play.mjs`, `node tests/early-retirement-play.mjs`, `node tests/bridge-scenes-play.mjs`, `node tests/lunch-bet-play.mjs`. 알림을 먼저 닫은 뒤 마감 직전 같은 카드 재진입, 선택 뒤 진행, 야근·희망퇴직 다음 날 아침과 점심 내기 결과를 확인한다.
-- `CLOCK_SHOTS=out/clock-followup node tests/chapter-clock-rules-check.mjs`. 390·320에서 금요일 밤, 자동 진행 꺼짐·켬, 카드가 열린 채 숨김·새로고침·여러 탭, 복귀 요약 금액과 20시 결산 순서, 지켜보기 급등락 종목·5거래일 상한, 기존 저장 불변을 확인한다. 순위 영향은 서버 허용 경계와 진행 속도를 함께 본다.
+| 검사 | 커밋 | 결과 |
+|---|---|---|
+| 전체 vitest | f1c99e46 | 1,957개 통과 |
+| 서버 `npm run server:test` | f1c99e46 | 148개, flow 124개 통과. 재주행과 함께 돌렸을 때 2개가 5초 제한을 넘겨 실패했고, 단독으로 다시 돌려 원래 제한 안에서 통과 |
+| `test:design`, `life-cards-v3-check` 390·320 | f1c99e46 | 통과 |
+| 점심 내기, 희망퇴직, 다리 장면, 소개팅, 취업, 장소 소리, 화면 배치, 화면 기준, 사흘, 방장 이야기 | 353ceb2b | 통과. 이후 바뀐 것은 점심 장소 하나, 교제 중 문구 하나, 자산 탭 음수 표시 |
 
-## #320 결과 장면
+## 재주행 (#321)
 
-- 같은 빌드에서 `node tests/life-cards-v3-check.mjs`, `node tests/returned-story-play.mjs`, `node tests/three-days-play.mjs`, `node tests/proof-room-story-play.mjs`와 위 네 경로를 확인한다. 390×844와 320×568에서 시계 감기 → 장소와 시각 → 자막과 실제 지출 → 닫기 → 결산·속보 순서를 대조한다. 그림 디코딩 지연, 읽는 중 숨김과 새로고침, 이중 입력, 금액 중복, 키보드 초점과 줄바꿈도 본다.
-- 새 그림과 기존 제품을 같은 조건에서 대조한다. 원화 비교표는 실제 게임 화면 검수를 대신하지 않는다.
+- alone, long-partner, hidden-contact, big-loss는 29세부터 67세까지, bankrupt-dating은 35세까지 완주했다. 빠진 거래일이 없다. 검수에서 나온 22건을 고쳤다.
+- 고친 이야기가 나오는 여섯 장(35·67세 long-partner, 35세 bankrupt-dating, 45·55·67세 big-loss)을 353ceb2b 빌드로 다시 플레이해 고친 글을 확인했다.
+- 67세 big-loss는 첫 실행이 「시계가 45분 뛰었다」로 멈췄고, 그 전날 결산도 기록에 없었다. 같은 저장에서 다시 돌리니 그날의 결산과 잠자기가 정상으로 나오고 마지막 화면까지 갔다. 화면 읽기가 약 80초 멈춘 흔적이 있어 도구 문제로 추정한다. 다시 나타나면 `game.ts`의 시계를 먼저 본다.
 
-## #322 결산과 #321 이야기
+## 결산 문장 (#322)
 
-- `node tests/life-playthrough.mjs --run bankrupt-dating --from 29 --until 35 --out out/playthrough-3`. 29세 1월 28일, 35세 2월 3일 저녁 소개팅을 1·2배속에서 확인하고 교제 중 파산까지 본다.
-- `node tests/life-playthrough.mjs --run alone --from 29 --until 67 --out out/playthrough-3`를 long-partner, hidden-contact, big-loss에도 반복한다. 결산 한 줄의 실제 연간 빈도와 [검수표](../../docs/game-2.0/revamp/7-final-playthrough.md) 가·나·다의 재생 기록, 화면과 소리를 독립 검수한다.
+재주행의 한 해 기록에서 보통 판은 같은 문장이 최대 3~5회, 간격은 29일 이상이었다. 한 해 내내 빚을 갚는 alone 45~67세는 문장마다 약 10회이고 20거래일 넘게 떨어진다. 고정된 상태 문장 「파산 뒤 남은 채무를 갚아 나가고 있다.」는 한 해 최대 19회 나온다.
 
-## 원격 확인과 증빙
+## 남은 확인
 
-- `npm --prefix server test`에서 125건 통과, 1건 실패, 22건 건너뜀. `accountSaveMigration.test.ts`와 `verifiedLifeClaim.test.ts`는 로컬 D1 준비 중 `listen EPERM`으로 실행이 막혔다. 서버 실행이 가능한 세션에서 저장 마이그레이션과 기록 등록을 다시 확인한다.
+- #323: 여러 탭과 금요일 밤에 앱을 닫는 경우의 실제 화면, 지켜보기가 순위에 주는 영향.
+- #320: 결과 장면의 키보드 초점 테두리. 공통 부품 목록에 `PlaceResult`를 더하는 정책 변경이 먼저 필요하다.
+- #324: 사용자 승인.
 
-연결이 복구되면 `npm run policy:start`와 `npm run --silent roadmap:next`로 기준을 다시 확인한다. 실제 화면을 본 독립 검수자가 누락된 UI 근거를 채우고 커밋별 지문을 확인한다. `node scripts/policy/ui.mjs check $(git merge-base HEAD origin/main) HEAD push`는 검수 전이다. 푸시, 승인 자료 작성, 병합·배포는 이번 범위에서 제외한다.
+## 고치지 않은 취향 의견
+
+- 고깃집·길고양이·화재 경보 장면과 마트 장면에 이야기 속 소품이 없다.
+- 점심 내기를 고르는 창의 그림이 찌개 상이다.
+- 「부풀려진 이야기로 확인」 기사 본문이 되풀이된다.
+- 29세에 지안과 사귄 뒤에는 메시지로만 만난다.

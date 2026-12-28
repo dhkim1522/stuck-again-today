@@ -23,7 +23,8 @@ export function ConfirmationDialog({
   const cancelButton = useRef<HTMLButtonElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const [leaving, close] = useLeave(cancel.onClick);
-  const dismiss = legacy ? close : cancel.onClick;
+  // 취소·바깥 누르기·Esc는 다른 창처럼 닫히는 연출 뒤에 닫는다. 화면 확인용(still)은 2.0에서 바로 닫는다.
+  const dismiss = legacy || !still ? close : cancel.onClick;
   const atStage = placement === 'stage';
   const stage = atStage ? document.getElementById('stage') : null;
 

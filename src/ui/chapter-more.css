@@ -31,15 +31,6 @@
   background: var(--sheet);
 }
 
-#stage .chapter-more:has(.wardrobe-shop-view) {
-  inset: 28px 16px;
-  max-height: none;
-}
-
-#stage[data-compact] .chapter-more:has(.wardrobe-shop-view) {
-  inset: calc(12px * var(--reading-scale, 1)) calc(10px * var(--reading-scale, 1));
-}
-
 .character-info-wardrobe-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

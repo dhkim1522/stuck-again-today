@@ -37,7 +37,7 @@ describe('새 판의 결과 장소', () => {
 
   it('야외 생활 카드는 비·눈과 밤에 뜨지 않고 예식도 낮에만 열린다', () => {
     for (const id of ['park-exercise', 'exercise-youngest', 'weekday-lunch', 'paper-plane', 'janggi-coffee',
-      'exit-three', 'crossing-flag', 'spring-one-tree', 'wrist-band', 'checkup-clean', 'vending-two', 'kid-wedding']) {
+      'exit-three', 'crossing-flag', 'spring-one-tree', 'wrist-band', 'checkup-clean', 'vending-two', 'kid-wedding', 'partner-bench']) {
       const card = LIFE_CARDS_V3.find(c => c.id === id)!;
       if (id !== 'kid-wedding') expect(card.when?.weather, id).toEqual(['clear', 'cloudy']);
       for (const employed of [false, true]) {
@@ -66,6 +66,12 @@ describe('새 판의 결과 장소', () => {
     expect(scene('basil-pot', 1)).toBe('placeMart');
     expect(scene('christmas-cake', 0)).toBe('placeBakery');
     expect(scene('kid-twenty-one', 0)).toBe('placeSmallStage');
+    expect(scene('partner-blue-number', 1)).toBe('placeDiner');
+    for (const i of [0, 1]) {
+      expect(scene('partner-toothbrush', i)).toBe('placeMart');
+      expect(scene('partner-one-glasses', i)).toBe('placeDiner');
+      expect(scene('partner-bench', i)).toBe('placePark');
+    }
     // 집에 두거나 편의점에서 사거나 응원만 하는 선택은 그 자리에서 끝난다
     for (const [id, i] of [['basil-pot', 0], ['christmas-cake', 1], ['font-max', 1], ['kid-twenty-one', 1]] as const)
       expect(lifeChoiceResultPlace(id, i), `${id}:${i}`).toBeUndefined();
@@ -74,7 +80,7 @@ describe('새 판의 결과 장소', () => {
   it('가게·돌잔치·공연 카드는 재직 판의 근무 중에 뜨지 않고, 문을 연 시각에는 뜬다', () => {
     const shops = ['hair-dye', 'dye-cycle', 'silver-hair', 'font-max', 'molar-crack', 'car-inspection', 'lost-wallet',
       'first-birthday-party', 'kid-twenty-one', 'two-servings', 'young-man', 'retro-menu', 'short-two-thousand',
-      'basil-pot', 'christmas-cake', 'job-blank'];
+      'basil-pot', 'christmas-cake', 'job-blank', 'partner-toothbrush', 'partner-one-glasses'];
     for (const id of shops) {
       for (const minute of [10 * 60, 11 * 60, 15 * 60, 17 * 60]) expect(lifeCardTimeFits(id, minute, true), `${id} ${minute}`).toBe(false);
       expect([18 * 60 + 20, 19 * 60 + 20].some(m => lifeCardTimeFits(id, m, true)), id).toBe(true);

@@ -108,6 +108,10 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   'christmas-cake': { time: 'dinner', why: '"빵집 앞에 줄이 길다". 케이크 줄은 저녁에 선다. 출근길 07:30에는 뜨지 않는다' },
   'ginkgo-shoes': { time: 'out', why: '"은행나무 길"을 걷고 가게에 들어선다' },
   'spring-one-tree': { time: 'lunch', why: '"점심시간이면 그 앞에 줄을 서서"' },
+  'partner-blue-number': { time: 'dinner', why: '"그럼 저녁은 자기가 사겠다고 했다". 저녁에 만나 있을 때 묻고, 고르면 바로 식당에서 60분을 쓴다' },
+  'partner-toothbrush': { time: 'shopHours', why: '"마트에서 칫솔을", "저녁에 그 사람이 칫솔 두 개를 사 왔다". 마트가 문을 연, 저녁이 오기 전이다' },
+  'partner-one-glasses': { time: 'dinner', why: '"식당 메뉴판 앞에서 만나는 사람과". 일을 마친 저녁에 만나 식당 안에 있다' },
+  'partner-bench': { time: 'daytime', why: '"공원 벤치에", "그림자가 발끝까지". 해가 있는 낮에 밖에서 겪는다' },
   'blood-donation': { time: 'shopHours', why: '"건물 앞에 헌혈 버스". 근무 중이 아니라 퇴근길에 지나간다. 버스가 접수를 받는 때라 출근길·밤에는 뜨지 않는다' },
   'desk-chocolate': { time: 'office', why: '"자리에 초콜릿이 놓여 있다"' },
   // 늦은 나이 카드 (docs/game-2.0/revamp/stories/11-late-life-cards.md 7절)

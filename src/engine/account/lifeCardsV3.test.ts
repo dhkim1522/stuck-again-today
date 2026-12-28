@@ -21,6 +21,7 @@ import { runLifeCards } from '../../tools/lifeCardRun.ts';
 import { LIFE_CARD_TIMES } from '../../data/lifeCardTimes.ts';
 import { lifeCardTimeFits } from './lifeCardTime.ts';
 import { conditionsFor } from './valuation.ts';
+import { lifeChoicesShort } from '../../ui/lifeCardShortfall.ts';
 
 const SEED = '0123456789abcdef0123456789abcdef';
 const MORNING = 9 * 60;
@@ -704,5 +705,62 @@ describe('한 해에 고르게 뽑기(#50)', () => {
     // 비 카드를 이미 본 나이에는 그날을 따로 잡지 않는다
     a.lifeCardLog!.here.push(...newStoryPool().filter(e => e.card.when?.weather).map(e => ({ card: e.card.id, day: a.startDay })));
     expect(newStoryChanceDay(a, world, rainy!, rainy!)).toBe(false);
+  });
+});
+
+describe('만나는 사람이 있는 판의 카드(3회차 재주행 15번)', () => {
+  const PARTNER_CARDS = ['partner-blue-number', 'partner-toothbrush', 'partner-one-glasses', 'partner-bench'] as const;
+  const monthOf = (world: GameWorld, day: number) => Number(world.calendar.dateOf(day).slice(5, 7));
+  const cardOf = (id: string) => LIFE_CARDS_V3.find(c => c.id === id)!;
+
+  it('교제하지 않는 판에는 뜨지 않고, 교제 중인 판에는 그 나이에 뜬다', () => {
+    for (const id of PARTNER_CARDS) {
+      const card = cardOf(id);
+      expect(card.partner, id).toBe('dating');
+      expect(card.once, id).toBe('chapter');
+      for (const age of card.ages) {
+        const alone = setup(age);
+        expect(daysOf(alone.a, alone.world, alone.last, id), `${id} ${age} 혼자`).toEqual([]);
+        const dating = setup(age, { partner: true });
+        expect(daysOf(dating.a, dating.world, dating.last, id).length, `${id} ${age} 교제`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('이번 장에 헤어질 수 있는 35·45세의 카드는 헤어짐보다 이른 그 장 첫해의 2~3월에만 뜬다', () => {
+    // 장은 다음 해 1월 중순에 끝나므로 1월을 넣으면 45세 4월 헤어짐 뒤에도 뜬다
+    for (const id of ['partner-blue-number', 'partner-toothbrush']) {
+      expect(cardOf(id).when?.months, id).toEqual([2, 3]);
+      for (const age of cardOf(id).ages.filter(age => age === 35 || age === 45)) {
+        const { a, world, last } = setup(age, { partner: true });
+        const firstYear = world.calendar.dateOf(a.startDay).slice(0, 4);
+        const days = daysOf(a, world, last, id);
+        expect(days.length, `${id} ${age}`).toBeGreaterThan(0);
+        for (const day of days) {
+          const date = world.calendar.dateOf(day);
+          expect(date.slice(0, 4) === firstYear && [2, 3].includes(monthOf(world, day)), `${id} ${age} ${date}`).toBe(true);
+        }
+      }
+    }
+    // 돋보기 카드는 55·67세라 장 안에서 헤어지지 않는다
+    expect(cardOf('partner-one-glasses').ages.every(age => age >= 55)).toBe(true);
+  });
+
+  it('벤치 카드는 맑거나 흐린 낮에만 맞는다', () => {
+    expect(cardOf('partner-bench').when?.weather).toEqual(['clear', 'cloudy']);
+    expect(lifeCardTimeFits('partner-bench', 11 * 60, false)).toBe(true);
+    expect(lifeCardTimeFits('partner-bench', 19 * 60, false)).toBe(false);
+  });
+
+  it('직업이 없거나 현금이 바닥나도 어느 선택지 하나는 열린다', () => {
+    for (const id of PARTNER_CARDS) {
+      for (const cash of [0, -500000]) {
+        const short = lifeChoicesShort(cardOf(id).choices!, cash);
+        expect(short.some(s => !s), `${id} ${cash}`).toBe(true);
+      }
+      // 일하지 않는 판에도 그 카드가 맞는 때가 있다
+      const open = Array.from({ length: 48 }, (_, i) => 7 * 60 + i * 20).some(minute => lifeCardTimeFits(id, minute, false));
+      expect(open, id).toBe(true);
+    }
   });
 });

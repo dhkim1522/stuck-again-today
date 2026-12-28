@@ -175,6 +175,7 @@
   - 19: 같은 장 두 번째 회사의 면접 연락 글(`interviewTextV3Again`, `isRepeatInterviewContact`).
   - 4·5·18: 생활 카드 글과 선택지(저장된 기록 글에는 옛 문구가 남는다. 표시용이라 그대로 둔다).
   - 20: 연인이 지안·해원이고 소개팅 상대와는 사귀거나 헤어지지 않은 새 판은 45세 「4월」을 열지 않고 「앞으로 지낼 집」은 따로 지내는 답만 둔다. 55세 퇴직 연락·산책은 열지 않고, 67세 마무리는 혼자 답하는 길만 남긴다. 그 카드에 이미 답한 저장은 예전 규칙대로 이어진다. 화면과 서버 재생이 같은 `blindDateWindows`를 쓴다([blindDateWindows.test.ts](../../src/engine/blindDateWindows.test.ts)). 화면에 열려 있던 채 답하지 않은 카드는 기록이 없어 새 빌드에서 사라질 수 있다.
+  - 15: 만나는 사람이 있는 판의 생활 카드 넷(`partner-blue-number` 35·45세, `partner-toothbrush` 45·55세, `partner-one-glasses` 55·67세, `partner-bench` 67세, [lifeCardsV3.ts](../../src/data/lifeCardsV3.ts)). 장마다 한 번, `partner: 'dating'`이라 교제하지 않는 판에는 뜨지 않는다. 장은 다음 해 1월 중순에 끝나고 장 안의 헤어짐은 가장 이른 것이 45세 4월이라, 35·45세가 걸린 두 장은 `months: [2, 3]`(그 장 첫해뿐)으로 헤어진 뒤에는 뜨지 않게 했다. 시각 창은 저녁·가게·저녁·낮([lifeCardTimes.ts](../../src/data/lifeCardTimes.ts)), 결과 장소는 식당·마트·식당·공원([resultPlaces.ts](../../src/data/resultPlaces.ts)). 그림은 기존 아이콘만 쓴다. 검사는 [lifeCardsV3.test.ts](../../src/engine/account/lifeCardsV3.test.ts)의 「만나는 사람이 있는 판의 카드」(교제·비교제, 2~3월과 첫해, 벤치 날씨·낮, 현금 0·음수와 무직에서도 선택 가능).
 
 ## 확인 방법
 

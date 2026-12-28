@@ -117,6 +117,13 @@ export const LIFE_RESULT_PLACES: Readonly<Record<string, ResultPlace>> = {
   'job-blank:0': station,
   'job-blank:1': station,
   'kid-twenty-one:0': { label: '공연장', scene: 'placeSmallStage' },
+  'partner-blue-number:1': { label: '식당', scene: 'placeDiner' },
+  'partner-toothbrush:0': mart,
+  'partner-toothbrush:1': mart,
+  'partner-one-glasses:0': { label: '식당', scene: 'placeDiner' },
+  'partner-one-glasses:1': { label: '식당', scene: 'placeDiner' },
+  'partner-bench:0': park,
+  'partner-bench:1': park,
 };
 
 export function lifeChoiceResultPlace(cardId: string, pick: number): ResultPlace | undefined {

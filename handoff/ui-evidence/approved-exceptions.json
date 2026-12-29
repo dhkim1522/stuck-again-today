@@ -1,0 +1,13 @@
+[{
+  "path": "src/ui/style.css",
+  "rule": "override",
+  "fingerprint": "86862a6e3dc5df0ae7a4eb87852271fabbb0b3d47c928dedfbe4eb045ebfa958",
+  "approval": "handoff/features/v2-1-exceptions.md#요약-창-폭-예외-승인",
+  "reason": "돌아왔을 때 요약과 지난 소식 카드의 폭을 다른 창과 맞추는 규칙. 비교 화면 검토 뒤 사용자 승인"
+}, {
+  "path": "src/ui/style.css",
+  "rule": "override",
+  "fingerprint": "580c393136837889f3ee1163e54853fb034bcd0ce34a04988dea8cbf05017255",
+  "approval": "handoff/features/v2-1-exceptions.md#요약-창-폭-예외-승인",
+  "reason": "같은 요약 창의 최대 높이를 같은 여백 값으로 맞추는 규칙. 비교 화면 검토 뒤 사용자 승인"
+}]

@@ -261,6 +261,16 @@ async function inspectCatalog(page, url, size, actions) {
   await expectFocus(page, '.place-result');
   assert.equal(await page.eval(`${element('.place-result .choice-amount')}.textContent`), '−28,000원');
   await capture(page, `${sizeName}-place-result`);
+  const captionOutline = `getComputedStyle(${element('.place-result .cap')}).outlineStyle`;
+  assert.equal(await page.eval(captionOutline), 'none', '마우스로 연 결과에는 초점 테두리가 없음');
+  await keyboard(page, 'Enter');
+  await waitFor(page, `!${element('.place-result')}`);
+  await page.eval(`${element(check('read-result'))}.focus()`);
+  await keyboard(page, 'Enter');
+  await expectFocus(page, '.place-result');
+  assert.equal(await page.eval(captionOutline), 'solid', '키보드로 연 결과의 자막 상자 초점 테두리');
+  assert.equal(await page.eval(`getComputedStyle(${element('.place-result')}).outlineStyle`), 'none', '화면 가장자리에는 초점 테두리가 없음');
+  await capture(page, `${sizeName}-place-result-focus`);
   await keyboard(page, 'Enter');
   await waitFor(page, `!${element('.place-result')}`);
   const life = '.life-choice-dialog';

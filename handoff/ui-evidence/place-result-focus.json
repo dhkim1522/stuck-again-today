@@ -1,0 +1,36 @@
+{
+  "author": "dhkim1522",
+  "changes": {
+    "src/ui/console-ui.css": "4021b88569a56b6e6a7e7ba9f2455cdd00bf76bc"
+  },
+  "actions": [
+    {
+      "action": "생활 선택 뒤 결과를 키보드로 읽고 닫기",
+      "files": [
+        "src/ui/console-ui.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/PlaceResult.tsx",
+        "name": "PlaceResult"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/place-result-focus/before-390.png",
+          "after": "docs/screens/game-2.0/place-result-focus/after-390.png",
+          "conditions": "390×844, 기본 글자 크기, 같은 45세 저장에서 Tab과 Enter로 퇴근길 이야기를 고른 직후. 변경 전후 빌드만 다르다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-place-focus",
+        "record": "handoff/features/place-result-focus.md#독립-검수",
+        "result": "pass",
+        "steps": "변경 전과 후 빌드에서 45세 생활 카드를 Tab과 Enter로 고르고 Enter와 Space로 닫은 뒤 Tab으로 이동했다. 같은 카드를 탭으로도 골랐다. 390×844, 320×568, 320 글씨 125%에서 반복했다.",
+        "observed": "키보드로 고르면 자막 상자에만 공통 색의 3px 테두리가 네 변 모두 보이고 화면 가장자리에는 없다. 탭으로 고르면 테두리가 없다. 닫은 뒤 초점 이동과 메뉴 버튼의 테두리는 변경 전과 같다."
+      }
+    }
+  ]
+}

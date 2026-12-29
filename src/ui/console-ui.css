@@ -242,3 +242,8 @@
 }
 .ui-action[data-tone="stock-row"]:active { background: var(--card); }
 #stage[data-compact] .ui-action[data-tone="stock-row"] { min-height: max(54px, var(--ui-touch)); }
+
+/* 장소 결과(PlaceResult): 버튼이 무대 전체 크기라 공통 초점 테두리가 화면 가장자리에 그려진다. 읽는 자리인 자막 상자로 옮긴다.
+   자막 상자(.px6)는 모서리를 clip-path로 깎아 바깥 테두리가 잘리므로 공통 규칙처럼 안쪽에 그린다 */
+#stage .place-result:focus-visible { outline: none; }
+.place-result:focus-visible .px6 { outline: 3px solid var(--ui-focus); outline-offset: -3px; }

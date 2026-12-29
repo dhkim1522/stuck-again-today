@@ -15,8 +15,9 @@ export type FingerprintVersion = keyof typeof FINGERPRINT_GENERATORS;
 
 export const fingerprintRunSeed = (index: number) => (index * 2654435761 >>> 0).toString(16).padStart(8, '0').repeat(4);
 
-// 화면에 나오지 않는 내부 값(심리·기대)은 V8 버전과 CPU에 따라 13번째 자리쯤이 다르다. 가격·기사·분위기는 그대로 재고 이 값만 여섯 자리에서 자른다.
-const rounded = (_key: string, value: unknown) => typeof value === 'number' && !Number.isInteger(value) ? Math.round(value * 1e6) : value;
+// 시장 분위기와 종목의 내부 값(심리·기대·가치)은 V8 버전과 CPU(ARM·x64)에 따라 13번째 자리쯤이 다르다. 가격과 기사는 그대로 재고 이 값만 여섯 자리에서 자른다.
+const sixDigits = (value: number) => Math.round(value * 1e6) + 0;
+const rounded = (_key: string, value: unknown) => typeof value === 'number' && !Number.isInteger(value) ? sixDigits(value) : value;
 
 /**
  * 입장 전날부터 장 마감일까지 분봉 가격, 시장 분위기, 기사와 그날의 이야기 상태를 모두 담는다.
@@ -32,7 +33,7 @@ export function chapterFingerprint(market: ChapterMarket, opts: { templates?: re
   for (let n = Math.max(0, entryDay - 1); n <= end; n++) {
     const day = world.day(n);
     hash.update(JSON.stringify(news(day.news))).update(JSON.stringify(story(world.storyAt(n))));
-    hash.update(new Uint8Array(day.marketMood.buffer, day.marketMood.byteOffset, day.marketMood.byteLength));
+    hash.update(JSON.stringify(Array.from(day.marketMood, sixDigits)));
     for (const id of Object.keys(day.stocks).sort()) {
       const { prices, ...rest } = day.stocks[id]!;
       hash.update(id).update(JSON.stringify(rest, rounded)).update(new Uint8Array(prices.buffer, prices.byteOffset, prices.byteLength));

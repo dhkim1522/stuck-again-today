@@ -85,6 +85,17 @@ describe('server-owned hiring and employment', () => {
     expect(run.account.employment?.applications).toEqual([]);
   });
 
+  it('settles the day at 20:00 before overtime can start, so the line fact overtimeToday is false at settlement (#50)', () => {
+    const { run, at, replay } = setup();
+    const friday = at('2026-01-09', TIME.afterClose);
+    replay({ kind: 'employment', at: friday, action: { kind: 'overtime' } });
+    const settled = run.account.days.at(-1)!;
+    expect(settled.day).toBe(friday.day);
+    expect(run.account.employment?.overtimeDay).toBe(friday.day);
+    // 결산(closeDay)은 야근을 고르기 전 20:00에 이미 끝났다. 야근 뒤에도 그날의 결산과 한 줄은 그대로다
+    expect(run.account.days.filter(d => d.day === friday.day)).toEqual([settled]);
+  });
+
   it.each(['unemployed', 'investor'] as const)('starts the day while %s without recording company work', mode => {
     const { run, world, at, replay } = setup();
     replay({ kind: 'employment', at: at('2026-01-08', TIME.afterClose), action: { kind: 'overtime' } });

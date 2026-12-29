@@ -14,7 +14,8 @@ import type { LifeFact } from '../engine/chapterLife.ts';
 import { chapterEdition, chapterTestMode } from '../edition.ts';
 import type { CharacterAppearance, Wardrobe } from '../data/characterAppearance.ts';
 import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
-import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
+import { COWORKER_DINNER_ID } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { SIDE_JOBS } from '../data/sideJobs.ts';
 import { TIME } from '../data/time.ts';
@@ -22,6 +23,8 @@ import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
 import { weekday } from '../engine/calendar.ts';
 import { advance, compareTime, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
+import { nightStoryStop } from '../engine/dailyStop.ts';
+import { bundleFactIds } from '../engine/lifeStoryBundle.ts';
 import { accountSnapshot, buy, chooseCard, chooseFork, isFirstWeekCard, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type DayRecord, type GameWorld } from '../engine/player.ts';
 import type { GameCommands } from './gameCommands.ts';
 import type { ChapterBreaking } from './chapterBreaking.ts';
@@ -62,8 +65,12 @@ interface Clock {
   game: GameTime;
   /** game 시각이었던 현실 시각 (ms) */
   real: number;
-  /** 현재 배속. 창을 닫아 둔 동안도 이 배속으로 흐른다. */
+  /** 현재 배속. 예전 판은 창을 닫아 둔 동안도 이 배속으로 흐른다. */
   speed: number;
+  /** 새 판(life-v3)에서 시계가 멈춰 있다(앱을 닫았거나 고를 카드가 닫히기 전). real은 멈춘 현실 시각 (src/engine/clockRules.ts) */
+  paused?: true;
+  /** 멈출 때 고를 카드가 화면에 떠 있었다: 자동 진행이어도 그 자리에서 잇는다 */
+  onCard?: true;
 }
 
 interface WeekendVisit {
@@ -125,6 +132,10 @@ export interface GuideState {
 }
 
 export interface Game {
+  /** 새 판(life-v3)의 「자동 진행」. 켜면 닫아 둔 동안 다음 20:00 결산까지 흐른다. 판마다 저장 */
+  autoAdvance?: true;
+  /** 고르지 않은 카드가 닫힐 시각이라 시계를 세웠다: 그 카드들의 열쇠 (저장하지 않는다, ui/clockPause.ts) */
+  heldFor?: string[];
   dailyArrival?: import('../engine/dailyStop.ts').DailyStop & { articles?: string[] };
   unreadRecoveryClose?: DayRecord;
   /** Departure of the completed drive whose receipt is still open. */
@@ -185,8 +196,10 @@ export interface FastForward {
 /** 감기의 그 현실 시각 위치 */
 function ffAt(f: FastForward, realMs: number): GameTime {
   const x = f.freeze ?? (f.ms > 0 ? Math.min(1, Math.max(0, (realMs - f.real) / f.ms)) : 1);
+  // 끝까지 오면 정확히 목적지: 시작 분에 소수가 있으면 반올림한 걸음만으로는 1분 모자라 감기가 끝나지 않는다
+  if (x >= 1) return { ...f.to };
   const e = x * x * (3 - 2 * x);
-  return { day: f.from.day, minute: f.from.minute + Math.round(e * (f.to.minute - f.from.minute)) };
+  return { day: f.from.day, minute: Math.min(f.to.minute, f.from.minute + Math.round(e * (f.to.minute - f.from.minute))) };
 }
 
 /** 지금 세상의 이름표: 저장·이어 하기·친구 스냅샷에 붙인다. 세상이 바뀌면(시작 날짜) 예전 저장은 새로 시작한다 */
@@ -555,7 +568,7 @@ export function restoreSave(data: string): Game | null {
 export function playState(g: Game) {
   // 감는 중이면 지금 감긴 자리까지 (창을 닫으면 거기서 평소 배속으로 이어진다)
   const clock = g.ff ? { ...g.clock, game: now(g), real: Date.now() } : g.clock;
-  return { name: g.name, clock, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase, breaking: g.breaking, dailyArrival: g.dailyArrival, designatedDrive: g.designatedDrive, activeSideJob: g.activeSideJob, pendingShopDay: g.pendingShopDay, pendingDriveElapsedMs: g.pendingDriveElapsedMs, unreadRecoveryClose: g.unreadRecoveryClose };
+  return { name: g.name, clock, autoAdvance: g.autoAdvance, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase, breaking: g.breaking, dailyArrival: g.dailyArrival, designatedDrive: g.designatedDrive, activeSideJob: g.activeSideJob, pendingShopDay: g.pendingShopDay, pendingDriveElapsedMs: g.pendingDriveElapsedMs, unreadRecoveryClose: g.unreadRecoveryClose };
 }
 
 export function saveData(g: Game): string {
@@ -634,6 +647,7 @@ export function pendingSideJobScene(g: Game, real = Date.now()) {
 /** 지금 게임 시각 */
 export function now(g: Game, realMs = Date.now()): GameTime {
   if (g.activeSideJob) return g.clock.game;
+  if (g.clock.paused) return capTime(g, g.clock.game);
   if (g.ff) return capTime(g, ffAt(g.ff, realMs));
   if (frozenAt != null) {
     const at = { day: g.clock.game.day, minute: frozenAt + devWorkSkip };
@@ -725,7 +739,7 @@ export function commitLifeDecision(g: Game, decision: LifeDecision): ChoiceRecei
   if (decision.kind === 'card') {
     const shown = g.account.cards.find((c) => c.key === decision.key);
     if (!shown || !chooseCard(g.account, shown.key, decision.pick, from)) return;
-    const definition = LIFE_CARDS.find((c) => c.id === shown.card)!;
+    const definition = lifeCardById(shown.card)!;
     minutes = definition.choices![decision.pick].minutes ?? 0;
     if (g.firstDayPhase === 'dinner' && shown.card === COWORKER_DINNER_ID && shown.day === g.account.startDay)
       g.firstDayPhase = 'settle';
@@ -798,6 +812,14 @@ export function endFastForward(g: Game): GameTime | null {
   return t;
 }
 
+/** 지켜보기(watch.ts): 넘어가는 화면만 걷고 그때 화면 시각을 돌려준다. 시계는 서버에 보내는 입력(commands.watch)이 옮긴다 */
+export function dropFastForward(g: Game): GameTime | null {
+  if (!g.ff) return null;
+  const t = now(g);
+  g.ff = undefined;
+  return t;
+}
+
 /** 감기가 끝까지 왔나 */
 export function fastForwardDone(g: Game, realMs = Date.now()): boolean {
   return !!g.ff && g.ff.freeze == null && now(g, realMs).minute >= g.ff.to.minute;
@@ -866,11 +888,30 @@ function recordWeekendVisit(g: Game, from: GameTime, place: WeekendPlace | undef
   g.weekendVisit = place ? { from, fromTotal: portfolio(g.account, g.world, from).total, weekendPlace: place } : undefined;
 }
 
-/** 잠자기: 다음 거래일 07:00으로. 주말 활동과 도착 시각을 함께 저장한다. */
+/** 새 판(life-v3)에서 잠자기 전에 그날 밤 열릴 이야기 카드. 있으면 잠자기는 그 카드 시각까지만 간다 */
+export function nightStory(g: Game, t: GameTime) {
+  return g.life && nightStoryStop({ ...g.account, ownedWardrobe: g.ownedWardrobe }, g.world, t, g.life.deadline, bundleFactIds(g.life.facts));
+}
+
+/** 잠자기를 눌렀는데 그날 밤 이야기 카드가 남아 있으면 그 시각으로 가서 카드를 연다. 간 시각을 돌려준다 */
+export function goToNightStory(g: Game, day: number): GameTime | undefined {
+  if (g.activeSideJob || pendingSideJobScene(g)) return;
+  const t = tick(g);
+  const stop = t.day === day ? nightStory(g, t) : undefined;
+  if (!stop) return;
+  g.recordTime?.({ kind: 'sleep', at: t, nightStory: true });
+  g.clock = { ...g.clock, game: stop.at, real: Date.now() };
+  sync(g.account, g.world, stop.at);
+  save(g);
+  return stop.at;
+}
+
+/** 잠자기: 다음 거래일 07:00으로. 주말 활동과 도착 시각을 함께 저장한다. 그날 밤 이야기 카드가 남았으면 자지 않는다(goToNightStory) */
 export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: WeekendPlace; weekendAppointment?: boolean }): GameTime | undefined {
   if (g.activeSideJob || pendingSideJobScene(g)) return;
   const t = tick(g);
   if (decision && (t.day !== decision.day || t.minute < TIME.afterClose)) return;
+  if (nightStory(g, t)) return;
   const next = capTime(g, sleep(t));
   if (compareTime(t, next) === 0) return;
   const weekendPlace = decision?.weekendPlace;

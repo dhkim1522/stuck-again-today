@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { RecordedWorld } from '../../server/src/lifeMarket.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarkets, seededLifeMarkets } from '../data/lifeMarkets.ts';
+import { REUNION_DATING_FACTS, RUNNING_DATING_FACTS, RUNNING_ENDED } from '../data/romanceStoryCopy.ts';
+import { RETURNED_AGAIN, RETURNED_JIAN } from '../data/stories/returned.ts';
+import { lifeMarkets, seededLifeMarkets, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { shareholderDates } from '../data/shareholderStory.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar, dateToEpochDay, weekday } from './calendar.ts';
 import {
-  blindDateMissedWindows, blindDateRelationship, blindDateWindows, resolveBlindDateChoice,
+  blindDateMissedWindows, blindDateRelationship, blindDateWindows, resolveBlindDateChoice, retirementWalkOpenings,
   type BlindDateChoice, type BlindDateStep,
 } from './blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
 import { chapterMarketCalendar, openChapterMarket } from './chapterMarket.ts';
 import type { GameTime } from './clock.ts';
 import { specialDaysOf } from './conditions.ts';
+import type { EmploymentState, EmploymentTransition } from './employment.ts';
 import { createEventSource } from './events.ts';
 import { newAccount } from './player.ts';
 import { raceWeekendWindow } from './weekendRace.ts';
@@ -263,6 +266,24 @@ describe('blind date over the five chapters', () => {
     expect(blindDateRelationship(s.ids)).toBe('dating');
   });
 
+  it('life-v3 판만 「집을 알아본 뒤」 놓침 글이 각자 집 계약으로 이어진다(대본 9 나1)', () => {
+    const s = play();
+    s.ids.push('blind-date-weekend-yes', 'blind-date-relationship-dating');
+    s.next();
+    s.next();
+    s.choose('april', true);
+    s.choose('housing', 'view');
+    expect(s.window('housing-follow-up')?.missed).toBe('함께 살 집에 대한 결정을 내리지 못했다.');
+    const v3 = seededLifeMarketsV3('0123456789abcdef0123456789abcdef')[LIFE_AGES.indexOf(45)]!;
+    const calendar = chapterMarketCalendar(v3);
+    const start = calendar.indexOf(v3.entryDate);
+    const follow = blindDateWindows(45, start, chapterDeadline(calendar, start), s.ids, calendar)
+      .find(w => w.step === 'housing-follow-up');
+    expect(follow?.missed).toBe('함께 살 집은 정하지 못했다. 계약은 각자 집으로 이어졌다.');
+    expect(blindDateWindows(45, start, chapterDeadline(calendar, start), s.ids, calendar)
+      .find(w => w.step === 'housing')).toBeUndefined();
+  });
+
   it('does not recall a quote that the player only planned to look at', () => {
     const s = play();
     s.ids.push('blind-date-weekend-yes', 'blind-date-relationship-dating');
@@ -414,5 +435,146 @@ describe('blind date schedules in seeded games', () => {
       .find(w => w.step === 'contact')!;
     expect(contact.from).toEqual({ day: book.until.day, minute: TIME.preOpen });
     expect(calendar.epochDayOf(contact.until.day)).toBeGreaterThan(calendar.epochDayOf(contact.from.day));
+  });
+});
+
+describe('55세 「같이 동네 한 바퀴」의 때(#50)', () => {
+  const ids = ['blind-date-weekend-yes', 'blind-date-relationship-dating', 'blind-date-retirement-walk'];
+  function chapter55(markets: ReturnType<typeof seededLifeMarkets>) {
+    const market = markets[LIFE_AGES.indexOf(55)]!;
+    const calendar = chapterMarketCalendar(market);
+    const start = calendar.indexOf(market.entryDate);
+    return { calendar, start, deadline: chapterDeadline(calendar, start) };
+  }
+  function walkOf(markets: ReturnType<typeof seededLifeMarkets>, history?: (walkDay: number) => EmploymentTransition[]) {
+    const { calendar, start, deadline } = chapter55(markets);
+    const plain = blindDateWindows(55, start, deadline, ids, calendar).find(w => w.step === 'retirement-walk')!;
+    const account = history && Object.assign(newAccount(new World({ seed: markets[LIFE_AGES.indexOf(55)]!.seed, calendar, events: createEventSource() }), market55(markets)), {
+      lifeEventAge: 55, startDay: start, at: { day: start, minute: TIME.wakeMinute },
+      employment: { version: 1, history: history(plain.from.day), applications: [], completedTradingDays: 0 } satisfies EmploymentState,
+    });
+    const walk = blindDateWindows(55, start, deadline, ids, calendar, account).find(w => w.step === 'retirement-walk')!;
+    const retirement = blindDateWindows(55, start, deadline, ids.slice(0, -1), calendar, account).find(w => w.step === 'retirement')!;
+    return { walk, retirement, deadline, calendar, start };
+  }
+  const market55 = (markets: ReturnType<typeof seededLifeMarkets>) => markets[LIFE_AGES.indexOf(55)]!.entryDate;
+  const left = (day: number, minute: number): EmploymentTransition =>
+    ({ mode: 'unemployed', age: 55, at: { day, minute }, date: '' });
+
+  it('새 판에서 회사에 다니는 판은 같은 날 저녁 19시에 열려 60분을 걸어도 결산 전에 끝난다', () => {
+    const { walk, retirement, deadline } = walkOf(seededLifeMarketsV3(runSeed(3)), () => []);
+    expect(walk.from.minute).toBe(19 * 60);
+    expect(walk).toMatchObject({ evening: true });
+    expect(retirement).toMatchObject({ evening: true });
+    expect(walk.until).toEqual({ day: walk.from.day, minute: TIME.afterClose });
+    expect(retirement.until).toEqual({ day: walk.from.day, minute: TIME.regularOpen });
+    const decision = resolveBlindDateChoice(walk, 'walk', walk.from, deadline, 0)!;
+    expect(decision).toMatchObject({ kind: 'activity', minutes: 60 });
+    expect(decision.to).toEqual({ day: walk.from.day, minute: TIME.afterClose });
+  });
+
+  it('새 판에서 그날 아침 전에 회사를 떠난 판은 예전처럼 오전에 걷는다', () => {
+    const { walk, retirement } = walkOf(seededLifeMarketsV3(runSeed(3)), day => [left(day - 1, TIME.afterClose)]);
+    expect(walk.from.minute).toBe(TIME.regularOpen);
+    expect(walk.until.minute).toBe(12 * 60);
+    expect(walk.evening).toBeUndefined();
+    expect(retirement.until).toEqual(walk.from);
+  });
+
+  it('산책하는 날 9시 뒤에 회사를 그만둬도 이미 정한 저녁 시각이 그대로다', () => {
+    const { walk } = walkOf(seededLifeMarketsV3(runSeed(3)), day => [left(day, 19 * 60 + 10)]);
+    expect(walk.from.minute).toBe(19 * 60);
+    expect(walk.evening).toBe(true);
+    const morning = walkOf(seededLifeMarketsV3(runSeed(3)), day => [left(day, TIME.regularOpen)]).walk;
+    expect(morning.from.minute).toBe(19 * 60);
+  });
+
+  it('하루 미룬 날도 같은 시각에 걷는다', () => {
+    const office = walkOf(seededLifeMarketsV3(runSeed(3)), () => []);
+    const { calendar, start, deadline } = office;
+    const retried = blindDateWindows(55, start, deadline, [...ids, 'blind-date-retirement-walk-reschedule'], calendar)
+      .find(w => w.step === 'retirement-walk')!;
+    expect(retried.from).toEqual({ day: office.walk.from.day + 1, minute: 19 * 60 });
+  });
+
+  it('생활 카드가 피하는 때에 두 시각을 모두 센다', () => {
+    const { calendar, start, deadline } = chapter55(seededLifeMarketsV3(runSeed(3)));
+    const walkDay = blindDateWindows(55, start, deadline, ids, calendar).find(w => w.step === 'retirement-walk')!.from.day;
+    const openings = retirementWalkOpenings(55, start, deadline, calendar);
+    for (const day of [walkDay, walkDay + 1]) {
+      expect(openings).toContainEqual({ day, minute: TIME.regularOpen });
+      expect(openings).toContainEqual({ day, minute: 19 * 60 });
+    }
+    expect(retirementWalkOpenings(55, start, deadline, chapter55(seededLifeMarkets(runSeed(3))).calendar)).toEqual([]);
+  });
+
+  it('기존 판은 그대로 평일 오전에 걷는다', () => {
+    const { walk, retirement } = walkOf(seededLifeMarkets(runSeed(3)));
+    expect(walk.from.minute).toBe(TIME.regularOpen);
+    expect(walk.until.minute).toBe(12 * 60);
+    expect(walk.evening).toBeUndefined();
+    expect(retirement.until).toEqual(walk.from);
+  });
+});
+
+describe('지안·해원과 사귀는 새 판은 옛 소개팅 상대 갈래를 열지 않는다(#321 20번)', () => {
+  const v3 = seededLifeMarketsV3(runSeed(5));
+  const v2 = seededLifeMarkets(runSeed(5));
+  function at(age: 45 | 55 | 67, ids: readonly string[], markets = v3) {
+    const market = markets[LIFE_AGES.indexOf(age)]!;
+    const calendar = chapterMarketCalendar(market);
+    const start = calendar.indexOf(market.entryDate);
+    const deadline = chapterDeadline(calendar, start);
+    const windows = blindDateWindows(age, start, deadline, ids, calendar);
+    return { windows, deadline, step: (step: BlindDateStep) => windows.find(w => w.step === step) };
+  }
+  const met = ['blind-date-weekend-yes', 'blind-date-relationship-occasional'];
+  const partners: [string, string[]][] = [
+    ['지안(달리기)', [RUNNING_DATING_FACTS[0]]],
+    ['지안(돌아온 사람)', [`${RETURNED_JIAN}jian`, RETURNED_AGAIN]],
+    ['해원', [REUNION_DATING_FACTS[0]]],
+  ];
+
+  for (const [name, partner] of partners) {
+    it(`${name}와 사귀면 45세 4월·55세 퇴직 소식·67세 연락을 열지 않는다`, () => {
+      const ids = [...met, ...partner];
+      const c45 = at(45, ids);
+      expect(c45.step('april')).toBeUndefined();
+      expect(c45.step('housing')?.options).toEqual(['apart']);
+      const c55 = at(55, ids);
+      expect(c55.step('retirement')).toBeUndefined();
+      expect(c55.step('retirement-walk')).toBeUndefined();
+      expect(at(67, ids).step('closing')?.options).toEqual(['alone', false]);
+      for (const age of [45, 55, 67] as const) {
+        const { windows, deadline } = at(age, ids);
+        expect(blindDateMissedWindows(windows, deadline).map(w => w.step)).not.toContain('april');
+        expect(blindDateMissedWindows(windows, deadline).map(w => w.step)).not.toContain('retirement');
+      }
+    });
+  }
+
+  it('이미 답한 기록이 있는 저장은 그 답으로 끝난 것으로 본다', () => {
+    const base = [...met, RUNNING_DATING_FACTS[0]];
+    // 연락을 보낸 67세 기록은 닫힌 갈래의 답이어도 끝난 것으로 잡혀 카드가 다시 열리지 않는다
+    expect(at(67, [...base, 'blind-date-closing-message']).step('closing')).toBeUndefined();
+    expect(at(67, [...base, 'blind-date-closing-alone']).step('closing')).toBeUndefined();
+    expect(at(67, [...base, 'blind-date-closing-alone']).step('closing-visit')?.options).toEqual([true, 'reschedule', false]);
+    // 45세 4월에 답했으면 그 뒤 집 이야기는 예전처럼 이어진다
+    const april = [...base, 'blind-date-april-occasional'];
+    expect(at(45, april).step('april')).toBeUndefined();
+    expect(at(45, april).step('housing')?.options).toEqual(['apart']);
+    expect(at(55, [...base, 'blind-date-retirement-message']).step('retirement')).toBeUndefined();
+  });
+
+  it('헤어진 뒤나 소개팅 상대와 사귀는 판, 예전 판은 그대로다', () => {
+    const ended = [...met, RUNNING_DATING_FACTS[0], RUNNING_ENDED];
+    expect(at(45, ended).step('april')?.options).toEqual(['occasional', 'end']);
+    expect(at(67, ended).step('closing')?.options).toEqual(['alone', 'message', false]);
+    const blind = ['blind-date-weekend-yes', 'blind-date-relationship-dating', RUNNING_DATING_FACTS[0]];
+    expect(at(45, blind).step('april')?.options).toEqual([true, 'occasional', 'end']);
+    const old = [...met, RUNNING_DATING_FACTS[0]];
+    expect(at(45, old, v2).step('april')?.options).toEqual(['occasional', 'end']);
+    expect(at(55, old, v2).step('retirement')).toBeDefined();
+    expect(at(67, old, v2).step('closing')?.options).toEqual(['alone', 'message', false]);
   });
 });

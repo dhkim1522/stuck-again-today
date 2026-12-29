@@ -5,12 +5,12 @@ import { addFlow, type Account, type ForkShown, type GameWorld } from './state.t
 import { portfolio } from './valuation.ts';
 
 /** 고른 갈림길("예")들 */
-function chosen(a: Account): MilestoneChoice[] {
+function chosen(a: Pick<Account, 'forks'>): MilestoneChoice[] {
   return (a.forks ?? []).filter((f) => f.choice === 'yes').map((f) => MILESTONES.find((m) => m.id === f.id)?.yes).filter((c): c is MilestoneChoice => !!c);
 }
 
 /** 지금의 월세·하루 생활비 (고른 갈림길만큼 바뀐다) */
-export function livingCosts(a: Account): { rent: number; livingPerDay: number } {
+export function livingCosts(a: Pick<Account, 'forks'>): { rent: number; livingPerDay: number } {
   const c = chosen(a);
   return {
     rent: MONEY.rent + c.reduce((s, x) => s + (x.rent ?? 0), 0),

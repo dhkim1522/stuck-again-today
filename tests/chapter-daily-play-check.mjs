@@ -1,5 +1,5 @@
 // npm run build:chapters && node tests/chapter-daily-play-check.mjs
-// DAILY_SITE repeats against a deployed 2.0 origin. DAILY_BUILD and DAILY_SHOTS select the local build and captures.
+// DAILY_SITE repeats against a deployed 2.0 origin. DAILY_BUILD and DAILY_SHOTS select the local build and captures. DAILY_SEED fixes the new-run market seed byte.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { createServer, preview } from 'vite';
@@ -27,6 +27,10 @@ const work = '.daily-work';
 const breaking = '.event-layer.brk .modal.nw';
 const settlement = '.settle-modal';
 const musicNotes = 'audioNotes.filter(n => n.kind === "music")';
+// 새 판 시장 시드의 바이트. 5는 첫날 09:52 소문 기사(속보음 rumor)가 장중 단독 종목 기사이고 일정이 없는 판이다. DAILY_SEED로 바꿔 본다.
+const SEED_BYTE = Number(process.env.DAILY_SEED ?? 5);
+// 속보음의 첫 음(소음 제외). 효과음 데이터(src/data/sounds.ts)가 바뀌면 이 표도 함께 고쳐야 통과한다.
+const NEWS_TONES = { rumor: { freq: 294, wave: 'square' }, official: { freq: 880, wave: 'square' }, breaking: { freq: 784, wave: 'square' } };
 const effectCount = (frequency, wave) => `audioNotes.filter(n => n.kind === "effect" && n.rate === ${frequency} && n.wave === ${JSON.stringify(wave)}).length`;
 
 function progressSlot(fixture) {
@@ -217,7 +221,7 @@ try {
   })()` });
   await page.goto(source.resolvedUrls.local[0], 150);
   await waitFor(exists('.lobby-start'));
-  const { fixture, item, cue, stock, preOpen, dinnerMinute, settleMinute } = await page.eval(`(async () => {
+  const { fixture, item, cue, tone, stock, preOpen, dinnerMinute, settleMinute } = await page.eval(`(async () => {
     const { beginChapter } = await import('/src/ui/chapterPlay.ts');
     const { loadChapter } = await import('/src/ui/chapterStore.ts');
     const { save } = await import('/src/ui/game.ts');
@@ -225,7 +229,11 @@ try {
     const { newsCue } = await import('/src/ui/breaking.ts');
     const { TIME } = await import('/src/data/time.ts');
     const { COWORKER_DINNER_MINUTE } = await import('/src/data/lifeCards.ts');
-    const started = await beginChapter('하루 검수', null, reason => { throw Error(reason); }, true);
+    const { SOUNDS } = await import('/src/data/sounds.ts');
+    // 새 판의 시장 시드를 고정해 매번 같은 날을 검수한다.
+    Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value: bytes => bytes.fill(${SEED_BYTE}) });
+    const started = await beginChapter('하루 검수', null, reason => { throw Error(reason); }, true)
+      .finally(() => delete crypto.getRandomValues);
     if (!started.ok) throw Error(started.reason);
     const { game } = started.session;
     const day = game.account.startDay;
@@ -237,10 +245,13 @@ try {
     game.account.firstWeekStories = false;
     if (!await save(game)) throw Error('아침 저장 실패');
     const cue = newsCue({ day, item }, game.account, { day, minute: item.minute }, game.world);
-    return { fixture: (await loadChapter()).progress, item, cue, stock: game.world.stocks.find(s => s.id === item.stock).name,
+    const tone = SOUNDS[cue].tones.find(t => t.wave !== 'noise');
+    return { fixture: (await loadChapter()).progress, item, cue, tone, stock: game.world.stocks.find(s => s.id === item.stock).name,
       preOpen: TIME.preOpen, dinnerMinute: COWORKER_DINNER_MINUTE, settleMinute: TIME.afterClose };
   })()`);
   assert.equal(fixture.verification, undefined, '브라우저 로컬 저장에 검증 서버 토큰이 없음');
+  if (process.env.DAILY_SEED === undefined) assert.equal(cue, 'rumor', '기본 시드 5의 장중 기사는 소문 속보음');
+  assert.deepEqual({ freq: tone.freq, wave: tone.wave }, NEWS_TONES[cue], `${cue} 속보음의 첫 음`);
   await page.goto(site, 150);
   await source.close();
   source = undefined;
@@ -315,8 +326,8 @@ try {
   await checkHudLayout(320);
   await capture('office-320');
   await resize(390, 844);
-  const [newsRate, newsWave] = { rumor: [294, 'triangle'], official: [880, 'square'], breaking: [784, 'square'] }[cue];
-  const newsCues = effectCount(newsRate, newsWave);
+  // 기사 종류별 속보음은 위 표(NEWS_TONES)의 첫 음으로 센다. 실제로 울린 음이 표와 다르면 실패한다.
+  const newsCues = effectCount(NEWS_TONES[cue].freq, NEWS_TONES[cue].wave);
   const newsCuesBefore = await page.eval(newsCues);
   await advance(1, msPerMinute);
   await waitFor(`${select(breaking + ' .hd')}?.textContent === ${JSON.stringify(item.title)}`, '공개 시각에 속보 표시');
@@ -356,7 +367,8 @@ try {
   const savedOnExit = await page.eval(slot());
   assert.ok(savedOnExit.revision > committed.revision, '로비에 도착하기 전에 새 기록을 저장함');
   assert.equal(await page.eval(`${select('.lobby-save strong')}.textContent`), fixture.play.name);
-  assert.equal(await page.eval(`${select('.lobby-save span')}.textContent`), dayOfOrder);
+  // 장면 시계는 '1월 12일 월', 로비 저장 줄은 '1월 12일(월)'로 같은 날을 쓴다.
+  assert.equal(await page.eval(`${select('.lobby-save span')}.textContent`), dayOfOrder.replace(/ (.)$/, '($1)'));
   await resume();
   await waitForMinute(item.minute);
   assert.equal(await page.eval(clockDate), dayOfOrder, '이어하기 뒤 HUD의 같은 날짜 및 시각');
@@ -440,7 +452,7 @@ try {
     await waitFor(exists(settlement), `배경음 ${bgm}, 효과음 ${effect}의 결산 표시`);
     assert.equal(await page.eval(effectCount(330, 'square')), Number(effect), '효과음 설정과 실제 결산 도장음');
   }
-  console.log(`PASS ${site} · 320·390px HUD와 일정, 설정의 2배속 저장, 장중 주문 후 나가기 저장 실패·재시도·이어하기, 생활·결산·잠자기, 구형 4배속 및 기존 기사 복구 · 첫 조작, 음향 설정 네 조합, 숨김/복귀, 속보·체결·결산 및 복원 무음`);
+  console.log(`PASS ${site} · 320·390px HUD와 일정, 설정의 2배속 저장, 장중 주문 후 나가기 저장 실패·재시도·이어하기, 생활·결산·잠자기, 구형 4배속 및 기존 기사 복구 · 첫 조작, 음향 설정 네 조합, 숨김/복귀, 속보(${cue} ${tone.freq}Hz ${tone.wave})·체결·결산 및 복원 무음`);
 } finally {
   page?.close();
   await app?.close();

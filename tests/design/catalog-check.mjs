@@ -79,7 +79,8 @@ async function getAttribute(page, selector, name) {
 }
 
 async function capture(page, name) {
-  await page.eval(`Promise.all([document.fonts.ready, ...document.getAnimations().map(animation => animation.finished.catch(() => {}))])
+  await page.eval(`Promise.all([document.fonts.ready, ...document.getAnimations()
+    .filter(animation => animation.effect.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {}))])
     .then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))`);
   await page.shot(join(output, `${name}.png`));
 }
@@ -103,9 +104,29 @@ async function inspectCatalog(page, url, size, actions) {
     actions.map(action => action.id));
 
   const shown = new Set(await page.eval(`[...document.querySelectorAll('[data-specimen]')].map(node => node.dataset.specimen)`));
-  const openOnDemand = new Set(['ConfirmationPanel', 'ConfirmationDialog', 'LifeChoiceDialog']);
+  const openOnDemand = new Set(['ConfirmationPanel', 'ConfirmationDialog', 'LifeChoiceDialog', 'PlaceResult']);
   assert.deepEqual(shown, new Set([...sharedComponents].filter(name => !openOnDemand.has(name))));
   await capture(page, sizeName);
+
+  // 창의 주 버튼과 장면 위 버튼은 각자의 높이 토큰을 그대로 쓴다.
+  const heights = await page.eval(`(() => {
+    const token = name => {
+      const probe = document.createElement('div');
+      probe.style.height = 'var(' + name + ')';
+      document.querySelector('#catalog').append(probe);
+      const value = probe.getBoundingClientRect().height;
+      probe.remove();
+      return value;
+    };
+    const height = selector => document.querySelector(selector).getBoundingClientRect().height;
+    return {
+      action: token('--ui-action-size'), scene: token('--ui-scene-action-size'),
+      primary: height('[data-check="primary"]'), secondary: height('[data-check="secondary"]'),
+      buy: height('[data-check="buy"]'), sceneButton: height('[data-check="scene"]'),
+    };
+  })()`);
+  for (const name of ['primary', 'secondary', 'buy']) assert.equal(heights[name], heights.action, `${sizeName} ${name} 높이`);
+  assert.equal(heights.sceneButton, heights.scene, `${sizeName} 장면 버튼 높이`);
 
   await click(page, '[data-section="selection"]');
   await waitFor(page, 'location.hash === "#selection" && document.querySelector("#selection").getBoundingClientRect().top < 30');
@@ -139,6 +160,21 @@ async function inspectCatalog(page, url, size, actions) {
   assert.equal(await page.eval(`${element('#catalog-disclosure')}.hidden`), false);
   await keyboard(page, 'Enter');
   await waitFor(page, `${element('#catalog-disclosure')}.hidden`);
+
+  // 합산 요약은 접힌 채 시작하고, 누르면 같은 자리에서 내용을 연다.
+  for (const name of ['summary-details', 'summary-details-line']) {
+    const button = `${check(name)} .ui-disclosure-button`;
+    const content = `${check(name)} .summary-content`;
+    assert.equal(await getAttribute(page, button, 'aria-expanded'), 'false', `${name} 처음 상태`);
+    assert.equal(await page.eval(`${element(content)}.hidden`), true, `${name} 처음 내용`);
+    const top = await page.eval(`${element(button)}.getBoundingClientRect().top`);
+    await click(page, button);
+    assert.equal(await getAttribute(page, button, 'aria-expanded'), 'true', `${name} 펼침`);
+    assert.equal(await page.eval(`${element(content)}.hidden`), false, `${name} 펼친 내용`);
+    assert.equal(await page.eval(`${element(button)}.getBoundingClientRect().top`), top, `${name} 버튼 위치`);
+    await keyboard(page, 'Enter');
+    await waitFor(page, `${element(content)}.hidden`);
+  }
 
   await click(page, check('secondary'));
   await checkResult(page, '닫기');
@@ -221,6 +257,12 @@ async function inspectCatalog(page, url, size, actions) {
   await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...corner });
   await expectFocus(page, check('open-legacy'));
 
+  await click(page, check('read-result'));
+  await expectFocus(page, '.place-result');
+  assert.equal(await page.eval(`${element('.place-result .choice-amount')}.textContent`), '−28,000원');
+  await capture(page, `${sizeName}-place-result`);
+  await keyboard(page, 'Enter');
+  await waitFor(page, `!${element('.place-result')}`);
   const life = '.life-choice-dialog';
   const lifeClose = `${life} [aria-label="생활 카드 닫기"]`;
   const lifeBody = `${life} .scene-event-content`;

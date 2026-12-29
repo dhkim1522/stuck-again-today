@@ -54,6 +54,13 @@
   background: rgba(11, 14, 28, .52);
 }
 
+/* 메뉴와 같은 윗선에서 연다. 고른 뒤 내용 길이가 달라져도 제목 줄이 움직이지 않는다. */
+#stage[data-chapter-edition] .evening-life-shade {
+  grid-template-rows: minmax(0, 1fr);
+  align-items: start;
+  padding: var(--alert-top) var(--panel-margin, 12px) var(--panel-margin, 12px);
+}
+
 .evening-life-panel {
   --evening-scale: var(--reading-scale, 1);
   --evening-gold: #eac984;

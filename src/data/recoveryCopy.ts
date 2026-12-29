@@ -16,7 +16,7 @@ export const RECOVERY_COPY = {
   },
   preview: {
     title: '마지막 유예 결산',
-    detail: '이 결산을 닫으면 보유 주식을 정리하고 남은 채무를 갚기 시작해요.',
+    detail: '이 결산을 닫으면 보유 종목을 정리하고 남은 채무를 갚기 시작해요.',
     confirm: '정리 내역 확인',
   },
   bankrupt: {

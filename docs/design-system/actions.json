@@ -7,21 +7,21 @@
   },
   {
     "id": "confirmation", "title": "취소와 실행", "component": "ConfirmationDialog", "source": "ConfirmationDialog.tsx",
-    "routes": {"새로 시작": "App.tsx", "게임 나가기": "ChapterMore.tsx", "퇴사": "EmploymentPanel.tsx", "구판 로그아웃": "Settings.tsx", "구판 친구 끊기": "Friends.tsx", "구판 친구 차단": "Friends.tsx"},
+    "routes": {"새로 시작": "App.tsx", "게임 나가기": "ChapterMore.tsx", "자동 진행 켜기": "ChapterMore.tsx", "퇴사": "EmploymentPanel.tsx", "희망퇴직 신청": "BlindDateCard.tsx", "구판 로그아웃": "Settings.tsx", "구판 친구 끊기": "Friends.tsx", "구판 친구 차단": "Friends.tsx"},
     "states": ["기본", "초점", "비활성", "처리 중", "오류"],
-    "differences": ["질문과 실행 문구", "나가기와 퇴사의 처리 중 상태와 실패 안내", "취소 후 돌아가는 위치", "퇴사 시 급여와 생활비 확인", "구판의 닫기 연출"]
+    "differences": ["질문과 실행 문구", "나가기와 퇴사의 처리 중 상태와 실패 안내", "취소 후 돌아가는 위치", "퇴사 시 급여와 생활비 확인", "희망퇴직 신청 시 위로금과 퇴사일 확인", "자동 진행 켜기는 신용 매수가 열린 판에서만 반대매매 문장을 붙인다", "구판의 닫기 연출"]
   },
   {
     "id": "stock-detail", "title": "종목 상세", "component": "StockDetail", "source": "StockDetail.tsx",
     "routes": {"내 주식": "Phone.tsx", "종목": "Phone.tsx", "기사 관련 종목": "Phone.tsx"},
     "states": ["기본", "보유", "미보유", "주문"],
-    "differences": ["연결된 기사", "원래 탭과 목록 위치"]
+    "differences": ["연결된 기사", "원래 탭과 목록 위치", "주문·상환·완료에서도 시트 높이와 앱 머리(X·손잡이)를 유지하고 실제 키보드가 올라온 동안에만 머리를 접는다", "주문을 저장하는 동안에는 X·손잡이·뒤로 가기로 닫지 않는다"]
   },
   {
     "id": "article", "title": "기사 읽기", "component": "EventModal", "source": "EventModal.tsx",
     "routes": {"속보": "App.tsx", "뉴스에서 다시 읽기": "App.tsx", "지난 소식": "BackView.tsx"},
     "states": ["기본", "긴 본문", "초점"],
-    "differences": ["기사 데이터", "관련 종목 유무", "닫은 뒤 돌아갈 곳"]
+    "differences": ["기사 데이터", "관련 종목 유무", "닫은 뒤 돌아갈 곳", "머리줄 X는 왼쪽 닫기·요약으로와 같은 닫기이고 관련 종목 보기는 오른쪽에 넓게 둔다"]
   },
   {
     "id": "article-row", "title": "기사 선택과 지원 현황 조회", "component": "ArticleRow", "source": "ArticleRow.tsx",
@@ -72,6 +72,12 @@
     "differences": ["시작 단계", "인증을 마친 뒤 이어갈 행동"]
   },
   {
+    "id": "place-result", "title": "선택한 장소에서 결과 읽기", "component": "PlaceResult", "source": "PlaceResult.tsx",
+    "routes": {"생활 카드": "App.tsx", "이야기": "App.tsx", "야근": "App.tsx", "주말 재일정": "App.tsx"},
+    "states": ["장면 준비", "결과 읽기", "닫기"],
+    "differences": ["장소와 시각", "지출이 있을 때 금액", "닫은 뒤 주식창 열기"]
+  },
+  {
     "id": "opening", "title": "첫 출근 이야기 보기", "component": "Opening", "source": "Opening.tsx",
     "routes": {"새 인생": "ChapterApp.tsx", "구판 시작": "App.tsx"},
     "states": ["재생", "다음", "건너뛰기"],
@@ -81,7 +87,13 @@
     "id": "scene-clock", "title": "시각과 장소 확인", "component": "SceneClock", "source": "SceneClock.tsx",
     "routes": {"하루 장면": "App.tsx", "부업": "ShiftScene.tsx", "나이 전환 아침": "ChapterInterlude.tsx"},
     "states": ["시각 갱신", "장소 변경", "날짜 표시"],
-    "differences": ["하루 장면은 실시간 갱신", "부업은 근무지와 진행 시간", "새 아침은 도착 날짜와 기상 시각"]
+    "differences": ["하루 장면은 실시간 갱신", "부업은 근무지와 진행 시간", "새 아침은 도착 날짜와 기상 시각", "장면 시계는 '11월 16일 월'처럼 띄어 쓰고 창과 문장은 '11월 16일(월)'로 쓴다"]
+  },
+  {
+    "id": "scene-action", "title": "장면 위 행동", "component": "SceneActionButton", "source": "UiChrome.tsx",
+    "routes": {"하루 장면": "App.tsx", "지켜보기": "App.tsx"},
+    "states": ["기본", "초점", "비활성"],
+    "differences": ["홀로 놓인 출근하기·잠자기는 장면 버튼 높이 56(--ui-scene-action-size)", "저녁 생활하기·잠자기는 나란히 놓인 작은 버튼 쌍이라 44를 유지한다(handoff/features/evening-preview.md에서 승인한 배치)", "지켜보기는 출근하기·잠자기와 같은 자리의 홀로 놓인 버튼이고, 새 판에서 주식을 가진 거래일 08:00~20:00에만 보이며 지켜보는 동안 숨는다(docs/screens/game-2.0/clock-rules/spec.md)"]
   },
   {
     "id": "speed", "title": "게임 배속 전환", "component": "SpeedSeg", "source": "SpeedSeg.tsx",
@@ -112,6 +124,12 @@
     "routes": {"55세 자산": "Notebook.tsx", "67세 도착": "ChapterInterlude.tsx"},
     "states": ["여유액", "부족액"],
     "differences": ["55세는 현재 자산 정리 예상액과 그 근거", "67세는 실제 이월금과 남은 지출"]
+  },
+  {
+    "id": "summary-details", "title": "합산 요약 펼치기", "component": "SummaryDetails", "source": "SummaryDetails.tsx",
+    "routes": {"2.0 자산 탭": "Notebook.tsx", "2.0 오늘의 결산": "Settle.tsx"},
+    "states": ["접힘", "펼침", "초점"],
+    "differences": ["자산 탭은 이름과 합산을 두 줄로, 결산은 한 줄로 줄여 보여 줌", "펼친 내용은 각 화면의 내역 목록"]
   },
   {
     "id": "duration", "title": "소요 시간 읽기", "component": "ChoiceDuration", "source": "ChoiceDuration.tsx",

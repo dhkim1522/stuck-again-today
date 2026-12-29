@@ -25,6 +25,8 @@ export interface CompletedLife {
   facts: LifeFact[];
   recovery?: Pick<RecoveryState, 'events' | 'phase'>;
   finalCash: number;
+  /** life-v3 시장으로 끝낸 판. 예전 기록에는 없어 기존 엔딩 문장을 쓴다. */
+  newStory?: true;
 }
 
 /** 첫 거래일의 1주년 직전 마지막 거래일, 애프터장 마감 시각. */
@@ -48,5 +50,6 @@ export function completedLife(progress: ChapterProgress, name: string): Complete
     investmentProfit: (progress.account.realized ?? 0) - (progress.account.credit?.interest ?? 0), endCash: progress.account.cash });
   const recovery = progress.account.recovery;
   return structuredClone({ runId: progress.runId, name, completedAt: progress.settlement.completedAt, chapters, facts: progress.facts,
-    finalCash: progress.account.cash, ...(recovery && { recovery: { events: recovery.events, phase: recovery.phase } }) });
+    finalCash: progress.account.cash, ...(recovery && { recovery: { events: recovery.events, phase: recovery.phase } }),
+    ...(/^life-v3:/.test(progress.market.seed) && { newStory: true as const }) });
 }

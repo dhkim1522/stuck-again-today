@@ -1,16 +1,22 @@
 import { isEmployed } from '../employment.ts';
 import { resolveRecoveryAtClose } from '../recovery.ts';
 import { DAILY_LINES, RETIRED_DAILY_LINES, type DailyFlag, type DailyLineRule, type DailyLineScreen } from '../../data/dailyLines.ts';
+import {
+  DAILY_LINE_GAP_V3, DAILY_LINE_MEMORY_V3, DAILY_LINE_V3_BEFORE, DAILY_LINE_V3_EVENTS, DAILY_LINE_V3_LINE_RULES, DAILY_LINES_V3_MORE, QUIET_WEEKEND_LINES,
+  RETIRED_DAILY_LINES_V3, WORK_DAY_LINES, type DailyLineRuleV3, type LineFact,
+} from '../../data/dailyLinesV3.ts';
 import { LIFE_CARDS } from '../../data/lifeCards.ts';
 import { CREDIT, DAILY_LINE_MEMORY } from '../../data/money.ts';
 import { TIME } from '../../data/time.ts';
 import { isDelisted } from '../delisting.ts';
 import { todayConditions } from '../conditions.ts';
 import { Rng } from '../rng.ts';
+import { isNewStoryMarket } from '../storyConditions.ts';
 import { debtOf, forcedSales, marginRatio } from './credit.ts';
+import { lineFactsV3 } from './dailyLineFacts.ts';
 import { lifeFollowUp } from './lifeCards.ts';
 import type { Account, DayRecord, GameWorld } from './state.ts';
-import { portfolio } from './valuation.ts';
+import { pnlRateOf, portfolio } from './valuation.ts';
 
 // 지난 기록 덜어 내기. 매일 사고파는 사람이면 3년에 1.5MB까지 커지므로(src/tools/save-size.ts) 오래된 것은 버린다.
 // 덜어 내도 계좌는 똑같이 움직인다: 결산은 그날 장부만, 계좌 상태는 최근 며칠 결산만, 생활 카드는 쉬는 기간만큼만 본다.
@@ -35,6 +41,10 @@ export interface LineSituation {
   weather: string;
   /** 오늘 매수·매도를 했나 (요약 화면은 없음 = 안 했음) */
   traded?: boolean;
+  /** 그날의 계절. 새 판(life-v3)만 넘긴다 */
+  season?: string;
+  /** 그날의 사실(dailyLinesV3.ts LineFact). 새 판만 넘긴다 */
+  facts?: LineFact[];
 }
 
 function lineMatches(r: DailyLineRule, s: LineSituation): boolean {
@@ -47,6 +57,7 @@ function lineMatches(r: DailyLineRule, s: LineSituation): boolean {
   if (w.traded != null && w.traded !== !!s.traded) return false;
   if (w.special && !w.special.some((d) => s.special.includes(d))) return false;
   if (w.weather && !w.weather.includes(s.weather)) return false;
+  if (w.season && !(s.season && w.season.includes(s.season))) return false;
   return true;
 }
 
@@ -84,6 +95,77 @@ export function pickScreenLine(
   return pickFrom(mine, seed, date, s, recent);
 }
 
+// ── 새 판(life-v3)의 고르는 법 (src/data/dailyLinesV3.ts 맨 위 설명, 10-retired-lines 8절·12절) ──
+
+function factsAllow(s: LineSituation, guard: Pick<DailyLineRuleV3, 'needs' | 'unless'> | undefined): boolean {
+  const facts = s.facts ?? [];
+  return !guard || ((guard.needs ?? []).every((f) => facts.includes(f)) && !(guard.unless ?? []).some((f) => facts.includes(f)));
+}
+
+/** 그날 거짓이 되는 문장을 뺀 묶음의 문장 */
+function usableLines(r: DailyLineRuleV3, s: LineSituation): string[] {
+  return r.lines.filter((line) => factsAllow(s, DAILY_LINE_V3_LINE_RULES[line]));
+}
+
+/** 재직 판의 새 판 층: 지금 묶음에 새 판 문장을 더하고 「출근한 하루」 묶음을 넣는다(#50). 기존 판의 DAILY_LINES는 그대로 */
+const EMPLOYED_LINES_V3: DailyLineRuleV3[] = [
+  ...DAILY_LINES.map((r) => (DAILY_LINES_V3_MORE[r.id] ? { ...r, lines: [...r.lines, ...DAILY_LINES_V3_MORE[r.id]!] } : r)),
+  WORK_DAY_LINES,
+];
+
+/**
+ * 새 판의 후보 묶음 차례: 그날의 일이 따로 있는 묶음 → 마·나·다·라 → 그 판의 나머지 묶음.
+ * 앞뒤 무리 안은 우선순위 차례다. 일터가 없는 판은 공통 층에 67세 층(retired67)을 더한 묶음을 쓴다.
+ */
+export function dailyLineRulesV3(employed: boolean): DailyLineRuleV3[] {
+  const layer = (employed ? EMPLOYED_LINES_V3 : RETIRED_DAILY_LINES_V3).filter((r) => !r.on);
+  const byPriority = (rules: DailyLineRuleV3[]) => [...rules].sort((x, y) => y.priority - x.priority);
+  const events = new Set(DAILY_LINE_V3_EVENTS);
+  return [
+    ...byPriority(layer.filter((r) => events.has(r.id))),
+    ...DAILY_LINE_V3_BEFORE,
+    ...byPriority(layer.filter((r) => !events.has(r.id))),
+  ];
+}
+
+/**
+ * 새 판의 고르는 법. 묶음은 지금처럼 차례대로 확률(날짜 시드)로 정하고, 아무것도 뽑히지 않으면 맨 끝 묶음을 쓴다.
+ * 묶음 안에서는 최근에 쓰지 않은 문장 가운데 하나, 다 썼으면 가장 오래전에 쓴 문장을 고른다.
+ * 가장 오래전에 쓴 문장도 DAILY_LINE_GAP_V3번 안에 쓴 것이면 그 묶음을 넘기고 뒤 후보로 굴림을 잇는다.
+ * 같은 상황이 오래 이어지는 판(갚는 중인데 빚이 줄지 않는 해)에 몇 문장만 매일 돌지 않게 한다. 마지막 후보면 그대로 쓴다.
+ */
+export function pickLineV3(rules: DailyLineRuleV3[], seed: string, date: string, s: LineSituation, recent: string[]): { rule: string; line: string } | null {
+  const cands = rules.filter((r) => lineMatches(r, s) && factsAllow(s, r) && usableLines(r, s).length > 0);
+  if (!cands.length) return null;
+  const spaced = (l: string) => recent.length - recent.lastIndexOf(l) > DAILY_LINE_GAP_V3;
+  let passed: { rule: string; line: string } | null = null;
+  for (let start = 0; ; ) {
+    let idx = cands.length - 1;
+    for (let i = start; i < cands.length; i++) {
+      if (Rng.of(seed, 'line-rule', date, cands[i]!.id).next() < cands[i]!.chance) {
+        idx = i;
+        break;
+      }
+    }
+    const rule = cands[idx]!;
+    const lines = usableLines(rule, s);
+    const fresh = lines.filter((l) => !recent.includes(l));
+    if (fresh.length) return { rule: rule.id, line: Rng.of(seed, 'line', date, rule.id).pick(fresh) };
+    const oldest = lines.reduce((best, l) => (recent.lastIndexOf(l) < recent.lastIndexOf(best) ? l : best));
+    if (spaced(oldest)) return { rule: rule.id, line: oldest };
+    // 간격이 모자라면 다음 묶음을 본다. 끝까지 모자라면 지나온 묶음 가운데 가장 오래전에 쓴 문장
+    if (!passed || recent.lastIndexOf(oldest) < recent.lastIndexOf(passed.line)) passed = { rule: rule.id, line: oldest };
+    if (idx === cands.length - 1) return passed;
+    start = idx + 1;
+  }
+}
+
+/** 새 판 주말·돌아옴 요약의 한 줄. 주말은 큰 사건 뒤 조용한 문장(마)을 가장 먼저 본다 */
+export function pickScreenLineV3(on: DailyLineScreen, seed: string, date: string, s: LineSituation, recent: string[]): { rule: string; line: string } | null {
+  const mine: DailyLineRuleV3[] = [...(on === 'weekend' ? [QUIET_WEEKEND_LINES] : []), ...DAILY_LINES.filter((r) => r.on === on).sort((x, y) => y.priority - x.priority)];
+  return pickLineV3(mine, seed, date, s, recent);
+}
+
 export function closeDay(a: Account, world: GameWorld, day: number): void {
   const t = { day, minute: TIME.afterClose };
   for (const [stock, { qty, avg }] of Object.entries(a.holdings)) {
@@ -96,7 +178,7 @@ export function closeDay(a: Account, world: GameWorld, day: number): void {
   const md = world.day(day);
   const p = portfolio(a, world, t);
   const pnl = p.total - a.base - a.flow;
-  const pnlRate = a.base > 0 ? pnl / a.base : 0;
+  const pnlRate = pnlRateOf(a, world, pnl);
   const trades = a.ledger.filter((e) => e.day === day && (e.kind === 'buy' || e.kind === 'sell'));
 
   const flags: DailyFlag[] = [];
@@ -120,6 +202,9 @@ export function closeDay(a: Account, world: GameWorld, day: number): void {
   if (p.cash < 0) flags.push('minusCash');
   // 신용: 오늘 반대매매를 당했나, 빌린 돈이 있나, 담보 부족인가(다음 거래일 08:00 반대매매)
   if (forcedSales(a, day).length) flags.push('marginCall');
+  const severance = a.ledger.some((e) => e.day === day && e.kind === 'severance');
+  if (severance) flags.push('severance');
+  if (a.ledger.some((e) => e.day === day && e.kind === 'bonus')) flags.push('bonus');
   const debt = debtOf(a);
   const ratio = marginRatio(a, world, t);
   const interest = a.ledger.filter((e) => e.day === day && e.kind === 'interest').reduce((s, e) => s + (e.debt ?? 0), 0);
@@ -135,14 +220,18 @@ export function closeDay(a: Account, world: GameWorld, day: number): void {
 
   const cond = todayConditions(world, t, { playerStartDay: a.startDay });
   const date = world.calendar.dateOf(day);
-  const { rule, line } = pickDailyLine(
-    a.seed,
-    date,
-    { pnl: pnlRate * 100, lossStreak, winStreak, flags, special: cond.special, weather: cond.weather, traded: trades.length > 0 },
-    a.recentLines,
-    isEmployed(a) ? DAILY_LINES : RETIRED_DAILY_LINES,
-  );
-  a.recentLines = [...a.recentLines, line].slice(-DAILY_LINE_MEMORY);
+  const situation: LineSituation = { pnl: pnlRate * 100, lossStreak, winStreak, flags, special: cond.special, weather: cond.weather, traded: trades.length > 0 };
+  // 위로금을 받은 날은 퇴근 때 직장을 떠났어도 그날 출근했다
+  const employed = isEmployed(a) || severance;
+  const v3 = isNewStoryMarket(world.calendar);
+  const { rule, line } = v3
+    ? pickLineV3(dailyLineRulesV3(employed), a.seed, date, {
+      ...situation,
+      season: cond.season,
+      facts: lineFactsV3(a, world, { day, cash: p.cash, holding: p.holdings.length > 0, holdingLoss: p.holdings.some((h) => h.pnl < 0), traded: trades.length > 0, pnl, onCredit: debt > 0, severance }),
+    }, a.recentLines) ?? pickDailyLine(a.seed, date, situation, a.recentLines, employed ? DAILY_LINES : RETIRED_DAILY_LINES_V3)
+    : pickDailyLine(a.seed, date, situation, a.recentLines, employed ? DAILY_LINES : RETIRED_DAILY_LINES);
+  a.recentLines = [...a.recentLines, line].slice(-(v3 ? DAILY_LINE_MEMORY_V3 : DAILY_LINE_MEMORY));
   const followUp = lifeFollowUp(a, day);
 
   a.days.push({
@@ -170,6 +259,11 @@ export function closeDay(a: Account, world: GameWorld, day: number): void {
   resolveRecoveryAtClose(a, date, t, p.total);
   a.base = p.total;
   a.flow = 0;
+  if (v3) {
+    // 파산 정리로 주식을 판 뒤의 값으로 잰다
+    const after = portfolio(a, world, t);
+    a.grossBase = after.stocks + Math.max(0, after.cash);
+  }
   trimHistory(a, day);
 }
 
@@ -178,8 +272,8 @@ function trimHistory(a: Account, day: number): void {
   if (a.days.length <= HISTORY.keepDays + HISTORY.trimEvery) return;
   const from = day - HISTORY.keepDays + 1;
   a.days = a.days.filter((d) => d.day >= from);
-  // 옷값과 상장폐지 정산은 같은 장의 오래된 일일 기록을 덜어 낸 뒤에도 장부에 남긴다.
-  a.ledger = a.ledger.filter((e) => e.day >= from || e.kind === 'wardrobePurchase' || e.kind === 'delisting');
+  // 옷값(상점 구매, 사흘의 옷 판매·되사기)과 상장폐지 정산, 희망퇴직 위로금은 같은 장의 오래된 일일 기록을 덜어 낸 뒤에도 장부에 남긴다.
+  a.ledger = a.ledger.filter((e) => e.day >= from || e.wardrobeItem !== undefined || e.kind === 'delisting' || e.kind === 'severance');
   a.cards = a.cards.filter((c) => c.pending || (c.chosenDay ?? c.day) > day - CARD_KEEP_DAYS);
 }
 

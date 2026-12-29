@@ -1,26 +1,24 @@
+import { lifeCardById } from '../../data/lifeCardCatalog.ts';
 import { COWORKER_DINNER_FOLLOW_UP, COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE, FIRST_WEEK_STORIES, LIFE_CARDS, type LifeCard } from '../../data/lifeCards.ts';
 import { LIFE_CARD_DAILY_CHANCE, LIFE_CARD_MINUTES } from '../../data/money.ts';
 import { TIME } from '../../data/time.ts';
-import { chapterLifeBlock, chapterLifeDay, chapterLifeMinute } from '../chapterEvents.ts';
+import { LUNCH_BET_RULES } from '../../data/stories/lunchBet.ts';
+import { blindDateWindows, retirementWalkOpenings } from '../blindDateWindows.ts';
+import type { Calendar } from '../calendar.ts';
+import { CAREER_HANDOVER_ACCEPTED, careerWindow } from '../careerStory.ts';
+import { chapterLifeBlock, chapterLifeDay, chapterLifeMinute, chapterLifeMinutesV3, lifeMinuteClear } from '../chapterEvents.ts';
 import { compareTime, type GameTime } from '../clock.ts';
-import { specialDaysOf, type TodayConditions } from '../conditions.ts';
+import { bundleCardOpenings } from '../lifeStoryBundle.ts';
+import { isLunchScheduled, lunchBetOn } from '../lunchBet.ts';
+import { specialDaysOf } from '../conditions.ts';
 import { isEmployed } from '../employment.ts';
 import { Rng } from '../rng.ts';
+import { isNewStoryMarket } from '../storyConditions.ts';
+import { cardMatches } from './cardMatches.ts';
+import { bridgeMinutesOn, noteCardChosen, noteCardShown } from './lifeCardLog.ts';
+import { drawNewStoryCard, followUpDays, newStoryBlockOpens, newStoryChanceDay, newStorySpecialDay } from './lifeCardsV3Draw.ts';
 import { addFlow, type Account, type CardShown, type GameWorld } from './state.ts';
 import { conditionsFor } from './valuation.ts';
-
-function cardMatches(card: LifeCard, c: TodayConditions): boolean {
-  const w = card.when;
-  if (!w) return true;
-  if (w.months && !w.months.includes(Number(c.date.slice(5, 7)))) return false;
-  if (w.weekdays && !w.weekdays.includes(c.weekday)) return false;
-  if (w.season && !w.season.includes(c.season)) return false;
-  if (w.weather && !w.weather.includes(c.weather)) return false;
-  if (w.special && !w.special.some((s) => c.special.includes(s))) return false;
-  if (w.mood && !w.mood.includes(c.account)) return false;
-  if (w.event && !w.event.some((e) => c.events.ongoing.some((o) => o.template === e) || c.events.today.some((n) => n.template === e))) return false;
-  return true;
-}
 
 /** 그날 생활 카드가 뜨는 시각 (모두에게 같다) */
 function cardMinute(seed: string, date: string): number {
@@ -28,9 +26,13 @@ function cardMinute(seed: string, date: string): number {
   return LIFE_CARD_MINUTES.from + Math.floor(r.next() * (LIFE_CARD_MINUTES.to - LIFE_CARD_MINUTES.from));
 }
 
-function drawCard(a: Account, world: GameWorld, day: number, minute: number): CardShown | null {
+function drawCard(a: Account, world: GameWorld, day: number, minute: number, slots?: readonly number[]): CardShown | null {
   const date = world.calendar.dateOf(day);
   const t = { day, minute };
+  if (isNewStoryMarket(world.calendar)) {
+    const card = drawNewStoryCard(a, world, t, slots);
+    return card ? showCard(a, world, t, date, card) : null;
+  }
   const cond = conditionsFor(a, world, t);
   const rng = Rng.of(a.seed, 'life', date);
   const roll = rng.next();
@@ -73,8 +75,9 @@ function showCard(a: Account, world: GameWorld, t: GameTime, date: string, card:
   return { key: `${date}:${card.id}`, card: card.id, ...t, stock, pending: !!card.choices };
 }
 
-export function cardText(shown: CardShown, stockName: (id: string) => string): { title: string; text: string } {
-  const card = LIFE_CARDS.find((c) => c.id === shown.card)!;
+/** newStory: 새 판(life-v3)이면 그 판의 글(lifeCardById) */
+export function cardText(shown: CardShown, stockName: (id: string) => string, newStory = false): { title: string; text: string } {
+  const card = lifeCardById(shown.card, newStory)!;
   const fill = (s: string) => s.replaceAll('{stock}', shown.stock ? stockName(shown.stock) : '');
   return { title: fill(card.title), text: fill(card.text) };
 }
@@ -83,7 +86,7 @@ export function cardText(shown: CardShown, stockName: (id: string) => string): {
 export function chooseCard(a: Account, key: string, choice: 0 | 1, t: GameTime): boolean {
   const shown = a.cards.find((c) => c.key === key && c.pending);
   if (!shown) return false;
-  const card = LIFE_CARDS.find((c) => c.id === shown.card)!;
+  const card = lifeCardById(shown.card)!;
   if (card.employedOnly && !isEmployed(a)) return false;
   if (isFirstWeekCard(a, shown)) {
     if (compareTime(t, shown) < 0 || chosenFirstWeekCard(a, t.day)) return false;
@@ -92,6 +95,7 @@ export function chooseCard(a: Account, key: string, choice: 0 | 1, t: GameTime):
   const ch = card.choices![choice];
   shown.pending = false;
   shown.choice = choice;
+  noteCardChosen(a, shown, choice, t.day);
   if (ch.cash) {
     addFlow(a, { day: t.day, minute: t.minute, kind: 'card', amount: ch.cash, card: card.id, note: ch.label });
   }
@@ -107,7 +111,7 @@ export function chooseCard(a: Account, key: string, choice: 0 | 1, t: GameTime):
 export function missCards(a: Account, day: number, minute: number): void {
   for (const shown of a.cards) {
     if (!shown.pending || shown.day >= day || isFirstWeekCard(a, shown)) continue;
-    const card = LIFE_CARDS.find((c) => c.id === shown.card);
+    const card = lifeCardById(shown.card);
     if (card?.employedOnly && a.employment && !isEmployed(a)) {
       shown.pending = false;
       shown.missed = true;
@@ -128,7 +132,7 @@ export function missCards(a: Account, day: number, minute: number): void {
 }
 
 export function pendingCards(a: Account): CardShown[] {
-  return a.cards.filter(shown => shown.pending && (isEmployed(a) || !LIFE_CARDS.find(card => card.id === shown.card)?.employedOnly));
+  return a.cards.filter(shown => shown.pending && (isEmployed(a) || !lifeCardById(shown.card)?.employedOnly));
 }
 
 const WEEK_TWO_MONITOR_OFFSET = 6;
@@ -156,6 +160,7 @@ function fixedLifeCard(a: Account, day: number) {
 }
 
 function calendarLifeCard(a: Account, world: GameWorld, day: number, before: number): boolean {
+  if (isNewStoryMarket(world.calendar)) return newStorySpecialDay(a, world, day, before);
   return LIFE_CARDS.some(card => {
     if (!card.always || card.weight <= 0 || (card.employedOnly && !isEmployed(a))) return false;
     if (a.cards.some(c => c.card === card.id && c.day < before && day - c.day < card.cooldown)) return false;
@@ -170,15 +175,28 @@ function chapterLifeCardDue(a: Account, world: GameWorld, day: number): boolean 
   const block = chapterLifeBlock(offset, a.lifeEventDays);
   if (!block) return false;
   const blockStart = a.startDay + block[0]!;
-  return chapterLifeDay(a.seed, a.lifeEventAge!, offset, block.map(offset => {
+  const newStory = isNewStoryMarket(world.calendar);
+  const prefer = newStory ? followUpDays(a) : undefined;
+  const slots = block.map(offset => {
     const time = a.startDay + offset;
     return {
       offset,
       fixed: !!fixedLifeCard(a, time),
       used: a.cards.some(c => c.day === time),
-      special: calendarLifeCard(a, world, time, blockStart),
+      // 새 판은 날씨·특별한 날 카드가 뜰 수 있는 날도 먼저 잡는다(#50)
+      special: calendarLifeCard(a, world, time, blockStart) || (newStory && newStoryChanceDay(a, world, time, blockStart)),
     };
-  }), { calendar: world.calendar, start: a.startDay });
+  // 새 판: 이야기 카드 때문에 그날 띄울 자리가 없는 날은 빼고, 묶음의 다른 날에 띄운다
+  }).filter(slot => !newStory || slot.fixed || slot.used || !storyFillsDay(a, world, a.startDay + slot.offset));
+  if (!slots.some(slot => slot.offset === offset)) return false;
+  const preferDay = prefer && ((offset: number) => prefer(a.startDay + offset));
+  // 새 판은 묶음마다 많아야 한 장이고, 뒤 카드의 창에 든 날을 먼저 잡는다. 그날만의 카드나 뒤 카드가 있는 묶음은 늘 띄우고,
+  // 나머지는 남은 카드와 남은 묶음을 견주어 쉬기도 한다(#50)
+  const plan = preferDay && {
+    limit: slots.some(slot => slot.special || preferDay(slot.offset)) || newStoryBlockOpens(a, world, blockStart, block.length) ? 1 : 0,
+    prefer: preferDay,
+  };
+  return chapterLifeDay(a.seed, a.lifeEventAge!, offset, slots, { calendar: world.calendar, start: a.startDay }, plan);
 }
 
 function chosenFirstWeekCard(a: Account, day: number): CardShown | undefined {
@@ -198,7 +216,7 @@ export function lifeFollowUp(a: Account, day: number): string | undefined {
   const card = chosenFirstWeekCard(a, day - 1) ??
     a.cards.find((c) => c.card === COWORKER_DINNER_ID && c.day === day - 1 && !c.pending && !c.missed);
   if (!card) return;
-  const workCard = LIFE_CARDS.find(item => item.id === card.card)?.employedOnly;
+  const workCard = lifeCardById(card.card)?.employedOnly;
   const changedWork = a.employment?.history.some(change => change.age === a.lifeEventAge && change.at.day === day);
   if (workCard && (!isEmployed(a) || changedWork)) return;
   const choice = card.choice;
@@ -206,14 +224,16 @@ export function lifeFollowUp(a: Account, day: number): string | undefined {
   return choice === 0 || choice === 1 ? (story?.followUp ?? COWORKER_DINNER_FOLLOW_UP)[choice] : undefined;
 }
 
-function cardStep(a: Account, world: GameWorld, t: GameTime, date: string, scheduled?: string): void {
-  const story = scheduled ? LIFE_CARDS.find((card) => card.id === scheduled) : undefined;
+/** slots: 새 판에서 그날 카드를 띄울 수 있는 후보 시각. 뽑힌 카드가 지금 때에 맞지 않으면 다음 후보를 기다린다 */
+function cardStep(a: Account, world: GameWorld, t: GameTime, date: string, scheduled?: string, slots?: readonly number[]): void {
+  const story = scheduled ? lifeCardById(scheduled) : undefined;
   // Older retirement saves may already carry fixed first-week stories.
   if (story?.employedOnly && a.employment && !isEmployed(a)) return;
-  const shown = story ? showCard(a, world, t, date, story) : drawCard(a, world, t.day, t.minute);
+  const shown = story ? showCard(a, world, t, date, story) : drawCard(a, world, t.day, t.minute, slots);
   if (!shown) return;
   a.cards.push(shown);
-  const card = LIFE_CARDS.find((c) => c.id === shown.card)!;
+  noteCardShown(a, world.calendar, shown);
+  const card = lifeCardById(shown.card)!;
   if (!card.choices && card.cash) {
     addFlow(a, { ...t, kind: 'card', amount: card.cash, card: card.id, note: card.label });
   }
@@ -228,6 +248,84 @@ export function restoreMovedStory(a: Account, world: GameWorld, from: GameTime):
   }
 }
 
+/** 장의 마지막 시각. `lifeEventDays`가 없는 옛 저장은 없다 */
+function chapterEnd(a: Account): GameTime | undefined {
+  return a.lifeEventDays === undefined ? undefined : { day: a.startDay + a.lifeEventDays - 1, minute: TIME.afterClose };
+}
+
+const fixedOpenings = new WeakMap<Calendar, Map<string, Map<number, number[]>>>();
+
+/**
+ * 새 판: 달력만으로 정해지는 이야기 카드가 열리는 날과 시각. 묶음 카드는 변형까지, 연애·직장 이야기는 판의 기록이 없을 때의 창과
+ * 55세 인수인계(17:00)와 새 판 55세 저녁 산책(19:00, 기록과 상관없이 열릴 수 있는 날 모두)을 센다. 생활 카드는 판의 기록을 받지 않으므로 기록에 따라 갈리는 카드는 모두 세는 상위 집합이다.
+ */
+function calendarOpenings(age: number, startDay: number, deadline: GameTime, calendar: Calendar): Map<number, number[]> {
+  let cache = fixedOpenings.get(calendar);
+  if (!cache) fixedOpenings.set(calendar, cache = new Map());
+  const key = `${age}:${startDay}:${deadline.day}`;
+  const saved = cache.get(key);
+  if (saved) return saved;
+  const days = new Map<number, number[]>();
+  const add = (at: GameTime) => days.set(at.day, [...days.get(at.day) ?? [], at.minute]);
+  for (const opening of bundleCardOpenings(age, startDay, deadline, calendar)) add(opening);
+  for (const w of blindDateWindows(age, startDay, deadline, [], calendar)) if (!w.weekendDate) add(w.from);
+  for (const at of retirementWalkOpenings(age, startDay, deadline, calendar)) add(at);
+  const careers = [careerWindow(age, startDay, deadline, [], calendar),
+    age === 55 ? careerWindow(age, startDay, deadline, [CAREER_HANDOVER_ACCEPTED], calendar) : undefined];
+  for (const w of careers) if (w) add(w.from);
+  cache.set(key, days);
+  return days;
+}
+
+/**
+ * 새 판: 그날 이야기 카드가 열리는(열릴 수 있는) 시각. 달력으로 정해지는 카드에 계좌로 정해지는 카드(사흘, 사흘 때문에 밀린 날)와
+ * 입력마다 적어 둔 다 카드(`noteBridgeTimes`)를 더한다.
+ * lunch: 점심 내기(12:10). 'now'는 지금 계좌로 본 그날 일정, 'any'는 일정과 상관없이 센다(후보 시각을 고를 때).
+ */
+function storyOpenings(a: Account, world: GameWorld, day: number, lunch: 'now' | 'any' | 'none'): number[] {
+  const deadline = chapterEnd(a);
+  if (!deadline) return [];
+  const minutes = [...calendarOpenings(a.lifeEventAge!, a.startDay, deadline, world.calendar).get(day) ?? []];
+  for (const opening of bundleCardOpenings(a.lifeEventAge!, a.startDay, deadline, world.calendar, a)) {
+    if (opening.day === day) minutes.push(opening.minute);
+  }
+  minutes.push(...bridgeMinutesOn(a, day));
+  if (lunch === 'any' || (lunch === 'now' && (lunchBetOn(a, day) || isLunchScheduled(a, world, day)))) {
+    minutes.push(LUNCH_BET_RULES.offerMinute);
+  }
+  return minutes;
+}
+
+/** 새 판: 달력으로 정해지는 이야기 카드만으로도 그날 생활 카드를 띄울 시각이 남지 않는다 */
+function storyFillsDay(a: Account, world: GameWorld, day: number): boolean {
+  const deadline = chapterEnd(a);
+  const openings = deadline && calendarOpenings(a.lifeEventAge!, a.startDay, deadline, world.calendar).get(day);
+  if (!openings) return false;
+  const date = world.calendar.dateOf(day);
+  return !chapterLifeMinutesV3(a.seed, date, openings).some(minute => lifeMinuteClear(minute, openings));
+}
+
+/**
+ * 그날의 생활 카드 차례. 새 판은 이야기 카드가 열리는 시각의 앞뒤 `storyGap`분을 피해 그날 안의 다음 빈 시각에 띄운다.
+ * 후보 시각마다 차례를 두고, 그 시각의 계좌로 비어 있는지 본다. 그래서 동기화를 어떻게 나눠 불러도 같은 시각에 뜬다.
+ * 뽑힌 카드가 글에 맞는 때(data/lifeCardTimes.ts)가 아니면 그날의 다음 후보 시각까지 기다린다.
+ */
+export function scheduledCardSteps(a: Account, world: GameWorld, day: number): { minute: number; run: () => void }[] {
+  const step = scheduledCardStep(a, world, day);
+  if (a.lifeEventAge === undefined || fixedLifeCard(a, day) || !isNewStoryMarket(world.calendar)) return [step];
+  const date = world.calendar.dateOf(day);
+  const candidates = chapterLifeMinutesV3(a.seed, date, storyOpenings(a, world, day, 'any'));
+  return candidates.map(minute => ({
+    minute,
+    run: () => {
+      const openings = storyOpenings(a, world, day, 'now');
+      if (!chapterLifeCardDue(a, world, day) || !lifeMinuteClear(minute, openings)) return;
+      cardStep(a, world, a.at, date, undefined, candidates.filter(m => lifeMinuteClear(m, openings)));
+    },
+  }));
+}
+
+/** 그날 생활 카드가 처음 뜰 수 있는 시각(측정 도구용). 새 판에서 이야기 카드를 피해 옮기는 것은 `scheduledCardSteps` */
 export function scheduledCardStep(a: Account, world: GameWorld, day: number) {
   const date = world.calendar.dateOf(day);
   const story = fixedLifeCard(a, day);

@@ -1,0 +1,540 @@
+{
+  "author": "dhkim1522",
+  "changes": {
+    "docs/screens/game-2.0/story-cards/preview.tsx": "f4b961b46c529a46ec60a9f558f7ef7dfe6b2608",
+    "src/ui/App.tsx": "6660707c3fd0ef14cdd0d2b28afb8363fe083a74",
+    "src/ui/BackView.tsx": "1334f9cf3dfb672c08781b0c7c9cc9b033d315e7",
+    "src/ui/BlindDateCard.tsx": "85877b1c943917fda74dc1782de36a78d5acd8b7",
+    "src/ui/CardPreview.tsx": "eb7b46e3a562cefdb2b012426bed93372966989c",
+    "src/ui/ChapterEnding.tsx": "35011449bb419ed7dcf3d776006666c0e033345a",
+    "src/ui/ChapterInterlude.tsx": "b367f4f77a9295f562ee4386c33e0d847fa7a920",
+    "src/ui/ChapterMore.tsx": "6ddd715ff7ae18b02c1e6ca0083455e2df678321",
+    "src/ui/CompanyAnnouncement.tsx": "5dc7b35be71d6583654357c6f884536e79f2f1bc",
+    "src/ui/CreditView.tsx": "21bf04aa896151cf4def482f0560238d1fdc1409",
+    "src/ui/DailyAttention.tsx": "ca632dfac31dbd1fbe66d24fb15754e6966bea94",
+    "src/ui/DexView.tsx": "338ee1d03f9d19190f0ae285570cee46718b66a3",
+    "src/ui/EmploymentPanel.tsx": "0d1f0fa0331de29b029153634ffc0f67807aad42",
+    "src/ui/EveningLife.tsx": "2e8acd0e79af8e869865ac3130cc4374bf97471a",
+    "src/ui/EventModal.tsx": "43ec993eb5b9292038b9d063dbaab7a6be25ce4d",
+    "src/ui/LifeCard.tsx": "fb6eb3657029aadcad6d57da18159d3aa8d29535",
+    "src/ui/NewsTab.tsx": "a70b3c3a924568dc0a60ee4e51de1e069b7cac66",
+    "src/ui/Notebook.tsx": "06858ed95972ca27088c722983deffb9507fd8fa",
+    "src/ui/Phone.tsx": "0dc578852dd4b1d00290e004e60771dd14922dbf",
+    "src/ui/PlaceResult.tsx": "9f05955a35ef79da021cb37f36724e07d36446a2",
+    "src/ui/RecoveryBudget.tsx": "f53b5526dfb1297c72a77bc94cbfa978032516ee",
+    "src/ui/RecoverySettlement.tsx": "a9b9ffb4f1f6f1f25a0ad0ffa345e20194d7b96a",
+    "src/ui/Settings.tsx": "d4cad72f4b45a7e85b88e3b1699ea889a026b704",
+    "src/ui/Settle.tsx": "f1e559d4b32e1d31c2e4c89701595a984f531326",
+    "src/ui/ShiftScene.tsx": "dd28579e85cef43705559666444ce174aa8e911f",
+    "src/ui/StockDetail.tsx": "422a32f05ce425c561819f2509ba220d9de6eb0d",
+    "src/ui/StockList.tsx": "31e5ddbdd1171e64d557f463512a3b23a51ada4b",
+    "src/ui/WeekendPlaceCard.tsx": "9f9f5616fcfd0f7cfcee36db726a8777af5243f3",
+    "src/ui/WeekendRace.tsx": "14527f9dcd06287b98262aec4544a9bb50421048",
+    "src/ui/blindDate.ts": "09d34d74a08c0983e245bb0495942e3c8eb734f3",
+    "src/ui/broker-trade.css": "639acd092177806e38287c5c7560853f92697d6b",
+    "src/ui/chapterInterlude.css": "fc4685ec19298704db754df6db1a4109a1f43b7b",
+    "src/ui/chapterInterludeStory.ts": "2771e49b2c34bc6fa55074f49e558bfc256672ab",
+    "src/ui/chapterPlay.ts": "89c4e96f7fd58efcfa66ceec502ba639be191726",
+    "src/ui/chapterStore.ts": "98e77681e5b223b2777413aa7dceddd38e389dc4",
+    "src/ui/console-ui.css": "5aef3529c05902084b66d2106e20406ffd629959",
+    "src/ui/dialogFocus.ts": "9bb9daf75e99665e225ec867e20130da72df3968",
+    "src/ui/event-layout.css": "f7f3607fc833a84f3282204568e8deeaa1c7d56b",
+    "src/ui/game.ts": "9ca532908577cfbc76797d4004f12b59d28f552b",
+    "src/ui/gameCommands.ts": "0b3392547efd62facf58330f0bc7e8d4d2e74d85",
+    "src/ui/investment-readability.css": "f3002ffb9ec3bd505ae4992c0de64206d60fa6d1",
+    "src/ui/life-choice.css": "59e3964fded9b473cbba0db1af76682852bc273f",
+    "src/ui/lifeStoryBundle.ts": "4bafad94df9ac6eccf5012d85a9df9c9e172f59d",
+    "src/ui/lobby.css": "08f5c2ef2000d2e31b225fa433c1877ad24d5cb2",
+    "src/ui/lunchBet.ts": "46edc8e98de6a383e6c6b9d7ee6b9ed5e702e5fc",
+    "src/ui/pixel.ts": "800baee357a20cc94960fab30811cdbb8cc6fbb1",
+    "src/ui/placeScenes.ts": "ebf7f216ddc55ac50147431b70f774705cca47c2",
+    "src/ui/proofRoomText.ts": "c64ff9cb0f4ebd298cb152658c2a1a44acd2bf66",
+    "src/ui/reading-layout.css": "39382b0d1968646ae0379d43f4102815bba5472e",
+    "src/ui/settlementNews.ts": "b5d44098b871974e94c0e905db1ada572db1d0d1",
+    "src/ui/shareCard.ts": "702c6ef1a8b71bafb0fdd24fe39893c5ceb5f84c",
+    "src/ui/shift-scene.css": "358d21f3edd2f138016e69a4100aec9d71b298d9",
+    "src/ui/side-job-completion.css": "89d9ff0cf8af5d26260094fd54ee0f2ce56b3167",
+    "src/ui/style.css": "334b883262a5382addb75802d4c6f7825c8487d6",
+    "src/ui/weekend-place.css": "5192bd2440914c6d3eb0ff351be9221993e5da7a",
+    "src/ui/weekend-race.css": "699361244c10ca6b016ab8cc4fa4500710eba006"
+  },
+  "actions": [
+    {
+      "action": "증권 목록에서 종목 상세를 열고 매수·매도 주문하기",
+      "files": [
+        "src/ui/StockDetail.tsx",
+        "src/ui/Phone.tsx",
+        "src/ui/CompanyAnnouncement.tsx",
+        "src/ui/broker-trade.css",
+        "src/ui/investment-readability.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/StockDetail.tsx",
+        "name": "StockDetail"
+      },
+      "callers": [
+        "src/ui/Phone.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/stock-list-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/stock-list-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드에서 chapter-ui-layout-check가 같은 시드로 증권 목록을 연 상태."
+        },
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/stock-detail-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/stock-detail-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 같은 시드의 종목 상세, 보유 없음."
+        },
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/buy-order-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/buy-order-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 같은 종목의 매수 주문 입력 화면."
+        },
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/sell-order-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/sell-order-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 같은 종목의 매도 주문 입력 화면."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-b",
+        "result": "pass",
+        "record": "handoff/features/v2-1-review-market.md#독립-검수",
+        "steps": "증권 목록에서 종목 상세로 들어가 매수와 매도 주문 화면을 열고 이전 빌드 캡처와 나란히 대조했다. 호가 입력·비율 버튼·주문 버튼은 StockDetail의 같은 부품이다.",
+        "observed": "등락률의 부호가 없어지고 업종 칩 줄 오른쪽 끝이 흐려진 것 외에 구조·정렬·버튼 크기가 같다. 줄바꿈과 잘림은 없다. 신용 안내 문구, 67세 신용 비활성, 상환 입력 초기화는 브라우저로 확인하지 못했다."
+      }
+    },
+    {
+      "action": "직장 취업 화면에서 지원 가능한 일자리 목록 확인하기",
+      "files": [
+        "src/ui/EmploymentPanel.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EmploymentPanel.tsx",
+        "name": "EmploymentPanel"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/employment-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/employment-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. employment-play가 같은 시드로 취업 탭의 일자리 목록을 연 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-b",
+        "result": "pass",
+        "record": "handoff/features/v2-1-review-market.md#독립-검수",
+        "steps": "더보기의 취업 탭을 열어 일자리 목록을 이전 빌드와 대조했다. 같은 EmploymentPanel을 ChapterMore가 렌더한다.",
+        "observed": "구조와 버튼이 같고 금액 표기만 달라졌다. 줄바꿈과 잘림은 없다. 지원 취소 상태와 퇴사 확인 문구는 보지 못했다."
+      }
+    },
+    {
+      "action": "알바 근무를 마치고 퇴근 정산 확인하기",
+      "files": [
+        "src/ui/ShiftScene.tsx",
+        "src/ui/shift-scene.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ShiftScene.tsx",
+        "name": "ShiftScene"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/shift-receipt-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/shift-receipt-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. side-job-timer-play가 같은 시드로 편의점 알바 90분 근무 뒤 정산 화면을 연 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-b",
+        "result": "pass",
+        "record": "handoff/features/v2-1-review-market.md#독립-검수",
+        "steps": "편의점 알바를 90분 채워 퇴근하고 정산 영수증까지 이전 빌드와 대조했다. 퇴근하기와 정산 확인 버튼은 같은 ShiftScene 부품이다.",
+        "observed": "영수증 구조는 같고 버튼 높이가 52px로 통일됐다. 기본·비활성·초점 상태 모두 52px였고 초점 윤곽선도 유지됐다. 퇴근하기 버튼 높이는 사용자 승인 대기 항목이다."
+      }
+    },
+    {
+      "action": "알바 정산 영수증에서 번 돈 확인하고 정산 확인하기",
+      "files": [
+        "src/ui/side-job-completion.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/SideJobCompletion.tsx",
+        "name": "SideJobCompletion"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/shift-receipt-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/shift-receipt-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. side-job-timer-play가 같은 시드로 편의점 알바 90분 근무 뒤 정산 화면을 연 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-b",
+        "result": "pass",
+        "record": "handoff/features/v2-1-review-market.md#독립-검수",
+        "steps": "편의점 알바를 90분 채워 퇴근한 뒤 SideJobCompletion 영수증을 이전 빌드와 대조하고 정산 확인 버튼의 상태를 쟀다.",
+        "observed": "영수증 구조는 같고 정산 확인 버튼이 기본·비활성·초점 모두 52px였다. 고정 높이를 빼도 글자가 잘리거나 줄바꿈이 어긋나지 않았다."
+      }
+    },
+    {
+      "action": "주말 장소 카드에서 장소를 고르고 월요일로 넘기기",
+      "files": [
+        "src/ui/WeekendPlaceCard.tsx",
+        "src/ui/weekend-place.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/WeekendPlaceCard.tsx",
+        "name": "WeekendPlaceCard"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/weekend-place-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/weekend-place-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. weekend-race-play가 같은 시드로 주말 카드를 연 상태. 이전 빌드는 같은 동작 스크립트에서 단언만 뺀 판."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-b",
+        "result": "pass",
+        "record": "handoff/features/v2-1-review-market.md#독립-검수",
+        "steps": "주말 카드를 열어 네 장소와 월요일로 넘기기 버튼을 이전 빌드와 대조하고 초점 순서를 확인했다.",
+        "observed": "구조는 같고 버튼 높이가 44px에서 52px로 바뀌었다. 초점 순서는 주말 출근, 집, 공원, 경마장, 월요일 순이다. 스크롤 끝에서 마지막 행이 버튼 위에 있다."
+      }
+    },
+    {
+      "action": "경마장에서 말을 골라 사고 결과 보기",
+      "files": [
+        "src/ui/WeekendRace.tsx",
+        "src/ui/weekend-race.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/WeekendRace.tsx",
+        "name": "WeekendRace"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/horse-race-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/horse-race-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 같은 시드의 출전표 화면. 현재 빌드는 겨울 경주로."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-b",
+        "result": "pass",
+        "record": "handoff/features/v2-1-review-market.md#독립-검수",
+        "steps": "주말 카드에서 경마장을 열어 출전표 선택, 구매, 결과 연출, 건너뛰기를 확인하고 320폭에서도 확인했다.",
+        "observed": "출전표 구조는 같고 겨울 경주로가 새로 쓰였다. 버튼은 기본·비활성·초점 모두 52px다. 승리·패배 연출은 탭과 Enter로 건너뛰고 관전 때는 나오지 않는다. 경주 두 버튼 높이는 사용자 승인 대기 항목이다."
+      }
+    },
+    {
+      "action": "로비에서 게임 시작 버튼과 공통 버튼 크기 확인하기",
+      "files": [
+        "src/ui/lobby.css",
+        "src/ui/style.css",
+        "src/ui/console-ui.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/App.tsx",
+        "name": "StartView"
+      },
+      "callers": [
+        "src/ui/ChapterApp.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/lobby-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/lobby-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. chapter-ui-layout-check가 같은 시드로 로비를 연 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-b",
+        "result": "pass",
+        "record": "handoff/features/v2-1-review-market.md#독립-검수",
+        "steps": "로비를 열어 게임 시작 버튼을 이전 빌드와 대조하고 같은 공통 버튼 규칙을 쓰는 주말 카드, 경마, 정산 화면의 버튼 높이를 함께 확인했다.",
+        "observed": "로비 구성은 같고 버튼 높이가 공통 값 52px 이상으로 맞다. 같은 값이 주말 카드, 경마, 정산 영수증에서도 같게 적용됐다. 주문 화면과 취업 화면의 상태별 계산값은 따로 재지 않았다."
+      }
+    },
+    {
+      "action": "결산 화면에서 오늘 있었던 소식과 날짜 줄 확인하기",
+      "files": [
+        "src/ui/settlementNews.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/Settle.tsx",
+        "name": "SettleModal"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/settlement-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/settlement-after-390.png",
+          "conditions": "390×844, 같은 저장 고정 상태로 이전·현재 빌드의 결산 화면을 연 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-b",
+        "result": "pass",
+        "record": "handoff/features/v2-1-review-market.md#독립-검수",
+        "steps": "같은 저장 고정 상태로 이전 빌드와 현재 빌드의 결산 화면을 열고 줄 구성과 순서를 대조했다. settlementNews 단위 시험도 실행했다.",
+        "observed": "줄 구성과 순서가 같고 날짜 줄만 1월 12일 월요일에서 1월 12일(월)로 바뀌었다. 보유 종목 전날 밤 기사 정렬은 이 고정 상태에 해당 기사가 없어 단위 시험으로만 확인했다."
+      }
+    },
+    {
+      "action": "결산 카드 미리보기와 공유 이미지의 날짜 표기 확인하기",
+      "files": [
+        "src/ui/shareCard.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/CardPreview.tsx",
+        "name": "CardPreview"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/share-card-before-1080.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/share-card-after-1080.png",
+          "conditions": "1080×1350 카드 원본, 같은 결산 카드 고정 장면. 두 장면 그림의 계절 표현이 다르다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-b",
+        "result": "pass",
+        "record": "handoff/features/v2-1-review-market.md#독립-검수",
+        "steps": "같은 결산 카드 고정 장면에서 미리보기 글자와 접근성 이름, 카드 이미지를 이전·현재 빌드로 열어 대조했다.",
+        "observed": "현재는 1월 5일(월) · 퇴근길로 요일이 겹쳐 쓰이지 않고 손익 칸, 한 줄 문구, 하단 문구 배치가 같다. 장면 그림의 나무와 꽃이 다르게 보이는 것은 날짜·상태 연동 차이로 보고 결함으로 세지 않았다."
+      }
+    },
+    {
+      "action": "수첩 도감의 처음 본 날 표기 확인하기",
+      "files": [
+        "src/ui/DexView.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/DexView.tsx",
+        "name": "DexView"
+      },
+      "callers": [
+        "src/ui/Notebook.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/settlement-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/settlement-after-390.png",
+          "conditions": "도감 화면은 이전·현재 출력이 바이트까지 같아 쌍으로 쓸 수 없다. 날짜 형식 변경은 같은 형식 함수를 쓰는 결산 쌍으로 보였다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-b",
+        "result": "pass",
+        "record": "handoff/features/v2-1-review-market.md#독립-검수",
+        "steps": "2.0 장 빌드에서는 도감 탭이 숨겨져 개발용 기존 모드에서 이전·현재를 같은 해시로 열어 28칸을 대조했다.",
+        "observed": "처음 본 날이 1월 8일, 1월 13일로 두 빌드에서 같고 괄호나 요일이 남지 않았다. 도감은 출시 장 빌드에서 들어갈 수 없어 그 경로는 확인하지 못했다."
+      }
+    },
+    {
+      "action": "주문 명령을 거쳐 종목을 매수하고 현금 변화 확인하기",
+      "files": [
+        "src/ui/gameCommands.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/StockDetail.tsx",
+        "name": "StockDetail"
+      },
+      "callers": [
+        "src/ui/Phone.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/buy-order-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/market/d-buy-executed-390.png",
+          "conditions": "390×844. 이전 빌드의 매수 주문 입력 화면과, 재주행(353ceb2b) 35세 시드에서 땅속자원을 1주 매수한 직후 주문 화면(events 577번)."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-d",
+        "record": "handoff/features/v2-1-review-result.md#4차-확인",
+        "result": "pass",
+        "steps": "재주행 events.jsonl 577번(2032-06-28 10:00 땅속자원 1주 매수)의 현금 전후를 읽고 같은 번호의 캡처를 열었다. 신용 매수 292번(23,319주)의 기록도 읽었으나 캡처는 열지 않았다.",
+        "observed": "현금 매수 1주 752원의 현금이 1,516,353원에서 1,515,601원으로 752원 줄었고, 캡처의 예상 금액 752원, 사용 가능한 현금 1,516,353원, 주문 후 잔액 1,515,601원, 버튼 「1주 매수」가 기록과 맞다. 신용 매수는 기록상 현금 24,952,062원이 0원이 되고 빌린 돈이 24,950,598원이다. 매도 주문은 재주행에 매도 기록이 없어 실행 전후 현금을 확인하지 못했고 입력 화면만 열었다."
+      }
+    },
+    {
+      "action": "주식창을 같은 자리에서 열어 주문하고 돌아오기",
+      "files": [
+        "src/ui/Phone.tsx",
+        "src/ui/App.tsx",
+        "src/ui/StockDetail.tsx",
+        "src/ui/broker-trade.css",
+        "src/ui/style.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/Phone.tsx",
+        "name": "Phone"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/buy-order-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/order-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a), 이후는 codex/v2.1 최종 빌드. 매수 주문 화면. 종목은 다르다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "상세 → 주문 → 뒤로 → 다시 주문, 끌어서 닫기, 저장 중 닫기를 390과 320 큰 글씨에서 했다. 키보드를 올리고 내리는 순서는 앞선 2차에서 확인했다.",
+        "observed": "창 윗선이 상세와 주문에서 모두 96이다. 저장 중에는 닫히지 않고 체결 뒤 완료 화면이 나온다. 매수 버튼은 수량 0에서 비활성이다."
+      }
+    },
+    {
+      "action": "내 주식에서 신용으로 빌린 돈 갚기",
+      "files": [
+        "src/ui/CreditView.tsx",
+        "src/ui/StockList.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/CreditView.tsx",
+        "name": "RepayView"
+      },
+      "callers": [
+        "src/ui/Phone.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/buy-order-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/repay-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a), 이후는 codex/v2.1 최종 빌드. 이전 캡처는 같은 주문 유형의 매수 화면이고 이후는 신용 갚기 화면이다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "내 주식의 신용 칸에서 갚기를 열고 완료까지 진행해 주문 화면과 대조했다.",
+        "observed": "창 자리·머리줄·닫기가 주문과 같고 갚은 뒤 완료 화면이 같은 자리에 뜬다."
+      }
+    },
+    {
+      "action": "뉴스 목록에서 보유 종목 소식만 보기",
+      "files": [
+        "src/ui/NewsTab.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/NewsTab.tsx",
+        "name": "NewsTab"
+      },
+      "callers": [
+        "src/ui/Phone.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/final/news-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/news-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 같은 저장. 이전은 용어 변경 직전 빌드, 이후는 최종 빌드. 보유 종목을 고른 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "같은 저장으로 보유 종목만 고른 뉴스 목록의 전후 캡처를 대조했다.",
+        "observed": "이름만 「보유 종목」으로 바뀌었고 선택 표시와 버튼 자리가 같다."
+      }
+    },
+    {
+      "action": "가게 근무를 마치고 퇴근하기",
+      "files": [
+        "src/ui/ShiftScene.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ShiftScene.tsx",
+        "name": "ShiftScene"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/shift-receipt-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/shift-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a), 이후는 codex/v2.1 최종 빌드. 이전은 근무 뒤 정산 화면, 이후는 근무 중 퇴근하기 버튼이 보이는 화면."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "은퇴 뒤 가게 근무를 390과 320 큰 글씨에서 열어 버튼 높이와 겹침을 쟀다.",
+        "observed": "퇴근하기가 56이고 시계·장면·주식 띠와 겹치지 않는다."
+      }
+    },
+    {
+      "action": "경마장에서 현금을 보고 관전이나 금액 정하기 고르기",
+      "files": [
+        "src/ui/WeekendRace.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/WeekendRace.tsx",
+        "name": "WeekendRace"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/horse-race-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/race-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a), 이후는 codex/v2.1 최종 빌드. 출전표 화면."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "주말 카드에서 경마장에 들어가 아래 두 버튼을 390과 320 큰 글씨에서 쟀다.",
+        "observed": "두 버튼이 퇴근하기와 같은 56이고 「현금」으로 표기된다. 금액 정하기와 결과 화면의 용어는 화면으로 열지 않았다."
+      }
+    }
+  ]
+}

@@ -6,7 +6,7 @@ import { createServer } from 'node:net';
 import { tsImport } from 'tsx/esm/api';
 import { preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
-import { checkIcon, checkLayout } from './lib/ui-layout.mjs';
+import { checkIcon, checkLayout, checkActionHeights } from './lib/ui-layout.mjs';
 
 const local = { host: '127.0.0.1', port: 0 };
 const build = resolve(process.env.NEWS_BUILD ?? 'out/chapters');
@@ -111,7 +111,7 @@ async function checkOpening(prices, holding) {
   assert.deepEqual(metrics, {
     '개장 직전 보유 수량': `${holding}주`,
     '개장가 기준 평가 손익': `${signed.format((opening - notice) * holding)}원`,
-    [holding ? '내 평균 매수가 대비' : '소문 당시 시세 대비']: `${signed.format(opening - notice)}원 (${pct(opening, notice)})`,
+    [holding ? '내 평균 매수가 대비' : '소문 당시 시세 대비']: `${signed.format(opening - notice)}원 (${pct(opening, notice).replace(/^[+-]/, '')})`, // 금액 옆 괄호는 부호 없이
   });
 }
 
@@ -157,7 +157,9 @@ async function checkReading({ label, root, body, footer, fonts, stress }) {
   const checkActions = async (state) => {
     await checkLayout(browser, `${label} · ${state}`, { root, touch: [`${footer} button`], scroll: [body] });
     const buttons = await browser.eval(bounds);
-    assert.ok(buttons.every(({ width, height }) => width >= 44 && height >= 44), `${label}: 44px 터치 영역`);
+    // 정확히 44px인 버튼도 화면 좌표의 소수 오차로 43.99997이 나올 수 있다.
+    assert.ok(buttons.every(({ width, height }) => width >= 44 - 0.001 && height >= 44 - 0.001), `${label}: 44px 터치 영역`);
+    await checkActionHeights(browser, `${label} · ${state}`, `${root} ${footer} button`);
     if (root === order) {
       const readable = await browser.eval(`(() => {
         const title = ${select(`${order} .trade-header .t11b`)};
@@ -178,7 +180,9 @@ async function checkReading({ label, root, body, footer, fonts, stress }) {
     const [size, line] = await browser.eval(`(() => {
       const stage = ${select('#stage')};
       const scale = stage.getBoundingClientRect().width / stage.offsetWidth;
-      const style = getComputedStyle(${select(`${root} ${selector}`)});
+      const node = ${select(`${root} ${selector}`)};
+      if (!node) return [0, 0];
+      const style = getComputedStyle(node);
       return [parseFloat(style.fontSize) * scale, parseFloat(style.lineHeight) * scale];
     })()`);
     assert.ok(size >= minSize - .05 && (!minLine || line >= minLine - .05), `${label} ${selector}: ${size}px / ${line}px`);
@@ -240,7 +244,7 @@ async function openAttention() {
   await press(scheduleTab);
 }
 const closeAttention = () => press('.chapter-more [aria-label="메뉴 닫기"]');
-const closeArticle = () => press(`${article} .news-actions button:last-child`);
+const closeArticle = () => press(`${article} .news-actions button:not(.news-related)`);
 const reopenFromAttention = () => press(`${attention} .article-row`, official);
 const closePhone = () => press('.sheet.open [aria-label="주식 닫기"]');
 
@@ -266,14 +270,14 @@ async function checkArtwork(width, name, scene) {
       width: bounds.width, textWidth: text.getBoundingClientRect().width,
       artworkVisible: bounds.top >= text.getBoundingClientRect().top && bounds.bottom <= actions.getBoundingClientRect().top,
       actionsBottom: actions.getBoundingClientRect().bottom,
-      buttons: [...actions.querySelectorAll('button')].map(button => button.getBoundingClientRect().height),
+      buttons: [...actions.querySelectorAll('button')].map(button => button.offsetHeight),
     };
   })()`, `${name} 수채화 디코딩`);
   assert.match(layout.scene, new RegExp(scene));
   assert.ok(Math.abs(layout.width - layout.textWidth) < 1, '원래 기사 본문 폭');
   assert.ok(Math.abs(layout.ratio - layout.expectedRatio) < 0.02, '원본 종횡비');
   if (name === 'rumor') assert.ok(layout.artworkVisible, '짧은 소문은 그림 전체를 처음부터 표시');
-  assert.ok(layout.buttons.every(height => height >= 44), '하단 버튼 터치 높이');
+  assert.ok(layout.buttons.every(height => height >= 52), `창의 주 버튼 디자인 높이 52: ${layout.buttons}`);
   assert.ok(layout.actionsBottom < (width === 320 ? 568 : 844), '하단 버튼이 화면 안에 있음');
   await browser.shot(resolve(shots, `${name}-${width}.png`));
 }
@@ -313,7 +317,7 @@ async function resumeFixedMarket(name) {
 async function checkFirstDayNews() {
   const filter = label => press(`${feed} .ui-filter-group button`, label);
   await openNewsTab();
-  for (const label of ['전체', '내 종목 관련']) {
+  for (const label of ['전체', '보유 종목']) {
     await filter(label);
     assert.equal(await browser.eval(content(`${feed} .ui-empty-state`)), '소식 없음',
       `08:21 ${label}에는 장 시작 전 기사와 08:22 소문이 없음`);
@@ -407,7 +411,8 @@ async function firstDay(width, buy, noticePrice) {
   await browser.shot(resolve(shots, `settlement-${width}.png`));
   if (width === 320) {
     await checkReading({ label: 'settlement', root: settle, body: '.body', footer: '.settle-btns',
-      fonts: [['.pnl .big', 24], ['.lab', 16], ['.settle-total > :last-child', 20], ['.say .tx > :last-child', 16]] });
+      // 2.0 결산의 총자산은 접힌 요약과 같은 보조 글자(다른 화면의 기간·비용 줄과 같은 14px)이고, 손익 이름표가 예전 소제목(16px)의 위계를 잇는다.
+      fonts: [['.pnl .big', 24], ['.settle-pnl-label', 16], ['.settle-assets .summary-values > :first-child', 14], ['.say .tx > :last-child', 16]] });
   }
   await press(`${settle} [aria-label="결산 닫기"]`);
   await waitFor(exists(menu));

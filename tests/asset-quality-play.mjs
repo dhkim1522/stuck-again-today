@@ -1,6 +1,7 @@
 // Verify the updated defense-export watercolor in the actual 2.0 build.
 //   npm run build:chapters
 //   node tests/asset-quality-play.mjs
+// 판은 게임과 같은 v3 생성기(seeded-v3)를 씨앗 0으로 고정해 만든다(FIXED_SEED). 기사·날씨 날짜는 그 판에서 찾는다.
 // ASSET_SITE can point at a deployed 2.0 URL; ASSET_SHOTS selects the screenshot folder.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -12,7 +13,14 @@ import { launch, sleep } from './lib/chrome.mjs';
 const build = resolve(process.env.TEST_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.ASSET_SHOTS ?? 'tests/out/asset-quality');
 const endpoint = { host: '127.0.0.1', port: 0 };
+// 방산 수출 사건(tankDock 그림)의 계약 기사. 씨앗 0 판에서는 2026-02-09(day 26) 18:17에 나온다
 const title = '철벽방산, 전차 400대 9조 원 수출 계약';
+/** beginChapter가 쓰는 브라우저 난수(chapterPlay.ts localLifeSeed)를 판을 만드는 동안만 0으로 채워 씨앗을 고정한다 */
+const FIXED_SEED = `const realRandom = crypto.getRandomValues.bind(crypto);
+    const fixed = async (start) => {
+      crypto.getRandomValues = array => array.fill(0);
+      try { return await start(); } finally { crypto.getRandomValues = realRandom; }
+    };`;
 const database = 'stuck-again-today-chapters';
 let source, app, browser, fixtureUrl, gameUrl;
 
@@ -69,9 +77,38 @@ async function installAndContinue(progress, label) {
   if (await browser.eval('!!document.querySelector(".sheet.open")')) {
     await press('.sheet.open button[aria-label="주식 닫기"]', []);
   }
-  if (await browser.eval('!!document.querySelector(".blind-date-options")')) {
-    await press('.blind-date-options button', ['사양한다']);
+  // 이어한 시각에 열려 있는 생활 카드는 닫고 장면을 본다(소개팅은 사양, 그 밖의 카드는 닫기 단추). 닫으면 다음 카드가 올라올 수 있어 다 닫힐 때까지 되풀이한다
+  for (let open = 0; open < 6; open++) {
+    if (await browser.eval('[...document.querySelectorAll(".blind-date-options button")].some(button => button.innerText.includes("사양한다"))')) {
+      await press('.blind-date-options button', ['사양한다']);
+    } else if (await browser.eval('!!document.querySelector(\'button[aria-label="생활 카드 닫기"]\')')) {
+      await press('button[aria-label="생활 카드 닫기"]', []);
+    } else break;
+    await sleep(400);
   }
+  assert.equal(await browser.eval('!!document.querySelector(\'button[aria-label="생활 카드 닫기"]\')'), false, `${label}: 생활 카드가 모두 닫힘`);
+}
+
+/** 그 장면에 덧그림이 없는지: 그림이 다 그려진 뒤 2초 동안 캔버스가 한 칸도 바뀌지 않는다 (비가 그려진 원화에 비를 또 그리지 않는다) */
+async function canvasStill(label, assetName) {
+  await waitFor('document.querySelector("#scene")?.width === 195 && document.querySelector("#scene")?.height === 422',
+    `${label}: 픽셀 장면 로드`);
+  await waitFor(`performance.getEntriesByType('resource').some(entry => entry.name.includes(${JSON.stringify(assetName)}))`,
+    `${label}: ${assetName} 그림 응답`);
+  await sleep(600);
+  await browser.eval('window.__weatherFrameBefore = new Uint8ClampedArray(document.querySelector("#scene").getContext("2d").getImageData(0, 0, 195, 422).data)');
+  let changed = 0;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await sleep(250);
+    changed = Math.max(changed, await browser.eval(`(() => {
+      const now = document.querySelector('#scene').getContext('2d').getImageData(0, 0, 195, 422).data;
+      let changed = 0;
+      for (let i = 0; i < now.length; i += 4) if (now[i] !== window.__weatherFrameBefore[i] || now[i + 1] !== window.__weatherFrameBefore[i + 1] || now[i + 2] !== window.__weatherFrameBefore[i + 2]) changed++;
+      return changed;
+    })()`));
+  }
+  assert.equal(changed, 0, `${label}: 비가 그려진 원화 위에 덧그린 비가 없음`);
+  return { changed };
 }
 
 async function canvasWeatherDiff(polygons, label, assetName) {
@@ -174,24 +211,29 @@ try {
     const { beginChapter } = await import('/src/ui/chapterPlay.ts');
     const { sync } = await import('/src/engine/player.ts');
     const { save } = await import('/src/ui/game.ts');
-    const result = await beginChapter('방산 수출 그림 검수', null, reason => { throw new Error(reason); }, true);
+    const { chapterDeadline } = await import('/src/engine/chapterLife.ts');
+    ${FIXED_SEED}
+    const result = await fixed(() => beginChapter('방산 수출 그림 검수', null, reason => { throw new Error(reason); }, 'seeded-v3'));
     if (!result.ok) throw new Error(result.reason);
     const { game } = result.session;
-    const at = { day: 21, minute: 13 * 60 + 29 };
+    // 이 판의 첫 장에서 계약 기사가 나온 날을 찾고, 다음 날 장중에 이어한다(뉴스 탭에 지난 소식으로 남아 있다)
+    const end = chapterDeadline(game.world.calendar, game.account.startDay).day;
+    let item, day = game.account.startDay;
+    for (; day <= end && !item; day++) item = game.world.day(day).news.find(entry => entry.title.includes('전차 400대 9조 원 수출 계약'));
+    if (!item) throw new Error('v3 판 첫 장에서 방산 수출 기사를 찾지 못함');
+    const at = { day, minute: 13 * 60 + 29 };
     sync(game.account, game.world, at);
     for (const card of game.account.cards) card.pending = false;
     game.clock.game = at;
     game.clock.real = Date.now();
     game.lastSeen = { at, total: game.account.cash };
-    const item = game.world.day(at.day).news.find(entry => entry.title.includes('전차 400대 9조 원 수출 계약'));
-    if (!item) throw new Error('해당 날짜의 방산 수출 기사를 찾지 못함');
     if (!await save(game)) throw new Error('검수 저장을 만들지 못함');
     const stored = await (await import('/src/ui/chapterStore.ts')).loadChapter();
     if (!stored.ok || stored.progress.phase !== 'playing') throw new Error('이어하기 저장이 올바르지 않음');
-    return { date: game.world.calendar.dateOf(at.day), title: item.title, progress: stored.progress };
+    return { date: game.world.calendar.dateOf(at.day), news: item.date, minute: item.minute, title: item.title, progress: stored.progress };
   })()`);
-  assert.match(prepared.title, /전차 400대 9조 원 수출 계약/);
-  assert.equal(prepared.date, '2026-02-02');
+  assert.equal(prepared.title, title);
+  assert.deepEqual([prepared.news, prepared.minute, prepared.date], ['2026-02-09', 18 * 60 + 17, '2026-02-10']);
 
   if (gameUrl !== fixtureUrl) {
     await browser.goto(gameUrl, 250);
@@ -241,7 +283,9 @@ try {
     const { pickScene } = await import('/src/engine/scenes.ts');
     const { playState } = await import('/src/ui/game.ts');
     const { loadChapter } = await import('/src/ui/chapterStore.ts');
-    const started = await beginChapter('창밖 날씨 장면 검수', null, reason => { throw new Error(reason); }, true);
+    const { chapterDeadline } = await import('/src/engine/chapterLife.ts');
+    ${FIXED_SEED}
+    const started = await fixed(() => beginChapter('창밖 날씨 장면 검수', null, reason => { throw new Error(reason); }, 'seeded-v3'));
     if (!started.ok) throw new Error(started.reason);
     const base = started.session.game;
     base.account.cash += 60_000_000;
@@ -250,31 +294,39 @@ try {
       throw new Error('자가용 갈림길 선택 실패');
     }
     const variants = { commute: 'car' };
+    // 그 시각의 장면과 날씨가 맞는 첫날을 이 판에서 찾는다(씨앗 0 판: 비 오는 봄 아침 day 49, 비 오는 겨울밤 day 28, 맑은 겨울밤 day 8, 눈 오는 겨울밤 day 32)
     const samples = {
-      rainHome: { day: 48, minute: 7 * 60 + 10, expectedScene: 'wakeMorningRainSpring' },
-      rainCar: { day: 27, minute: 18 * 60 + 30, expectedScene: 'nightRainWinter' },
-      clearCar: { day: 8, minute: 18 * 60 + 30, expectedScene: 'nightWinter' },
+      rainHome: { minute: 7 * 60 + 10, expectedScene: 'wakeMorningRainSpring', weather: ['rain'] },
+      rainCar: { minute: 18 * 60 + 30, expectedScene: 'nightRainWinter', weather: ['rain'] },
+      clearCar: { minute: 18 * 60 + 30, expectedScene: 'nightWinter', weather: ['clear'], after: 2 },
+      snowCar: { minute: 18 * 60 + 30, expectedScene: 'nightSnow', weather: ['snow'] },
     };
+    const end = chapterDeadline(base.world.calendar, base.account.startDay).day;
     const initial = await loadChapter();
     if (!initial.ok || initial.progress.phase !== 'playing') throw new Error('날씨 fixture 기준 저장을 찾지 못함');
     const output = {};
     for (const [key, sample] of Object.entries(samples)) {
+      let day = base.account.startDay + (sample.after ?? 0);
+      const at = d => ({ day: d, minute: sample.minute });
+      const fits = d => {
+        const c = conditionsFor(base.account, base.world, at(d));
+        return sample.weather.includes(c.weather) && pickScene(c, undefined, variants)?.scene === sample.expectedScene;
+      };
+      while (day <= end && !fits(day)) day++;
+      if (day > end) throw new Error(key + ': ' + sample.expectedScene + ' 날을 찾지 못함');
       const account = structuredClone(base.account);
-      const at = { day: sample.day, minute: sample.minute };
-      sync(account, base.world, at);
+      sync(account, base.world, at(day));
       for (const card of account.cards) card.pending = false;
-      const weather = conditionsFor(account, base.world, at).weather;
-      const rule = pickScene(conditionsFor(account, base.world, at), undefined, variants);
-      if (!rule || rule.scene !== sample.expectedScene) throw new Error(key + ' scene mismatch: ' + rule?.scene);
-      if (key === 'rainHome' && weather !== 'rain') throw new Error('day48 07:10 is not rainy: ' + weather);
-      if (key === 'rainCar' && weather !== 'rain') throw new Error('day27 18:30 is not rainy: ' + weather);
-      if (key === 'clearCar' && weather === 'rain') throw new Error('day8 18:30 should be clear');
-      const atState = { ...base, account, clock: { ...base.clock, game: at, real: Date.now(), speed: 1 },
-        lastSeen: { at, total: account.cash }, seen: [], weekendVisit: undefined, designatedDrive: undefined };
+      const weather = conditionsFor(account, base.world, at(day)).weather;
+      const rule = pickScene(conditionsFor(account, base.world, at(day)), undefined, variants);
+      if (!rule || rule.scene !== sample.expectedScene) throw new Error(key + ' scene mismatch after sync: ' + rule?.scene);
+      if (!sample.weather.includes(weather)) throw new Error(key + ' weather mismatch after sync: ' + weather);
+      const atState = { ...base, account, clock: { ...base.clock, game: at(day), real: Date.now(), speed: 1 },
+        lastSeen: { at: at(day), total: account.cash }, seen: [], weekendVisit: undefined, designatedDrive: undefined };
       const progress = structuredClone(initial.progress);
       progress.account = account;
       progress.play = playState(atState);
-      output[key] = { date: base.world.calendar.dateOf(at.day), scene: rule.scene, weather, progress };
+      output[key] = { day, date: base.world.calendar.dateOf(day), scene: rule.scene, weather, progress };
     }
     return output;
   })()`);
@@ -282,34 +334,45 @@ try {
   assert.equal(weatherFixtures.rainHome.weather, 'rain');
   assert.equal(weatherFixtures.rainCar.scene, 'nightRainWinter');
   assert.equal(weatherFixtures.clearCar.scene, 'nightWinter');
+  assert.equal(weatherFixtures.snowCar.scene, 'nightSnow');
 
   await installAndContinue(weatherFixtures.rainHome.progress, '비 오는 아침');
-  await waitFor('document.querySelector(".clock")?.innerText.includes("07:10")', 'day48 07:10 원룸 장면');
+  await waitFor('document.querySelector(".clock")?.innerText.includes("07:10")', `day${weatherFixtures.rainHome.day} 07:10 원룸 장면`);
+  // 비 오는 아침 방은 비 젖은 창 원화(2.1 그림 D3, wakeMorningRain.png)다. 물방울만 그려져 있어 창 안에 빗줄기를 덧그린다(sceneRedesign.ts WEATHER_WINDOWS)
   const wakeWindow = [[[83, 87], [126, 87], [126, 110.5], [83, 110.5]],
     [[134.5, 87], [170, 87], [170, 95], [134.5, 95]], [[134.5, 95], [151.5, 95], [151.5, 110.5], [134.5, 110.5]]];
-  const homeDiff = await canvasWeatherDiff(wakeWindow, 'wakeMorningRainSpring', 'wakeMorning-');
+  const homeDiff = await canvasWeatherDiff(wakeWindow, 'wakeMorningRainSpring', 'wakeMorningRain-');
   await browser.shot(resolve(shots, 'rain-window-home-390.png'));
 
-  const carRainWindow = [[[26.5, 75.5], [133.5, 70], [133.5, 112], [194.5, 112], [194.5, 251.5], [31.5, 259.5], [25.5, 240]]];
+  // 차 안 창(src/ui/sceneRedesign.ts CAR_GLASS를 195×422 캔버스로 반으로 줄인 것).
+  // 비 오는 겨울밤 차 안은 빗줄기가 그려진 겨울 차 원화(2.1 그림 V11, carNightRainWinter.png)라 덧그리지 않는다(sceneRedesign.ts RAIN_DRAWN). 눈 오는 겨울밤 차 안은 창 안에만 눈을 덧그린다
+  const carWindow = [[[27.5, 82.5], [37.5, 75], [170, 69], [170, 81], [150, 84], [147, 90], [147, 107.5], [152.5, 113],
+    [194.5, 113], [194.5, 257.5], [33, 261.5], [29, 250], [26, 140]]];
   await installAndContinue(weatherFixtures.rainCar.progress, '비 오는 자가용 퇴근길');
-  await waitFor('document.querySelector(".clock")?.innerText.includes("18:30")', 'day27 18:30 자가용 장면');
-  const carDiff = await canvasWeatherDiff(carRainWindow, 'nightRainWinterCar', 'nightRainCar-');
-  await sleep(400);
+  await waitFor('document.querySelector(".clock")?.innerText.includes("18:30")', `day${weatherFixtures.rainCar.day} 18:30 자가용 장면`);
+  const carStill = await canvasStill('nightRainWinterCar', 'carNightRainWinter-');
   await browser.shot(resolve(shots, 'rain-car-commute-390.png'));
 
+  await installAndContinue(weatherFixtures.snowCar.progress, '눈 오는 자가용 퇴근길');
+  await waitFor('document.querySelector(".clock")?.innerText.includes("18:30")', `day${weatherFixtures.snowCar.day} 18:30 자가용 장면`);
+  const carDiff = await canvasWeatherDiff(carWindow, 'nightSnowCar', 'carNightWinter-');
+  await sleep(400);
+  await browser.shot(resolve(shots, 'snow-car-commute-390.png'));
+
   await installAndContinue(weatherFixtures.clearCar.progress, '맑은 자가용 퇴근길');
-  await waitFor('document.querySelector(".clock")?.innerText.includes("18:30")', 'day8 18:30 자가용 장면');
+  await waitFor('document.querySelector(".clock")?.innerText.includes("18:30")', `day${weatherFixtures.clearCar.day} 18:30 자가용 장면`);
   await browser.shot(resolve(shots, 'clear-car-commute-390.png'));
   const clearCarProof = await browser.eval(`(() => {
     const ctx = document.querySelector('#scene').getContext('2d');
     const data = ctx.getImageData(0, 0, 195, 422).data;
     return { title: document.querySelector('.clock')?.innerText,
       image: performance.getEntriesByType('resource').map(entry => entry.name)
-        .find(name => name.includes('designated-driver-night-clear.webp')),
+        .find(name => name.includes('/carNightWinter-')),
       visiblePixels: Array.from({ length: data.length / 4 }, (_, pixel) => data[pixel * 4] + data[pixel * 4 + 1] + data[pixel * 4 + 2])
         .filter(value => value > 45).length };
   })()`);
-  assert.match(clearCarProof.image, /designated-driver-night-clear\.webp/);
+  // 맑은 겨울밤 차 안은 겨울밤 차(V5-1) 원화다
+  assert.match(clearCarProof.image, /carNightWinter-[\w-]+\.png/);
   assert.ok(clearCarProof.visiblePixels > 1_000, JSON.stringify(clearCarProof));
   console.log(`맑은 차 장면 에셋 ${clearCarProof.image}`);
 
@@ -326,8 +389,8 @@ try {
   assert.equal(new DataView(png.buffer).getUint32(20), 512, '아이콘 높이');
   assert.equal(browser.logs.filter(line => /^(error|EXCEPTION)/.test(line)).length, 0, '브라우저 콘솔 오류 없음');
   console.log(`통과 · 실제 2.0 ${gameUrl} · ${prepared.date} 이어하기 → ${evidence.title} → tankDock ${evidence.imageWidth}×${evidence.imageHeight} · maskable 512×512 · 390×844`);
-  console.log(`통과 · day48 ${weatherFixtures.rainHome.date} ${weatherFixtures.rainHome.scene} rain frames ${homeDiff.changed} changed / ${homeDiff.changedOutside} outside`);
-  console.log(`통과 · day27 ${weatherFixtures.rainCar.date} ${weatherFixtures.rainCar.scene}Car rain frames ${carDiff.changed} changed / ${carDiff.changedOutside} outside · day8 맑은 ${weatherFixtures.clearCar.scene}Car`);
+  console.log(`통과 · day${weatherFixtures.rainHome.day} ${weatherFixtures.rainHome.date} ${weatherFixtures.rainHome.scene} rain frames ${homeDiff.changed} changed / ${homeDiff.changedOutside} outside`);
+  console.log(`통과 · day${weatherFixtures.rainCar.day} ${weatherFixtures.rainCar.date} ${weatherFixtures.rainCar.scene}Car 원화의 비 그대로 (덧그림 ${carStill.changed}칸) · day${weatherFixtures.snowCar.day} ${weatherFixtures.snowCar.date} ${weatherFixtures.snowCar.scene}Car snow frames ${carDiff.changed} changed / ${carDiff.changedOutside} outside · day${weatherFixtures.clearCar.day} 맑은 ${weatherFixtures.clearCar.scene}Car`);
 } finally {
   browser?.close();
   await app?.close();

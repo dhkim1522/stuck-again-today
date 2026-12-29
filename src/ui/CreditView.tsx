@@ -86,7 +86,7 @@ export function RepayView({ game, t, onClose }: { game: Game; t: GameTime; onClo
             <span className="t9 down">−{won(debt)}원</span>
           </div>
           <div className="kv">
-            <span className="t9 sub">보유 현금</span>
+            <span className="t9 sub">현금</span>
             <span className={`t9${a.cash < 0 ? ' down' : ''}`}>{won(a.cash)}원</span>
           </div>
           <div className="kv">

@@ -30,7 +30,7 @@ for (const name of order) {
 const G = globalThis as unknown as PxGlobal;
 export const PXScenes = G.PXScenes;
 
-export { pixelDesignAsset, preparePixelDesign } from './sceneRedesign.ts';
+export { hasOwnVariantArt, hasVariantArt, pixelDesignAsset, preparePixelDesign, SHOWN_SCENES } from './sceneRedesign.ts';
 
 type Foreground = { context: CanvasRenderingContext2D; surface: PxSurface; frame: ImageData };
 const foregrounds = new WeakMap<CanvasRenderingContext2D, Foreground>();
@@ -48,27 +48,31 @@ function foregroundFor(g: CanvasRenderingContext2D) {
   return layer;
 }
 
-/** 플레이 화면·오프닝·결산 사진 모두 같은 장면과 라이브 값을 그린다. */
-export function paintPixelScene(g: CanvasRenderingContext2D, name: string, t: number, opt?: unknown): void {
+/**
+ * 플레이 화면·오프닝·결산 사진 모두 같은 장면과 라이브 값을 그린다.
+ * 그림을 아직 받는 중이면 'loading'을 돌려주고 캔버스에는 이전 그림이 남는다
+ */
+export function paintPixelScene(g: CanvasRenderingContext2D, name: string, t: number, opt?: unknown): 'drawn' | 'loading' | 'unavailable' {
   const design = drawPixelDesign(g, name, t);
   if (design === 'unavailable') {
     // 이전 원화에 들어 있던 손과 휴대폰이 드러나지 않게 배경색으로 대체한다.
     g.fillStyle = '#191f31';
     g.fillRect(0, 0, g.canvas.width, g.canvas.height);
-    return;
+    return design;
   }
-  if (design !== 'drawn' || !hasPixelForeground(name, opt)) return;
+  if (design !== 'drawn' || !hasPixelForeground(name, opt)) return design;
   const scene = PXScenes[name];
-  if (!scene) return;
+  if (!scene) return design;
   const { context, surface, frame } = foregroundFor(g);
   try {
     frame.data.set(surface.render(scene.draw(surface, t, opt)));
   } catch (e) {
     console.error(e);
-    return;
+    return design;
   }
   context.putImageData(frame, 0, 0);
   g.drawImage(context.canvas, 0, 0);
+  return design;
 }
 
 /** 장면 속 작은 글자(glyphs.js)로 쓸 수 있는 글인가. 없는 글자는 docs/pixel/glyphs.cjs의 TEXT에 더해야 찍힌다 */

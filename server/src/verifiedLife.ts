@@ -1,7 +1,9 @@
 import { applyEmploymentAction, carryEmployment, isEmploymentAction, retireEmployment } from '../../src/engine/employment.ts';
 import { initializeRecovery, confirmRecoveryClose, completeRecoveryEvening } from '../../src/engine/recovery.ts';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
-import { LIFE_CARDS } from '../../src/data/lifeCards.ts';
+import { lifeCardById } from '../../src/data/lifeCardCatalog.ts';
+import { carryLifeCardLog, noteBridgeTimes, notePartner } from '../../src/engine/account/lifeCardLog.ts';
+import { datingNow } from '../../src/engine/datingNow.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
 import { MILESTONES } from '../../src/data/milestones.ts';
 import { REUNION_RELATIONSHIP, REUNION_RELATIONSHIP_DATE, REUNION_RELATIONSHIP_MISSED } from '../../src/data/romanceStoryCopy.ts';
@@ -11,7 +13,7 @@ import { hourlyJobReceipt } from '../../src/engine/hourlyJobReceipt.ts';
 import { canStartHourlyJob, completeHourlyJob } from '../../src/engine/hourlySideJob.ts';
 import { SIDE_JOBS, type SideJobKind } from '../../src/data/sideJobs.ts';
 import { TIME } from '../../src/data/time.ts';
-import { nextDailyStop } from '../../src/engine/dailyStop.ts';
+import { nextDailyStop, nightStoryStop } from '../../src/engine/dailyStop.ts';
 import { STOCKS } from '../../src/data/stocks.ts';
 import { blindDateFactId, blindDateMissedWindows, blindDateWindows, isBlindDateOption, isBlindDateStep,
   resolveBlindDateChoice, weekendAfter } from '../../src/engine/blindDateWindows.ts';
@@ -22,12 +24,13 @@ import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import { careerWindow, isCareerChoice, missedCareerHandover, recordCareerDecision, resolveCareerChoice } from '../../src/engine/careerStory.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
-import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
-import { CURRENT_LIFE_STORY_SET, type LifeInput, type LifeStorySet } from '../../src/engine/lifeVerification.ts';
+import { applyBundleEffect, attendedCoworkerDinner, bridgeCardTimes, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, outfitWardrobeAfter, storyAutoFacts, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
+import { CURRENT_LIFE_MARKET_GENERATOR, CURRENT_LIFE_STORY_SET, type LifeInput, type LifeStorySet } from '../../src/engine/lifeVerification.ts';
 import { isRomanceFollowUp, isVersionedRomanceChoice } from '../../src/engine/romanceRelationships.ts';
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
 import { raceWeekendWindow, settleWeekendRace, validRaceChoice } from '../../src/engine/weekendRace.ts';
-import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
+import { applyLunchChoice, isLunchChoice } from '../../src/engine/lunchBet.ts';
+import { buy, CHAPTER_TRADE_RULES, chapterTradeRules, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
 import { fail } from './http.ts';
 import { RecordedWorld, type SeededMarketGenerator } from './lifeMarket.ts';
 
@@ -65,6 +68,7 @@ export function freshLife(chapter = 1, previous?: VerifiedLife, market = lifeMar
     account.forks = previous.account.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: start }));
     account.watch = previous.account.watch;
     carryEmployment(previous.account, account, world.calendar);
+    carryLifeCardLog(previous.account, account, world.calendar, datingNow(previous.stories));
   } else {
     account.firstDayDinner = account.firstWeekStories = true;
   }
@@ -93,15 +97,24 @@ export function validInput(v: unknown): v is LifeInput {
       fields('watch', 'storySet', 'legacyReunionMissed') && v.storySet === CURRENT_LIFE_STORY_SET && v.legacyReunionMissed === true) &&
       Array.isArray(v.watch) && v.watch.length <= STOCKS.length &&
       new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
+    case 'watch': {
+      const to = v.to;
+      return (fields('to', 'watch') || fields('to', 'watch', 'legacyReunionMissed') && v.legacyReunionMissed === true) &&
+        object(to) && keys(to, ['day', 'minute']) && to.day === at.day && typeof to.minute === 'number' &&
+        to.minute > Number(at.minute) && to.minute <= TIME.afterClose &&
+        Array.isArray(v.watch) && v.watch.length <= STOCKS.length &&
+        new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
+    }
     case 'speed': return fields('speed') && speed(v.speed) ||
       fields('speed', 'migration') && v.speed === 2 && v.migration === true;
-    case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true;
+    case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true || fields('nightStory') && v.nightStory === true;
     case 'beginSideJob': return fields('job') && (v.job === 'designatedDrive' || v.job === 'shopShift');
     case 'finishSideJob': return fields('elapsedMs') && typeof v.elapsedMs === 'number' &&
       Number.isSafeInteger(v.elapsedMs) && !!hourlyJobReceipt(at as unknown as GameTime, v.elapsedMs);
     case 'designatedDrive': case 'shopShift': return fields() || fields('animated') && v.animated === true;
     case 'clockUpgrade': case 'skip': case 'work': case 'recoveryClose': case 'budgetWeek': return fields();
-    case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
+    case 'buy': case 'sell': return (fields('stock', 'qty') || v.kind === 'buy' && fields('stock', 'qty', 'pay') && v.pay === 'credit') &&
+      id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
     case 'wardrobePurchase': return fields('item') && wardrobeShopItem(v.item) !== undefined;
     case 'card': return fields('key', 'pick') && id(v.key) && (v.pick === 0 || v.pick === 1);
     case 'fork': return fields('id', 'pick') && id(v.id) && (v.pick === 'yes' || v.pick === 'no');
@@ -114,6 +127,7 @@ export function validInput(v: unknown): v is LifeInput {
       (fields('step', 'choice') && !isRomanceFollowUp(v.step) ||
         fields('step', 'choice', 'storySet') && v.storySet === CURRENT_LIFE_STORY_SET && isVersionedRomanceChoice(v.step));
     case 'race': return fields('choice') && validRaceChoice(v.choice);
+    case 'lunch': return fields('choice') && isLunchChoice(v.choice);
     case 'settle': return fields('expectedCash') && Number.isSafeInteger(v.expectedCash);
     default: return false;
   }
@@ -126,6 +140,14 @@ export function verifiedLifeDeadline({ account }: VerifiedLife): GameTime {
 
 const linear = (at: GameTime) => at.day * (TIME.forcedSleepMinute - TIME.wakeMinute) + at.minute;
 const cap = (at: GameTime, end: GameTime) => compareTime(at, end) < 0 ? at : end;
+
+/**
+ * 새 판(life-v3, seeded-v3)의 시계는 앱을 닫거나 카드를 기다리는 동안 멈춘다(src/engine/clockRules.ts).
+ * 그래서 입력이 현실보다 늦은 것은 받고, 앞선 것만 거부한다. 예전 판은 앞뒤 모두 10초 안이어야 한다.
+ */
+export function pausableClock(run: Pick<VerifiedLife, 'marketGenerator'>): boolean {
+  return run.marketGenerator === CURRENT_LIFE_MARKET_GENERATOR;
+}
 
 /** Orders must reach the server at the recorded game clock (10s transport allowance).
  * Jump destinations are derived from the public controls. Preserve fractional clock skew
@@ -158,7 +180,7 @@ export function checkClock(run: VerifiedLife, input: LifeInput, now: number) {
   // action. Unlike an order it can arrive late: it moves no cash or game time.
   // inputReal below pins the new slope to that instant, never to receipt time.
   const difference = linear(at) - expected;
-  const delta = input.kind === 'clockUpgrade' || speedMigration ? difference : Math.abs(difference);
+  const delta = input.kind === 'clockUpgrade' || speedMigration || pausableClock(run) ? difference : Math.abs(difference);
   if (delta > 10_000 * run.speed / msPerMinute || (input.kind === 'settle' ? compareTime(at, deadline) !== 0 : compareTime(at, deadline) >= 0)) reject();
 }
 
@@ -167,12 +189,15 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   const a = run.account;
   const deadline = verifiedLifeDeadline(run);
   const career = () => careerWindow(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar, a);
+  // 사흘의 옷 길은 옷장을 함께 읽는다(클라이언트 lifeStoryBundle.ts storyAccount)
+  const storyAccount = () => ({ ...a, ownedWardrobe: run.ownedWardrobe ?? [] });
   const bundle = (storySet: LifeStorySet = CURRENT_LIFE_STORY_SET, facts = run.stories) =>
-    bundleWindows(a.lifeEventAge!, a, deadline, facts, world.calendar, storySet);
+    bundleWindows(a.lifeEventAge!, storyAccount(), deadline, facts, world.calendar, storySet);
   function recordMissed(at: GameTime) {
     const missed = missedCareerHandover(career(), at);
     if (missed) run.stories.push(missed.id);
     for (const expired of missedBundleWindows(bundle(), at)) run.stories.push(expired.id);
+    for (const fact of storyAutoFacts(a.lifeEventAge!, storyAccount(), deadline, run.stories, world.calendar, at)) run.stories.push(fact.id);
   }
   if (input.kind === 'start') {
     run.phase = 'playing';
@@ -196,22 +221,27 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   let nextSpeed = run.speed;
   let selectedWeekend = false;
   switch (input.kind) {
-    case 'dailyStop': {
+    case 'dailyStop': case 'watch': {
+      // 지켜보기는 새 판에만 있다. 넘기는 끝은 dailyStop이 멈출 자리를 넘지 못한다
+      if (input.kind === 'watch' && !pausableClock(run)) return reject();
+      const storySet = input.kind === 'watch' ? CURRENT_LIFE_STORY_SET : input.storySet;
+      const legacyReunionMissed = 'legacyReunionMissed' in input && input.legacyReunionMissed === true;
       a.watch = [...input.watch];
       const reunionOpening = a.lifeEventAge === 35 && world.calendar.dateOf(at.day).slice(5) === REUNION_RELATIONSHIP_DATE;
       let facts = run.stories;
-      if (input.storySet === CURRENT_LIFE_STORY_SET) {
-        if (input.legacyReunionMissed && (!reunionOpening || !facts.includes('reunion-distance:yes'))) return reject();
+      if (storySet === CURRENT_LIFE_STORY_SET) {
+        if (legacyReunionMissed && (!reunionOpening || !facts.includes('reunion-distance:yes'))) return reject();
         if (reunionOpening) {
           // Older clients could save an expired card without sending an input, so the
           // two saves can differ on this single fact at the new opening time.
           facts = facts.filter(id => id !== REUNION_RELATIONSHIP_MISSED);
-          if (input.legacyReunionMissed) facts.push(REUNION_RELATIONSHIP_MISSED);
+          if (legacyReunionMissed) facts.push(REUNION_RELATIONSHIP_MISSED);
         }
       }
-      const stop = nextDailyStop(a, world, at, deadline, facts, input.storySet ?? 1);
+      const stop = nextDailyStop(a, world, at, deadline, facts, storySet ?? 1);
       if (!stop) return reject();
-      to = stop.at;
+      if (input.kind === 'watch' && compareTime(input.to, stop.at) > 0) return reject();
+      to = input.kind === 'watch' ? input.to : stop.at;
       break;
     }
     case 'speed': nextSpeed = input.speed; break;
@@ -226,13 +256,23 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
         if (weekendAfter(world.calendar, at.day).from.day !== at.day) reject();
         selectedWeekend = true;
       }
+      if (input.kind === 'sleep' && input.nightStory) {
+        // 새 판의 잠자기는 그날 밤 이야기 카드가 남았으면 그 시각까지만 간다(클라이언트 ui/game.ts goToNightStory)
+        const stop = nightStoryStop(storyAccount(), world, at, deadline, run.stories);
+        if (!stop) return reject();
+        to = stop.at;
+        break;
+      }
       to = cap(sleep(at), deadline);
       break;
     case 'buy': case 'sell': {
       if (!world.stocks.some(s => s.id === input.stock)) reject();
-      const trade = input.kind === 'buy' ? buy(a, world, at, input.stock, input.qty, 'cash', CHAPTER_TRADE_RULES)
+      // 신용은 life-v3 판의 35~55세 장에서만 열린다. 다른 판·나이의 신용 입력은 noCredit으로 거절된다
+      const trade = input.kind === 'buy'
+        ? buy(a, world, at, input.stock, input.qty, input.pay ?? 'cash', chapterTradeRules(world.calendar, a.lifeEventAge))
         : sell(a, world, at, input.stock, input.qty, CHAPTER_TRADE_RULES);
-      if (!trade.ok) reject();
+      // 신용 입력은 실제로 빌린 매수에만 남는다
+      if (!trade.ok || input.kind === 'buy' && !!input.pay !== !!trade.loan) reject();
       break;
     }
     case 'wardrobePurchase': {
@@ -245,7 +285,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     case 'card': {
       const card = a.cards.find(c => c.key === input.key);
       if (!card || !chooseCard(a, input.key, input.pick, at)) return reject();
-      const minutes = LIFE_CARDS.find(c => c.id === card.card)!.choices![input.pick].minutes ?? 0;
+      const minutes = lifeCardById(card.card)!.choices![input.pick].minutes ?? 0;
       to = cap(advance(at, minutes), deadline);
       if (a.lifeEventAge === 29 && attendedCoworkerDinner(a) && !run.stories.includes(COWORKER_DINNER_ATTENDED)) {
         run.stories.push(COWORKER_DINNER_ATTENDED);
@@ -305,8 +345,12 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       const facts = currentReunion ? run.stories.filter(id => id !== REUNION_RELATIONSHIP_MISSED) : run.stories;
       const window = bundle(storySet, facts).find(item => item.step === input.step);
       const decision = window && resolveBundleChoice(window, input.choice, at, deadline, a);
-      if (!decision || !applyBundleEffect(a, input.step, decision, at)) return reject();
+      const owned = decision && outfitWardrobeAfter(run.ownedWardrobe ?? [], decision);
+      if (!decision || !owned || !applyBundleEffect(a, input.step, decision, at)) return reject();
+      if (decision.outfit && decision.outfit.kind !== 'list') run.ownedWardrobe = owned;
       run.stories = facts;
+      // 새 이야기 카드가 열릴 때의 숨은 기록은 고른 기록보다 먼저 남긴다. 고른 뒤에는 그 카드가 닫혀 다시 읽을 수 없다.
+      for (const fact of storyAutoFacts(a.lifeEventAge!, storyAccount(), deadline, run.stories, world.calendar, at)) run.stories.push(fact.id);
       if (decision.selectionId) run.stories.push(decision.selectionId);
       run.stories.push(decision.id);
       to = decision.to;
@@ -319,6 +363,10 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       if (window.declined) run.stories.push(window.declined);
       to = window.to;
       selectedWeekend = true;
+      break;
+    }
+    case 'lunch': {
+      if (!applyLunchChoice(a, world, at, input.choice, run.stories)) return reject();
       break;
     }
     case 'recoveryClose': {
@@ -365,13 +413,22 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     }
   }
   sync(a, world, to);
-  if (selectedWeekend && to.day > at.day) run.stories.push(...declinedRomanceWeekends(bundle(), at).map(result => result.id));
+  // 클라이언트(bundleWeekendDeclineFacts)와 같이, 주말 장소를 고른 그 시각의 창으로 본다.
+  if (selectedWeekend && to.day > at.day) {
+    const windows = bundleWindows(a.lifeEventAge!, storyAccount(), deadline, run.stories, world.calendar, CURRENT_LIFE_STORY_SET, at);
+    run.stories.push(...declinedRomanceWeekends(windows, at).map(result => result.id));
+  }
   recordMissed(to);
-  if (compareTime(to, at) || nextSpeed !== run.speed || input.kind === 'finishSideJob') {
+  // 새 판의 「지금 사귀는 중」은 입력마다 이야기 기록을 다 적은 뒤 바꾼다. 클라이언트(chapterPlay.ts persist)와 같은 자리다
+  notePartner(a, world.calendar, datingNow(run.stories));
+  noteBridgeTimes(a, world.calendar, bridgeCardTimes(a.lifeEventAge!, storyAccount(), deadline, run.stories, world.calendar));
+  // 새 판은 입력마다 받은 시각에 다시 맞춘다. 멈춰 있던 시간은 늦게 온 입력으로 받되, 쌓아 두었다가 앞당겨 쓸 수 없다.
+  const pausable = pausableClock(run);
+  if (pausable || compareTime(to, at) || nextSpeed !== run.speed || input.kind === 'finishSideJob') {
     run.clock = to;
     const sideJobSceneMs = (input.kind === 'designatedDrive' || input.kind === 'shopShift') && input.animated
       ? SIDE_JOBS[input.kind].sceneMs : 0;
-    run.real = input.kind === 'finishSideJob' ? now : inputReal + sideJobSceneMs;
+    run.real = input.kind === 'finishSideJob' ? now : (pausable ? Math.max(inputReal, now) : inputReal) + sideJobSceneMs;
     run.speed = nextSpeed;
   }
   return run;

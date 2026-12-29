@@ -10,7 +10,7 @@ import { delistedAt, isDelisted } from '../engine/delisting.ts';
 import type { NewsItem } from '../engine/events.ts';
 import { MINUTES_PER_DAY } from '../engine/market.ts';
 import { historyDay, HISTORY_DAYS, SAMPLE_MINUTES, sampleStocks, type HistoryDay } from '../engine/marketHistory.ts';
-import { portfolio, type Account, type GameWorld, type Portfolio } from '../engine/player.ts';
+import { pnlRateOf, portfolio, type Account, type GameWorld, type Portfolio } from '../engine/player.ts';
 import { world as legacyWorld } from './game.ts';
 import { calendarDateTime, dateLabel } from './format.ts';
 import { isChapterArticleVisible, publishedDayNews } from './marketNews.ts';
@@ -324,5 +324,5 @@ export function todayPnl(a: Account, t: GameTime, world = legacyWorld): { pnl: n
   if (rec) return { pnl: rec.pnl, rate: rec.pnlRate };
   const total = portfolio(a, world, t).total;
   const pnl = total - a.base - a.flow;
-  return { pnl, rate: a.base > 0 ? pnl / a.base : 0 };
+  return { pnl, rate: pnlRateOf(a, world, pnl) };
 }

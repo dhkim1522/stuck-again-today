@@ -1,5 +1,5 @@
 import { enrollLife, lifeServerUrl } from '../net/lifeVerification.ts';
-import { seededLifeMarkets, seededLifeMarketsV2 } from '../data/lifeMarkets.ts';
+import { seededLifeMarkets, seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeEnrollment, type LifeInput } from '../engine/lifeVerification.ts';
 import { chapterTestMode } from '../edition.ts';
 import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
@@ -8,35 +8,44 @@ import { compareTime } from '../engine/clock.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { canWearWardrobe, DEFAULT_WARDROBE, isStoredCharacterAppearance, isWardrobe, type CharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
 import { purchaseWardrobeItem } from '../engine/wardrobePurchase.ts';
-import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
+import { carryLifeCardLog, noteBridgeTimes, notePartner } from '../engine/account/lifeCardLog.ts';
+import { datingNow } from '../engine/datingNow.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { SIDE_JOBS } from '../data/sideJobs.ts';
 import { TIME } from '../data/time.ts';
 import { WEEKEND_PLACES } from '../data/weekend.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
-import { CHAPTER_TRADE_RULES, realizedFromLedger, sync } from '../engine/player.ts';
+import { chapterTradeRules, realizedFromLedger, sync } from '../engine/player.ts';
 import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, createChapterProgress, dayRecord,
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { validRaceResult } from '../engine/weekendRace.ts';
+import { bridgeCardTimes, bundleFactIds } from '../engine/lifeStoryBundle.ts';
+import { applyLunchChoice } from '../engine/lunchBet.ts';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { hourlyJobReceipt } from '../engine/hourlyJobReceipt.ts';
 import { canStartHourlyJob, completeHourlyJob } from '../engine/hourlySideJob.ts';
 import { settleSeen } from './popups.ts';
+import { lunchChapterFacts } from './lunchBet.ts';
 import { applyRaceWeekend } from './weekendRace.ts';
 import { applyDesignatedDrive } from './designatedDriver.ts';
 import { blindDateFinalFacts, declinedWeekendFact } from './blindDate.ts';
 import { employmentHistoryFacts } from './lifeStoryEnding.ts';
+import { RETIRE_OFFER_STAY_END, RETIRE_OFFER_STORY } from '../data/stories/earlyRetirement.ts';
+import { STORY_HIDDEN_TEXT } from '../data/stories/index.ts';
+import { retireOfferStayedToEnd } from '../engine/earlyRetirement.ts';
 import { CAREER_RETIREMENT_TEXT } from '../data/careerStory.ts';
 import { missedCareerFact } from './careerStory.ts';
-import { bundleMissedFacts, bundleSelectionFact, bundleWeekendDeclineFacts, finalHouseholdFact, shareholderTradeFacts } from './lifeStoryBundle.ts';
+import { bundleMissedFacts, bundleSelectionFact, bundleWeekendDeclineFacts, finalHouseholdFact, shareholderTradeFacts, storyAutoLifeFacts } from './lifeStoryBundle.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
 import { flushLifeInputs, loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { getToken } from '../net/client.ts';
 import { firstMarket, loadChapterMarketFiles, nextLifeMarket, type ResolveChapterMarket } from './chapterMarketFiles.ts';
 import { applyOrder } from './gameCommands.ts';
 import { applyRecoveryClose, applyRecoveryEvening, unreadBankruptcyClose } from './recoveryPlay.ts';
-import { applyDailyStop } from './dailyPlay.ts';
+import { applyDailyStop, applyWatch } from './dailyPlay.ts';
+import { pauseOnOpen } from './clockPause.ts';
 import { applySkipToday } from './skipToday.ts';
 import { commitLifeDecision, newGame, now, pendingDriveReceipt, pendingSideJobScene, playState, touch, CHAPTER_SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
 
@@ -97,6 +106,7 @@ function validPlay(p: Partial<PlayState> | undefined, account: Game['account']):
       e.kind === 'shopShift' && e.day === pendingShop && e.elapsedMs !== undefined)));
   return !!p && !!validActive && validShop && typeof p.name === 'string' && p.name.trim().length > 0 && !!clock &&
     (clock.msPerMinute === undefined || clock.msPerMinute === TIME.chapterMsPerGameMinuteAt1x) &&
+    (clock.paused === undefined || clock.paused === true) && (clock.onCard === undefined || clock.onCard === true && clock.paused === true) && (p.autoAdvance === undefined || p.autoAdvance === true) &&
     at(clock.game) && Number.isFinite(clock.real) && clock.real > 0 && validSpeed &&
     strings(p.seen) && !!p.guide && strings(p.guide.seen) && Number.isSafeInteger(p.guide.opens) &&
     typeof p.guide.usedFull === 'boolean' && (!p.guide.firstDay || strings(p.guide.firstDay.done)) &&
@@ -189,6 +199,8 @@ function choiceStage(progress: ChapterProgress, play: PlayState, onProblem: OnPr
       if (!chosen.ok) return chosen;
       const game = newGame(play.name, chosen.next.market.entryDate, chosen.opened.world);
       game.clock.speed = resumeSpeed(play.clock.speed);
+      // 자동 진행은 판의 설정이라 다음 나이로 이어진다 (ui/clockPause.ts)
+      if (play.autoAdvance) game.autoAdvance = true;
       const { seen, opens, usedFull } = play.guide;
       game.guide = { seen, opens, usedFull };
       game.dex = play.dex;
@@ -291,8 +303,10 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       }, receipt => receipt.ok ? { kind: 'wardrobePurchase', at: receipt.at, item: receipt.item.id } : undefined);
       return bought ?? { ok: false, reason: stopped ?? 'unavailable' };
     },
-    trade: order => commitCommand(draft => applyOrder(draft, order, CHAPTER_TRADE_RULES),
-      () => ({ kind: order.side, at: order.at, stock: order.stock, qty: order.qty }),
+    trade: order => commitCommand(draft => applyOrder(draft, order, chapterTradeRules(draft.world.calendar, current.age)),
+      // 신용으로 빌린 매수만 신용으로 남긴다. 현금으로 충분했던 신용 주문은 현금 매수와 같다
+      result => ({ kind: order.side, at: order.at, stock: order.stock, qty: order.qty,
+        ...(order.side === 'buy' && result.ok && result.loan && { pay: 'credit' as const }) }),
       result => result.ok ? shareholderTradeFacts(game, order.at, order.stock, result.qty, order.side) : []),
     async race(expectedDay, choice) {
       const result = await commitCommand(draft => applyRaceWeekend(draft, expectedDay, choice),
@@ -302,6 +316,15 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
           return declined ? [{ ...declined, chapter: initial.chapter, age: initial.age }] : [];
         });
       return result?.race;
+    },
+    async lunch(expectedDay, choice) {
+      const result = await commitCommand(draft => {
+        const at = now(draft);
+        if (at.day !== expectedDay || !draft.life) return;
+        sync(draft.account, draft.world, at);
+        return { ok: applyLunchChoice(draft.account, draft.world, at, choice, bundleFactIds(draft.life.facts)), at };
+      }, receipt => ({ kind: 'lunch', at: receipt.at, choice }));
+      return !!result?.ok;
     },
     async beginSideJob(kind, expectedDay) {
       const result = await commitCommand(draft => {
@@ -377,6 +400,9 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     dailyStop: day => commitCommand(draft => applyDailyStop(draft, day),
       result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: CURRENT_LIFE_STORY_SET,
         ...(result.legacyReunionMissed && { legacyReunionMissed: true as const }) })),
+    watch: (from, to) => commitCommand(draft => applyWatch(draft, from, to),
+      result => ({ kind: 'watch', at: result.from, to: result.to, watch: result.watch,
+        ...(result.legacyReunionMissed && { legacyReunionMissed: true as const }) })),
     skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed),
       result => result.ok ? { kind: 'skip', at: result.from } : undefined),
     async decide(decision) {
@@ -406,9 +432,17 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         const selected = record?.kind === 'bundle' && bundleSelectionFact(game, record.step, record.choice, record.at);
         const workedWeekend = record?.kind === 'employment' && record.action.kind === 'weekendWork';
         const declined = workedWeekend && declinedWeekendFact(game, record.at);
-        const newFacts = [...(selected ? [selected] : []), input, ...(declined ? [declined] : [])]
+        const marks = record?.kind === 'bundle' ? storyAutoLifeFacts(game, record.at) : [];
+        const newFacts = [...marks, ...(selected ? [selected] : []), input, ...(declined ? [declined] : [])]
           .map(fact => ({ ...fact, chapter: initial.chapter, age: initial.age }));
-        return !!await commitCommand(draft => apply?.(draft) === false ? undefined : { ok: true }, () => record, newFacts);
+        return !!await commitCommand(draft => {
+          // 이야기 선택이 옷장을 바꿀 수 있다(사흘의 옷 길). 쓰기 전 확정본 대신 대기 중인 구매까지 든 옷장을 넘긴다
+          const before = ownedWardrobe ?? [];
+          draft.ownedWardrobe = before;
+          if (apply?.(draft) === false) return undefined;
+          if (draft.ownedWardrobe !== before) ownedWardrobe = draft.ownedWardrobe;
+          return { ok: true };
+        }, () => record, newFacts);
       },
     };
   }
@@ -432,7 +466,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       if (card.pending || card.missed || card.choice === undefined) continue;
       const id = 'life-card-' + card.key;
       if (facts.some(fact => fact.id === id)) continue;
-      const definition = LIFE_CARDS.find(c => c.id === card.card);
+      const definition = lifeCardById(card.card);
       const choice = definition?.choices?.[card.choice];
       if (choice && definition) facts = [...facts, { id, storyId: card.card, kind: 'choice', chapter: initial.chapter,
         age: initial.age, date: game.world.calendar.dateOf(card.chosenDay ?? card.day), text: definition.title + ' · ' + choice.label }];
@@ -455,6 +489,15 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
           facts = [...facts, ...bundleWeekendDeclineFacts(game, input.at)];
         }
         facts = [...facts, ...(missed ? [missed] : []), ...bundleMissedFacts(game, game.account.at)];
+        // 서버는 입력을 다 적용한 뒤 같은 값을 적는다(verifiedLife.ts applyLifeInput). 입력 없는 저장에서는 바꾸지 않는다
+        if (input && input.kind !== 'start' && input.kind !== 'clockUpgrade' && input.kind !== 'settle') {
+          notePartner(game.account, game.world.calendar, datingNow(facts.map(fact => fact.id)));
+          // 다 카드가 열리는 때도 같은 자리에서 적는다(서버 verifiedLife.ts applyLifeInput)
+          if (game.life) {
+            noteBridgeTimes(game.account, game.world.calendar, bridgeCardTimes(game.life.age,
+              { ...game.account, ownedWardrobe: ownedWardrobe ?? [] }, game.life.deadline, bundleFactIds(facts), game.world.calendar));
+          }
+        }
       }
       snapshot = structuredClone({ play: playState(game), account: game.account, facts, ownedWardrobe });
     } catch {
@@ -462,7 +505,10 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     }
     return enqueue(async () => {
       if (stopped || current.phase !== 'playing') return false;
-      const update = updatePlayingAccount({ ...current, ownedWardrobe: snapshot.ownedWardrobe }, snapshot.account);
+      // 입고 있던 옷을 팔았으면 그 자리는 기본 옷으로 돌아간다(사흘의 옷 길)
+      const worn = current.wardrobe;
+      const wardrobe = worn && !canWearWardrobe(worn, snapshot.ownedWardrobe) ? { ...worn, outfit: DEFAULT_WARDROBE.outfit } : worn;
+      const update = updatePlayingAccount({ ...current, ownedWardrobe: snapshot.ownedWardrobe, wardrobe }, snapshot.account);
       if (!update.ok) return failed('invalidProgress');
       const next = { ...update.next, facts: snapshot.facts, play: snapshot.play };
       const result = await write(chapterCursor(current), next, false, input);
@@ -472,6 +518,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       }
       current = next;
       game.ownedWardrobe = current.ownedWardrobe ?? [];
+      if (wardrobe !== worn) game.wardrobe = wardrobe;
       committedPlay = snapshot.play;
       return true;
     }).catch(() => retryStorage ? false : failed('storageFailure'));
@@ -518,7 +565,13 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       }
       if (next.facts && next.phase === 'choice') {
         next.facts.push(...employmentHistoryFacts(next.account, market.world.calendar, next.chapter, next.age, next.settlement.date));
+        next.facts.push(...lunchChapterFacts(snapshot.account, next.chapter, next.age, next.settlement.date));
         if (next.age === 55) {
+          // 희망퇴직 없이 그 직장에서 55세 장을 마친 판의 숨은 기록. 55세 끝의 컷이 남은 판의 문장을 고른다(이야기 7).
+          if (retireOfferStayedToEnd(next.account, market.world.calendar, next.facts.map(fact => fact.id))) {
+            next.facts.push({ id: RETIRE_OFFER_STAY_END, storyId: RETIRE_OFFER_STORY, chapter: next.chapter, age: next.age,
+              date: next.settlement.date, kind: 'result', text: STORY_HIDDEN_TEXT });
+          }
           const employer = currentEmployer(next.account);
           if (employer) {
             retireEmployment(next.account, market.world.calendar, next.account.at);
@@ -617,7 +670,10 @@ async function readChapterStage(onProblem: OnProblem, resolveMarket: ResolveChap
       }
     }
   }
-  return { ok: true, stage: playingSession(game, p, onProblem) } as const;
+  // 새 판은 닫아 둔 동안 시계가 멈춰 있다. 멈추지 않은 채 남은 저장은 마지막으로 정산한 시각에서 멈춘 것으로 본다(ui/clockPause.ts)
+  const stage = playingSession(game, p, onProblem);
+  pauseOnOpen(game);
+  return { ok: true, stage } as const;
 }
 
 export async function resumeChapter(onProblem: OnProblem) {
@@ -649,16 +705,18 @@ function firstChapter(name: string, generateMarkets?: typeof seededLifeMarkets, 
   return { game, next, market };
 }
 
-/** 바로 시작의 true는 구판과 공유하는 검수 저장에 쓰는 시장이다. */
-export async function beginChapter(name: string, previous: ChapterCursor | null, onProblem: OnProblem, life: boolean | 'seeded-v2' = false) {
-  const generateMarkets = life === 'seeded-v2' ? seededLifeMarketsV2 : life ? seededLifeMarkets : undefined;
+const SEEDED_GENERATORS = { 'seeded-v2': seededLifeMarketsV2, 'seeded-v3': seededLifeMarketsV3 } as const;
+
+/** 바로 시작의 true는 구판과 공유하는 검수 저장에 쓰는 시장이다. 'seeded-v2'·'seeded-v3'은 그 버전의 새 판 시장이다. */
+export async function beginChapter(name: string, previous: ChapterCursor | null, onProblem: OnProblem, life: boolean | keyof typeof SEEDED_GENERATORS = false) {
+  const generateMarkets = typeof life === 'string' ? SEEDED_GENERATORS[life] : life ? seededLifeMarkets : undefined;
   const { game, next } = firstChapter(name, generateMarkets);
   const result = await saveChapter(previous, next, previous !== null);
   return result.ok ? { ok: true, session: playingSession(game, next, onProblem) } as const : result;
 }
 
 export async function beginChapterIntro(name: string, previous: ChapterCursor | null, onProblem: OnProblem) {
-  const { next, market } = firstChapter(name, seededLifeMarketsV2, await enrollLife());
+  const { next, market } = firstChapter(name, seededLifeMarketsV3, await enrollLife());
   const intro = { ...next, phase: 'prologue' as const };
   const saved = await saveChapter(previous, intro, previous !== null);
   return saved.ok ? { ok: true, stage: introStage(intro, intro.play, market, onProblem, saveChapter) } as const : saved;
@@ -681,6 +739,7 @@ export async function enterNextAge(stage: Extract<LifeStage, {phase: 'choice'}>)
     carryEmployment(p.account, account, opened.world.calendar);
     account.watch = [...p.account.watch];
     account.forks = p.account.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: account.startDay }));
+    carryLifeCardLog(p.account, account, opened.world.calendar, datingNow((p.facts ?? []).map(f => f.id)));
     return { ...opened, account, market, age, target: p.facts ? 0 : Math.max(0, Math.ceil(cash / 5)) };
   });
 }

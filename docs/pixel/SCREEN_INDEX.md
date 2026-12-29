@@ -11,6 +11,7 @@
 | 시작과 이어하기 | 목록·확인. 기록 선택, 새로 시작, 이름 입력, 실패 시 재시도 | `ChapterApp.tsx` · `App.tsx` | `lobby.css` · `chapterJourney.css` |
 | 새 게임의 내 모습 | 목록·상세. 착장 미리보기 → 시작하기 | `CharacterSetup.tsx` · `CharacterWardrobe.tsx` · `CharacterPortrait.tsx` · `LobbyWardrobe.tsx` | `character-setup.css` · `character-wardrobe.css` · `wardrobe-options.css` |
 | 첫 출근과 도움말 | 진행·알림. 장면 → 실제 조작 | `Opening.tsx` · `FirstDayCoach.tsx` · `GuideNote.tsx` | `onboard.css` |
+| 선택 뒤 장소와 쓴 돈 | 진행. 시계 감기 → 결과 자막 → 장면 복귀 | `App.tsx` · `PlaceResult.tsx` · `SceneClock.tsx` | `life-choice.css` · `onboard.css` |
 | 하루 장면과 시간 | 진행·알림. 오늘 할 일 → 시계와 다음 행동 | `App.tsx` · `SceneClock.tsx` · `DailyAttention.tsx` · `SpeedSeg.tsx` | `daily-play.css` · `hud-controls.css` |
 | 메뉴와 설정 | 목록·확인. 탭, 게임 나가기, 취소 시 원래 조작으로 복귀 | `ChapterMore.tsx` · `Settings.tsx` | `chapter-more.css` · `settings.css` |
 | 일정과 랭킹 | 목록·상세. 약속·발표, 자산 순위와 기록 | `ChapterSchedule.tsx` · `ChapterRanking.tsx` | `chapter-more.css` · `chapterRanking.css` |
@@ -20,12 +21,12 @@
 | 주식 열기 | 목록·상세. 종목·내 주식·뉴스 → 종목 상세·기사 → 원래 탭 | `Phone.tsx` · `StockList.tsx` · `NewsTab.tsx` · `ArticleRow.tsx` | `investment-readability.css` · `article-row.css` |
 | 종목과 주문 | 상세·확인·결과. 차트 → 주문 → 체결 또는 거절, 신용과 상환 | `StockDetail.tsx` · `StockChart.tsx` · `CreditView.tsx` | `stock-chart.css` · `broker-trade.css` |
 | 기업 발표와 속보 | 알림·이벤트. 발표 표식·상단 배너 → 기사·종목 | `AnnouncementMarker.tsx` · `CompanyAnnouncement.tsx` · `EventModal.tsx` | `company-announcement.css` · `event-layout.css` |
-| 인생 선택 | 이벤트. 사연·시간·비용 → 선택 → 후속 이야기 | `BlindDateCard.tsx` · `LifeCard.tsx` · `ForkCard.tsx` · `ChoiceDuration.tsx` · `LifeChoiceActions.tsx` · `LifeChoiceDialog.tsx` | `life-choice.css` · `lifeContinuity.css` |
+| 인생 선택 | 이벤트. 사연·시간·비용 → 선택(되돌리기 어려운 선택은 확인 창) → 후속 이야기 | `BlindDateCard.tsx` · `LifeCard.tsx` · `ForkCard.tsx` · `ChoiceDuration.tsx` · `LifeChoiceActions.tsx` · `LifeChoiceDialog.tsx` · `ConfirmationDialog.tsx` | `life-choice.css` · `lifeContinuity.css` |
 | 오늘의 생활 | 목록·상세·결과. 부업 시작 또는 절약 적용 | `EveningLife.tsx` | `evening-life.css` |
 | 대리운전과 가게 마감 | 진행·결과. 경과 시간 → 퇴근 또는 자정 → 정산 | `ShiftScene.tsx` · `SideJobCompletion.tsx` | `shift-scene.css` · `side-job-completion.css` |
 | 주말 | 이벤트·진행·결과. 장소 선택, 경마 관전·베팅, 복귀 | `WeekendPlaceCard.tsx` · `WeekendRace.tsx` | `weekend-place.css` · `weekend-race.css` |
 | 하루 정리와 돌아오기 | 결과·상세. 결산·지난 소식·공유 카드 → 원래 장면 | `Settle.tsx` · `BackView.tsx` · `CardPreview.tsx` | `back.css` · `reading-layout.css` |
-| 가계부와 기록 | 목록·상세. 항목 펼치기, 일기와 도감 | `Notebook.tsx` · `DexView.tsx` | `notebook.css` · `dex.css` |
+| 가계부와 기록 | 목록·상세. 항목 펼치기, 일기와 도감. 2.0 자산 탭과 결산의 접고 펴는 요약 | `Notebook.tsx` · `DexView.tsx` · `SummaryDetails.tsx` | `notebook.css` · `dex.css` · `summaryDetails.css` |
 | 생활비와 회복 | 상세·알림·결과. 예산, 부족액, 파산과 상환 상태 | `RecoveryBudget.tsx` · `RecoverySettlement.tsx` | `recoveryBudget.css` · `recovery-settlement.css` |
 | 나이 전환과 엔딩 | 진행·결과. 지난 선택 → 새 아침 또는 완주 기록 | `ChapterInterlude.tsx` · `ChapterEnding.tsx` | `chapterInterlude.css` · `chapterEnding.css` |
 | 계정·기록과 알림 권한 | 상세·확인. 인증·복구, 저장본 비교, 허용 여부 | `Account.tsx` · `SaveRecords.tsx` · `NotifyAsk.tsx` | 설정과 공통 창 |

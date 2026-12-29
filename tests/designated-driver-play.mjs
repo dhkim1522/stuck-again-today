@@ -19,7 +19,9 @@ const build = resolve(process.env.TEST_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.DRIVE_SHOTS ?? 'out/designated-driver-check');
 const endpoint = { host: '127.0.0.1', port: 0 };
 const lifeButton = 'button[aria-label="생활하기"]';
+const clock = '.clock .crow .t14';
 const evening = '.evening-life-panel[role="dialog"]';
+const overtimeRow = evening + ' [data-evening-action="overtime"]';
 const driveCard = evening + ' [data-evening-action="designatedDrive"]';
 const detail = evening + ' .evening-life-detail';
 const kind = 'designatedDrive';
@@ -29,6 +31,7 @@ const database = 'stuck-again-today-chapters';
 const elapsedKey = 'designated-drive-test-elapsed';
 const clockText = minute => [Math.floor(minute / 60), minute % 60].map(value => String(value).padStart(2, '0')).join(':');
 let browser;
+const incomeList = '.chapter-more .summary-content:not([hidden]) .nb-budget-details';
 let app;
 let fixtures;
 let fixtureUrl;
@@ -96,6 +99,7 @@ try {
   await confirmWithKeyboard();
   await waitFor('document.activeElement?.innerText === "잠자기"', '정산 뒤 잠자기 초점');
   assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false, '대리운전 완료 뒤 같은 저녁에 다른 활동 없음');
+  assert.equal(await browser.eval(`!!document.querySelector('${overtimeRow}')`), false, '대리운전 완료 뒤 같은 저녁에 야근 제안 없음');
   const confirmed = await storedProgress();
   assert.equal(confirmed.play.designatedDrive, undefined);
   await reopen();
@@ -103,7 +107,7 @@ try {
   assert.equal(await browser.eval(`!!document.querySelector('${receipt}')`), false, '확인한 대리운전 완료 창을 재접속 때 다시 표시하지 않음');
   assert.deepEqual((await storedProgress()).account.ledger, confirmed.account.ledger, '완료 확인 후 이어하기에서 중복 입금 없음');
   const incomeAfter = await openIncome();
-  await waitFor('document.querySelector(".nb-budget-details:not([hidden])")?.innerText.includes("대리운전")', '가계부 대리운전 항목');
+  await waitFor(`document.querySelector("${incomeList}")?.innerText.includes("대리운전")`, '가계부 대리운전 항목');
   assert.equal(incomeAfter, incomeBefore + 40_000);
   await press('메뉴 닫기', '.chapter-more');
   await press('잠자기');
@@ -192,6 +196,8 @@ try {
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
   await verifyLegacyDrive();
   await clearElapsed();
+  await verifyOvertimeCutoff();
+  await clearElapsed();
   for (const options of [
     { runId: 'first-evening', firstDay: true },
     { runId: 'after-cutoff', minute: 23 * 60 },
@@ -200,6 +206,7 @@ try {
     await start(options);
     await present('button.sleep');
     assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false, options.runId);
+    assert.equal(await browser.eval(`!!document.querySelector('${overtimeRow}')`), false, options.runId + ' 야근 제안 없음');
   }
   await start({ runId: 'chapter-end', lastDay: true });
   await present('.chapter-interlude');
@@ -333,11 +340,29 @@ async function verifyLegacyDrive() {
   assert.deepEqual((await storedProgress()).account.ledger, saved.account.ledger, '구판 저장의 보수도 한 번만 지급됨');
 }
 
+// 야근 제안은 부업과 같은 23:00에 닫힌다. 22:59에는 대리운전과 함께 보이고, 같은 저장에서 1분이 지나면 생활하기째 사라진다.
+async function verifyOvertimeCutoff() {
+  await browser.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  await start({ runId: 'overtime-cutoff', minute: 22 * 60 + 59 });
+  await present(lifeButton);
+  await press('생활하기');
+  await present(driveCard);
+  assert.equal(await browser.eval(`!!document.querySelector('${overtimeRow}')`), true, '22:59에는 야근 제안');
+  await browser.shot(resolve(shots, 'overtime-2259-390.png'));
+  await press('닫기', evening);
+  await waitFor(`!document.querySelector('${evening}')`, '생활하기 닫힘');
+  await setFixtureClock((await storedProgress()).play.clock.real + 1_000);
+  await waitFor(`(document.querySelector('${clock}')?.textContent === '23:00' && !document.querySelector('${lifeButton}')) || null`, '23:00에 생활하기 사라짐');
+  assert.equal(await browser.eval(`!!document.querySelector('${overtimeRow}')`), false, '23:00에는 야근 제안 없음');
+  await browser.shot(resolve(shots, 'overtime-2300-390.png'));
+}
+
 async function startDrive({ minute }, size) {
   await press('생활하기');
   const offerText = await present(driveCard);
+  assert.equal(await browser.eval(`!!document.querySelector('${overtimeRow}')`), true, `${clockText(minute)} 대리운전 전에는 야근도 제안`);
   assert.match(offerText, /대리운전/);
-  assert.match(offerText, /자정까지 · 시급 20,000원/);
+  assert.match(offerText, /자정까지 · 시급 2만 원/);
   await checkSideJobIcon(browser, driveCard + ' .evening-life-icon', kind);
   assert.equal(await browser.eval(`document.querySelector('${evening} [aria-selected="true"]')?.innerText.trim()`), '오늘');
   if (size) await browser.shot(resolve(shots, 'offer-' + size + '.png'));
@@ -348,7 +373,7 @@ async function startDrive({ minute }, size) {
   await press('대리운전', evening);
   const details = await present(detail);
   assert.match(details, new RegExp(`${clockText(minute)}\\s*→\\s*자정`));
-  assert.match(details, /시급[\s\S]*20,000원/);
+  assert.match(details, /시급[\s\S]*2만 원/);
   await checkSideJobIcon(browser, detail + ' .evening-life-icon', kind);
   if (size) await browser.shot(resolve(shots, 'offer-detail-' + size + '.png'));
   await press('대리운전 한 건', detail);
@@ -409,8 +434,11 @@ async function confirmWithKeyboard() {
 async function openIncome() {
   await press('메뉴');
   await press('자산', '.chapter-more');
-  await press('이번 달 수입', '.chapter-more');
-  const label = await waitFor('document.querySelector(".nb-budget-totals [aria-selected=true] strong")?.innerText', '가계부 수입 합계');
+  // 2.0 자산 탭은 접힌 「이번 달」을 펼쳐야 수입 내역(첫 번째 목록)이 보인다.
+  const month = 'Array.from(document.querySelectorAll(".chapter-more .summary-details > button")).find(el => el.querySelector("strong")?.textContent === "이번 달")';
+  await waitFor(`${month}?.getAttribute("aria-expanded") === "false"`, '접힌 이번 달');
+  await browser.eval(`${month}.click()`);
+  const label = await waitFor(`${month}.getAttribute("aria-expanded") === "true" && document.querySelector("${incomeList} > .summary-values > span")?.innerText`, '가계부 수입 합계');
   return Number(label.replace(/[^\d+-]/g, ''));
 }
 

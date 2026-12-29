@@ -45,6 +45,12 @@ const oldWalk = '09-15';
 const oldPhotos = '10-13';
 
 const evening = 18 * 60;
+
+/**
+ * 「동네에 달리기 모임이 생겼다」(29세 07-13 월 18:00, 첫 달리기 주말 앞 네 거래일)의 날. 그림이 맑은 노을이라
+ * 새 판에서 이날은 맑음으로 둔다. 달리기 이야기는 사흘에 밀리지 않아(`STORY_DEFERRALS`에 없음) 한 주 뒤 날짜는 두지 않는다.
+ */
+export const RUNNING_CLEAR_DATES = ['2026-07-13'] as const;
 const contact = { art: 'messages', minute: evening, days: 4 } as const;
 const runningDecision = {
   dating: { label: '서로 교제하기로 한다', fact: '지안과 마음을 확인하고 교제를 시작했다.' },
@@ -71,7 +77,7 @@ function weekend(date: string, requires: string, place: WeekendPlace, minutes: n
 
 export const ROMANCE_CARDS = {
   'running-offer': {
-    ...running, age: 29, start: { beforeWeekend: firstRun }, minute: evening, days: 4,
+    ...running, age: 29, start: { beforeWeekend: firstRun }, minute: evening, days: 4, art: 'running-notice',
     title: '동네에 달리기 모임이 생겼다',
     text: '게시판에 주말 아침 함께 달릴 사람을 찾는 글이 붙었다. 천천히 달리는 사람도 환영한단다.',
     missed: '동네 달리기 모임의 첫 안내를 보지 못한 채 주말이 왔다.',
@@ -113,6 +119,7 @@ export const ROMANCE_CARDS = {
   'running-walk': {
     ...running, age: 29, ...weekend(runningWalk, 'running-schedule:yes', 'running-walk', 60,
       '지안과 걷기로 했던 주말에 다른 활동을 골랐다.', '지안과 걷기로 한 주말이 지나갔다.'),
+    art: 'park',
   },
   'running-relationship': {
     ...running, ...contact, age: 29, start: { afterWeekend: runningWalk },
@@ -169,7 +176,7 @@ export const ROMANCE_CARDS = {
     },
   },
   'running-old-offer': {
-    ...runningLate, ...contact, age: 67, start: { beforeWeekend: oldWalk }, minute: 9 * 60,
+    ...runningLate, ...contact, age: 67, start: { beforeWeekend: oldWalk }, minute: 9 * 60, art: 'messages-home',
     title: '지안과 예전 공원 길을 걸을까',
     text: '지안이 토요일에 예전 공원 입구에서 만나 천천히 걷자고 한다.',
     missed: '지안과 공원을 걸을지 답하지 못했다.',
@@ -183,7 +190,7 @@ export const ROMANCE_CARDS = {
       '지안과 공원을 걷기로 했던 주말에 다른 활동을 골랐다.', '지안과 예전 공원 길을 걷기로 한 주말이 지나갔다.'),
   },
   'reunion-offer': {
-    ...reunion, age: 35, start: { beforeWeekend: wedding }, minute: evening, days: 4,
+    ...reunion, age: 35, start: { beforeWeekend: wedding }, minute: evening, days: 4, art: 'reunion-invite',
     title: '동기의 결혼식 초대',
     text: '오랜만에 동기에게 청첩장을 받았다. 이번 주말, 예전에 알던 얼굴들도 온다고 한다.',
     missed: '동기의 청첩장에 답하지 못한 채 결혼식 날이 왔다.',
@@ -210,6 +217,7 @@ export const ROMANCE_CARDS = {
   'reunion-walk': {
     ...reunion, age: 35, ...weekend(reunionWalk, 'reunion-contact:yes', 'reunion-walk', 60,
       '해원과 걷기로 했던 주말에 다른 활동을 골랐다.', '해원과 걷기로 한 주말이 지나갔다.'),
+    art: 'park',
   },
   'reunion-distance': {
     ...reunion, ...contact, age: 35, start: { afterWeekend: reunionWalk },
@@ -264,7 +272,7 @@ export const ROMANCE_CARDS = {
     },
   },
   'reunion-old-offer': {
-    ...reunionLate, ...contact, age: 67, start: { beforeWeekend: oldPhotos }, minute: 9 * 60,
+    ...reunionLate, ...contact, age: 67, start: { beforeWeekend: oldPhotos }, minute: 9 * 60, art: 'messages-home',
     title: '해원과 오래된 사진을 볼까',
     text: '해원이 그날 결혼식 사진을 다시 찾았다. 토요일에 만나 사진 속 사람들 이름을 맞혀 보자고 한다.',
     missed: '해원과 오래된 사진을 함께 볼지 답하지 못했다.',
@@ -276,6 +284,7 @@ export const ROMANCE_CARDS = {
   'reunion-old-photos': {
     ...reunion, age: 67, ...weekend(oldPhotos, 'reunion-old-offer:yes', 'reunion-old-photos', 60,
       '해원과 사진을 보기로 했던 주말에 다른 활동을 골랐다.', '해원과 오래된 사진을 보기로 한 주말이 지나갔다.'),
+    art: 'reunion-old-photos',
   },
 } as const;
 

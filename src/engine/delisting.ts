@@ -1,6 +1,6 @@
 import { DELISTING_RULES } from '../data/delistingRules.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { seededLifeMarketsV2, lifeMarketSeriesEvents, SEEDED_LIFE_MARKET_SEED } from '../data/lifeMarkets.ts';
+import { proofRoomEvent, seededLifeMarketsV2, seededLifeMarketsV3, lifeMarketSeriesEvents, SEEDED_LIFE_MARKET_SEED } from '../data/lifeMarkets.ts';
 import { COMPARISON_STOCK, SHAREHOLDER_STOCK, shareholderDates } from '../data/shareholderStory.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
@@ -21,15 +21,23 @@ interface ChapterDelisting extends Delisting {
 
 const plannedRuns = new Map<string, Array<ChapterDelisting | undefined>>();
 
-function planRun(runSeed: string) {
-  const cached = plannedRuns.get(runSeed);
+/** 상장폐지는 life-v2부터 쓴다. 같은 판 시드라도 시장 버전마다 예정 공시가 달라 따로 계획한다 */
+const DELISTING_MARKETS = { '2': seededLifeMarketsV2, '3': seededLifeMarketsV3 } as const;
+type DelistingVersion = keyof typeof DELISTING_MARKETS;
+
+function planRun(runSeed: string, version: DelistingVersion) {
+  const cacheKey = version + ':' + runSeed;
+  const cached = plannedRuns.get(cacheKey);
   if (cached) return cached;
   const rules = DELISTING_RULES;
   const rng = Rng.of(runSeed, 'life-delisting');
-  const markets = seededLifeMarketsV2(runSeed);
+  const markets = DELISTING_MARKETS[version](runSeed);
   const seriesByChapter = markets.map(market => lifeMarketSeriesEvents(market)!);
-  const reservations = seriesByChapter.map(series => ({
-    protagonists: series.schedule.flatMap(item => item.stock ? [item.stock] : []),
+  // v3의 인증방 종목은 예약 기사가 아니지만 그 장에서 거래가 이어져야 한다
+  const proof = version === '3' ? proofRoomEvent(runSeed) : undefined;
+  const reservations = seriesByChapter.map((series, index) => ({
+    protagonists: [...series.schedule.flatMap(item => item.stock ? [item.stock] : []),
+      ...(proof?.chapter === index + 1 ? [proof.stock] : [])],
     namedTargets: series.templates.flatMap(template => [template.impact, ...Object.values(template.stages).map(stage => stage.impactOverride)]
       .flatMap(impact => Object.keys(impact?.stocks ?? {}))),
   }));
@@ -71,18 +79,23 @@ function planRun(runSeed: string) {
     return { stock, warningDay, decisionDay, exitDay, outcome };
   });
   if (plannedRuns.size >= 16) plannedRuns.delete(plannedRuns.keys().next().value!);
-  plannedRuns.set(runSeed, plans);
+  plannedRuns.set(cacheKey, plans);
   return plans;
 }
 
+function delistingVersion(seed: string): DelistingVersion | undefined {
+  const version = SEEDED_LIFE_MARKET_SEED.exec(seed)?.[1];
+  return version && version in DELISTING_MARKETS ? version as DelistingVersion : undefined;
+}
+
 export function isDelistingMarketSeed(seed: string): boolean {
-  return seed.startsWith('life-v2:') && SEEDED_LIFE_MARKET_SEED.test(seed);
+  return !!delistingVersion(seed);
 }
 
 function plansFor(seed: string) {
-  if (!seed.startsWith('life-v2:')) return;
-  const match = SEEDED_LIFE_MARKET_SEED.exec(seed);
-  if (match) return { plans: planRun(match[2]!), chapter: Number(match[3]) - 1 };
+  const version = delistingVersion(seed);
+  const match = version && SEEDED_LIFE_MARKET_SEED.exec(seed);
+  if (match) return { plans: planRun(match[2]!, version), chapter: Number(match[3]) - 1 };
 }
 
 export function chapterDelisting(seed: string): Readonly<ChapterDelisting> | undefined {

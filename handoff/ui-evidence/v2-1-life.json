@@ -1,0 +1,729 @@
+{
+  "author": "dhkim1522",
+  "changes": {
+    "docs/screens/game-2.0/story-cards/preview.tsx": "f4b961b46c529a46ec60a9f558f7ef7dfe6b2608",
+    "src/data/recoveryCopy.ts": "70ea5f87aeef99e531ac189a0382d047932c08ee",
+    "src/ui/App.tsx": "6660707c3fd0ef14cdd0d2b28afb8363fe083a74",
+    "src/ui/BackView.tsx": "1334f9cf3dfb672c08781b0c7c9cc9b033d315e7",
+    "src/ui/BlindDateCard.tsx": "85877b1c943917fda74dc1782de36a78d5acd8b7",
+    "src/ui/CardPreview.tsx": "eb7b46e3a562cefdb2b012426bed93372966989c",
+    "src/ui/ChapterEnding.tsx": "35011449bb419ed7dcf3d776006666c0e033345a",
+    "src/ui/ChapterInterlude.tsx": "b367f4f77a9295f562ee4386c33e0d847fa7a920",
+    "src/ui/ChapterMore.tsx": "6ddd715ff7ae18b02c1e6ca0083455e2df678321",
+    "src/ui/CompanyAnnouncement.tsx": "5dc7b35be71d6583654357c6f884536e79f2f1bc",
+    "src/ui/ConfirmationDialog.tsx": "47eeaf8aec6a3ad7c92f3395abfb99a9f79ef77d",
+    "src/ui/DailyAttention.tsx": "ca632dfac31dbd1fbe66d24fb15754e6966bea94",
+    "src/ui/DexView.tsx": "338ee1d03f9d19190f0ae285570cee46718b66a3",
+    "src/ui/EmploymentPanel.tsx": "0d1f0fa0331de29b029153634ffc0f67807aad42",
+    "src/ui/EveningLife.tsx": "2e8acd0e79af8e869865ac3130cc4374bf97471a",
+    "src/ui/EventModal.tsx": "43ec993eb5b9292038b9d063dbaab7a6be25ce4d",
+    "src/ui/FirstDayCoach.tsx": "0c010d0091cb21027fee96b8abd2c397c72acde2",
+    "src/ui/LifeCard.tsx": "fb6eb3657029aadcad6d57da18159d3aa8d29535",
+    "src/ui/Notebook.tsx": "06858ed95972ca27088c722983deffb9507fd8fa",
+    "src/ui/Phone.tsx": "0dc578852dd4b1d00290e004e60771dd14922dbf",
+    "src/ui/PlaceResult.tsx": "9f05955a35ef79da021cb37f36724e07d36446a2",
+    "src/ui/RecoveryBudget.tsx": "f53b5526dfb1297c72a77bc94cbfa978032516ee",
+    "src/ui/RecoverySettlement.tsx": "a9b9ffb4f1f6f1f25a0ad0ffa345e20194d7b96a",
+    "src/ui/Settings.tsx": "d4cad72f4b45a7e85b88e3b1699ea889a026b704",
+    "src/ui/Settle.tsx": "f1e559d4b32e1d31c2e4c89701595a984f531326",
+    "src/ui/ShiftScene.tsx": "dd28579e85cef43705559666444ce174aa8e911f",
+    "src/ui/StockDetail.tsx": "422a32f05ce425c561819f2509ba220d9de6eb0d",
+    "src/ui/SummaryDetails.tsx": "333d561d4182092ceb0a69dccc561fb69ff8d7ec",
+    "src/ui/UiChrome.tsx": "7102ec0cbf533ca449dd6fbd941a0d6663c8596b",
+    "src/ui/WardrobeShop.tsx": "73d7c9bb8e2ae33bb52e2e36811493ba6b6b4e47",
+    "src/ui/WeekendPlaceCard.tsx": "9f9f5616fcfd0f7cfcee36db726a8777af5243f3",
+    "src/ui/WeekendRace.tsx": "14527f9dcd06287b98262aec4544a9bb50421048",
+    "src/ui/blindDate.ts": "09d34d74a08c0983e245bb0495942e3c8eb734f3",
+    "src/ui/broker-trade.css": "639acd092177806e38287c5c7560853f92697d6b",
+    "src/ui/chapter-more.css": "589eb69eda230424dfd9c1df19c3d72b284b0a83",
+    "src/ui/chapterInterlude.css": "fc4685ec19298704db754df6db1a4109a1f43b7b",
+    "src/ui/chapterInterludeStory.ts": "2771e49b2c34bc6fa55074f49e558bfc256672ab",
+    "src/ui/chapterPlay.ts": "89c4e96f7fd58efcfa66ceec502ba639be191726",
+    "src/ui/chapterStore.ts": "98e77681e5b223b2777413aa7dceddd38e389dc4",
+    "src/ui/console-ui.css": "5aef3529c05902084b66d2106e20406ffd629959",
+    "src/ui/dialogFocus.ts": "9bb9daf75e99665e225ec867e20130da72df3968",
+    "src/ui/evening-life.css": "e93fd548b6838bde94dd3ae34399cb81664941ef",
+    "src/ui/event-layout.css": "f7f3607fc833a84f3282204568e8deeaa1c7d56b",
+    "src/ui/game.ts": "9ca532908577cfbc76797d4004f12b59d28f552b",
+    "src/ui/gameCommands.ts": "0b3392547efd62facf58330f0bc7e8d4d2e74d85",
+    "src/ui/investment-readability.css": "f3002ffb9ec3bd505ae4992c0de64206d60fa6d1",
+    "src/ui/life-choice.css": "59e3964fded9b473cbba0db1af76682852bc273f",
+    "src/ui/lifeStoryBundle.ts": "4bafad94df9ac6eccf5012d85a9df9c9e172f59d",
+    "src/ui/lobby.css": "08f5c2ef2000d2e31b225fa433c1877ad24d5cb2",
+    "src/ui/lunchBet.ts": "46edc8e98de6a383e6c6b9d7ee6b9ed5e702e5fc",
+    "src/ui/notebook.css": "96065bc0f6b1e5dcbaef442b1e671debfe0c3739",
+    "src/ui/pixel.ts": "800baee357a20cc94960fab30811cdbb8cc6fbb1",
+    "src/ui/placeScenes.ts": "ebf7f216ddc55ac50147431b70f774705cca47c2",
+    "src/ui/proofRoomText.ts": "c64ff9cb0f4ebd298cb152658c2a1a44acd2bf66",
+    "src/ui/reading-layout.css": "39382b0d1968646ae0379d43f4102815bba5472e",
+    "src/ui/settlementNews.ts": "b5d44098b871974e94c0e905db1ada572db1d0d1",
+    "src/ui/shareCard.ts": "702c6ef1a8b71bafb0fdd24fe39893c5ceb5f84c",
+    "src/ui/shift-scene.css": "358d21f3edd2f138016e69a4100aec9d71b298d9",
+    "src/ui/side-job-completion.css": "89d9ff0cf8af5d26260094fd54ee0f2ce56b3167",
+    "src/ui/style.css": "334b883262a5382addb75802d4c6f7825c8487d6",
+    "src/ui/summaryDetails.css": "645ccd5fa58d505832a84dcc9510e59ae3e94920",
+    "src/ui/weekend-place.css": "5192bd2440914c6d3eb0ff351be9221993e5da7a",
+    "src/ui/weekend-race.css": "699361244c10ca6b016ab8cc4fa4500710eba006"
+  },
+  "actions": [
+    {
+      "action": "설정과 게임 나가기, 자동 진행 켜기, 희망퇴직 신청에서 취소와 실행 확인하기",
+      "files": [
+        "src/ui/ChapterMore.tsx",
+        "src/ui/Settings.tsx",
+        "src/ui/BlindDateCard.tsx",
+        "src/ui/dialogFocus.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ConfirmationDialog.tsx",
+        "name": "ConfirmationDialog"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx",
+        "src/ui/Settings.tsx",
+        "src/ui/BlindDateCard.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/exit-confirm-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/exit-confirm-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 열고 설정 탭의 게임 나가기 확인 창을 연 상태. 자동 진행 확인은 같은 창을 쓰는 다른 진입 경로이며 이전 빌드에 없어 이 캡처를 이전으로 썼다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "설정 탭과 챕터 더보기 두 경로에서 같은 ConfirmationDialog를 열고 버튼 크기·글자·초점 위치를 getComputedStyle로 이전 빌드와 대조했다. 취소 쪽에 먼저 초점이 가는지, 닫은 뒤 설정 탭으로 돌아오는지 확인했다.",
+        "observed": "계속하기와 로비로 나가기는 이전·현재 모두 154x52, 22px이고 처음 초점도 계속하기였다. 현재 빌드는 안내 한 줄만 늘었고 화면별 덮어쓰기는 없었다. 자동 진행 확인(chapter-clock-rules-check)과 희망퇴직 확인(blind-date-life-play)도 같은 창이었다."
+      }
+    },
+    {
+      "action": "한참 자리를 비운 뒤 돌아와 그동안 일어난 일 요약 보기",
+      "files": [
+        "src/ui/BackView.tsx",
+        "src/ui/CardPreview.tsx",
+        "src/ui/EventModal.tsx",
+        "src/ui/event-layout.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/BackView.tsx",
+        "name": "BackView"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/settle-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/settle-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 하루 마감(20:00) 결산 창을 연 상태. 돌아온 요약은 이전 빌드에 같은 창이 없어 같은 결산 흐름의 창을 이전으로 썼다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "창을 닫았다 다시 열었을 때와 숨김 상태에서 다시 불러왔을 때 요약이 한 번만 뜨는지, 고르지 못한 일 칸에 생활 배지가 붙는지 chapter-clock-rules-check로 확인했다.",
+        "observed": "요약은 EventModal 단일 창에 확인 버튼과 닫기 버튼을 두고 날짜 표기만 바뀌었다. 결산 창의 줄 위치와 버튼은 이전과 같았고 요일 표기만 줄었다."
+      }
+    },
+    {
+      "action": "장면 오른쪽 아래 지켜보기 버튼으로 하루 지켜보기",
+      "files": [
+        "src/ui/App.tsx",
+        "src/ui/game.ts",
+        "src/ui/pixel.ts",
+        "src/ui/blindDate.ts",
+        "src/ui/lifeStoryBundle.ts",
+        "src/ui/reading-layout.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/UiChrome.tsx",
+        "name": "SceneActionButton"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/watch-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/d-watch-button-390.png",
+          "conditions": "이전은 이전 빌드(origin/main 5c7b791a) 10:00 회사 장면으로 지켜보기 버튼이 없었다. 이후는 HEAD(f1c99e46) 390×844 같은 장면의 지켜보기 버튼(투자 693,000원). 버튼을 누른 뒤 10:18 상단 칩 화면은 d-watch-result-{390,320}.png."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-d",
+        "record": "handoff/features/v2-1-review-result.md#4차-확인",
+        "result": "pass",
+        "steps": "HEAD(f1c99e46) 빌드에서 chapter-clock-rules-check를 두 번 돌리고 10:00 회사 장면의 지켜보기 버튼과 누른 뒤 상단 칩을 390과 320 폭 캡처로 열어 봤다. 이전 빌드에는 버튼이 없어 이전 캡처와 버튼 유무만 대조했다.",
+        "observed": "지켜보기 버튼은 장면 오른쪽 아래에 금색으로 있고, 누르면 상단에 「지켜보기 하루 동안 +0.6%」 칩이 나온다. 320 폭에서도 겹침이 없다. 버튼 크기 수치와 글자 크기 계측은 확인하지 못했다."
+      }
+    },
+    {
+      "action": "생활 카드와 이야기·소개팅 카드에서 선택하고 결과 확인하기",
+      "files": [
+        "src/ui/BlindDateCard.tsx",
+        "src/ui/LifeCard.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/LifeChoiceDialog.tsx",
+        "name": "LifeChoiceDialog"
+      },
+      "callers": [
+        "src/ui/LifeCard.tsx",
+        "src/ui/BlindDateCard.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/life-picked-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/d-lunch0-result.png",
+          "conditions": "이후는 HEAD(f1c99e46) 390×844에서 평일 점심(67세) 첫 선택 결과(국숫집 장면). 선택 전 창 d-lunch0-pick.png, 현금 부족 비활성은 d-lunch-poor-pick.png(헬스장 등록권, 현금 1,000원), 사귀는 지안 공원 벤치는 d-dating-midlife-390.png."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-d",
+        "record": "handoff/features/v2-1-review-result.md#4차-확인",
+        "result": "pass",
+        "steps": "HEAD 빌드에서 평일 점심 첫 선택(천천히 먹는다 −9,000원)을 눌러 국숫집 장면과 결과 글을 확인했다. 헬스장 등록권(29세, 현금 1,000원)에서 .ui-action 두 버튼 크기와 비활성 상태를 계측했다. 새 판 45세 공원 벤치 카드를 지안과 사귀는 기록으로 열어 문구를 읽었다.",
+        "observed": "평일 점심 첫 선택 뒤 장면은 국숫집(HUD 14:25 국숫집)이고 −9,000원과 결과 글이 같은 장면에 뜬다. 선택 버튼은 두 개 모두 166x56이다. 현금이 모자라면 「등록한다 −15만 원」만 꺼지고 「보유 현금이 부족해요.」가 경고색으로 뜨며 「지나간다 0원」은 켜져 있다(둘 다 166x56). 값이 같은 점심 두 선택은 가장 싼 선택을 막지 않는 규칙이라 꺼지지 않는 것이 정상이다. 새 판에서 지안과 사귀면 공원 벤치 카드가 「알려 준다」와 「지안에게도 알려 줄까.」로 뜬다. 구판(v2) 시장은 「안부를 전한다」 원문이 그대로 뜬다(변형은 새 판 한정이라는 테스트 기대와 같음). 닫은 뒤 집 장면 캡션과 잠자기 버튼도 정상이다."
+      }
+    },
+    {
+      "action": "하루 마감 결산과 빚 갚기 결산 읽고 닫기",
+      "files": [
+        "src/ui/Settle.tsx",
+        "src/ui/RecoverySettlement.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/Settle.tsx",
+        "name": "SettleModal"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/settle-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/d-settle-cleared-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a)의 20:00 결산 창. 이후는 HEAD(f1c99e46)에서 다 갚은 날 결산 창. 갚는 날은 d-settle-repaying-{390,320}.png."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-d",
+        "record": "handoff/features/v2-1-review-result.md#4차-확인",
+        "result": "pass",
+        "steps": "HEAD 빌드에서 67세 저장으로 빚을 갚는 날과 다 갚은 날 결산 창을 직접 열어 390과 320 폭에서 문장과 닫기 버튼을 확인했다. 파산 당일 창은 3차(tester-v2-1-c)에서 확인했다.",
+        "observed": "갚는 날은 「남은 채무를 갚고 있어요」와 남은 채무 40,000원이, 다 갚은 날은 「다시 매수할 수 있어요 / 채무를 모두 갚고 결산을 마쳤어요.」가 나온다. 두 폭에서 넘침이 없고 320에서는 패널이 스크롤되며 닫기가 보인다."
+      }
+    },
+    {
+      "action": "장 사이 지난 장 결산 카드 보기",
+      "files": [
+        "src/ui/ChapterEnding.tsx",
+        "src/ui/ChapterInterlude.tsx",
+        "src/ui/chapterInterlude.css",
+        "src/ui/chapterInterludeStory.ts",
+        "src/ui/chapterPlay.ts",
+        "src/ui/chapterStore.ts",
+        "src/ui/game.ts",
+        "src/ui/pixel.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ChapterInterlude.tsx",
+        "name": "ChapterInterlude"
+      },
+      "callers": [
+        "src/ui/ChapterApp.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/interlude-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/interlude-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 장 사이 지난 장 결산 카드의 요약 단계(2032.01.12, 35세)."
+        },
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/interlude-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/d-interlude-arrival55-390.png",
+          "conditions": "이후는 재주행 빌드(353ceb2b, ChapterInterlude.tsx는 HEAD와 동일) 45세 big-loss 저장의 55세 도착 화면 「지난 장 결산」(투자 손익 0원, 생활 수지 +15,148,000원, 이번 장 시작 현금 23,286,096원, 닫기). 이전은 같은 행의 이전 빌드 캡처를 재사용. 320 폭은 열지 않았다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-d",
+        "record": "handoff/features/v2-1-review-result.md#4차-확인",
+        "result": "pass",
+        "steps": "tester-v2-1-a가 첫 장면부터 요약까지 320과 390에서 이전 빌드와 대조했다. d는 재주행(playthrough-4) 45세 big-loss의 전환 컷 3장과 55세 도착 결산 카드, 67세 big-loss의 마지막 화면 3장(01237, 01238, 01239)을 열어 봤다.",
+        "observed": "카드 배치와 버튼은 같았고 배경만 시간대에 맞게 달라졌다. 55세 도착 카드의 금액 세 줄과 닫기 버튼이 잘리지 않는다. 파산 기록이 있는 삶의 마지막 화면은 지안 이야기만 말하고 파산·빚은 언급하지 않으며 최종 순자산은 +20,791,396원, 생애 투자 손익은 −20,977,267원이다. 일대기 목록에는 파산이 남아 있다. 마지막 화면 캡처 d-ending-bankrupt-390.png, 버튼 4개가 모두 보이고 넘침은 없다."
+      }
+    },
+    {
+      "action": "수첩 자산 탭과 은퇴 생활비 확인하기",
+      "files": [
+        "src/ui/Notebook.tsx",
+        "src/ui/RecoveryBudget.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/RecoveryBudget.tsx",
+        "name": "RetirementBudget"
+      },
+      "callers": [
+        "src/ui/Notebook.tsx",
+        "src/ui/ChapterInterlude.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/assets-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/390x844-notebook55-neg.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 tester-v2-1-a의 이전 빌드(5c7b791a) 자산 탭. 이후는 현재 빌드에서 55세 수첩 자산 탭, 현금이 마이너스인 저장. 같은 저장의 여유 있는 판과 320×568은 320x568-notebook55-neg/ok, 390x844-notebook55-ok 캡처, 장 사이 도착 화면(67세)은 {320x568,390x844}-arrival67-{neg,ok}."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-d",
+        "record": "handoff/features/v2-1-review-result.md#4차-확인",
+        "result": "pass",
+        "steps": "HEAD 빌드에서 수첩 자산 탭(55세)을 마이너스 현금 저장과 여유 저장으로 열어 390×844와 320×568에서 부제와 레이블을 확인했다.",
+        "observed": "마이너스 저장의 부제는 「현금 −80,000,000원 + 주식 평가 142,000원 · 지금 기준 예상」이고 여유 저장은 「현금 4,803,600원 + …」으로 부호 없이 그대로다. 두 폭에서 가로 넘침이 없다. 부제는 두 폭 모두 두 줄로 나뉜다(넘침 아님)."
+      }
+    },
+    {
+      "action": "저녁 생활 고르기와 하루 마무리",
+      "files": [
+        "src/ui/EveningLife.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EveningLife.tsx",
+        "name": "EveningLife"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/life-picked-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/life-picked-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 저녁 생활을 고른 뒤 이어진 21:10 집 장면."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "320과 390 폭에서 life-v3-evening-check를 돌려 선택·산책·정산 상태를 확인했다.",
+        "observed": "선택 목록과 금액 표기에 겹침이나 줄바꿈 문제가 없었다."
+      }
+    },
+    {
+      "action": "속보 읽기 창에서 읽고 닫기",
+      "files": [
+        "src/ui/EventModal.tsx",
+        "src/ui/event-layout.css",
+        "src/ui/reading-layout.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EventModal.tsx",
+        "name": "EventModal"
+      },
+      "callers": [
+        "src/ui/App.tsx",
+        "src/ui/BackView.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/settle-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/settle-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 결산 창을 연 상태로, 같은 읽기 창 계열의 이전 화면을 이전으로 썼다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "창 우측 상단 닫기와 아래 버튼 순서를 chapter-news-return 검사와 캡처로 확인했다.",
+        "observed": "읽기 창에 닫기 버튼이 하나 더 생기고 버튼 순서가 바뀌었다. 직접 조작해 닫은 뒤 이전 화면으로 돌아오는 것을 확인했다."
+      }
+    },
+    {
+      "action": "장 일정 화면에서 오늘의 주목 거리 보기",
+      "files": [
+        "src/ui/DailyAttention.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ChapterSchedule.tsx",
+        "name": "ChapterSchedule"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/interlude-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/life/interlude-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전 빌드(origin/main 5c7b791a)와 현재 빌드를 같은 시드로 장 사이 지난 장 결산 카드의 요약 단계(2032.01.12, 35세). 이 장 일정 화면은 별도 캡처 없이 장 사이 결산 캡처를 함께 쓴다. 화면 대조가 아니라 chapter-daily-play 통과로 확인했다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-a",
+        "record": "handoff/features/v2-1-review-life.md#독립-검수",
+        "result": "pass",
+        "steps": "chapter-daily-play를 새 빌드에서 실행해 통과를 확인했다. 장 일정 화면의 전후 캡처는 따로 뜨지 않았다.",
+        "observed": "DailyAttention은 화면 마크업이 아니라 주목 거리 계산 함수라 배치 변화는 없다."
+      }
+    },
+    {
+      "action": "점심 내기와 수익 인증방 카드의 글을 실제 카드로 읽기",
+      "files": [
+        "docs/screens/game-2.0/story-cards/preview.tsx",
+        "src/ui/lunchBet.ts",
+        "src/ui/proofRoomText.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/BlindDateCard.tsx",
+        "name": "BlindDateCard"
+      },
+      "callers": [
+        "docs/screens/game-2.0/story-cards/preview.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/life-picked-before-390.png",
+          "after": "docs/screens/game-2.0/story-cards/offer-390.png",
+          "conditions": "390×844. 이전 빌드의 같은 크기 카드 화면과 실제 BlindDateCard를 실제 Stage에 고정 시드로 올린 미리보기(offer)를 비교했다. 실제 게임의 점심 결과 캡처는 life/d-lunch-result-390.png."
+        },
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/life-picked-before-390.png",
+          "after": "docs/screens/game-2.0/story-cards/result-390.png",
+          "conditions": "390×844. 이전 빌드의 같은 크기 카드 화면과 실제 BlindDateCard를 실제 Stage에 고정 시드로 올린 미리보기(result)를 비교했다. 실제 게임의 점심 결과 캡처는 life/d-lunch-result-390.png."
+        },
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/life-picked-before-390.png",
+          "after": "docs/screens/game-2.0/story-cards/room-390.png",
+          "conditions": "390×844. 이전 빌드의 같은 크기 카드 화면과 실제 BlindDateCard를 실제 Stage에 고정 시드로 올린 미리보기(room)를 비교했다. 실제 게임의 점심 결과 캡처는 life/d-lunch-result-390.png."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-d",
+        "record": "handoff/features/v2-1-review-result.md#4차-확인",
+        "result": "pass",
+        "steps": "story-cards의 offer, result, room 캡처를 390과 320 폭 모두 열어 글과 종목 이름, 조사, 줄바꿈을 읽고 실제 게임의 점심 결과 캡처 d-lunch-result-390.png와 카드 틀을 대조했다. 인증방은 재주행 캡처 00429-story-2026-05-18-새벽종_인증_1관.png로 실제 게임 등장을 확인했다.",
+        "observed": "점심 내기 제안은 「오늘의 점심 내기」와 버튼 「한 종목 고른다」「오늘은 빠진다」, 결과는 「반짝아이돌은 -1.8%로 2등이다. 커피는 동료가 산다…」로 조사(은, 가)가 맞다. 인증방 공지는 「여덟 시 십 분의 공지」와 버튼 「공지를 닫는다」다. 320에서도 잘림이 없고 2~3줄로 자연스럽게 줄바꿈된다. 카드 틀·그림·버튼·머리글은 실제 게임 캡처와 같다. 실제 게임에서 인증방은 이전 재주행 빌드의 「새벽종 인증 1관」 카드(버튼 「방을 닫는다」)로 확인했고, 「여덟 시 십 분의 공지」 카드는 재주행 어느 캡처에서도 보지 못해 실제 게임 등장은 미확인이다."
+      }
+    },
+    {
+      "action": "여러 창에서 나가기 확인 창을 가운데에 열고 닫기",
+      "files": [
+        "src/ui/ConfirmationDialog.tsx",
+        "src/ui/UiChrome.tsx",
+        "src/ui/chapter-more.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ConfirmationDialog.tsx",
+        "name": "ConfirmationDialog"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/exit-confirm-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/exit-confirm-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a), 이후는 codex/v2.1 최종 빌드. 설정 탭의 게임 나가기 확인 창."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "설정 탭에서 나가기 확인 창을 열어 자리와 폭을 저녁 생활·상점 창과 대조했다.",
+        "observed": "확인 창은 가운데에 뜨고 좌우 12, 폭 366으로 다른 창과 같다."
+      }
+    },
+    {
+      "action": "수첩 자산 탭에서 총자산을 보고 네 줄을 펴고 접기",
+      "files": [
+        "src/ui/Notebook.tsx",
+        "src/ui/notebook.css",
+        "src/ui/SummaryDetails.tsx",
+        "src/ui/summaryDetails.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/SummaryDetails.tsx",
+        "name": "SummaryDetails"
+      },
+      "callers": [
+        "src/ui/Notebook.tsx",
+        "src/ui/Settle.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/assets-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/assets-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a), 이후는 codex/v2.1 최종 빌드. 자산 탭 첫 화면. 저장과 나이는 다르고 같은 탭·글자 크기다. 같은 저장의 전후는 calm-assets 폴더에 있다."
+        },
+        {
+          "before": "docs/screens/game-2.0/calm-assets/390-debt55-before.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/assets-open-390.png",
+          "conditions": "390×844, 기본 글자 크기. 용어 변경 전 같은 탭과, 최종 빌드에서 Tab·Enter로 모두 펼친 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "390, 320, 320 큰 글씨에서 네 줄을 펴고 접고 Tab으로 이동했다. 결산에서도 같은 SummaryDetails를 펴고 접었다.",
+        "observed": "네 줄이 접힌 채 시작하고 현금·주식 금액이 비율 막대 바로 아래에 보인다. 빌린 돈을 뺀 합이 총자산과 맞고 초점선이 잘리지 않는다."
+      }
+    },
+    {
+      "action": "자산 탭의 은퇴 준비에서 빌린 돈까지 뺀 계산 읽기",
+      "files": [
+        "src/ui/RecoveryBudget.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/RecoveryBudget.tsx",
+        "name": "RetirementBudget"
+      },
+      "callers": [
+        "src/ui/Notebook.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/assets-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/assets-open-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a), 이후는 codex/v2.1 최종 빌드. 은퇴 준비를 펼친 자산 탭."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "은퇴 준비를 펼친 390과 320 캡처를 열어 용어와 줄바꿈을 봤다.",
+        "observed": "「신용 빌린 돈」으로 자산 머리와 같은 이름을 쓴다. 390은 두 줄, 320은 세 줄이고 잘림이 없다."
+      }
+    },
+    {
+      "action": "오늘의 결산을 접힌 합계로 보고 종목별로 펼치기",
+      "files": [
+        "src/ui/Settle.tsx",
+        "src/data/recoveryCopy.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/Settle.tsx",
+        "name": "SettleModal"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/settle-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/settle-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a), 이후는 codex/v2.1 최종 빌드. 20:00 결산. 저장은 다르다."
+        },
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/settle-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/settle-open-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a), 이후는 codex/v2.1 최종 빌드. 보유 종목을 펼친 결산."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "일반 결산과 상장폐지 결산을 펴고 접고, 펼친 채 닫은 뒤 다음 날 결산을 열었다. 반대매매와 월급은 캡처로 봤다.",
+        "observed": "접히면 합계, 펼치면 종목별 등락이다. 상장폐지·반대매매·월급은 접혀도 보이고 다음 결산은 접혀서 열린다. 파산 안내의 보유 종목 문구는 화면으로 따로 열지 않았다."
+      }
+    },
+    {
+      "action": "돌아온 뒤 그동안의 결산과 요약에서 보유 종목 읽기",
+      "files": [
+        "src/ui/BackView.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/BackView.tsx",
+        "name": "BackView"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/settle-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/back-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a), 이후는 codex/v2.1 최종 빌드. 돌아온 뒤 이어지는 결산. 이전 빌드에는 같은 요약이 없어 같은 결산 창을 이전으로 썼다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "돌아온 뒤 결산과 요약 캡처를 390과 320에서 열었다.",
+        "observed": "두 버튼이 모두 보이고 잘림이 없으며 옛 용어가 없다."
+      }
+    },
+    {
+      "action": "장 사이 결산과 마지막 회고에서 주식 손익 읽기",
+      "files": [
+        "src/ui/ChapterInterlude.tsx",
+        "src/ui/ChapterEnding.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ChapterInterlude.tsx",
+        "name": "ChapterInterlude"
+      },
+      "callers": [
+        "src/ui/ChapterApp.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/interlude-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/interlude-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a), 이후는 codex/v2.1 최종 빌드. 같은 시드의 장 사이 요약(2032.01.12, 35세)."
+        },
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/interlude-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/ending-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 이전 빌드(origin/main 5c7b791a), 이후는 codex/v2.1 최종 빌드. 67세 회고의 주식 기록. 이전 캡처는 같은 회고 화면이 없어 장 사이 요약을 썼다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "장 사이 요약, 마지막 장면, 일대기, 주식 기록 캡처를 차례로 열었다.",
+        "observed": "「주식 손익」「나의 주식 기록」「생애 주식 손익」으로 맞고 잘림이 없다."
+      }
+    },
+    {
+      "action": "저녁 생활 창을 메뉴와 같은 자리에서 열고 할 일 고르기",
+      "files": [
+        "src/ui/EveningLife.tsx",
+        "src/ui/evening-life.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EveningLife.tsx",
+        "name": "EveningLife"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/final/evening-detail-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/evening-detail-390.png",
+          "conditions": "같은 저장, 390×844 창, 100% 글자 크기, 대리운전을 고른 상태"
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-f",
+        "record": "handoff/features/v2-1-review-result.md#6차-확인",
+        "result": "pass",
+        "steps": "집 → 생활하기 → 대리운전을 고른 뒤 목록과 상세의 윗선을 메뉴 창과 비교했다. 390, 320, 320 큰 글씨에서 반복했다.",
+        "observed": "윗선이 메뉴 창과 같은 100(320은 82.1)이고 고른 뒤에도 그대로다. 긴 내용은 창 안에서 스크롤되고 버튼에 닿는다."
+      }
+    },
+    {
+      "action": "상점에서 현금을 보고 옷 고르기",
+      "files": [
+        "src/ui/WardrobeShop.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/WardrobeShop.tsx",
+        "name": "WardrobeShop"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/panel-size/before/390-wardrobe-shop.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/wardrobe-shop-390.png",
+          "conditions": "390×844, 기본 글자 크기. 이전은 창 폭과 용어를 맞추기 전 codex/v2.1 빌드, 이후는 최종 빌드의 같은 상점."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "상점 캡처에서 현금 표기와 창 폭을 봤다.",
+        "observed": "「현금」으로 표기되고 폭 366이다. 현금 부족 문구는 화면으로 열지 않았다."
+      }
+    },
+    {
+      "action": "첫날 안내를 읽고 내 주식 열기",
+      "files": [
+        "src/ui/FirstDayCoach.tsx",
+        "src/ui/App.tsx",
+        "src/ui/reading-layout.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/FirstDayCoach.tsx",
+        "name": "FirstDayCoach"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/final/coach-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/coach-after-390.png",
+          "conditions": "390×844, 기본 글자 크기. 같은 저장. 이전은 용어 변경 직전 빌드, 이후는 최종 빌드."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-e",
+        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "result": "pass",
+        "steps": "같은 저장으로 연 안내 상자의 전후 캡처를 대조했다.",
+        "observed": "안내 문구와 아래 띠가 모두 「내 주식」이다. 두 줄로 나뉘지만 안내 상자가 아래 띠를 가리지 않는다."
+      }
+    },
+    {
+      "action": "돌아온 뒤 요약 창을 다른 창과 같은 폭으로 열고 닫기",
+      "files": [
+        "src/ui/style.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/BackView.tsx",
+        "name": "BackView"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/final/back-summary-before-320.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/back-summary-320.png",
+          "conditions": "같은 저장, 320×568 창, 100% 글자 크기, 결산 위에 요약이 열린 상태"
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-f",
+        "record": "handoff/features/v2-1-review-result.md#6차-확인",
+        "result": "pass",
+        "steps": "결산을 연 채 한 시간 자리를 비웠다가 돌아와 요약을 열고 Esc와 뒤로 가기로 닫았다. 나가기·새로 시작 확인 창과 폭을 비교했다.",
+        "observed": "양옆 여백이 확인 창과 같은 12이고, 요약이 먼저 초점을 받고 먼저 닫힌 뒤 결산으로 초점이 돌아온다."
+      }
+    }
+  ]
+}

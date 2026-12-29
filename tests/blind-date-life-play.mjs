@@ -19,6 +19,7 @@ import { launch, sleep } from './lib/chrome.mjs';
 import { checkCompletedLook, checkNewCharacterAfterEnding, checkPlayingAge } from './lib/character-aging.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 import { checkShopDuringAge } from './lib/wardrobe-shop.mjs';
+import { openMonthSummary } from './lib/month-summary.mjs';
 import { checkRecoveryArrival, playRecoveryLifetime } from './lib/recovery-lifetime.mjs';
 
 const requestedRoutes = process.argv[2] ?? 'ABCD';
@@ -273,7 +274,7 @@ async function checkTeaSettlement(route, day, result, details) {
   }, '차 약속 결산');
   assert.ok(body.includes(result), body);
   assert.ok(body.includes(details), body);
-  assert.ok(body.includes('2월 2일 월 · 월세 650,000원 예정'), body);
+  assert.ok(body.includes('2월 2일(월) · 월세 650,000원 예정'), body);
   await checkLayout(chrome, '차 약속 결산', {
     root: '.settle-modal', targets: ['.life-continuity-result', '.life-continuity-rent'],
     touch: ['.ui-header button', '.settle-btns button'], scroll: ['.console-dialog-content'],
@@ -296,11 +297,12 @@ async function checkRentHistory(route) {
   await poll(() => chrome.eval('document.querySelector(".hud .clock > .sub")?.textContent === "2월 2일 월"'), '2월 2일 월세 날짜');
   await tap('메뉴', '.hud', () => dismissIntervening(true));
   await tap('자산', '.chapter-more-tabs');
+  await openMonthSummary(chrome, poll);
   const detail = await poll(() => chrome.eval('document.querySelector(".nb-previous-choice")?.innerText'), '월세 전 생활 기록');
-  assert.ok(detail.includes('1월 21일 수 · 소개팅 이야기'), detail);
+  assert.ok(detail.includes('1월 21일(수) · 소개팅 이야기'), detail);
   assert.ok(detail.includes(route === 'A' ? '찻값 12,000원 지출' : '지출 없음'), detail);
   const rent = await chrome.eval('document.querySelector(".nb-previous-choice").previousElementSibling.innerText');
-  assert.ok(rent.includes('월세') && rent.includes('650,000원') && rent.includes('2월 2일 월 · 납부'), rent);
+  assert.ok(rent.includes('월세') && rent.includes('650,000원') && rent.includes('2월 2일(월) · 납부'), rent);
   await checkLayout(chrome, '2월 월세와 지난 생활 기록', {
     root: '.chapter-more', targets: ['.nb-previous-choice'], touch: ['.chapter-more-header button'], scroll: ['.nb-page'],
   });
@@ -673,9 +675,9 @@ async function complete(route) {
     assert.equal(neighborDate, '2064-11-25');
     await chrome.shot(resolve(shots, 'D-neighbor-memoir.png'));
   }
-  await tap('투자 성적 보기', '.life-ending-nav');
+  await tap('주식 성적 보기', '.life-ending-nav');
   await poll(async () => await chrome.eval('!!document.querySelector(".life-ending-saved")'), 'completed record');
-  await checkEndingPanel('투자 성적');
+  await checkEndingPanel('주식 성적');
   const saved = await chrome.eval("(async()=> (await (await import('/src/ui/chapterStore.ts')).loadCompletedLives()).find(record => record.runId === " + JSON.stringify(state.runId) + "))()");
   assert.ok(Number.isSafeInteger(saved?.completedAt), '정수 밀리초의 완주 날짜가 실제 보관함에 남는다.');
   assert.equal(saved.facts.filter(fact => fact.id === 'blind-date-' + endingFact).length, 1);

@@ -37,11 +37,13 @@ import weekend from '../assets/chapter-interlude/weekend.webp';
 import weekendMotion from '../assets/chapter-interlude/weekend-motion.webp';
 import windowSeat from '../assets/chapter-interlude/windowSeat.webp';
 import alley from '../assets/redesign/scenes/dayAlley.webp';
+import proofRoomMay from '../assets/chapter-interlude/proofRoomMay.webp';
 import desk from '../assets/redesign/scenes/deskSneak.png';
 import office from '../assets/redesign/scenes/dayOffice.png';
 import rain from '../assets/redesign/scenes/nightRain.png';
-import running from '../assets/events/lifeRomanceRunning.webp';
-import reunionWedding from '../assets/events/lifeRomanceReunion.webp';
+import homeward from '../assets/redesign/scenes/nightClear.png';
+import running from '../assets/chapter-interlude/running.webp';
+import reunionWedding from '../assets/chapter-interlude/reunionWedding.webp';
 import { blindDateFactId, type BlindDateStep } from '../engine/blindDateWindows.ts';
 import { CAREER_HANDOVER_ACCEPTED, CAREER_STORY_ID } from '../engine/careerStory.ts';
 import { CAREER_INTERLUDE } from './careerStory.ts';
@@ -62,9 +64,11 @@ export const INTERLUDE_ART = {
   cafe: image(cafe, '찻잔 너머 맞은편에 앉은 상대', cafeMotion),
   coworker: image(coworker, '사무실의 맞은편 책상과 모니터', coworkerMotion),
   demonstrate: image(demonstrate, '같은 화면을 보며 검산하는 담당자', demonstrateMotion),
+  proofRoomMay: image(proofRoomMay, '새잎이 보이는 창가 책상 위의 휴대폰'),
   desk: image(desk, '책상 앞에서 보는 사무실'),
   doors: image(doors, '각자의 집 현관 두 곳'),
   emptyCafe: image(emptyCafe, '빈 카페 테이블과 창밖 빗길', emptyCafeMotion),
+  homeward: image(homeward, '가로등이 켜진 저녁 귀갓길 골목'),
   hospital: image(hospital, '앉은 자리에서 보이는 병원 대기실', hospitalMotion),
   housing: image(housing, '집 이야기를 나누는 맞은편 상대', housingMotion),
   invitation: image(invitation, '손에 든 휴대폰의 약속 알림', invitationMotion),
@@ -77,9 +81,9 @@ export const INTERLUDE_ART = {
   photoGroup: image(photoGroup, '골목 가게를 사진에 담는 사진 모임 사람들'),
   platform: image(platform, '눈앞의 승강장과 열차', platformMotion),
   rain: image(rain, '비 오는 퇴근길'),
-  reunionWedding: image(reunionWedding, '찻잔과 꽃이 놓인 결혼식장 테이블 위로 서로 손을 내미는 두 사람'),
+  reunionWedding: image(reunionWedding, '결혼식장 원탁 건너편에서 웃는 해원'),
   retire: image(retire, '이불 속에서 바라보는 아침 창가', retireMotion),
-  running: image(running, '강변 산책로 벤치 앞에 놓인 운동화 한 켤레와 물병 두 개'),
+  running: image(running, '아침 강변 산책로 벤치에 놓인 물병 두 개와 수건, 앞서 걸어가는 지안의 뒷모습'),
   separate: image(separate, '골목 끝으로 멀어지는 상대', separateMotion),
   share: image(share, '담당자 옆에서 함께 열어 본 팀 폴더', shareMotion),
   walk: image(walk, '저녁 골목을 함께 걷는 상대', walkMotion),
@@ -287,7 +291,7 @@ export const INTERLUDE_CLIPS: readonly InterludeClip[] = [
   work('career-revise-together', 45, 25, 'demonstrate', '회사에서는 후배와 월말 검산 순서를 고쳤다.', [earlierCoworker]),
   work('career-revise-alone', 45, 25, 'desk', '팀 작업표의 월말 검산 순서를 고쳤다.'),
   work('career-revise-kept', 45, 13, 'desk', '작업 순서는 그대로 두고 맡은 일을 마쳤다.'),
-  everyday('household-book-and-account:record', 45, 'home', 'household', 22, 'ledger', '생활비와 투자 손익을 장부에 따로 적었다.'),
+  everyday('household-book-and-account:record', 45, 'home', 'household', 22, 'ledger', '생활비와 주식 손익을 장부에 따로 적었다.'),
 
   relation('retirement-walk', 55, 'retirement-walk', 'walk', 28, 'weekend',
     '은퇴를 앞두고 오랫동안 만난 사람과 평일 오전에 동네를 걸었다.', [dating, dateFact('retirement', 'walk', 55)]),
@@ -347,5 +351,10 @@ export const INTERLUDE_CHAPTERS: Record<InterludeAge, InterludeChapter> = {
 export const EMPLOYMENT_INTERLUDE = {
   ordinary: { art: 'alley', text: '골목의 가게들이 하나둘 불을 밝혔다.' },
   home: { art: 'retire', text: '아침 볕이 창가에서 방 안으로 조금씩 옮겨 왔다.' },
+  /**
+   * 다음 컷(55→67의 아침)이 같은 아침 창가 그림이면 노을 지는 창가 그림과 그에 맞는 문장으로 바꾼다.
+   * 아침 컷 바로 앞의 다른 컷(집 정리 등)도 같은 그림이면 그림만 이것으로 바꾼다.
+   */
+  homeBeforeArrival: { art: 'windowSeat', text: '저녁이면 창가에 앉아 불이 켜지는 집들을 보았다.' },
   arrival: '출근 알람 없이 아침을 맞았다.',
 } as const;

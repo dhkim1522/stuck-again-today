@@ -4,7 +4,9 @@ import { EMPLOYMENT_COPY as copy } from '../data/employmentCopy.ts';
 import { TIME } from '../data/time.ts';
 import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
 import { employmentView, type EmploymentApplication } from '../engine/employment.ts';
-import { won } from './format.ts';
+import { isNewStoryMarket } from '../engine/storyConditions.ts';
+import { retireOfferForfeitNotice } from './earlyRetirement.ts';
+import { choiceWon, won } from './format.ts';
 import { commitEmployment, now, type Game } from './game.ts';
 import type { LifeStoryCardDetails } from './lifeStoryCards.ts';
 
@@ -33,10 +35,6 @@ export function employmentDeadline(date: string, at: GameTime) {
   return `${employmentDate(date)}${at.minute === TIME.forcedSleepMinute ? '' : ` ${formatMinute(at.minute)}`}`;
 }
 
-export function employmentMoney(amount: number) {
-  return amount % 10_000 === 0 && amount !== 0 ? `${won(amount / 10_000)}만 원` : `${won(amount)}원`;
-}
-
 export function employmentRange(min: number, max: number) {
   return `${won(min / 10_000)}~${won(max / 10_000)}만 원`;
 }
@@ -57,6 +55,19 @@ function rejectedCard(application: EmploymentApplication): LifeStoryCardDetails 
   };
 }
 
+/**
+ * 같은 나이(장)에 다른 회사의 면접 연락이 이미 온 뒤의 연락인지 저장된 지원 기록만으로 정한다.
+ * 면접을 본 지원은 readyAt이 결과 날로 덮이므로 지원 순서로, 아직 안 본 지원은 연락 시각으로 비교한다.
+ */
+export function isRepeatInterviewContact(applications: readonly EmploymentApplication[], application: EmploymentApplication) {
+  const order = applications.indexOf(application);
+  return applications.some((other, index) => other !== application && other.age === application.age &&
+    other.source === 'direct' && !other.deferred && other.employer.id !== application.employer.id && other.status !== 'applied' &&
+    (other.interviewAt
+      ? compareTime(other.appliedAt, application.appliedAt) < 0 || (compareTime(other.appliedAt, application.appliedAt) === 0 && index < order)
+      : compareTime(other.readyAt, application.readyAt) < 0));
+}
+
 export function employmentCards(game: Game, at: GameTime): LifeStoryCardDetails[] {
   const view = employmentForGame(game, at);
   if (!view) return [];
@@ -68,15 +79,16 @@ export function employmentCards(game: Game, at: GameTime): LifeStoryCardDetails[
       id: `employment:${kind}:${id}`,
       from, answerBy: deadline,
       title: interview ? `${employer} 면접 연락` : scout ? `${employer} 스카우트 제안` : `${employer} 최종 합격`,
-      text: interview ? copy.interviewText : !scout ? copy.offerText
+      text: interview ? (isNewStoryMarket(game.world.calendar) && isRepeatInterviewContact(view.applications, application)
+        ? copy.interviewTextV3Again : copy.interviewText) : !scout ? (isNewStoryMarket(game.world.calendar) ? copy.offerTextV3 : copy.offerText)
         : application.contribution === 'audit' ? copy.auditScoutText : copy.scoutText,
       details: [
-        { label: '월 실수령', value: interview ? employmentRange(application.minSalary, application.maxSalary) : employmentMoney(application.offerSalary!), emphasis: true },
+        { label: '월 실수령', value: interview ? employmentRange(application.minSalary, application.maxSalary) : choiceWon(application.offerSalary!), emphasis: true },
         ...(scout ? [{ label: '면접', value: '면제' }] : []),
         { label: '답변 마감', value: employmentDeadline(application.deadlineDate, deadline) },
         ...(!interview ? [{ label: '입사', value: '수락 시 다음 거래일' }] : []),
       ],
-      status: canChoose ? undefined : interview ? '지금은 면접에 쓸 시간이 부족해요.'
+      status: canChoose ? (interview ? undefined : retireOfferForfeitNotice(game.account, game.world.calendar, at)) : interview ? '지금은 면접에 쓸 시간이 부족해요.'
         : view.pending ? '이미 직업을 바꾸는 일정이 잡혀 있어요.' : '지금은 입사를 확정할 수 없어요.',
       art,
       actions: [

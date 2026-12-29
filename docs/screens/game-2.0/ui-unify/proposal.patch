@@ -1,0 +1,702 @@
+diff --git a/src/ui/App.tsx b/src/ui/App.tsx
+index ae59120..4cc8097 100644
+--- a/src/ui/App.tsx
++++ b/src/ui/App.tsx
+@@ -78,7 +78,7 @@ import { ConfirmationDialog } from './ConfirmationDialog.tsx';
+ import { sourceDayNews } from './marketNews.ts';
+ import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
+ import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
+-import { calendarDateTime, dateLabel, gameCalendarDate, won } from './format.ts';
++import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
+ import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
+ import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
+ import { play, playFor, playOnce, unlock } from './sound.ts';
+@@ -1591,7 +1591,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
+     opt: moment && rule?.moment ? storyPropOptions(game, t, moment, sceneName) : undefined,
+     homeScene,
+     clock: formatMinute(t.minute),
+-    place: `${dateLabel(chapterDate ?? cond.date)} · ${place}`,
++    place: `${clockDateLabel(chapterDate ?? cond.date)} · ${place}`,
+     anim,
+     ff: ffShow,
+   };
+@@ -1640,7 +1640,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
+     if (!chapterDate || anim || choice || ffShow) return;
+     // Keep the HUD in sync with the schedule even between canvas frames.
+     if (clockRef.current) clockRef.current.textContent = formatMinute(t.minute);
+-    if (dateRef.current) dateRef.current.textContent = dateLabel(chapterDate);
++    if (dateRef.current) dateRef.current.textContent = clockDateLabel(chapterDate);
+   }, [chapterDate, t.minute, anim, choice, ffShow, raceOpen]);
+   const ffRef = useRef<HTMLDivElement>(null);
+   const coverRef = useRef<HTMLDivElement>(null);
+@@ -1704,7 +1704,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
+       } else if (u < 3.0) {
+         name = w.commute;
+         opt = undefined;
+-        placeText = `${dateLabel(a.fromDate)} · 출근길`;
++        placeText = `${clockDateLabel(a.fromDate)} · 출근길`;
+         const f = u < 0.9 ? 0 : u > 2.6 ? 1 : (u - 0.9) / 1.7;
+         clock = formatMinute(a.fromMinute + Math.round(f * (TIME.preOpen - a.fromMinute)));
+         ff = u >= 0.9 && u <= 2.8;
+@@ -1721,7 +1721,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
+       const m = Math.min(wake, a.fromMinute + Math.round((f * (wake - a.fromMinute)) / 10) * 10);
+       if (u < 7) {
+         clock = formatMinute(m);
+-        placeText = `${dateLabel(m < 24 * 60 ? a.fromDate : a.toDate)} · 집`;
++        placeText = `${clockDateLabel(m < 24 * 60 ? a.fromDate : a.toDate)} · 집`;
+         if (chapterEdition) animatedDate = m === wake || a.fromDate === a.toDate
+           ? a.toDate : calendarDateTime(a.fromDate, m).date;
+       }
+@@ -1749,7 +1749,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
+     const dot = placeText.indexOf(' · ');
+     placeRef.current!.textContent = L.ff && !a ? '▶▶' : dot < 0 ? '' : shortPlace(placeText.slice(dot + 3));
+     placeRef.current!.classList.toggle('ffing', !!L.ff && !a);
+-    dateRef.current!.textContent = animatedDate ? dateLabel(animatedDate) : dot < 0 ? placeText : placeText.slice(0, dot);
++    dateRef.current!.textContent = animatedDate ? clockDateLabel(animatedDate) : dot < 0 ? placeText : placeText.slice(0, dot);
+     ffRef.current!.hidden = !ff;
+     Array.from(zRef.current!.children).forEach((z, i) => z.classList.toggle('on', i < zn));
+     return { name, opt };
+@@ -2712,10 +2712,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
+           }} />
+       )}
+       {activeSideJob && game.commands && <ShiftScene key={activeSideJob.kind} active={activeSideJob} kind={activeSideJob.kind}
+-        rain={cond.weather === 'rain'} date={dateLabel(game.world.calendar.dateOf(activeSideJob.from.day))}
++        rain={cond.weather === 'rain'} date={clockDateLabel(game.world.calendar.dateOf(activeSideJob.from.day))}
+         playStartSound={startedSideJob.current} onCheckpoint={game.commands.checkpointSideJob} onClockOut={finishActiveSideJob} />}
+       {shiftScene && <ShiftScene key="legacy" kind={shiftScene.kind} receipt={shiftScene.receipt} rain={cond.weather === 'rain'}
+-        date={dateLabel(game.world.calendar.dateOf(shiftScene.receipt.from.day))} elapsedMs={shiftScene.elapsedMs} onDone={finishShiftScene} />}
++        date={clockDateLabel(game.world.calendar.dateOf(shiftScene.receipt.from.day))} elapsedMs={shiftScene.elapsedMs} onDone={finishShiftScene} />}
+       {driveReceipt && !shiftScene &&
+         <SideJobCompletion kind="designatedDrive" amount={driveReceipt.cash} minute={driveReceipt.to.minute}
+           minutes={driveReceipt.minutes} pending={driveSaving} onConfirm={() => void confirmDesignatedDrive()} />}
+diff --git a/src/ui/BackView.tsx b/src/ui/BackView.tsx
+index 3cfe5f0..2e75838 100644
+--- a/src/ui/BackView.tsx
++++ b/src/ui/BackView.tsx
+@@ -65,7 +65,7 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
+   const activity = sum.weekendPlace ? WEEKEND_PLACES[sum.weekendPlace] : undefined;
+   const winner = RACE_HORSES.find(horse => horse.number === sum.race?.order[0]);
+   const picked = RACE_HORSES.find(horse => horse.number === sum.race?.choice.horse);
+-  const dateAndTime = (at: GameTime) => `${dateLabel(backDate(at, game.world))}요일 ${formatMinute(at.minute)}`;
++  const dateAndTime = (at: GameTime) => `${dateLabel(backDate(at, game.world))} ${formatMinute(at.minute)}`;
+   return (
+     <div className={`view back${devFlags.includes('still') ? ' still' : ''}`} inert={covered} onKeyDown={(e) => {
+       if (!article) keepTabInside(e.currentTarget, e.nativeEvent);
+diff --git a/src/ui/BlindDateCard.tsx b/src/ui/BlindDateCard.tsx
+index 0192145..e75a2e1 100644
+--- a/src/ui/BlindDateCard.tsx
++++ b/src/ui/BlindDateCard.tsx
+@@ -3,7 +3,7 @@ import parkArt from '../assets/weekend/park.png';
+ import type { LifeStoryCardDetails, LifeStoryChoice } from './lifeStoryCards.ts';
+ import { ChoiceDuration } from './ChoiceDuration.tsx';
+ import { LifeChoiceActions } from './LifeChoiceActions.tsx';
+-import { won } from './format.ts';
++import { choiceWon } from './format.ts';
+ import { LifeChoiceDialog } from './LifeChoiceDialog.tsx';
+ 
+ export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismiss }: {
+@@ -42,7 +42,7 @@ export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismi
+     disabled: pending || action.disabled || (action.requiredCash > 0 && cash < action.requiredCash),
+     onClick: () => action.confirmWalk ? setConfirmWalk(true) : onChoose(action.choice),
+     detail: (action.requiredCash > 0 || action.minutes > 0) ? <>
+-      {action.requiredCash ? `${action.cost ? '' : '예정 '}${won(action.requiredCash)}원` : '무료'}
++      {action.requiredCash ? `${action.cost ? '' : '예정 '}${choiceWon(action.requiredCash)}` : '무료'}
+       {action.minutes > 0 && <> · <ChoiceDuration minutes={action.minutes} /></>}
+     </> : undefined,
+   }))} />;
+diff --git a/src/ui/CardPreview.tsx b/src/ui/CardPreview.tsx
+index b8fcd5c..eb7b46e 100644
+--- a/src/ui/CardPreview.tsx
++++ b/src/ui/CardPreview.tsx
+@@ -38,7 +38,7 @@ export function CardPreview({ game, rec, from, onClose }: { game: Game; rec: Day
+         <PanelHeader title="결산 카드 미리보기" icon="image" closeLabel="결산 카드 닫기" onClose={close} />
+         <div className="console-dialog-content">
+           <div className="top">
+-            <span className="t9 sub">{dateLabel(rec.date)}요일</span>
++            <span className="t9 sub">{dateLabel(rec.date)}</span>
+           </div>
+           <canvas ref={ref} className="pvc" width={CARD_W} height={CARD_H} role="img" aria-label={cardAlt(data)} />
+           <ActionRow className="ic">
+diff --git a/src/ui/CompanyAnnouncement.tsx b/src/ui/CompanyAnnouncement.tsx
+index c2163ee..5dc7b35 100644
+--- a/src/ui/CompanyAnnouncement.tsx
++++ b/src/ui/CompanyAnnouncement.tsx
+@@ -2,7 +2,7 @@ import type { ScheduledCompanyNews } from '../data/scheduledCompanyNews.ts';
+ import { formatMinute } from '../engine/clock.ts';
+ import { ArticleRow } from './ArticleRow.tsx';
+ import { Icon } from './art.tsx';
+-import { pct, signedWon, tone, won } from './format.ts';
++import { pct, plainPct, signedWon, tone, won } from './format.ts';
+ import type { NewsEntry } from './news.ts';
+ import { publicationDateTime, publicationLabel, publicationTime, type intradayAnnouncementResult, type scheduledResult } from './scheduledCompanyNews.ts';
+ import './company-announcement.css';
+@@ -79,7 +79,7 @@ export function AnnouncementOpening({ result }: {
+       </>}
+       {difference !== undefined && comparisonPrice !== undefined && <>
+         <dt>{holding?.qty ? '내 평균 매수가 대비' : '소문 당시 시세 대비'}</dt>
+-        <dd className={tone(difference)}>{signedWon(difference)} ({pct(price / comparisonPrice - 1)})</dd>
++        <dd className={tone(difference)}>{signedWon(difference)} ({plainPct(price / comparisonPrice - 1)})</dd>
+       </>}
+     </dl>
+   </section>;
+diff --git a/src/ui/DexView.tsx b/src/ui/DexView.tsx
+index d4e8ae7..338ee1d 100644
+--- a/src/ui/DexView.tsx
++++ b/src/ui/DexView.tsx
+@@ -189,7 +189,7 @@ function SeenCell({ e, d, onOpen }: { e: EventTemplate; d: DexEntry; onOpen: ()
+       <div className="txt">
+         <span className="t9 nm dex-title">{name}</span>
+         {stock && <span className="t9 ps nm">{stock}</span>}
+-        <span className="t9 ps nm">{dateLabel(d.first).slice(0, -2)}</span>
++        <span className="t9 ps nm">{dateLabel(d.first).replace(/\(.\)$/, '')}</span>
+       </div>
+     </button>
+   );
+diff --git a/src/ui/EveningLife.tsx b/src/ui/EveningLife.tsx
+index b7a0634..2e8acd0 100644
+--- a/src/ui/EveningLife.tsx
++++ b/src/ui/EveningLife.tsx
+@@ -14,7 +14,7 @@ import { Icon } from './art.tsx';
+ import { BackButton } from './BackButton.tsx';
+ import { useBackStep } from './backstep.ts';
+ import { keepTabInside } from './dialogFocus.ts';
+-import { won } from './format.ts';
++import { choiceWon } from './format.ts';
+ import { usePanelSound } from './panelSound.ts';
+ import { activityDuration, SideJobIcon } from './SideJobCompletion.tsx';
+ import { ActionButton, EmptyState, IconButton, Panel, TabBar, TabButton } from './UiChrome.tsx';
+@@ -29,7 +29,7 @@ const tabs = [
+ ] as const;
+ type EveningTab = typeof tabs[number]['id'];
+ 
+-const hourlyPay = `${won(SIDE_JOB_WAGES.hourlyPay)}원`;
++const hourlyPay = choiceWon(SIDE_JOB_WAGES.hourlyPay);
+ const activities = {
+   shopShift: {
+     title: RECOVERY_COPY.shopShift.title,
+@@ -40,7 +40,7 @@ const activities = {
+     title: RECOVERY_COPY.budgetWeek.title,
+     tab: 'savings',
+     minutes: RECOVERY.budgetMinutes,
+-    effect: `하루 ${won(RECOVERY.dailySaving / 10_000)}만 원 절약`,
++    effect: `하루 ${choiceWon(RECOVERY.dailySaving)} 절약`,
+     start: RECOVERY_COPY.budgetWeek.start,
+   },
+   overtime: {
+@@ -88,9 +88,9 @@ function ActivityDetail({ action, time, planStart }: { action: EveningAction; ti
+     </div>
+     <dl className="evening-life-facts">
+       <div><dt>시간</dt><dd>{formatMinute(time.minute)} → {endsAt}</dd></div>
+-      {!overtime && <div><dt>{saving ? '하루 절약액' : '시급'}</dt><dd>{saving ? `${won(RECOVERY.dailySaving)}원` : hourlyPay}</dd></div>}
++      {!overtime && <div><dt>{saving ? '하루 절약액' : '시급'}</dt><dd>{saving ? choiceWon(RECOVERY.dailySaving) : hourlyPay}</dd></div>}
+       {saving && <>
+-        <div><dt>{RECOVERY.budgetDays}일간 절약액</dt><dd>{won(RECOVERY.budgetDays * RECOVERY.dailySaving)}원</dd></div>
++        <div><dt>{RECOVERY.budgetDays}일간 절약액</dt><dd>{choiceWon(RECOVERY.budgetDays * RECOVERY.dailySaving)}</dd></div>
+         <div><dt>주말 경마</dt><dd>{RECOVERY_COPY.budgetWeek.racePreview}</dd></div>
+       </>}
+     </dl>
+diff --git a/src/ui/EventModal.tsx b/src/ui/EventModal.tsx
+index 41c4bc2..43ec993 100644
+--- a/src/ui/EventModal.tsx
++++ b/src/ui/EventModal.tsx
+@@ -206,7 +206,7 @@ export function EventModal({
+     >
+       <div className="scrim" onClick={close} />
+       <Panel ref={dialog} className={`modal nw ${verdict}`} data-scope={item.layer} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} inert={leaving}>
+-        <PanelHeader title="속보" icon="radio" />
++        <PanelHeader title="속보" icon="radio" closeLabel="속보 닫기" onClose={close} />
+         {!chapterEdition && articleMetadata}
+         <div className="news-article" role="region" aria-label="기사 본문" tabIndex={0}>
+           {chapterEdition && articleMetadata}
+@@ -228,6 +228,9 @@ export function EventModal({
+           {result && <AnnouncementOpening result={result} />}
+         </div>
+         <div className="news-actions">
++          <ActionButton variant={onRelated ? 'secondary' : 'primary'} onClick={close}>
++            {onRelated ? '닫기' : '요약으로'}
++          </ActionButton>
+           {onRelated && (
+             <ActionButton variant="primary" className="news-related" onClick={() => {
+               related.current = true;
+@@ -236,9 +239,6 @@ export function EventModal({
+               관련 종목 보기
+             </ActionButton>
+           )}
+-          <ActionButton variant={onRelated ? 'secondary' : 'primary'} onClick={close}>
+-            {onRelated ? '닫기' : '요약으로'}
+-          </ActionButton>
+         </div>
+       </Panel>
+     </div>
+diff --git a/src/ui/LifeCard.tsx b/src/ui/LifeCard.tsx
+index ebdd117..d70d997 100644
+--- a/src/ui/LifeCard.tsx
++++ b/src/ui/LifeCard.tsx
+@@ -8,7 +8,7 @@ import { lifeIllustrations } from '../data/lifeIllustrations.ts';
+ import { formatMinute, type GameTime } from '../engine/clock.ts';
+ import { chapterEdition } from '../edition.ts';
+ import { cardText, type CardShown } from '../engine/player.ts';
+-import { signedWon, tone } from './format.ts';
++import { signedChoiceWon, signedWon, tone } from './format.ts';
+ import { ChoiceDuration, durationPlacement } from './ChoiceDuration.tsx';
+ import { devFlags } from './game.ts';
+ import { LifeChoiceActions } from './LifeChoiceActions.tsx';
+@@ -72,7 +72,7 @@ export function LifeCardModal({
+       label: choice.label,
+       minutes: duration.perChoice ? choice.minutes : undefined,
+       detail: showCosts && !/^[\d,]+(?:만)?\s*원$/.test(choice.label)
+-        ? signedWon(choice.cash)
++        ? signedChoiceWon(choice.cash, card.choices!.map(other => other.cash))
+         : undefined,
+       detailTone: tone(choice.cash) || 'sub',
+       onClick: () => choose(i as 0 | 1),
+diff --git a/src/ui/RecoveryBudget.tsx b/src/ui/RecoveryBudget.tsx
+index 2e674a0..33b7c47 100644
+--- a/src/ui/RecoveryBudget.tsx
++++ b/src/ui/RecoveryBudget.tsx
+@@ -1,13 +1,9 @@
+ import { useId } from 'react';
+ import { RECOVERY } from '../data/recovery.ts';
+ import type { essentialBudget, retirementBudget } from './budget.ts';
+-import { dateLabel, won } from './format.ts';
++import { choiceWon, dateLabel } from './format.ts';
+ import './recoveryBudget.css';
+ 
+-function compactWon(amount: number) {
+-  return amount && amount % 10_000 === 0 ? `${won(amount / 10_000)}만 원` : `${won(amount)}원`;
+-}
+-
+ export function RetirementBudget({ budget, source }: {
+   budget: ReturnType<typeof retirementBudget>;
+   source?: { cash: number; stocks: number; debt: number };
+@@ -17,13 +13,13 @@ export function RetirementBudget({ budget, source }: {
+   return <section className="nb-retirement-plan" aria-labelledby={title}>
+     <h2 id={title}>{source ? '은퇴 후 생활 준비' : '이월금으로 본 생활비'}</h2>
+     <dl>
+-      <dt>{source ? '67세 한 해 기본 지출' : '67세 남은 기본 지출'}</dt><dd>{compactWon(expenses)}</dd>
+-      <dt>{source ? '현재 정리 예상액' : '실제 이월금'}</dt><dd>{compactWon(available)}</dd>
++      <dt>{source ? '67세 한 해 기본 지출' : '67세 남은 기본 지출'}</dt><dd>{choiceWon(expenses)}</dd>
++      <dt>{source ? '현재 정리 예상액' : '실제 이월금'}</dt><dd>{choiceWon(available)}</dd>
+       <dt>{source ? '예상 ' : ''}{balance < 0 ? '부족액' : '여유액'}</dt>
+-      <dd className={balance < 0 ? 'down' : undefined}>{compactWon(Math.abs(balance))}</dd>
++      <dd className={balance < 0 ? 'down' : undefined}>{choiceWon(Math.abs(balance))}</dd>
+     </dl>
+-    {source && <p className="sub">현금 {compactWon(source.cash)} + 주식 평가 {compactWon(source.stocks)}
+-      {source.debt > 0 && ` − 신용 잔액 ${compactWon(source.debt)}`} · 지금 기준 예상</p>}
++    {source && <p className="sub">현금 {choiceWon(source.cash)} + 주식 평가 {choiceWon(source.stocks)}
++      {source.debt > 0 && ` − 신용 잔액 ${choiceWon(source.debt)}`} · 지금 기준 예상</p>}
+   </section>;
+ }
+ 
+@@ -33,9 +29,9 @@ export function EssentialBudget({ budget }: { budget: ReturnType<typeof essentia
+   return <section className="nb-essential-budget" aria-labelledby={title}>
+     <h2 id={title}>{days >= RECOVERY.forecastDays ? '앞으로 한 달 살림' : '이 장의 남은 살림'}</h2>
+     <dl>
+-      <dt>필수 지출</dt><dd>{compactWon(expenses)}</dd>
+-      <dt>예정 월급</dt><dd>{compactWon(income)}</dd>
+-      {shortfall > 0 && <><dt>현금 부족 예상</dt><dd className="down">{compactWon(shortfall)}</dd></>}
++      <dt>필수 지출</dt><dd>{choiceWon(expenses)}</dd>
++      <dt>예정 월급</dt><dd>{choiceWon(income)}</dd>
++      {shortfall > 0 && <><dt>현금 부족 예상</dt><dd className="down">{choiceWon(shortfall)}</dd></>}
+     </dl>
+     {nextPayday && <p className="sub">다음 월급 · {dateLabel(nextPayday)}</p>}
+   </section>;
+diff --git a/src/ui/Settle.tsx b/src/ui/Settle.tsx
+index ea05e42..8e95ec1 100644
+--- a/src/ui/Settle.tsx
++++ b/src/ui/Settle.tsx
+@@ -6,7 +6,6 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+ import { DELISTING_LEDGER_LABEL } from '../data/delistingCopy.ts';
+ import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
+ import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT, LIFE_CARDS } from '../data/lifeCards.ts';
+-import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
+ import { formatMinute, type GameTime } from '../engine/clock.ts';
+ import type { DayRecord } from '../engine/player.ts';
+ import { chapterEdition } from '../edition.ts';
+@@ -52,8 +51,6 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
+   onReview?: () => Promise<'dismiss' | 'showResult' | 'retry'>;
+   onClose: () => void;
+ }) {
+-  const ed = dateToEpochDay(rec.date);
+-  const [, m, d] = rec.date.split('-').map(Number);
+   const held = new Set(rec.holdings.map((h) => h.stock));
+   const livingResult = chapterEdition ? teaResultAtClose(game, rec.day) : undefined;
+   const rent = livingResult ? nearbyRent(game, rec.day) : undefined;
+@@ -221,7 +218,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
+           role={chapterEdition ? 'region' : undefined} aria-labelledby={chapterEdition ? titleId : undefined}>
+           <div className="top">
+             <span className="t9 sub">
+-              {m}월 {d}일 {WEEKDAY_NAMES[weekday(ed)]}요일 · {chapterEdition && `${formatMinute(TIME.afterClose)} `}장 마감
++              {dateLabel(rec.date)} · {chapterEdition && `${formatMinute(TIME.afterClose)} `}장 마감
+             </span>
+           </div>
+           {displayedNotice && <RecoverySettlement notice={displayedNotice} />}
+diff --git a/src/ui/StockDetail.tsx b/src/ui/StockDetail.tsx
+index 8b96569..5343475 100644
+--- a/src/ui/StockDetail.tsx
++++ b/src/ui/StockDetail.tsx
+@@ -238,7 +238,7 @@ export function StockDetail({
+               {!chapterEdition && <span className="t9 sub">{closeLabel || '현재가'}</span>}
+             </div>
+             {!q.delisted && <span className={`${chapterEdition ? 'stock-chart-quote-line' : 't11'} ${tone(d / base)}`}>
+-              <span>{signedWon(d)} ({chapterEdition ? pct(d / base) : plainPct(d / base)})</span>
++              <span>{signedWon(d)} ({plainPct(d / base)})</span>
+               <span className="t9 sub">{data ? data.label + ' 등락' : '전일 정규장 종가 대비'}</span>
+               {q.limit && (chapterEdition || range === 'd') && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
+             </span>}
+diff --git a/src/ui/WeekendPlaceCard.tsx b/src/ui/WeekendPlaceCard.tsx
+index 8dbe013..8018ad8 100644
+--- a/src/ui/WeekendPlaceCard.tsx
++++ b/src/ui/WeekendPlaceCard.tsx
+@@ -9,7 +9,7 @@ import { Icon } from './art.tsx';
+ import { useBackStep } from './backstep.ts';
+ import { keepTabInside } from './dialogFocus.ts';
+ import { devFlags } from './game.ts';
+-import { won } from './format.ts';
++import { choiceWon } from './format.ts';
+ import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
+ import './weekend-place.css';
+ 
+@@ -33,7 +33,7 @@ function WeekendPlaceButton({ place, art, details, raceEntry = false, disabled,
+         <span className="t9 sub">{description}</span>
+         {details && (
+           <>
+-            <span className="t9 sub">{details.cost ? `${won(details.cost)}원` : '무료'}{details.minutes > 0 && <> · <ChoiceDuration minutes={details.minutes} /></>}</span>
++            <span className="t9 sub">{details.cost ? choiceWon(details.cost) : '무료'}{details.minutes > 0 && <> · <ChoiceDuration minutes={details.minutes} /></>}</span>
+             {!details.affordable && <span className="t9 warn-t">현금이 부족해요</span>}
+           </>
+         )}
+diff --git a/src/ui/back.ts b/src/ui/back.ts
+index b91920a..cf26887 100644
+--- a/src/ui/back.ts
++++ b/src/ui/back.ts
+@@ -119,7 +119,7 @@ function closedDays(from: GameTime, to: GameTime, world: GameWorld): number[] {
+   return out;
+ }
+ 
+-/** "6월 13일 토 ~ 14일 일" (달이 바뀌면 뒤에도 달을 쓴다) */
++/** "6월 13일(토) ~ 14일(일)" (달이 바뀌면 뒤에도 달을 쓴다) */
+ function rangeText(days: number[]): string {
+   const first = epochDayToDate(days[0]!);
+   const last = epochDayToDate(days[days.length - 1]!);
+diff --git a/src/ui/broker-trade.css b/src/ui/broker-trade.css
+index 0524045..010d5a9 100644
+--- a/src/ui/broker-trade.css
++++ b/src/ui/broker-trade.css
+@@ -39,32 +39,21 @@
+ .stock-announcement-article { margin: 0 16px 8px; }
+ .stock-detail > .acts .act { border-radius: var(--ui-radius); }
+ 
+-/* 주문과 상환에서 앱 머리와 거래 머리를 하나로 쓴다. 위쪽 알림 자리는 화면이 바뀌어도 고정이다. */
+-#stage .phone-area:has(> .sheet.open > :is(.trade-order, .trade-repay, .trade-done)) {
+-  --trade-alert-top: 90px;
+-  --trade-top: calc(var(--trade-alert-top) + var(--ui-touch) + 4px);
+-}
+-#stage .phone-area:has(> .sheet.open > :is(.trade-order, .trade-repay, .trade-done)):has(> .alert) {
+-  position: static;
+-  display: contents;
+-  pointer-events: auto;
+-}
++/* 주문·상환·완료에서도 시트의 자리와 앱 머리(제목, 닫기)를 종목 상세와 같게 둔다. */
+ #stage .phone-area:has(> .sheet.open > :is(.trade-order, .trade-repay, .trade-done)) > .sheet {
+-  --phone-top: var(--trade-top);
+   position: absolute;
+   inset: var(--phone-top) 0 0;
+   min-height: 0;
+ }
+-#stage .phone-area:has(> .sheet.open > :is(.trade-order, .trade-repay, .trade-done)) > .alert {
+-  position: absolute;
+-  inset: var(--trade-alert-top) 16px auto;
+-  margin: 0;
+-  height: var(--ui-touch);
++/* 실제 키보드로 짧아진 화면에서만 앱 머리를 접고 주문을 위로 올린다. */
++#stage[data-keyboard-panel="order"] .phone-area:has(> .sheet.open > .trade-order) {
++  --trade-alert-top: 90px;
++  --trade-top: calc(var(--trade-alert-top) + var(--ui-touch) + 4px);
+ }
+-.sheet.open:has(> :is(.trade-order, .trade-repay, .trade-done)) > :is(.portfolio-header, .grip) {
++[data-keyboard-panel="order"] .sheet.open:has(> .trade-order) > :is(.portfolio-header, .grip) {
+   display: none;
+ }
+-.sheet > :is(.trade-order, .trade-repay, .trade-done) { inset: 0; }
++[data-keyboard-panel="order"] .sheet > .trade-order { inset: 0; }
+ #stage .sheet > :is(.trade-order, .trade-repay) { overflow: hidden; }
+ #stage .sheet > :is(.trade-order, .trade-repay) > .bar,
+ #stage .sheet > :is(.trade-order, .trade-repay) > .bar .ic {
+@@ -185,7 +174,7 @@
+   background: var(--sheet);
+ }
+ #stage .sheet > :is(.trade-order, .trade-repay) .act {
+-  height: var(--ui-touch);
++  height: var(--ui-action-size);
+   border-radius: var(--ui-radius);
+ }
+ .trade-order > .acts { gap: 6px; }
+diff --git a/src/ui/chapterInterlude.css b/src/ui/chapterInterlude.css
+index 619d4d1..4cb9fe5 100644
+--- a/src/ui/chapterInterlude.css
++++ b/src/ui/chapterInterlude.css
+@@ -49,7 +49,7 @@
+   justify-content: center;
+   gap: 20px;
+   color: #fff;
+-  font-size: 14px;
++  font-size: var(--reading-item);
+   text-shadow: 0 2px 8px #000;
+ }
+ .chapter-interlude-controls button {
+diff --git a/src/ui/console-ui.css b/src/ui/console-ui.css
+index 763c990..d6f6d4d 100644
+--- a/src/ui/console-ui.css
++++ b/src/ui/console-ui.css
+@@ -18,6 +18,8 @@
+   --ui-touch: max(44px, var(--touch-size, 44px));
+   --ui-title-size: max(52px, var(--ui-touch));
+   --ui-tab-size: max(48px, var(--ui-touch));
++  --ui-action-size: max(52px, var(--ui-touch));
++  --ui-scene-action-size: max(56px, var(--ui-touch));
+ }
+ 
+ .ui-panel {
+diff --git a/src/ui/employmentPlay.ts b/src/ui/employmentPlay.ts
+index 5f51e7f..9689f02 100644
+--- a/src/ui/employmentPlay.ts
++++ b/src/ui/employmentPlay.ts
+@@ -4,7 +4,7 @@ import { EMPLOYMENT_COPY as copy } from '../data/employmentCopy.ts';
+ import { TIME } from '../data/time.ts';
+ import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
+ import { employmentView, type EmploymentApplication } from '../engine/employment.ts';
+-import { won } from './format.ts';
++import { choiceWon, won } from './format.ts';
+ import { commitEmployment, now, type Game } from './game.ts';
+ import type { LifeStoryCardDetails } from './lifeStoryCards.ts';
+ 
+@@ -33,9 +33,7 @@ export function employmentDeadline(date: string, at: GameTime) {
+   return `${employmentDate(date)}${at.minute === TIME.forcedSleepMinute ? '' : ` ${formatMinute(at.minute)}`}`;
+ }
+ 
+-export function employmentMoney(amount: number) {
+-  return amount % 10_000 === 0 && amount !== 0 ? `${won(amount / 10_000)}만 원` : `${won(amount)}원`;
+-}
++export const employmentMoney = choiceWon;
+ 
+ export function employmentRange(min: number, max: number) {
+   return `${won(min / 10_000)}~${won(max / 10_000)}만 원`;
+diff --git a/src/ui/evening-life.css b/src/ui/evening-life.css
+index 674778f..5a89065 100644
+--- a/src/ui/evening-life.css
++++ b/src/ui/evening-life.css
+@@ -15,7 +15,7 @@
+   align-items: center;
+   gap: calc(8px * var(--reading-scale, 1));
+   height: auto;
+-  min-height: var(--ui-touch);
++  min-height: var(--ui-scene-action-size);
+   padding: 0 calc(15px * var(--reading-scale, 1));
+   border: 2px solid #eac782;
+   border-radius: 0;
+diff --git a/src/ui/event-layout.css b/src/ui/event-layout.css
+index fa3271a..b6e7e94 100644
+--- a/src/ui/event-layout.css
++++ b/src/ui/event-layout.css
+@@ -99,7 +99,7 @@
+ #stage .nw .news-actions {
+   display: grid;
+   flex: none;
+-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
++  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+   gap: 6px;
+   padding: 8px 14px 12px;
+   background: var(--ui-header, #222c43);
+diff --git a/src/ui/format.ts b/src/ui/format.ts
+index bcea3e0..a88aa28 100644
+--- a/src/ui/format.ts
++++ b/src/ui/format.ts
+@@ -57,14 +57,35 @@ export function gameCalendarDate(calendar: Calendar, { day, minute }: GameTime):
+   return calendarDateTime(calendar.dateOf(day), minute).date;
+ }
+ 
+-/** '2026-11-16' → '11월 16일 월' */
++/** '2026-11-16' → '11월 16일(월)'. 창과 문장에 쓴다. */
+ export function dateLabel(date: string): string {
++  const [, m, d] = date.split('-').map(Number) as [number, number, number];
++  return `${m}월 ${d}일(${WEEKDAY_NAMES[weekday(dateToEpochDay(date))]})`;
++}
++
++/** '2026-11-16' → '11월 16일 월'. 장면 위 시계에만 쓴다. */
++export function clockDateLabel(date: string): string {
+   const [, m, d] = date.split('-').map(Number) as [number, number, number];
+   return `${m}월 ${d}일 ${WEEKDAY_NAMES[weekday(dateToEpochDay(date))]}`;
+ }
+ 
++/**
++ * 선택지의 금액. 50000 → '5만 원', 28000 → '28,000원'. 잔액·결산·영수증은 won으로 전체 숫자를 쓴다.
++ * 함께 놓이는 금액(together) 가운데 하나라도 만 원으로 나누어지지 않으면 모두 전체 숫자로 쓴다.
++ */
++export function choiceWon(amount: number, together: readonly number[] = [amount]): string {
++  const r = Math.abs(Math.round(amount));
++  return r !== 0 && together.every(value => Math.round(value) % 10_000 === 0) ? `${won(r / 10_000)}만 원` : `${won(r)}원`;
++}
++
++/** 선택지의 금액에 부호를 붙인다. -50000 → '-5만 원' */
++export function signedChoiceWon(amount: number, together: readonly number[] = [amount]): string {
++  const r = Math.round(amount);
++  return `${r > 0 ? '+' : r < 0 ? '-' : ''}${choiceWon(r, together)}`;
++}
++
+ export function appointmentSkipLabel({ date, title, minute }: { date: string; title: string; minute?: number }, today: string): string {
+   if (minute === undefined) return `주말 · ${title}`;
+-  const day = date === today ? '오늘' : `${dateLabel(date)}요일`;
++  const day = date === today ? '오늘' : dateLabel(date);
+   return `${day} ${formatMinute(minute)} · ${title}`;
+ }
+diff --git a/src/ui/investment-readability.css b/src/ui/investment-readability.css
+index 85ad907..f75ad48 100644
+--- a/src/ui/investment-readability.css
++++ b/src/ui/investment-readability.css
+@@ -148,7 +148,12 @@ button.account-summary:active { background: var(--card); }
+ .sheet .discover-list .findbox { border-radius: var(--ui-radius); clip-path: none; }
+ .sheet .discover-list .findbox input { padding-block: 0; font-size: max(19px, calc(var(--touch-size) * 16 / 44)); }
+ .sheet .discover-list .findbox:focus-within { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
+-.discover-list .sectors { position: relative; margin-top: 4px; }
++.discover-list .sectors {
++  position: relative;
++  margin-top: 4px;
++  padding-inline-end: 44px;
++  mask-image: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 40px), transparent);
++}
+ .discover-results {
+   display: flex;
+   align-items: center;
+@@ -196,7 +201,7 @@ button.account-summary:active { background: var(--card); }
+ .stock-detail .stock-hold .kv > :last-child { font-size: 18px; line-height: 22px; text-align: right; }
+ .stock-detail .note { flex: none; margin-top: 0; padding-top: 0; font-size: 16px; line-height: 20px; }
+ .stock-detail > .acts { flex: none; margin-top: 0; padding-block: 8px max(10px, env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--line); }
+-.stock-detail > .acts .act { min-height: max(44px, var(--touch-size, 44px)); height: 52px; }
++.stock-detail > .acts .act { height: var(--ui-action-size); }
+ 
+ .news-feed-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 2; background: var(--sheet); }
+ .news-feed-head h2 { margin: 0; font-size: 23px; line-height: 1.2; }
+diff --git a/src/ui/lifeStoryBundle.ts b/src/ui/lifeStoryBundle.ts
+index 80a83e5..44f6e74 100644
+--- a/src/ui/lifeStoryBundle.ts
++++ b/src/ui/lifeStoryBundle.ts
+@@ -69,8 +69,7 @@ function householdDetails(game: Game, at: GameTime, step: BundleStep) {
+ }
+ 
+ function shareholderTime({ date, minute }: { date: string; minute: number }) {
+-  const day = dateLabel(date).replace(/ (\S+)$/, '($1)');
+-  return `${day} ${formatMinute(minute)}`;
++  return `${dateLabel(date)} ${formatMinute(minute)}`;
+ }
+ 
+ function shareholderBasis(game: Game) {
+@@ -88,7 +87,7 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
+       : step === 'shareholder-earnings' || step === 'shareholder-comparison' ? shareholderBasis(game) : '';
+     const meetingDate = step === 'neighbor-contact' && neighborMeetingDate(game);
+     const reservation = step === 'shareholder-reservation' ? shareholderCopy.reservation : undefined;
+-    const offer = bookingDate ? `약속 날짜는 ${dateLabel(bookingDate)}요일이에요.`
++    const offer = bookingDate ? `약속 날짜는 ${dateLabel(bookingDate)}이에요.`
+       : meetingDate ? neighborBookingCopy.offer(meetingDate) : step === 'lease-contract' && !livesInTwoRoom(game.account)
+       ? `이사비 ${amount(leaseMoveTerms.cost)}. 이사 후 월세·관리비 ${amount(livingCosts(game.account).rent + leaseMoveTerms.rentIncrease)}.`
+       : '';
+diff --git a/src/ui/lobby.css b/src/ui/lobby.css
+index 56fec56..08f5c2e 100644
+--- a/src/ui/lobby.css
++++ b/src/ui/lobby.css
+@@ -1,5 +1,5 @@
+ .lobby {
+-  --lobby-action-height: max(54px, var(--ui-touch));
++  --lobby-action-height: var(--ui-scene-action-size);
+   --lobby-action-spacing: 10px;
+   isolation: isolate;
+   background: #182033 url('../assets/lobby/rain.webp') center / cover no-repeat;
+diff --git a/src/ui/reading-layout.css b/src/ui/reading-layout.css
+index 68dc283..5de09bb 100644
+--- a/src/ui/reading-layout.css
++++ b/src/ui/reading-layout.css
+@@ -114,7 +114,7 @@
+ }
+ #stage[data-chapter-edition] :is(.nw .news-actions, .life-choice-dialog > .btns, .settle-modal .settle-btns) .ui-action {
+   min-width: 0;
+-  min-height: var(--reading-touch);
++  min-height: var(--ui-action-size);
+   height: auto;
+   padding: 6px 4px 8px;
+   font-size: var(--reading-item);
+@@ -263,7 +263,7 @@
+   overflow-wrap: anywhere;
+ }
+ #stage[data-chapter-edition] .sheet > .trade-order > .acts .act {
+-  min-height: var(--reading-touch);
++  min-height: var(--ui-action-size);
+   height: auto;
+   padding-block: 8px;
+   font-size: var(--reading-body);
+diff --git a/src/ui/scheduledCompanyNews.ts b/src/ui/scheduledCompanyNews.ts
+index f37adf0..e546b11 100644
+--- a/src/ui/scheduledCompanyNews.ts
++++ b/src/ui/scheduledCompanyNews.ts
+@@ -3,11 +3,10 @@ import {
+ } from '../data/scheduledCompanyNews.ts';
+ import { SHAREHOLDER_TEMPLATE } from '../data/shareholderStory.ts';
+ import { TIME } from '../data/time.ts';
+-import { dateToEpochDay, weekday, WEEKDAY_NAMES } from '../engine/calendar.ts';
+ import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
+ import type { Account, GameWorld, Holding } from '../engine/player.ts';
+ import { matchesShareholderMarket } from '../engine/shareholderStory.ts';
+-import { calendarDateTime, gameCalendarDate } from './format.ts';
++import { calendarDateTime, dateLabel, gameCalendarDate } from './format.ts';
+ import { sourceDayNews } from './marketNews.ts';
+ import type { NewsEntry } from './news.ts';
+ 
+@@ -21,9 +20,7 @@ export function publicationTime({ item }: NewsEntry): PublicationTime {
+ }
+ 
+ export function publicationLabel({ date, minute }: PublicationTime): string {
+-  const [, month, day] = date.split('-').map(Number);
+-  const dayName = WEEKDAY_NAMES[weekday(dateToEpochDay(date))];
+-  return `${month}월 ${day}일(${dayName}) ${formatMinute(minute)}`;
++  return `${dateLabel(date)} ${formatMinute(minute)}`;
+ }
+ 
+ export function publicationDateTime({ date, minute }: PublicationTime): string {
+diff --git a/src/ui/shareCard.ts b/src/ui/shareCard.ts
+index 81ad852..702c6ef 100644
+--- a/src/ui/shareCard.ts
++++ b/src/ui/shareCard.ts
+@@ -49,7 +49,7 @@ export function cardFileName(date: string): string {
+ 
+ /** 카드 설명 (그림을 볼 수 없는 사람에게) */
+ export function cardAlt(d: CardData): string {
+-  return `결산 카드: ${dateLabel(d.date)}요일, ${d.photo.cap}, 오늘의 손익 ${signedAmount(d.pnl)}원 ${pct(d.rate)}, ${d.line}`;
++  return `결산 카드: ${dateLabel(d.date)}, ${d.photo.cap}, 오늘의 손익 ${signedAmount(d.pnl)}원 ${pct(d.rate)}, ${d.line}`;
+ }
+ 
+ /**
+@@ -208,7 +208,7 @@ export async function drawCard(c: HTMLCanvasElement, d: CardData): Promise<void>
+   }
+   g.font = '36px G9';
+   g.fillStyle = '#6b6394';
+-  g.fillText(fitLine(g, `${dateLabel(d.date)}요일 · ${p.cap}`, 1008), 36, 726);
++  g.fillText(fitLine(g, `${dateLabel(d.date)} · ${p.cap}`, 1008), 36, 726);
+   // 테이프 둘 (흰 테의 위쪽 모서리를 붙잡는다)
+   r(72, 48, 144, 36, 'rgba(252,225,160,0.75)');
+   r(864, 48, 144, 36, 'rgba(252,225,160,0.75)');
+diff --git a/src/ui/style.css b/src/ui/style.css
+index fc3f128..6714da9 100644
+--- a/src/ui/style.css
++++ b/src/ui/style.css
+@@ -325,11 +325,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
+   overflow-wrap: anywhere;
+ }
+ .alert[data-placement="phone"] { pointer-events: none; }
+-.alert[data-placement="phone"]:has(~ :is(.trade-order, .trade-repay, .trade-done)) {
+-  inset: calc(var(--trade-alert-top) - var(--phone-top)) 16px auto;
+-  height: var(--ui-touch);
+-}
+-#stage[data-chapter-edition] .alert[data-placement="phone"]:not(:has(~ :is(.trade-order, .trade-repay, .trade-done))) {
++#stage[data-chapter-edition] .alert[data-placement="phone"] {
+   /* 제목과 닫기 사이에서 손잡이 표식 한 줄 아래의 여백을 쓴다. */
+   --phone-alert-height: calc(var(--phone-grip) - 16px);
+   --alert-title-size: min(var(--reading-caption), calc(var(--phone-alert-height) / 2.44));

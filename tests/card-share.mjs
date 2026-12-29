@@ -84,7 +84,7 @@ try {
   s = await state();
   check(s.pv && s.settle, '화면 확인 주소에서 미리보기가 결산 위에 뜬다');
   check(await waitCard(), '카드 그림이 그려진다');
-  check(/^\d+월 \d+일 .요일$/.test(s.pvDate), '미리보기 윗줄 날짜 "12월 10일 목요일" 꼴', s.pvDate);
+  check(/^\d+월 \d+일\(.\)$/.test(s.pvDate), '미리보기 윗줄 날짜 "12월 10일(목)" 꼴', s.pvDate);
   check(JSON.stringify(s.pvBtns) === JSON.stringify(['닫기', '이미지 저장']), '미리보기 단추 [닫기][이미지 저장]', s.pvBtns.join('|'));
   check(!/총자산|현금/.test(s.alt), '카드 설명에 총자산·현금이 없다', s.alt);
   await sleep(600);

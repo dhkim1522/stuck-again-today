@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import storeCounter from '../assets/redesign/scenes/storeCounter.png';
+import type { SeasonId, WeatherId } from '../data/conditions.ts';
 import { SIDE_JOBS, type SideJobKind } from '../data/sideJobs.ts';
 import { SIDE_JOB_WAGES } from '../data/sideJobWages.ts';
 import { formatMinute } from '../engine/clock.ts';
 import type { ActiveSideJob } from '../engine/hourlySideJob.ts';
+import { storeCounterScene } from '../engine/scenes.ts';
 import { sideJobWageAfter } from '../engine/sideJobWages.ts';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import type { ChoiceReceipt } from './game.ts';
 import { SceneClock } from './SceneClock.tsx';
-import { clearNightCarImage } from './sceneRedesign.ts';
+import { clearNightCarImage, pixelDesignImage } from './sceneRedesign.ts';
 import { hourlyShiftFrame, paintShift, SHIFT_ART, shiftFrame } from './shiftMotion.ts';
 import { play } from './sound.ts';
 import { ActionButton } from './UiChrome.tsx';
@@ -19,15 +21,19 @@ const rainyNightCarImage = import.meta.env.BASE_URL + 'assets/designated-driver-
 const realMsPerMinute = 1_000 / SIDE_JOB_WAGES.gameMinutesPerSecond;
 const checkpointEveryMs = 1_000;
 
-type ShiftSceneProps = { kind: SideJobKind; rain: boolean; date: string } & (
+type ShiftSceneProps = { kind: SideJobKind; season: SeasonId; weather: WeatherId; date: string } & (
   | { receipt: ChoiceReceipt; elapsedMs?: number; onDone: () => void }
   | { active: ActiveSideJob; playStartSound: boolean; onCheckpoint: (elapsedMs: number) => Promise<boolean>; onClockOut: (elapsedMs: number) => Promise<void> }
 );
 
 export function ShiftScene(props: ShiftSceneProps) {
-  const { kind, rain, date } = props;
+  const { kind, season, weather, date } = props;
+  const rain = weather === 'rain';
   const job = SIDE_JOBS[kind];
-  const art = kind === 'shopShift' ? storeCounter : rain ? rainyNightCarImage : clearNightCarImage;
+  const startMinute = 'active' in props ? props.active.from.minute : props.receipt.from.minute;
+  // 가게 알바는 퇴근길 편의점과 같은 가게다. 그 시각·계절·날씨의 계산대 그림을 쓰고, 파일이 없으면 원본 그림으로 물러난다
+  const art = kind === 'shopShift' ? pixelDesignImage(storeCounterScene(season, weather, startMinute)) ?? storeCounter
+    : rain ? rainyNightCarImage : clearNightCarImage;
   const modal = useRef<HTMLDivElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -152,7 +158,7 @@ export function ShiftScene(props: ShiftSceneProps) {
         if (!active) startAudio();
         if (context && current.index !== lastIndex && (!motion.matches || lastIndex < 0)) {
           lastIndex = motion.matches && active ? 0 : current.index;
-          paintShift(context, kind, rain, lastIndex, duration);
+          paintShift(context, kind, weather, lastIndex, duration);
         }
       }
       if (current.minute !== lastMinute) {
@@ -213,7 +219,7 @@ export function ShiftScene(props: ShiftSceneProps) {
       window.removeEventListener('pageshow', onVisibility);
       motion.removeEventListener('change', onMotion);
     };
-  }, [art, kind, rain, job.sceneMs, fromMinute]);
+  }, [art, kind, rain, weather, job.sceneMs, fromMinute]);
 
   const minutes = minute - fromMinute;
   const elapsedTime = `${Math.floor(minutes / 60)}시간 경과`;
@@ -238,7 +244,7 @@ export function ShiftScene(props: ShiftSceneProps) {
           <span aria-hidden="true">{elapsedTime}</span>
         </span>
         <div className="shift-scene__actions">
-          <ActionButton variant="primary" textSize="inherit" className="shift-scene__clock-out"
+          <ActionButton variant="primary" size="scene" textSize="inherit" className="shift-scene__clock-out"
             aria-disabled={pending} onClick={() => clockOut.current()}>퇴근하기</ActionButton>
         </div>
       </>}

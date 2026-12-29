@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import { preview } from 'vite';
 import { tsImport } from 'tsx/esm/api';
 import { launch, sleep } from './lib/chrome.mjs';
+import { checkActionHeights } from './lib/ui-layout.mjs';
 
 const width = Number(process.env.EMPLOYMENT_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390);
@@ -25,12 +26,12 @@ const clock = '.hud .clock .crow .t14';
 const query = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const has = (selector, value) => `${query(selector)}?.textContent.includes(${JSON.stringify(value)})`;
 const { TIME } = await tsImport('../src/data/time.ts', import.meta.url);
+const { EMPLOYMENT_RULES } = await tsImport('../src/data/employment.ts', import.meta.url);
 const { chapterDeadline } = await tsImport('../src/engine/chapterLife.ts', import.meta.url);
 const { chapterMarketCalendar } = await tsImport('../src/engine/chapterMarket.ts', import.meta.url);
 const { weekendAfter } = await tsImport('../src/engine/blindDateWindows.ts', import.meta.url);
 
 let app, browser;
-
 try {
   const entry = await readFile(resolve(build, 'index.html'), 'utf8');
   const bundle = entry.match(/src="[^\"]*\/(index-[^\"/]+\.js)"/)?.[1];
@@ -67,6 +68,7 @@ try {
   await shot('career');
   await tap(`${employment} button`, '채용 공고');
   await shot('jobs');
+  await checkActionHeights(browser, '채용 공고 지원하기', `${employment} .btn`);
   const companies = [];
   for (let index = 0; index < 2; index++) companies.push(await applyToNextCompany());
   await tap('[aria-label="직업으로 돌아가기"]');
@@ -162,11 +164,30 @@ async function tap(selector, label = null, onWait) {
   await press(await waitFor(clickable(selector, label), label ?? selector, onWait));
 }
 
-async function jump(day, minute) {
-  const saved = await savedWhere();
+function clockTarget(saved, day, minute) {
   const { game, real, speed, msPerMinute = TIME.realMsPerGameMinuteAt1x } = saved.play.clock;
   const delta = (day - game.day) * (TIME.forcedSleepMinute - TIME.wakeMinute) + minute - game.minute;
-  const target = Math.ceil(real + delta * msPerMinute / speed);
+  return Math.ceil(real + delta * msPerMinute / speed);
+}
+
+// 화면 시계의 날짜가 from부터 count일 안의 어느 날인지 찾는다
+async function shownDay(from, count) {
+  const calendar = chapterMarketCalendar((await savedWhere()).market);
+  const shown = await browser.eval(`document.querySelector('.hud .clock > .sub')?.textContent ?? ''`);
+  for (let day = from; day < from + count; day++) {
+    const [, month, date] = calendar.dateOf(day).split('-').map(Number);
+    if (shown.trim().startsWith(`${month}월 ${date}일 `)) return day;
+  }
+  assert.fail(`화면 날짜 ${shown}가 ${from}일차부터 ${count}일 안에 없음`);
+}
+
+async function isPast(day, minute) {
+  return clockTarget(await savedWhere(), day, minute) < await browser.eval('Date.now()');
+}
+
+async function jump(day, minute) {
+  const saved = await savedWhere();
+  const target = clockTarget(saved, day, minute);
   assert.ok(target >= await browser.eval('Date.now()'), `검수 시각이 이전으로 이동함: ${day}일차 ${minute}분`);
   await browser.eval(`sessionStorage.employmentClock = ${target}`);
   return chapterMarketCalendar(saved.market).dateOf(day);
@@ -269,12 +290,37 @@ async function newsRegression() {
   console.log('PASS 뉴스 기사 행 열기와 초점 복귀');
 }
 
+async function readResult() {
+  await waitFor(`${query('.place-result .ln')}?.textContent.trim()`, '생활 선택 결과');
+  await tap('.place-result');
+  await waitFor(`!${query('.place-result')}`, '생활 선택 결과 닫힘');
+}
+
 async function dismissBlocking() {
+  // 마감 직전까지 남은 생활 카드만 처리한다. 면접·제안·이야기의 선택은 각 경로에서 직접 한다.
+  if (await browser.eval(`Boolean(${query(dialog + ' .life-choice-actions:not(.blind-date-options)')})`)) {
+    const saved = await savedWhere();
+    if (saved.play.clock.paused) {
+      const point = await browser.eval(`(() => {
+        const buttons = [...document.querySelectorAll(${JSON.stringify(dialog + ' .life-choice-actions:not(.blind-date-options) > button:not(:disabled)')})];
+        const btn = buttons.find(b => !b.querySelector('.choice-duration, .down')) ?? buttons.find(b => !b.querySelector('.choice-duration'));
+        if (!btn) return;
+        const { x, y, width, height } = btn.getBoundingClientRect();
+        const point = { x: x + width / 2, y: y + height / 2 };
+        if (btn.contains(document.elementFromPoint(point.x, point.y))) return point;
+      })()`);
+      if (point) {
+        await press(point);
+        return;
+      }
+    }
+  }
   const controls = [
+    ['.place-result'],
     ['.settle-modal [aria-label="결산 닫기"]'], ['.settle-modal button', '닫기'],
     ['.event-layer.brk button[aria-label$="닫기"]'], ['.event-layer.brk .news-actions button', '닫기'],
     ['.sheet.open [aria-label="주식 닫기"]'], ['button[aria-label="복귀 요약 닫기"]'],
-    [`${dialog} button`, '확인'], [closeLife], ['button.alert[aria-label^="생활 ·"]'],
+    [`${dialog} button`, '확인'], [closeLife], ['button[aria-label="생활 이야기 닫기"]'], ['button.alert[aria-label^="생활 ·"]'],
   ];
   for (const [selector, label = null] of controls) {
     const point = await browser.eval(clickable(selector, label));
@@ -328,6 +374,7 @@ async function interview(application, recheck) {
   assert.equal(record.interviewAt.day, application.readyAt.day);
   assert.equal(record.interviewAt.minute, hour * 60 + minute + 60, '면접 한 번에 60분');
   assert.deepEqual(saved.play.clock.game, record.interviewAt);
+  await readResult();
   await openTab('일정');
   assert.equal(await browser.eval(`!!${query(row)}`), false, `면접을 확정한 뒤 같은 지원 일정 제거: ${application.id}`);
   await closeMenu();
@@ -339,7 +386,13 @@ async function nextOffer(applications, capture) {
   const winner = applications.filter(application => application.offerSalary)
     .sort((a, b) => a.readyAt.day - b.readyAt.day)[0];
   assert.ok(winner, `이번 공고에 합격 결과가 필요함: ${applications.map(a => a.id).join(', ')}`);
-  await move(winner.readyAt.day, 9 * 60);
+  // 면접 연락이 하루 한 곳이라 뒤의 면접을 보는 사이에 앞선 곳의 발표 시각(09:00)이 지나 있을 수 있다. 그때는 답변 기한 안의 지금 수락한다.
+  const onResultDay = !await isPast(winner.readyAt.day, 9 * 60);
+  if (onResultDay) await move(winner.readyAt.day, 9 * 60);
+  // 저장된 시계는 마지막 기준점이라 수락한 날은 화면의 날짜로 읽는다
+  const acceptedDay = await shownDay(winner.readyAt.day, EMPLOYMENT_RULES.offerDays);
+  if (onResultDay) assert.equal(acceptedDay, winner.readyAt.day, '발표일에 수락');
+  else assert.ok(acceptedDay >= winner.readyAt.day, `발표 뒤 답변 기한 안에 수락: ${acceptedDay}`);
   if (capture) {
     await openCareer();
     await openApplications();
@@ -350,10 +403,12 @@ async function nextOffer(applications, capture) {
   await openEmploymentCard(winner, 'offer');
   assert.match(await browser.eval(`${query(dialog)}?.innerText`), /월 실수령[\s\S]*답변 마감[\s\S]*수락 시 다음 거래일/);
   if (capture) await shot('offer');
+  await checkActionHeights(browser, '채용 제안', `${dialog} .btns button`);
   await tap(dialog + ' button', '수락하기');
+  await readResult();
   const accepted = await savedWhere(`p?.account.employment.pending?.applicationId === ${JSON.stringify(winner.id)}`);
   assert.equal(accepted.account.employment.pending.employer.salary, winner.offerSalary);
-  assert.equal(accepted.account.employment.pending.at.day, winner.readyAt.day + 1);
+  assert.equal(accepted.account.employment.pending.at.day, acceptedDay + 1);
   assert.ok(!accepted.account.employment.history.some(change => change.applicationId === winner.id),
     '수락한 당일에는 아직 근무하지 않는다');
   return accepted;
@@ -405,20 +460,45 @@ async function collectApplications(count) {
   for (let index = 0; index < count; index++) await applyToNextCompany();
   const applied = (await readEmployment()).applications.filter(application => !existing.has(application.id));
   assert.equal(applied.length, count);
+  checkOneContactPerDay(applied);
   await closeCareer();
-  await move(applied[0].readyAt.day, 9 * 60);
   return applied;
+}
+
+// 새 판(life-v3)은 같은 날 여러 곳에 지원해도 면접 연락이 다음 거래일부터 하루에 한 곳씩 온다(52749e99).
+function checkOneContactPerDay(applications) {
+  applications.forEach((application, index) => assert.equal(application.readyAt.day, applications[0].readyAt.day + index,
+    `면접 연락은 하루에 한 곳: ${applications.map(item => `${item.id}@${item.readyAt.day}`).join(', ')}`));
+}
+
+// 저장된 시계는 다음 저장 때까지 지난 값일 수 있어, 도착한 날은 화면의 날짜로 확인한다
+async function reachContact(application) {
+  const saved = await savedWhere();
+  if (saved.play.clock.game.day < application.readyAt.day) await move(application.readyAt.day, 9 * 60);
+  const [, month, date] = chapterMarketCalendar(saved.market).dateOf(application.readyAt.day).split('-').map(Number);
+  await waitFor(has('.hud .clock > .sub', `${month}월 ${date}일`), `${application.employer.name} 면접 연락일 ${month}월 ${date}일`);
 }
 
 async function playCareer(first, companies) {
   const initial = (await readEmployment()).applications;
-  await move(initial[0].readyAt.day, 9 * 60);
+  assert.deepEqual(initial.map(application => application.employer.name), companies);
+  checkOneContactPerDay(initial);
+  const [firstContact, secondContact] = initial;
+  await move(firstContact.readyAt.day, 9 * 60);
   await openCareer();
   await openApplications();
-  await checkApplications(companies, '면접 요청', /답변 기한 \d+월\s+\d+일 · 면접 60분/);
+  await checkApplications([firstContact.employer.name], '면접 요청', /답변 기한 \d+월\s+\d+일 · 면접 60분/);
+  const [, month, date] = chapterMarketCalendar((await savedWhere()).market).dateOf(secondContact.readyAt.day).split('-').map(Number);
+  await checkApplications([secondContact.employer.name], '지원 완료', new RegExp(`연락 ${month}월\\s+${date}일 예정`));
   await shot('applications-interview');
   await closeCareer();
-  const interviewed = [await interview(initial[0], true), await interview(initial[1], false)];
+  const interviewed = [await interview(firstContact, true)];
+  await reachContact(secondContact);
+  await openCareer();
+  await openApplications();
+  await checkApplications([secondContact.employer.name], '면접 요청', /답변 기한 \d+월\s+\d+일 · 면접 60분/);
+  await closeCareer();
+  interviewed.push(await interview(secondContact, false));
   console.log('PASS 두 면접의 일정 재열기, 닫기 보류와 각각 60분 진행');
   const accepted = await nextOffer(interviewed, true);
   console.log('PASS 합격 조건 읽기, 생활 이벤트 수락과 다음 거래일 입사 예약');
@@ -447,7 +527,10 @@ async function playCareer(first, companies) {
   await resignAndInvest();
   const applied = await collectApplications(3);
   const results = [];
-  for (const application of applied) results.push(await interview(application, false));
+  for (const application of applied) {
+    await reachContact(application);
+    results.push(await interview(application, false));
+  }
   await nextOffer(results, false);
   if (await browser.eval(`Boolean(${query(menu + ' [aria-label="메뉴 닫기"]')})`)) await closeMenu();
   const reemployed = await applyPending('employed');
@@ -464,8 +547,20 @@ async function playCareer(first, companies) {
 async function move(day, minute) {
   const [, month, date] = (await jump(day, minute)).split('-').map(Number);
   const display = [Math.floor(minute / 60), minute % 60].map(part => String(part).padStart(2, '0')).join(':');
-  await waitFor(`${query(clock)}?.textContent === ${JSON.stringify(display)} && ${has('.hud .clock > .sub', `${month}월 ${date}일`)}`,
-    `시각 이동 ${month}월 ${date}일 ${display}`, dismissBlocking);
+  try {
+    await waitFor(`${query(clock)}?.textContent === ${JSON.stringify(display)} && ${has('.hud .clock > .sub', `${month}월 ${date}일`)}`,
+      `시각 이동 ${month}월 ${date}일 ${display}`, async () => {
+        await dismissBlocking();
+        // 고르지 않은 카드에 시계가 섰다가 풀리면 그 시각부터 다시 흐른다. 검사 시계는 멈춰 있으니 목표 시각까지 다시 옮긴다
+        const saved = await savedWhere();
+        if (!saved.play.clock.paused && clockTarget(saved, day, minute) > await browser.eval('Date.now()')) await jump(day, minute);
+      });
+  } catch (error) {
+    const saved = await savedWhere();
+    const buttons = await browser.eval(`[...document.querySelectorAll('button')].map(b => b.getAttribute('aria-label') || b.textContent.trim()).filter(Boolean).slice(0, 40)`);
+    console.log('DIAG', JSON.stringify({ clock: saved.play.clock, heldFor: saved.play.heldFor, now: await browser.eval('Date.now()'), buttons }));
+    throw error;
+  }
 }
 
 async function checkHiddenProgress(selector) {
@@ -520,6 +615,7 @@ async function workUntilScout() {
       await tap(afternoon + ' .evening-life-start', '야근하기');
       const saved = await savedWhere(`p?.account.employment.overtimeDay === ${day}`);
       assert.deepEqual(saved.play.clock.game, { day, minute: 21 * 60 + 1 });
+      await readResult();
       if (workNights === 0 && await browser.eval(clickable('button[aria-label="생활하기"]', null))) {
         await tap('button[aria-label="생활하기"]', null, dismissBlocking);
         await waitFor(query(afternoon));
@@ -538,6 +634,7 @@ async function workUntilScout() {
     assert.doesNotMatch(content, /검산표/, '야근과 주말 출근에서 검산표를 만들었다고 회상하지 않는다');
     await shot('scout');
     await tap(dialog + ' button', '거절하기');
+    await readResult();
     const declined = await savedWhere(`p?.account.employment.applications.some(a => a.id === ${JSON.stringify(scout.id)} && a.status === "declined")`);
     assert.equal(declined.account.employment.applications.filter(a => a.source === 'scout').length, 1);
     if (await browser.eval(`Boolean(${query(menu + ' [aria-label="메뉴 닫기"]')})`)) await closeMenu();
@@ -606,7 +703,8 @@ async function finishLifetime(runId) {
   await checkHiddenProgress('.life-ending-body');
   await browser.eval(`[...document.querySelectorAll('.life-ending-chapter li')].find(row => row.textContent.includes('퇴사했다'))?.scrollIntoView({ block: 'center' })`);
   await shot('67-memoir');
-  await tap('.life-ending-nav button', '투자 성적 보기');
+  await tap('.life-ending-nav button', '주식 성적 보기');
   await waitFor(query('.life-ending-saved'), '이 기기의 완주 기록');
+  await shot('67-stocks');
   console.log('PASS 같은 생애의 67세 회고·직업 이력·완주 기록');
 }

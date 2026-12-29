@@ -10,6 +10,7 @@ const { goToSleep, newGame, now, pendingSideJobScene } = await import('./game.ts
 const { firstMarket } = await import('./chapterMarketFiles.ts');
 const { playingSession } = await import('./chapterPlay.ts');
 const { canDriveTonight } = await import('./designatedDriver.ts');
+const { eveningWorkTonight, overtimeOfferOpen } = await import('./recoveryPlay.ts');
 
 const real = 1_850_000_000_000;
 beforeEach(() => { vi.spyOn(Date, 'now').mockReturnValue(real); });
@@ -58,6 +59,32 @@ it('결산을 닫은 뒤 한 번만 출발하고 장부·시계·미확인 영�
   expect(write.mock.calls[1]?.[3]).toBeUndefined();
   expect(canDriveTonight(game, to)).toBe(false);
   expect(await game.commands!.drive(from.day)).toBeUndefined();
+});
+
+it('대리운전한 저녁에는 야근을, 야근한 저녁에는 부업을 화면에서 제안하지 않도록 그날 한 일을 알려 준다', async () => {
+  const { game, from } = session();
+  expect(eveningWorkTonight(game, from.day)).toEqual({ sideJob: false, overtime: false });
+  game.seen.push(`settle:${from.day}`);
+  expect(await game.commands!.drive(from.day)).toBeTruthy();
+  expect(eveningWorkTonight(game, from.day)).toEqual({ sideJob: true, overtime: false });
+  expect(eveningWorkTonight(game, from.day + 1)).toEqual({ sideJob: false, overtime: false });
+  game.account.employment = { version: 1, history: [], applications: [], completedTradingDays: 0, overtimeDay: from.day + 1 };
+  expect(eveningWorkTonight(game, from.day + 1)).toEqual({ sideJob: false, overtime: true });
+  game.account.ledger.push({ day: from.day + 1, minute: from.minute, kind: 'budgetWeek', amount: 0 });
+  expect(eveningWorkTonight(game, from.day + 1)).toEqual({ sideJob: false, overtime: true });  // 가게 알바는 67세 은퇴 뒤에만 열려 야근과 한 저녁에 만나지 않지만, 장부에 있으면 같은 부업으로 본다.
+  game.account.ledger.push({ day: from.day + 2, minute: from.minute, kind: 'shopShift', amount: 0 });
+  expect(eveningWorkTonight(game, from.day + 2)).toEqual({ sideJob: true, overtime: false });
+});
+
+it('야근 제안도 대리운전과 같은 23:00에 닫혀 22:59에는 열리고 23:00에는 닫힌다', () => {
+  const { game, from } = session();
+  game.seen.push(`settle:${from.day}`);
+  for (const [minute, open] of [[22 * 60 + 59, true], [23 * 60, false]] as const) {
+    const at = { day: from.day, minute };
+    game.clock.game = at;
+    expect(overtimeOfferOpen(at)).toBe(open);
+    expect(canDriveTonight(game, at)).toBe(open);
+  }
 });
 
 it('첫 금지 저녁·은퇴·장 마감 거래일·23:00에는 열리지 않으며 22:59에는 잡을 수 있다', () => {

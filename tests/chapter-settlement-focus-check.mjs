@@ -97,13 +97,23 @@ async function openSettlement(page) {
   await waitFor(page, `${select('.clock .crow .t14')}?.textContent === '20:00'`, '장면 시계가 20시 표시');
   assert.equal(await page.eval(`${select(dialog)}.getAttribute('aria-modal')`), 'true');
   assert.equal(await page.eval(`${select(dialog)}.getAttribute('aria-labelledby')`), await page.eval(`${select(title)}.id`));
-  assert.equal(await page.eval(`${select(`${dialog} .pnl > :last-child`)}.textContent`), '0.0%', '첫날 투자 손익률에 어제 비교 문구가 없어야 함');
+  assert.equal(await page.eval(`${select(`${dialog} .settle-pnl-label`)}.textContent`), '주식 손익');
+  assert.equal(await page.eval(`${select(`${dialog} .pnl > :last-child`)}.textContent`), '0.0%', '첫날 주식 손익률에 어제 비교 문구가 없어야 함');
 }
 
 async function checkFocusCycle(page) {
-  for (const [modifiers, selector] of [[8, footerClose], [0, headerClose], [0, details], [0, footerClose], [0, headerClose], [8, footerClose]]) {
+  // 2.0 결산은 목록마다 접힌 요약 버튼이 있다. 본문 다음에 그 버튼들을 차례로 지나 닫기로 간다.
+  const summaries = await page.eval(`${select(dialog)}.querySelectorAll('.summary-details > button').length`);
+  assert.ok(summaries > 0, '결산에 접힌 요약 버튼이 있어야 함');
+  const summary = (index) => ({ name: `요약 ${index + 1}`,
+    expr: `document.activeElement === ${select(dialog)}.querySelectorAll('.summary-details > button')[${index}]` });
+  const at = (selector) => ({ name: selector, expr: focused(selector) });
+  const order = [[8, at(footerClose)], [0, at(headerClose)], [0, at(details)],
+    ...Array.from({ length: summaries }, (_, index) => [0, summary(index)]),
+    [0, at(footerClose)], [0, at(headerClose)], [8, at(footerClose)]];
+  for (const [modifiers, target] of order) {
     await key(page, 'Tab', 9, modifiers);
-    assert.equal(await page.eval(focused(selector)), true, `Tab 초점 — ${selector}`);
+    assert.equal(await page.eval(target.expr), true, `Tab 초점 — ${target.name}`);
   }
 }
 
@@ -217,6 +227,20 @@ try {
     touch: ['.ui-header button', '.back-summary-actions button'],
     scroll: ['.back-body'],
   });
+  // 다른 창처럼 390 기준 양옆 12. 좁은 화면에서는 무대와 같은 비율로 줄어든다.
+  const margins = () => page.eval(`(() => {
+    const stage = document.getElementById('stage').getBoundingClientRect();
+    const box = ${select('.view.back .sum')}.getBoundingClientRect();
+    return [box.left - stage.left, stage.right - box.right].map(value => Math.round(value * 390 / stage.width));
+  })()`);
+  await capture(page, 'back-summary-390.png');
+  const wide = await margins();
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 1, mobile: false });
+  await sleep(200);
+  await capture(page, 'back-summary-320.png');
+  const narrow = await margins();
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  assert.deepEqual([wide, narrow], [[12, 12], [12, 12]], '복귀 요약은 다른 창과 같은 양옆 여백');
   await key(page, 'Escape', 27);
   assert.equal(await page.eval(`!!${select(dialog)}.closest('[inert]')`), true, '요약이 열리면 뒤의 결산은 조작할 수 없음');
   assert.equal(await page.eval(`!!${select(dialog)}.closest('.out')`), false, 'Escape가 뒤의 결산을 닫지 않음');

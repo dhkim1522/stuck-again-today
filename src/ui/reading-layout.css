@@ -114,7 +114,6 @@
 }
 #stage[data-chapter-edition] :is(.nw .news-actions, .life-choice-dialog > .btns, .settle-modal .settle-btns) .ui-action {
   min-width: 0;
-  min-height: var(--reading-touch);
   height: auto;
   padding: 6px 4px 8px;
   font-size: var(--reading-item);
@@ -179,6 +178,9 @@
   font-size: var(--reading-body);
   line-height: 1.3;
 }
+/* 2.0 결산의 접는 요약은 높이를 줄이지 않고, 펼친 줄은 위아래만 조금 띄운다. */
+#stage[data-chapter-edition] .settle-modal .body > .summary-details { flex: none; }
+#stage[data-chapter-edition] .summary-content .r { padding-block: 3px; }
 #stage[data-chapter-edition] .settle-modal .judgment-rate { font-size: var(--reading-body); font-weight: 700; }
 #stage[data-chapter-edition] .settle-modal .settle-assets {
   gap: 4px;
@@ -263,7 +265,6 @@
   overflow-wrap: anywhere;
 }
 #stage[data-chapter-edition] .sheet > .trade-order > .acts .act {
-  min-height: var(--reading-touch);
   height: auto;
   padding-block: 8px;
   font-size: var(--reading-body);

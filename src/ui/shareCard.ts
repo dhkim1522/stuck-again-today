@@ -49,7 +49,7 @@ export function cardFileName(date: string): string {
 
 /** 카드 설명 (그림을 볼 수 없는 사람에게) */
 export function cardAlt(d: CardData): string {
-  return `결산 카드: ${dateLabel(d.date)}요일, ${d.photo.cap}, 오늘의 손익 ${signedAmount(d.pnl)}원 ${pct(d.rate)}, ${d.line}`;
+  return `결산 카드: ${dateLabel(d.date)}, ${d.photo.cap}, 오늘의 손익 ${signedAmount(d.pnl)}원 ${pct(d.rate)}, ${d.line}`;
 }
 
 /**
@@ -208,7 +208,7 @@ export async function drawCard(c: HTMLCanvasElement, d: CardData): Promise<void>
   }
   g.font = '36px G9';
   g.fillStyle = '#6b6394';
-  g.fillText(fitLine(g, `${dateLabel(d.date)}요일 · ${p.cap}`, 1008), 36, 726);
+  g.fillText(fitLine(g, `${dateLabel(d.date)} · ${p.cap}`, 1008), 36, 726);
   // 테이프 둘 (흰 테의 위쪽 모서리를 붙잡는다)
   r(72, 48, 144, 36, 'rgba(252,225,160,0.75)');
   r(864, 48, 144, 36, 'rgba(252,225,160,0.75)');

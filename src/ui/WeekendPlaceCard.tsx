@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type Ref } from 'react';
 import home from '../assets/redesign/scenes/homeNight.png';
 import twoRoom from '../assets/redesign/scenes/homeNightTwo.png';
 import park from '../assets/weekend/park.png';
+import racecourseWinter from '../assets/weekend/racecourse-card-winter.webp';
 import racecourse from '../assets/weekend/racecourse-card.webp';
 import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
@@ -9,7 +10,7 @@ import { Icon } from './art.tsx';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import { devFlags } from './game.ts';
-import { won } from './format.ts';
+import { choiceWon } from './format.ts';
 import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
 import './weekend-place.css';
 
@@ -33,7 +34,7 @@ function WeekendPlaceButton({ place, art, details, raceEntry = false, disabled, 
         <span className="t9 sub">{description}</span>
         {details && (
           <>
-            <span className="t9 sub">{details.cost ? `${won(details.cost)}원` : '무료'}{details.minutes > 0 && <> · <ChoiceDuration minutes={details.minutes} /></>}</span>
+            <span className="t9 sub">{details.cost ? choiceWon(details.cost) : '무료'}{details.minutes > 0 && <> · <ChoiceDuration minutes={details.minutes} /></>}</span>
             {!details.affordable && <span className="t9 warn-t">현금이 부족해요</span>}
           </>
         )}
@@ -43,8 +44,9 @@ function WeekendPlaceButton({ place, art, details, raceEntry = false, disabled, 
   );
 }
 
-export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [], pending = false, feedback, onChoose, onDismiss, onReschedule, onRace, focusRace = false }: {
+export function WeekendPlaceCard({ nextDay, winter = false, moved, appointment, activities = [], pending = false, feedback, onChoose, onDismiss, onReschedule, onRace, focusRace = false }: {
   nextDay: string;
+  winter?: boolean;
   moved: boolean;
   appointment?: WeekendActivity;
   activities?: readonly WeekendActivity[];
@@ -90,7 +92,7 @@ export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [],
             disabled={pending} onClick={() => onChoose('home')} />
           <WeekendPlaceButton place="park" art={park} disabled={pending} onClick={() => onChoose('park')} />
           {onRace && (
-            <WeekendPlaceButton ref={race} place="racecourse" art={racecourse} raceEntry disabled={pending} onClick={onRace} />
+            <WeekendPlaceButton ref={race} place="racecourse" art={winter ? racecourseWinter : racecourse} raceEntry disabled={pending} onClick={onRace} />
           )}
         </div>
         <div className="weekend-place-actions">

@@ -7,9 +7,10 @@ import { livingCosts } from '../engine/player.ts';
 import { ArticleRow } from './ArticleRow.tsx';
 import { useBackStep } from './backstep.ts';
 import { ConfirmationDialog } from './ConfirmationDialog.tsx';
-import { employmentForGame, employmentDate, employmentMoney, employmentRange, employmentDeadline, commitEmployment,
+import { retireOfferForfeitNotice } from './earlyRetirement.ts';
+import { employmentForGame, employmentDate, employmentRange, employmentDeadline, commitEmployment,
   investmentLivelihood } from './employmentPlay.ts';
-import { won } from './format.ts';
+import { choiceWon, signedChoiceWon } from './format.ts';
 import type { Game } from './game.ts';
 import { LifeChoiceActions } from './LifeChoiceActions.tsx';
 import { useCloser } from './motion.ts';
@@ -41,17 +42,19 @@ function applicationStatus(game: Game, application: EmploymentApplication): {
       return { label: '결과 대기', detail: `결과 발표 ${employmentDate(game.world.calendar.dateOf(readyAt.day))} 예정` };
     case 'offered':
       return { label: application.source === 'scout' ? '스카우트 제안' : '합격', tone: 'life',
-        detail: <>월 {employmentMoney(offerSalary!)} · <em>수락 {employmentDeadline(deadlineDate, deadline)}까지</em></> };
+        detail: <>월 {choiceWon(offerSalary!)} · <em>수락 {employmentDeadline(deadlineDate, deadline)}까지</em></> };
     case 'rejected':
       return { label: '불합격', detail: employmentDate(resultDate ?? appliedDate, age !== game.life?.age) };
     case 'accepted': {
       const pending = game.account.employment?.pending?.applicationId === application.id;
-      return { label: pending ? '입사 예정' : '수락', tone: 'life', detail: <>월 {employmentMoney(offerSalary!)} · {pending
+      return { label: pending ? '입사 예정' : '수락', tone: 'life', detail: <>월 {choiceWon(offerSalary!)} · {pending
         ? `${employmentDate(game.account.employment!.pending!.date)} 첫 출근`
         : `${employmentDate(decidedDate ?? appliedDate, age !== game.life?.age)} 수락`}</> };
     }
     case 'declined':
       return { label: '거절', detail: `${employmentDate(decidedDate ?? appliedDate, age !== game.life?.age)} ${offerSalary ? '제안' : '면접 요청'} 거절` };
+    case 'withdrawn':
+      return { label: '지원 취소', detail: `${employmentDate(decidedDate ?? appliedDate, age !== game.life?.age)} 다른 회사 입사 확정` };
     case 'expired':
       return { label: '기한 만료', detail: `${employmentDate(decidedDate ?? deadlineDate, age !== game.life?.age)} ${offerSalary ? '수락' : '답변'} 기한 만료` };
   }
@@ -72,19 +75,23 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
   const [page, setPage] = useState<Page>('career');
   const [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  const [result, setResult] = useState<{ text: string; error?: boolean; day: number }>();
+  // 고른 결과 문장은 고른 날에만 둔다. 메뉴를 연 채 날이 바뀌면 지난 퇴사·지원을 다시 알리는 것처럼 보인다.
+  const message = result?.day === t.day ? result : undefined;
   const view = employmentForGame(game, t);
   const costs = livingCosts(game.account);
+  // 한 줄에 놓이는 월세와 하루 생활비는 같은 단위로 쓴다.
+  const costGroup = [costs.rent, costs.livingPerDay];
   const finances = view?.mode === 'investor' ? investmentLivelihood(game.account) : undefined;
 
   const goTo = (next: Page) => {
-    setMessage(undefined);
+    setResult(undefined);
     setPage(next);
   };
   const dismissConfirmation = () => {
     if (busy.current) return false;
     returnLabel.current = copy.resign;
-    setMessage(undefined);
+    setResult(undefined);
     setConfirm(false);
   };
   const back = () => {
@@ -118,16 +125,16 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
-    setMessage(undefined);
+    setResult(undefined);
     try {
       if (!await commitEmployment(game, action)) {
-        setMessage({ text: copy.retry, error: true });
+        setResult({ text: copy.retry, error: true, day: t.day });
         return;
       }
       setConfirm(false);
-      setMessage({ text });
+      setResult({ text, day: t.day });
     } catch {
-      setMessage({ text: copy.retry, error: true });
+      setResult({ text: copy.retry, error: true, day: t.day });
     } finally {
       busy.current = false;
       setPending(false);
@@ -152,13 +159,13 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
             <section className="employment-section">
               <h2 className="t9">{mode === 'employed' && employer?.id !== 'first-office' ? employer?.name : copy[mode]}</h2>
               <div className="employment-copy">
-                {mode === 'employed' && <p className="employment-emphasis">월 실수령 {employmentMoney(salary)}</p>}
+                {mode === 'employed' && <p className="employment-emphasis">월 실수령 {choiceWon(salary)}</p>}
                 {mode === 'unemployed' && <p className="sub">월급 없음</p>}
                 {mode === 'investor' && finances && <>
-                  <p className="sub">월세 {employmentMoney(costs.rent)} · 하루 생활비 {won(costs.livingPerDay)}원</p>
-                  <p className="sub">30일 기준 {employmentMoney(costs.rent + costs.livingPerDay * 30)}</p>
-                  <p className="employment-emphasis">전업 후 실현 손익 {finances.realized > 0 ? '+' : ''}{employmentMoney(finances.realized)}</p>
-                  <p className="sub">같은 기간 생활비·월세 {employmentMoney(finances.livingExpenses)}</p>
+                  <p className="sub">월세 {choiceWon(costs.rent, costGroup)} · 하루 생활비 {choiceWon(costs.livingPerDay, costGroup)}</p>
+                  <p className="sub">30일 기준 {choiceWon(costs.rent + costs.livingPerDay * 30)}</p>
+                  <p className="employment-emphasis">전업 후 실현 손익 {signedChoiceWon(finances.realized)}</p>
+                  <p className="sub">같은 기간 생활비·월세 {choiceWon(finances.livingExpenses)}</p>
                 </>}
                 {change?.mode === 'employed' && <p role="status">{employmentDate(change.date)} {change.employer.name} 첫 출근</p>}
                 {change?.mode === 'unemployed' && <p role="status">{employmentDate(change.date)}부터 월급 없음</p>}
@@ -168,7 +175,7 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
             <LifeChoiceActions choices={[
               { key: 'jobs', label: copy.jobs, disabled: pending, onClick: openJobs },
               { key: 'applications', label: copy.applications, disabled: pending, onClick: openApplications },
-              ...(mode === 'employed' ? [{ key: 'resign', label: copy.resign, disabled: pending || !canChange, onClick: () => { setMessage(undefined); setConfirm(true); } }]
+              ...(mode === 'employed' ? [{ key: 'resign', label: copy.resign, disabled: pending || !canChange, onClick: () => { setResult(undefined); setConfirm(true); } }]
                 : mode === 'unemployed' ? [{ key: 'investor', label: copy.invest, disabled: pending || !canChange,
                   onClick: () => void takeAction({ kind: 'investor' }, copy.startInvesting) }] : []),
             ]} />
@@ -199,7 +206,7 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
     {confirm && (
       <ConfirmationDialog placement="stage" isolateKeyEvents idPrefix={`${id}-resign`}
         title={copy.resignTitle}
-        description={`다음 거래일부터 월급이 중단돼요. 일한 기간의 급여는 정산돼요. 월세 ${employmentMoney(costs.rent)}과 하루 생활비 ${won(costs.livingPerDay)}원은 계속 나가요. 30일 기준 ${employmentMoney(costs.rent + costs.livingPerDay * 30)}이에요.`}
+        description={[retireOfferForfeitNotice(game.account, game.world.calendar, t), `다음 거래일부터 월급이 중단돼요. 일한 기간의 급여는 정산돼요. 월세 ${choiceWon(costs.rent, costGroup)}과 하루 생활비 ${choiceWon(costs.livingPerDay, costGroup)}은 계속 나가요. 30일 기준 ${choiceWon(costs.rent + costs.livingPerDay * 30)}이에요.`].filter(Boolean).join(' ')}
         feedback={message?.error && <p className="t9" role="alert">{message.text}</p>}
         busy={pending} focus={pending ? 'dialog' : message?.error ? 'confirm' : 'cancel'}
         cancel={{ label: copy.cancelResign, onClick: dismissConfirmation }}

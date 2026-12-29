@@ -1,7 +1,7 @@
 // 자동 팝업의 표시 순서와 생활 카드·결산 후보 조회.
 // 본 것은 game.seen에 'card:날짜:카드', 'settle:거래일'로 기억한다.
 
-import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { isEmployed } from '../engine/employment.ts';
 import { TIME } from '../data/time.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
@@ -14,13 +14,15 @@ interface ChapterPopupState {
   paused: boolean;
   ordering: boolean;
   urgentStory: boolean;
+  /** 첫날 저녁 약속처럼 첫날 안내로 정해 둔 카드가 지금 열 차례다. 같은 때 온 속보보다 먼저 연다. */
+  firstDayCard?: boolean;
 }
 
 /** 호출부는 후보를 실제로 열 수 있을 때까지 순서대로 시도한다. */
 export function scheduledPopupOrder(chapter?: ChapterPopupState): readonly ScheduledPopup[] {
   if (!chapter) return ['story', 'life', 'news', 'settlement'];
   if (chapter.paused) return [];
-  if (!chapter.ordering) return ['settlement', 'story', 'news', 'life'];
+  if (!chapter.ordering) return chapter.firstDayCard ? ['settlement', 'story', 'life', 'news'] : ['settlement', 'story', 'news', 'life'];
   // 주문 중 첫 속보 시도가 현재 시각 검사를 통과하지 못하면 기존처럼 한 번 더 확인한다.
   return chapter.urgentStory ? ['story', 'news', 'story', 'news'] : ['news', 'story', 'news'];
 }
@@ -28,7 +30,7 @@ export function scheduledPopupOrder(chapter?: ChapterPopupState): readonly Sched
 function lifeCardsToday(game: Game, at: GameTime) {
   const employed = isEmployed(game.account);
   return game.account.cards.filter(card => card.day === at.day && card.minute <= at.minute && !card.missed &&
-    !isFirstWeekCard(game.account, card) && (employed || !LIFE_CARDS.find(item => item.id === card.card)?.employedOnly));
+    !isFirstWeekCard(game.account, card) && (employed || !lifeCardById(card.card)?.employedOnly));
 }
 
 export function lifeCardKey(card: CardShown) {

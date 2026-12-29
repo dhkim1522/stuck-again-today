@@ -105,7 +105,7 @@ describe('돌아왔을 때', () => {
     sync(game.account, world, to);
     const report = { day: 1, item: { date: closedDate, minute: 12 * 60, stage: 'report', tag: '후속 보도' } };
     const weekend = B.backSummary(game, { from, fromTotal, weekend: true }, to);
-    expect(weekend).toMatchObject({ weekdayClosure: true, when: '7월 8일 화 · 침수로 임시 휴장', ok: '수요일 시작하기' });
+    expect(weekend).toMatchObject({ weekdayClosure: true, when: '7월 8일(화) · 침수로 임시 휴장', ok: '수요일 시작하기' });
     const expectedCards = headline ? [report] : [];
     const expectedNews = headline ? [{ kind: 'news', entry: report }] : [];
     const resumed = B.backSummary(game, { from, fromTotal }, to);
@@ -145,7 +145,7 @@ describe('돌아왔을 때', () => {
     expect(summary.watch).toMatchObject([{ stock, why, entry: { item: { date: saturday } } }]);
   });
 
-  it('주말: 쉰 날들, 쉰 날 몫의 생활비, 내 종목 관련 소식', () => {
+  it('주말: 쉰 날들, 쉰 날 몫의 생활비, 보유 종목 소식', () => {
     // d0 = 1월 5일 월. 금요일(d0+4) 10시에 사 두고 23:40에 잠들어 월요일(d0+5) 07:00에 깬다
     const fri = { day: d0 + 4, minute: 10 * 60 };
     sync(g.account, G.world, fri);
@@ -158,7 +158,7 @@ describe('돌아왔을 때', () => {
     const s = B.backSummary(g, { from, fromTotal: B.totalNow(g, from), weekend: true }, to);
     expect(s.weekend).toBe(true);
     expect(s.weekdayClosure).toBe(false);
-    expect(s.when).toBe('1월 10일 토 ~ 11일 일');
+    expect(s.when).toBe('1월 10일(토) ~ 11일(일)');
     expect(s.nextDay).toBe('월');
     expect(s.ok).toBe('월요일 시작하기');
     // 월요일 아침에 사흘치 생활비가 나가지만 주말 몫은 이틀

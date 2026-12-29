@@ -2,11 +2,13 @@
 // 투자 손익과 생활 지출, 반대매매, 오늘의 한 줄과 판단, 총자산, 보유 종목 등락, 오늘 있었던 일.
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
 
+import { EARLY_RETIREMENT_COPY } from '../data/stories/earlyRetirement.ts';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DELISTING_LEDGER_LABEL } from '../data/delistingCopy.ts';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
-import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT, LIFE_CARDS } from '../data/lifeCards.ts';
-import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
+import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
+import { LUNCH_BET_CARD } from '../data/stories/lunchBet.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
 import { chapterEdition } from '../edition.ts';
@@ -19,8 +21,8 @@ import { dateLabel, newsTag, pct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { nearbyRent, teaResultAtClose } from './lifeContinuity.ts';
 import { daySells, stockOf } from './market.ts';
-import { recentNews } from './news.ts';
-import { detailedNewsAffectsStock } from './newsImpact.ts';
+import { holdingsDayChange } from './settlementHoldings.ts';
+import { newsAt, newsInTimeOrder, settlementNews } from './settlementNews.ts';
 import { useLeave } from './motion.ts';
 import { drawStatementIcon } from './shareCard.ts';
 import { scheduledAnnouncements } from './scheduledCompanyNews.ts';
@@ -30,7 +32,14 @@ import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import { RecoverySettlement, recoverySettlementNotice } from './RecoverySettlement.tsx';
 import { ActionButton, ActionRow, Panel, PanelHeader, StatusBadge } from './UiChrome.tsx';
+import { SummaryDetails } from './SummaryDetails.tsx';
 import './lifeContinuity.css';
+
+/** 고르지 않고 확인만 하는 생활 카드 */
+const confirmOnlyCard = (id: string | undefined) => {
+  const card = id === undefined ? undefined : lifeCardById(id);
+  return !!card && !card.choices;
+};
 
 /** 공유 카드와 같은 결산 영수증 */
 function StatementIcon({ bad }: { bad: boolean }) {
@@ -52,8 +61,6 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
   onReview?: () => Promise<'dismiss' | 'showResult' | 'retry'>;
   onClose: () => void;
 }) {
-  const ed = dateToEpochDay(rec.date);
-  const [, m, d] = rec.date.split('-').map(Number);
   const held = new Set(rec.holdings.map((h) => h.stock));
   const livingResult = chapterEdition ? teaResultAtClose(game, rec.day) : undefined;
   const rent = livingResult ? nearbyRent(game, rec.day) : undefined;
@@ -62,34 +69,29 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
   }).filter(({ result }) => !result) : [];
 
   // 오늘 있었던 일: 신용 이자, 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
-  const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string; cost?: number; costMinute?: number }[] = [];
+  const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string; cost?: number; costMinute?: number; at?: number; pinned?: boolean }[] = [];
   if (rec.credit?.interest) events.push({ tag: '신용', kind: 'credit', text: `이자 -${won(rec.credit.interest)}원` });
-  for (const g of rec.day === t.day ? recentNews(t, 1, game.world) : []) {
-    if (g.date !== rec.date) continue;
-    for (const e of g.items) {
-      const { impact } = e.item;
-      const relevant = impact
-        ? impact.market || [...held].some(id => detailedNewsAffectsStock(impact, stockOf(id)))
-        : (e.item.stock && held.has(e.item.stock)) || e.item.layer === 'macro';
-      if (e.item.headline || relevant) {
-        events.push({ tag: e.item.tag, kind: e.item.tag === '소문' ? 'rumor' : 'off', text: e.item.title });
-      }
-    }
-  }
   // 첫날 아침(게임을 시작한 07:00)에 빠진 월세 등은 시작 전 일이라 줄에 넣지 않는다 (처음 보는 현금이 이미 그 뒤의 돈)
   const isFirstDay = rec.day === game.account.startDay;
+  // 기사: 오늘 것과, 지난 결산 뒤 밤사이·쉬는 날 나온 가진 종목 기사 (settlementNews.ts)
+  for (const item of rec.day === t.day ? settlementNews(game.world, t, rec.date, held, !isFirstDay) : []) {
+    events.push({ tag: item.tag, kind: item.tag === '소문' ? 'rumor' : 'off', text: item.title, at: newsAt(item) });
+  }
   const todayLedger = game.account.ledger.filter(e => e.day === rec.day);
   let livingExpenses = 0;
   let includesClosedDays = false;
   for (const e of todayLedger) {
     if (e.minute > TIME.afterClose) continue;
-    // 20시 정각에는 자동 카드부터 결산하고, 플레이어가 누른 선택은 결산 뒤에 처리한다.
+    // 20시 정각에는 자동 카드와 점심 내기 커피값부터 결산하고, 플레이어가 누른 선택은 결산 뒤에 처리한다.
     if (chapterEdition && e.minute === TIME.afterClose &&
-        e.kind !== 'salary' && !(e.kind === 'card' && LIFE_CARDS.some(card => card.id === e.card && !card.choices))) continue;
+        e.kind !== 'salary' && !(e.kind === 'card' && (e.card === LUNCH_BET_CARD || confirmOnlyCard(e.card)))) continue;
     const wardrobePurchase = chapterEdition && e.kind === 'wardrobePurchase';
     if (isFirstDay && e.minute <= MONEY.morningMinute && !wardrobePurchase) continue;
-    if (e.kind === 'salary') {
-      const entry = { tag: '생활', kind: 'life' as const, text: `월급 +${won(e.amount)}원` };
+    if (e.kind === 'salary' || e.kind === 'severance' || e.kind === 'bonus') {
+      const amount = `${won(e.amount)}원`;
+      const text = e.kind === 'severance' ? EARLY_RETIREMENT_COPY.severance(amount)
+        : e.kind === 'bonus' ? EARLY_RETIREMENT_COPY.bonus(amount) : `월급 +${amount}`;
+      const entry = { tag: '생활', kind: 'life' as const, text, pinned: true };
       if (chapterEdition) events.unshift(entry);
       else events.push(entry);
     }
@@ -107,12 +109,12 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
         : undefined;
       // 첫날에 직접 고른 저녁은 다른 소식으로 줄이 줄어도 보인다.
       events.unshift({
-        tag: '생활', kind: 'life', text: COWORKER_DINNER_SETTLEMENT[c.choice], cost: payment?.amount,
+        tag: '생활', kind: 'life', pinned: true, text: COWORKER_DINNER_SETTLEMENT[c.choice], cost: payment?.amount,
         costMinute: payment && payment.minute >= TIME.afterClose ? payment.minute : undefined,
       });
       continue;
     }
-    const card = LIFE_CARDS.find((x) => x.id === c.card);
+    const card = lifeCardById(c.card);
     if (card) events.push({ tag: '생활', kind: 'life', text: card.title.replaceAll('{stock}', c.stock ? stockOf(c.stock).name : '') });
   }
 
@@ -124,14 +126,21 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
     { label: '반대매매', rows: forced },
     { label: DELISTING_LEDGER_LABEL, rows: delistings },
   ];
-  const sold = daySells(game.account, rec.day, false).slice(0, 3);
+  const sales = daySells(game.account, rec.day, false);
+  const sold = chapterEdition ? sales : sales.slice(0, 3);
   // 오늘의 판단 (판단 카드): 많아야 셋. 신용 줄(빌린 돈·담보 비율)이 있으면 한 줄 더. 그만큼 가진 종목·있었던 일 줄을 줄여 화면에 들어가게
   const calls = dayCalls(game, rec.day);
   const firstRumor = calls.find((c) => c.firstRumor);
-  const otherHoldings = rec.holdings.filter((h) => h.stock !== firstRumor?.stock);
+  // 첫 소문 이후의 판단 수익률과 종목의 하루 등락률은 기준 시점이 다르다.
+  const holdings = rec.holdings.filter(h => chapterEdition || h.stock !== firstRumor?.stock)
+    .sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+  const combinedChange = chapterEdition ? holdingsDayChange(rec.holdings) : undefined;
+  // 옛 저장에서 손익이 빠진 거래를 0원으로 더해 합계를 과장하지 않는다.
+  const realized = sold.reduce<number | undefined>((sum, sale) =>
+    sum == null || sale.pnl == null ? undefined : sum + sale.pnl, 0);
   const noHoldings = !firstRumor && rec.holdings.length === 0 && sold.length === 0 && forcedResults.every(({ rows }) => rows.length === 0);
   const creditRows = rec.credit && rec.credit.debt > 0 ? 1 : 0;
-  const heldRows = Math.max(1, 4 - sold.length - calls.length - creditRows);
+  const visibleHoldings = chapterEdition ? holdings : holdings.slice(0, Math.max(1, 4 - sold.length - calls.length - creditRows));
   const eventRows = Math.max(1, (sold.length ? 3 : 4) - calls.length - creditRows);
 
   const [leaving, close] = useLeave(onClose, rec);
@@ -206,6 +215,34 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
     return () => document.removeEventListener('keydown', onKey, true);
   }, [active, leaving, requestClose]);
 
+  const quote = settlementLine && <div className="say px6">
+    <StatementIcon bad={rec.pnl < 0} />
+    <span className="tx">
+      <span className="t9 sub">오늘의 한 줄</span>
+      <span className="t11">{settlementLine}</span>
+    </span>
+  </div>;
+  const pinned = chapterEdition ? events.filter(e => e.pinned) : [];
+  const ordinary = newsInTimeOrder(chapterEdition ? events.filter(e => !e.pinned) : events.slice(0, eventRows));
+  const firstStory = ordinary.find(e => e.at !== undefined) ?? ordinary[0];
+  const eventList = (items: typeof events) => (
+    <div className="rows">
+      {items.map((e, i) => (
+        <div key={i} className="r">
+          {chapterEdition ? <StatusBadge label={e.tag} /> : (
+            <span className={`tag px6 t9${e.kind === 'life' || e.kind === 'credit' ? '' : newsTag(e.tag)}`} style={e.kind === 'life' ? LIFE_TAG : e.kind === 'credit' ? CREDIT_TAG : undefined}>
+              {e.tag}
+            </span>
+          )}
+          <span className="t9 nm">{e.text}</span>
+          {e.cost !== undefined && <span className={chapterEdition ? 't9' : 't9 down'}>
+            {e.costMinute !== undefined && `${formatMinute(e.costMinute)} · `}{signedWon(e.cost)}
+          </span>}
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <div ref={layer} className={`event-layer settle${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}
       tabIndex={chapterEdition ? -1 : undefined} inert={chapterEdition && covered}>
@@ -221,20 +258,26 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
           role={chapterEdition ? 'region' : undefined} aria-labelledby={chapterEdition ? titleId : undefined}>
           <div className="top">
             <span className="t9 sub">
-              {m}월 {d}일 {WEEKDAY_NAMES[weekday(ed)]}요일 · {chapterEdition && `${formatMinute(TIME.afterClose)} `}장 마감
+              {dateLabel(rec.date)} · {chapterEdition && `${formatMinute(TIME.afterClose)} `}장 마감
             </span>
           </div>
           {displayedNotice && <RecoverySettlement notice={displayedNotice} />}
           {reviewFailed && <p className="t9" role="alert">{RECOVERY_COPY.saveFailed}</p>}
           <div className="pnl">
-            <span className="t9 sub settle-pnl-label">투자 손익</span>
+            <span className="t9 sub settle-pnl-label">{chapterEdition ? '주식 손익' : '투자 손익'}</span>
             <span className={`t14 big ${tone(rec.pnl)}`}>
               {rec.pnl > 0 ? '+' : rec.pnl < 0 ? '-' : ''}
               {won(Math.abs(rec.pnl))}
               <small>원</small>
             </span>
-            {!firstRumor && <span className={`t11 ${tone(rec.pnl)}`}>{!chapterEdition && '어제보다 '}{pct(rec.pnlRate)}</span>}
+            {/* 전날 총자산이 0 이하면(파산 정리 결산 등) 손익률을 잴 기준이 없어 비율을 숨긴다 */}
+            {!firstRumor && rec.before > 0 && <span className={`t11 ${tone(rec.pnl)}`}>{!chapterEdition && '어제보다 '}{pct(rec.pnlRate)}</span>}
           </div>
+          {chapterEdition && quote}
+          {pinned.length > 0 && <div className="settle-group">
+            <span className="t9 sub lab">오늘 있었던 일</span>
+            {eventList(pinned)}
+          </div>}
           {waiting.map(({ schedule }) => <AnnouncementPending key={schedule.notice.id}
             schedule={schedule} subject={stockOf(schedule.stock).name} />)}
           {forcedResults.map(({ label, rows }) => rows.length > 0 && (
@@ -255,7 +298,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
           {livingExpenses < 0 && (
             <div className="settle-expense">
               <span className="t9 sub">생활 지출{includesClosedDays && ' (휴장일 포함)'}</span>
-              <span className="t11 down">{signedWon(livingExpenses)}</span>
+              <span className={chapterEdition ? 't11' : 't11 down'}>{signedWon(livingExpenses)}</span>
             </div>
           )}
           {livingResult && (
@@ -275,13 +318,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
               </p>}
             </section>
           )}
-          {settlementLine && <div className="say px6">
-            <StatementIcon bad={rec.pnl < 0} />
-            <span className="tx">
-              <span className="t9 sub">오늘의 한 줄</span>
-              <span className="t11">{settlementLine}</span>
-            </span>
-          </div>}
+          {!chapterEdition && quote}
           {calls.length > 0 && (
             <div className="settle-group">
               <span className="t9 sub lab">오늘의 판단</span>
@@ -310,6 +347,11 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
             </div>
           )}
           <div className="box px6 settle-assets">
+            {chapterEdition ? <div className="summary-values">
+              <span><span className="settle-total-label">{showingBankruptcyResult ? RECOVERY_COPY.bankrupt.beforeTotal : '총자산'}</span> {won(rec.total)}원</span>
+              {!rec.holdings.length && rec.total === rec.cash && rec.cash >= 0 && !showingBankruptcyResult ? <span>전액 현금</span>
+                : <span className={rec.cash < 0 ? 'warn-t' : undefined}>현금 {won(rec.cash)}원</span>}
+            </div> : <>
             <div className="kv settle-total">
               <span className="t9 sub">{showingBankruptcyResult ? RECOVERY_COPY.bankrupt.beforeTotal : '총자산'}</span>
               <span className="t11">{won(rec.total)}원</span>
@@ -318,6 +360,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
               <span className="t9 sub">그중 현금</span>
               <span className={`t9${rec.cash < 0 ? ' down' : ''}`}>{won(rec.cash)}원</span>
             </div>
+            </>}
             {/* 신용(빚투): 총자산은 빌린 돈을 뺀 내 돈. 담보 부족이면 내일 아침 반대매매 예고 */}
             {rec.credit && rec.credit.debt > 0 && (
               <>
@@ -335,27 +378,28 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
               </>
             )}
           </div>
-          {(otherHoldings.length > 0 || noHoldings) && (
-            <div className="settle-group">
-              <span className="t9 sub lab">{showingBankruptcyResult ? RECOVERY_COPY.bankrupt.beforeHoldings : '보유 종목 등락'}</span>
+          {chapterEdition && noHoldings && <span className="t9 sub">보유 종목이 없었어요</span>}
+          {(visibleHoldings.length > 0 || (!chapterEdition && noHoldings)) && (
+            <SettlementList label={showingBankruptcyResult ? RECOVERY_COPY.bankrupt.beforeHoldings : '보유 종목 등락'}
+              compactLabel={showingBankruptcyResult ? '정리 전 보유 종목' : '보유 종목'}
+              summary={combinedChange == null ? '합계 없음' :
+                <span className={tone(combinedChange)}>합계 {pct(combinedChange)}</span>}>
               <div className="rows">
                 {noHoldings && <span className="t9 sub">가진 종목이 없었어요</span>}
-                {otherHoldings
-                  .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
-                  .slice(0, heldRows)
-                  .map((h) => (
+                {visibleHoldings.map((h) => (
                     <div key={h.stock} className="r">
                       <Logo stock={stockOf(h.stock)} size={28} />
                       <span className="t11 nm">{stockOf(h.stock).name}</span>
-                      <span className={`t11 ${tone(h.change)}`}>{pct(h.change)}</span>
+                      <span className={`t11 ${tone(h.change)}`}>{chapterEdition && !Number.isFinite(h.change) ? '기록 없음' : pct(h.change)}</span>
                     </div>
                   ))}
               </div>
-            </div>
+            </SettlementList>
           )}
           {sold.length > 0 && (
-            <div className="settle-group">
-              <span className="t9 sub lab">오늘 매도한 종목</span>
+            <SettlementList label="오늘 매도한 종목" compactLabel="매도"
+              summary={realized == null ? '기록 없음' :
+                <span className={tone(realized)}>합계 {signedWon(realized)}</span>}>
               <div className="rows">
                 {/* 이름 줄과 값 줄을 나눈다 (한 줄에 수량·판 손익까지 넣으면 이름이 한두 글자로 잘려서). 오른쪽은 판 손익률 */}
                 {sold.map((s) => (
@@ -371,28 +415,12 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
                   </div>
                 ))}
               </div>
-            </div>
+            </SettlementList>
           )}
-          {events.length > 0 && (
-            <div className="settle-group">
-              <span className="t9 sub lab">오늘 있었던 일</span>
-              <div className="rows">
-                {events.slice(0, eventRows).map((e, i) => (
-                  <div key={i} className="r">
-                    {chapterEdition ? <StatusBadge label={e.tag} /> : (
-                      <span className={`tag px6 t9${e.kind === 'life' || e.kind === 'credit' ? '' : newsTag(e.tag)}`} style={e.kind === 'life' ? LIFE_TAG : e.kind === 'credit' ? CREDIT_TAG : undefined}>
-                        {e.tag}
-                      </span>
-                    )}
-                    <span className="t9 nm">{e.text}</span>
-                    {e.cost !== undefined && <span className="t9 down">
-                      {e.costMinute !== undefined && `${formatMinute(e.costMinute)} · `}{signedWon(e.cost)}
-                    </span>}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {ordinary.length > 0 && <SettlementList label={pinned.length ? '그 밖의 소식' : '오늘 있었던 일'}
+            summary={firstStory?.text}>
+            {eventList(ordinary)}
+          </SettlementList>}
           {chapterEdition && <span ref={end} className="settle-content-end" aria-hidden="true" />}
         </div>
         <ActionRow className="settle-btns">
@@ -404,4 +432,16 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
       </Panel>
     </div>
   );
+}
+
+function SettlementList({ label, compactLabel = label, summary, children }: {
+  label: string; compactLabel?: string; summary: React.ReactNode; children: React.ReactNode;
+}) {
+  if (chapterEdition) {
+    return <SummaryDetails label={compactLabel} summary={summary} oneLine>{children}</SummaryDetails>;
+  }
+  return <div className="settle-group">
+    <span className="t9 sub lab">{label}</span>
+    {children}
+  </div>;
 }

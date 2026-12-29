@@ -49,7 +49,7 @@
   justify-content: center;
   gap: 20px;
   color: #fff;
-  font-size: 14px;
+  font-size: var(--reading-item);
   text-shadow: 0 2px 8px #000;
 }
 .chapter-interlude-controls button {
@@ -94,6 +94,7 @@
 .chapter-settlement dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
 .chapter-settlement dt { color: var(--sub); }
 .chapter-settlement dd { margin: 0; text-align: right; }
+.chapter-settlement-note { color: var(--sub); }
 
 @media (prefers-reduced-motion: reduce) {
   .chapter-interlude[data-frozen="false"] img[data-kind="still"][data-ready="true"] { animation: none; }

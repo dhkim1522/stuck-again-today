@@ -186,7 +186,7 @@ export function MineList({
   return (
     <div className="scroll mine-list" ref={scroll}>
       <div className="head mine-overview">
-        <span className="t9 sub">{chapterEdition ? '내 투자' : '총 자산'}</span>
+        <span className="t9 sub">{chapterEdition ? '평가 금액' : '총 자산'}</span>
         <strong className="t14 total">{won(chapterEdition ? p.stocks : p.total)}<small>원</small></strong>
         <div className="evaluation-metric" role={chapterEdition ? 'group' : undefined} aria-label={chapterEdition ? '평가 손익' : undefined}>
           {!chapterEdition && <span className="sub">평가 손익</span>}

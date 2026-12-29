@@ -15,7 +15,7 @@ vi.stubGlobal('Notification', FakeNotification);
 const G = await import('./game.ts');
 const P = await import('./pushPlan.ts');
 const N = await import('./notify.ts');
-const { buy, sync, loadAccount, saveAccount } = await import('../engine/player.ts');
+const { buy, sync, loadAccount, saveAccount, maxBuy, portfolio } = await import('../engine/player.ts');
 const { advance } = await import('../engine/clock.ts');
 const { specialDaysOf } = await import('../engine/conditions.ts');
 const { quote } = await import('./market.ts');
@@ -69,6 +69,39 @@ describe('닫아 둔 동안의 알림 계획', () => {
       expect(s.body).toContain(Math.abs(rec.pnl).toLocaleString('ko-KR'));
       expect(s.body.startsWith(head(NOTICES.settle))).toBe(true);
     }
+  });
+
+  it('신용 담보 부족: 20:00 결산 자리에 반대매매 예고, 다음 거래일 08:00에 반대매매 알림', () => {
+    const g2 = { ...g, account: loadAccount(saveAccount(g.account)) };
+    // 장이 열린 오늘 10:00에 신용으로 최대만큼 산다
+    const realOpen = P.realAt(g2, { day: t0.day, minute: 10 * 60 });
+    const t = G.now(g2, realOpen);
+    sync(g2.account, G.world, t);
+    const id = movers[0]!.id;
+    const n = maxBuy(g2.account, G.world, t, id, 'credit');
+    expect(buy(g2.account, G.world, t, id, n, 'credit'), String(n)).toMatchObject({ ok: true });
+    // 오늘 결산 때 담보 비율이 120%가 되게 빌린 돈을 늘린다 (값이 크게 빠진 것과 같은 꼴)
+    const close = { day: t.day, minute: 20 * 60 };
+    const probe = loadAccount(saveAccount(g2.account));
+    sync(probe, G.world, { day: t.day, minute: 19 * 60 });
+    const p = portfolio(probe, G.world, close);
+    g2.account.credit!.debt = Math.round((p.stocks + Math.max(0, probe.cash)) / 1.2);
+    const plan2 = P.planPush(g2, realOpen);
+    const settle = plan2.find((i) => i.key === `s:${t.day}`)!;
+    expect(settle.at).toBe(P.realAt(g2, close));
+    expect(settle.kind).toBe('settle');
+    expect(settle.body.startsWith(head(NOTICES.marginShort))).toBe(true);
+    expect(settle.body).not.toMatch(/[{}]/);
+    const call = plan2.find((i) => i.key === `mc:${t.day + 1}`)!;
+    expect(call.at).toBe(P.realAt(g2, { day: t.day + 1, minute: 8 * 60 }));
+    expect(call.body.startsWith(head(NOTICES.marginCall))).toBe(true);
+    expect(call.body).toContain(quote(id, t).stock.name);
+    expect(plan2.indexOf(settle)).toBeLessThan(plan2.indexOf(call));
+    // 그다음 날 결산은 담보가 돌아와 보통 결산 알림이다
+    const nextSettle = plan2.find((i) => i.key === `s:${t.day + 1}`)!;
+    expect(nextSettle.body.startsWith(head(NOTICES.settle))).toBe(true);
+    // 계획은 계좌를 바꾸지 않는다
+    expect(g2.account.holdings[id]!.qty).toBeGreaterThan(0);
   });
 
   it('±10%·상하한가: 가진 종목이 처음 닿은 때, 종목마다 하루 한 번', () => {

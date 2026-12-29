@@ -31,7 +31,9 @@ export interface ForkShown {
  * gift: 받은 주식(친구가 시작했을 때 1주, 현금은 그대로), lottery: 초대 복권 당첨금 (V3-3)
  * borrow·repay·interest: 신용(빚투)으로 빌린 돈, 갚은 돈, 빌린 돈에 붙은 이자 (debt 칸에 빌린 돈의 증감)
  */
-export type LedgerKind = 'buy' | 'sell' | 'delisting' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset' | 'gift' | 'lottery' | 'borrow' | 'repay' | 'interest' | 'race' | 'designatedDrive' | 'wardrobePurchase' | 'shopShift' | 'budgetWeek' | 'recoveryAdjustment';
+export type LedgerKind = 'buy' | 'sell' | 'delisting' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset' | 'gift' | 'lottery' | 'borrow' | 'repay' | 'interest' | 'race' | 'designatedDrive' | 'wardrobePurchase' | 'shopShift' | 'budgetWeek' | 'recoveryAdjustment'
+  /** 희망퇴직 위로금과 특별 상여(이야기 7) */
+  | 'severance' | 'bonus';
 
 export interface LedgerEntry {
   day: number;
@@ -123,6 +125,8 @@ export interface Account {
   lifeEventAge?: number;
   /** 이 장에서 생활 카드가 배치되는 거래일 수. */
   lifeEventDays?: number;
+  /** 새 판(life-v3)의 생활 카드 기록. 기존 판에는 없다 */
+  lifeCardLog?: import('./lifeCardLog.ts').LifeCardLog;
   version: 1;
   seed: string;
   /** 처음 시작한 거래일 번호 */
@@ -143,6 +147,11 @@ export interface Account {
   base: number;
   /** 전날 결산 뒤 매매 아닌 드나듦 */
   flow: number;
+  /**
+   * 새 이야기 시장에서 오늘 손익률의 분모: 전날 결산 뒤 들고 있던 주식 평가액 + 남은 현금 (src/engine/account/valuation.ts `pnlBase`).
+   * 빚으로 산 주식이 있으면 총자산(base)이 작아져 손익률이 −100% 아래로 내려가서 따로 둔다. 옛 판과 옛 저장은 없음
+   */
+  grossBase?: number;
   days: DayRecord[];
   cards: CardShown[];
   recentLines: string[];
@@ -157,6 +166,15 @@ export interface Account {
   realized?: number;
   /** 신용(빚투). 빌린 적이 없으면 없음 */
   credit?: Credit;
+  /** 이야기 1 「점심 내기」: 이 장에 열린 날마다 한 줄 (src/engine/lunchBet.ts). 연 적이 없으면 없음 */
+  lunchBets?: import('../lunchBet.ts').LunchBet[];
+  /** 이야기 2 「사흘」에서 새벽 일을 구한 거래일. 다음 거래일부터 사흘 아침에 일당이 든다 (src/engine/threeDays.ts) */
+  dawnShift?: number;
+  /**
+   * 이야기 2 「사흘」에서 중고로 올린 옷(item), 판 값(value), 올린 거래일(day). 판 것과 되산 것은 장부의 옷 카드 줄로 남는다
+   * (src/engine/threeDays.ts `threeDaysOutfit`)
+   */
+  outfitSale?: { item: WardrobeShopItemId; value: number; day: number };
 }
 
 // ───────────────────────── 만들기·저장 ─────────────────────────

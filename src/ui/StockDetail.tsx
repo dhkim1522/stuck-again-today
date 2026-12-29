@@ -9,8 +9,9 @@ import { TIME } from '../data/time.ts';
 import { chapterEdition } from '../edition.ts';
 import { delistingDeadlineFor } from '../engine/delisting.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
-import { availableCash, CHAPTER_TRADE_RULES, debtOf, LEGACY_TRADE_RULES, maxBuy, toggleWatch,
-  TRADE_FAIL_TEXT, type PayMode, type TradeResult } from '../engine/player.ts';
+import { availableCash, chapterTradeRules, debtOf, LEGACY_TRADE_RULES, maxBuy, portfolio, toggleWatch,
+  TRADE_FAIL_TEXT, type PayMode, type TradeResult, type TradeRules } from '../engine/player.ts';
+import { isNewStoryMarket } from '../engine/storyConditions.ts';
 import { Icon, Logo } from './art.tsx';
 import { ArticleRow } from './ArticleRow.tsx';
 import { BackButton } from './BackButton.tsx';
@@ -32,7 +33,20 @@ const CW = 175;
 const CH = 96;
 const PT = 22;
 const PB = 10;
-const tradeRules = chapterEdition ? CHAPTER_TRADE_RULES : LEGACY_TRADE_RULES;
+
+/** 판의 매매 규칙. 2.0은 장의 나이와 판에 따라 신용이 열린다 (이야기 2 8절) */
+function tradeRulesOf(game: Game): TradeRules {
+  return chapterEdition ? chapterTradeRules(game.world.calendar, game.life?.age) : LEGACY_TRADE_RULES;
+}
+
+/** 새 이야기 판의 67세 장: 신용 탭은 남기고 막는다 */
+const RETIRED_CREDIT = '은퇴 뒤에는 신용으로 살 수 없어요.';
+
+/** 주문 뒤 평가 금액이 얼마나 내리면 결산의 담보 비율이 기준 아래로 내려가는지 (0~1). 빌린 돈이 없으면 null */
+function marginDrop(stocks: number, cash: number, debt: number): number | null {
+  if (debt <= 0 || stocks <= 0) return null;
+  return Math.min(1, Math.max(0, 1 - (CREDIT.keepRatio * debt - Math.max(0, cash)) / stocks));
+}
 
 function cssVar(el: Element, name: string): string {
   return getComputedStyle(el).getPropertyValue(name).trim();
@@ -147,9 +161,9 @@ export function StockDetail({
     onOrderStock(id);
     return () => onOrderStock(null);
   }, [id, onOrderStock, order]);
-  // 뒤로 가기: 체결 화면·주문 화면 → 종목 화면 (backstep.ts)
+  // 뒤로 가기: 체결 화면·주문 화면 → 종목 화면 (backstep.ts). 저장 중에는 닫기를 보류한다.
   useBackStep(!!order, 3, () => {
-    if (placingOrder.current) return;
+    if (placingOrder.current) return false;
     setDone(null);
     setOrder(null);
   });
@@ -191,7 +205,7 @@ export function StockDetail({
   // 큰 값과 등락은 정규장 종가 기준(15:30 뒤·장 열기 전에는 종가에 멈춤), 그 뒤 움직임은 아래 "애프터" 줄 (사용자 결정 2026-11-16)
   const base = data?.base ?? q.base;
   const d = q.shown - base;
-  const lock = tradeRules.tradeAtPriceLimit ? null : q.lock;
+  const lock = tradeRulesOf(game).tradeAtPriceLimit ? null : q.lock;
   const repaying = a.recovery?.phase === 'repaying';
   const noBuy = repaying || lock === 'upper';
   const noSell = lock === 'lower';
@@ -238,7 +252,7 @@ export function StockDetail({
               {!chapterEdition && <span className="t9 sub">{closeLabel || '현재가'}</span>}
             </div>
             {!q.delisted && <span className={`${chapterEdition ? 'stock-chart-quote-line' : 't11'} ${tone(d / base)}`}>
-              <span>{signedWon(d)} ({chapterEdition ? pct(d / base) : plainPct(d / base)})</span>
+              <span>{signedWon(d)} ({plainPct(d / base)})</span>
               <span className="t9 sub">{data ? data.label + ' 등락' : '전일 정규장 종가 대비'}</span>
               {q.limit && (chapterEdition || range === 'd') && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
             </span>}
@@ -290,7 +304,7 @@ export function StockDetail({
                 </div>
               </div>
             ) : (
-              <span className="t9 sub">보유 주식이 없어요.</span>
+              <span className="t9 sub">보유한 주식이 없어요.</span>
             )}
           </section>
           {news && (
@@ -387,7 +401,9 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
   const q = quote(id, t, game.world);
   const isBuy = side === 'buy';
   // 첫날 따라 하기 동안은 신용 고르기를 숨겨 현금 주문부터 익히게 한다.
+  const tradeRules = tradeRulesOf(game);
   const canCredit = tradeRules.creditPurchase && isBuy && !firstDayOn(game);
+  const creditClosed = chapterEdition && isBuy && game.life?.age === 67 && isNewStoryMarket(game.world.calendar);
   const credit = canCredit && mode === 'credit';
   const pay: PayMode = credit ? 'credit' : 'cash';
   const lock = tradeRules.tradeAtPriceLimit ? null : q.lock;
@@ -467,13 +483,17 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
     zeroText ||
     (invalid ? '1주 단위로 입력해 주세요.' : '') ||
     (over ? (isBuy ? `${credit ? '신용 한도가' : '현금이'} 모자라요.` : '보유 수량보다 많아요.') : '') ||
-    (!isBuy && mx === 0 ? '매도할 주식이 없어요.' : '');
+    (!isBuy && mx === 0 ? '매도할 주식이 없어요.' : '') ||
+    (creditClosed ? RETIRED_CREDIT : '');
   const cost = qty * q.price;
   // 신용으로 빌리는 돈 (현금을 먼저 쓴다), 매도로 먼저 갚는 빌린 돈
   const loan = credit ? Math.max(0, cost - availableCash(a)) : 0;
   const debt = debtOf(a);
   const repay = !isBuy ? Math.min(debt, cost) : 0;
   const after = a.cash + (isBuy ? loan - cost : cost - repay);
+  // 2.0 신용: 이 주문 뒤 얼마나 내리면 내일 아침 반대매매가 되는지
+  const drop = chapterEdition && credit && qty > 0 && !over && !blocked && !invalid
+    ? marginDrop(portfolio(a, game.world, t).stocks + cost, after, debt + loan) : null;
   return (
     <div className="over trade-order" inert={saving} aria-busy={saving} data-keyboard-inputs="order">
       <PanelHeader
@@ -483,7 +503,7 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
         actions={<span className="t9 sub trade-price">1주 {won(q.price)}원</span>}
       />
       <div className="scroll trade-order-scroll" data-keyboard-scroll>
-        {canCredit && (
+        {(canCredit || creditClosed) && (
           <div className="order-options order-pay">
             <div className="pay" role="group" aria-label="매수에 쓰는 돈">
               {(
@@ -492,7 +512,8 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
                   ['credit', '신용'],
                 ] as [PayMode, string][]
               ).map(([m, label]) => (
-                <button key={m} type="button" className="t9" aria-pressed={pay === m} onClick={() => pickMode(m)}>
+                <button key={m} type="button" className="t9" aria-pressed={pay === m}
+                  disabled={creditClosed && m === 'credit'} onClick={() => pickMode(m)}>
                   {label}
                 </button>
               ))}
@@ -576,7 +597,7 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
             </div>
             {chapterEdition && isBuy && (
               <div className="kv">
-                <span className="t9 sub">사용 가능한 현금</span>
+                <span className="t9 sub">현금</span>
                 <span className="t9">{won(availableCash(a))}원</span>
               </div>
             )}
@@ -601,7 +622,8 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
           <div className="trade-risk">
             <div className="trade-risk-note">
               <Icon name="warning" size={22} />
-              <span className="t9">연 {Math.round(CREDIT.rate * 1000) / 10}% 이자 · 담보가 부족하면 강제 매도돼요.</span>
+              <span className="t9">연 {Math.round(CREDIT.rate * 1000) / 10}% 이자 · {drop === null
+                ? '담보가 부족하면 강제 매도돼요.' : `지금보다 ${Math.floor(drop * 100)}% 내리면 내일 아침 강제 매도돼요.`}</span>
             </div>
           </div>
         )}

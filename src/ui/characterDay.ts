@@ -1,13 +1,20 @@
 import { STRONG_MOOD_PNL, type CharacterMood } from '../data/characterAppearance.ts';
+import { DAILY_LINES } from '../data/dailyLines.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
-import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { TIME } from '../data/time.ts';
 import { isEmployed } from '../engine/employment.ts';
+import { isNewStoryMarket } from '../engine/storyConditions.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { cardText, dailyRecord, lifeFollowUp, type Account, type GameWorld } from '../engine/player.ts';
 import { STOCK_BY_ID, todayPnl } from './market.ts';
 
 const INVESTMENT_LINE_THRESHOLD = 5_000;
+
+/** 희망퇴직 위로금·상여가 들어온 날의 한 줄. 결산이 같은 묶음을 골랐으면 그 문장, 결산 전이면 묶음의 첫 문장 */
+function storyMoneyLine(rule: string, record: ReturnType<typeof dailyRecord>): string {
+  return record?.lineRule === rule ? record.line : DAILY_LINES.find(item => item.id === rule)!.lines[0]!;
+}
 
 export function characterAge(date: string): number {
   const start = FIRST_CHAPTER.entryDate;
@@ -29,9 +36,10 @@ export function characterDay(account: Account, world: GameWorld, t: GameTime) {
 
   const choice = account.cards.slice().reverse().find(c => !c.pending && !c.missed &&
     (c.chosenDay ?? c.day) === t.day && (c.chosenDay !== undefined || c.minute <= t.minute));
-  const card = LIFE_CARDS.find(c => c.id === choice?.card);
+  const newStory = isNewStoryMarket(world.calendar);
+  const card = choice && lifeCardById(choice.card, newStory);
   const lifeLine = choice && card
-    ? (choice.choice === undefined ? cardText(choice, id => STOCK_BY_ID.get(id)?.name ?? id).text : card.choices?.[choice.choice]?.after)
+    ? (choice.choice === undefined ? cardText(choice, id => STOCK_BY_ID.get(id)?.name ?? id, newStory).text : card.choices?.[choice.choice]?.after)
     : undefined;
 
   const followUp = record?.lifeFollowUp ?? lifeFollowUp(account, t.day);
@@ -44,6 +52,10 @@ export function characterDay(account: Account, world: GameWorld, t: GameTime) {
     line = stockPnl < 15_000 ? '점심값만큼 벌었다. 오늘 커피는 괜히 더 맛있었다.' : '계좌가 빨갛다. 오늘은 숫자를 한 번 더 보고 싶다.';
   } else if (stockPnl <= -INVESTMENT_LINE_THRESHOLD) {
     line = t.minute >= TIME.regularClose ? '계좌를 열었다가 바로 닫았다. 오늘은 그 숫자면 충분하다.' : '잠깐 사이 주식이 내렸다. 차트를 내려놓고 물을 한 잔 마셨다.';
+  } else if (entries.some(e => e.kind === 'severance')) {
+    line = storyMoneyLine('retire-offer-severance', record);
+  } else if (entries.some(e => e.kind === 'bonus')) {
+    line = storyMoneyLine('retire-offer-bonus', record);
   } else if (lifeLine) {
     line = lifeLine;
   } else if (followUp) {

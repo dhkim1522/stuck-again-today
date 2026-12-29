@@ -159,3 +159,14 @@ test('requires an animated loop and a pixel-identical still', async () => {
   baseline.legacy[motion] = sha256(animated);
   await expect(auditImageAssets(repo, baseline, [])).rejects.toThrow(/first frame must match its still companion/);
 });
+
+// 하늘 판(골목·차 안·겨울 방·사무실·특별한 날, src/ui/skyArt.ts) 원화가 빠지면 게임은 fallback 그림으로 물러난다.
+// 2.1 원화는 모두 들어왔다. 빠진 그림이나 받는 중(pending)인 줄이 남아 있으면 실패한다
+test('every sky variant in src/ui/skyArt.ts has its scene image and none is pending', async () => {
+  const { existsSync } = await import('node:fs');
+  const { SKY_ART, arrivedSkyArt, missingSkyArt } = await import('../src/ui/skyArt.ts');
+  const has = file => existsSync(join(root, 'src/assets/redesign/scenes', `${file}.png`));
+  expect(missingSkyArt(has).map(row => row.original)).toEqual([]);
+  expect(SKY_ART.filter(row => row.pending).map(row => row.original)).toEqual([]);
+  expect(arrivedSkyArt(has).map(row => row.original)).toEqual([]);
+});

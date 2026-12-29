@@ -12,7 +12,12 @@ import {
   FUNDING_LIFE_MARKET_SERIES_EVENTS, HEATWAVE_LIFE_MARKET_SERIES_EVENTS, LIFE_MARKET_SERIES_EVENTS, PACED_LIFE_MARKET_SERIES_EVENTS,
   PREVIOUS_LIFE_MARKET_SERIES_EVENTS, RECOVERY_LIFE_MARKET_SERIES_EVENTS, type LifeMarketSeriesEvents,
 } from './lifeMarketSeriesEvents.ts';
+import { Rng } from '../engine/rng.ts';
 import type { ChapterMarket } from '../engine/chapterProgress.ts';
+import { LIFE_V3_EVENT_SETS, LIFE_V3_YEARS, lifeV3Structure } from './lifeV3/rules.ts';
+import { PROOF_ROOM_RULES, type ProofRoomDay, type ProofRoomKind, type ProofRoomNews } from './lifeV3/proofRoom.ts';
+import { COMPARISON_STOCK, SHAREHOLDER_STOCK } from './shareholderStory.ts';
+import { STOCKS } from './stocks.ts';
 import { chapterMarketVersion, firstLifeMarketVersion, lifeMarketSeriesVersion } from '../engine/checkpoints.ts';
 
 function withVersion({ seed, startDate, entryDate }: Omit<ChapterMarket, 'dataVersion'>, balanced = false): ChapterMarket {
@@ -97,8 +102,53 @@ export const lifeMarketSequences = [
   previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets,
 ];
 
-export const SEEDED_LIFE_MARKET_SEED = /^life-v([12]):([0-9a-f]{32}):([1-5])$/;
-type SeededMarketVersion = '1' | '2';
+export const SEEDED_LIFE_MARKET_SEED = /^life-v([123]):([0-9a-f]{32}):([1-5])$/;
+type SeededMarketVersion = '1' | '2' | '3';
+/** v3 시장의 구조 지문. 글을 고쳐도 바뀌지 않는다 */
+const LIFE_V3_STRUCTURE = [LIFE_V3_YEARS.map(({ id, weight }) => [id, weight]), LIFE_V3_EVENT_SETS.map(set => lifeV3Structure(set)), PROOF_ROOM_RULES];
+
+export interface ProofRoomEvent {
+  /** 1부터 센 장 번호. 29세 장에만 있다 */
+  chapter: 1;
+  /** 방장이 띄웠다가 던지는 판(scam)인지, 그냥 오른 종목을 고른 판(plain)인지 */
+  kind: ProofRoomKind;
+  stock: string;
+  /** 동료가 초대하는 날 */
+  invite: string;
+  /** 날짜별로 맞출 시세. points는 [분, 전날 종가 대비 변화]이고 steady 뒤의 점에는 판마다 흔들림이 들어 있다 */
+  days: { date: string; points: [number, number][]; steady?: number }[];
+  news: ProofRoomNews[];
+}
+
+/**
+ * 판마다 29세 장 05-18에 한 번. 시세는 초대를 받든 거절하든 같다. 남는 후보가 없으면 사건을 열지 않는다.
+ * 05-18 아침에 거래정지·퇴출 경고·퇴출인 종목은 후보가 될 수 없다. 퇴출 계획(delisting.ts planRun)이 고른 인증방 종목을
+ * 그 장의 주인공으로 묶어 퇴출 대상에서 빼고, 29세 장이 첫 장이라 그 전에 물러난 종목이 없으며, 다른 거래정지 장치는 없다.
+ * 그래서 여기서는 상장일(since)만 본다. 퇴출 계획이 이 결과를 읽으므로 여기서 퇴출 계획을 부르면 순환한다
+ */
+function planProofRoom(runSeed: string, chapters: readonly LifeMarketSeriesEvents[]): ProofRoomEvent | undefined {
+  const R = PROOF_ROOM_RULES;
+  const rng = Rng.of(runSeed, 'proof-room');
+  const kind: ProofRoomKind = rng.next() < R.scamShare ? 'scam' : 'plain';
+  const series = chapters[R.chapter - 1]!;
+  const { startDate } = lifeMarketDates[R.chapter - 1]!;
+  const reserved = new Set([SHAREHOLDER_STOCK, COMPARISON_STOCK,
+    ...series.schedule.flatMap(item => item.stock ? [item.stock] : []),
+    ...series.templates.flatMap(t => [t.impact, ...Object.values(t.stages).map(stage => stage.impactOverride)]).flatMap(impact => Object.keys(impact?.stocks ?? {})),
+  ]);
+  const candidates = STOCKS.filter(s => (R.stocks as readonly string[]).includes(s.id) && !reserved.has(s.id) && (!s.since || s.since <= startDate));
+  if (!candidates.length) return undefined;
+  const stock = rng.pick(candidates).id;
+  const days = R.days[kind].map((day: ProofRoomDay) => {
+    // 하루의 흔들림은 점마다 조금씩 쌓여서 종가에 다 들어간다. steady까지의 점은 흔들지 않는다
+    const jitter = (rng.next() * 2 - 1) * R.jitter;
+    const shaken = day.points.filter(([minute]) => day.steady === undefined || minute > day.steady);
+    const first = day.points.length - shaken.length;
+    return { date: day.date, ...(day.steady !== undefined && { steady: day.steady }), points: day.points.map(([minute, change], n): [number, number] =>
+      [minute, n < first ? change : change + jitter * (n - first + 1) / shaken.length]) };
+  });
+  return { chapter: 1, kind, stock, invite: R.invite, days, news: R.news[kind].map(item => ({ ...item })) };
+}
 const seededCache = new Map<string, ReturnType<typeof seriesProfileFor>[]>();
 
 function seededProfiles(runSeed: string, version: SeededMarketVersion) {
@@ -114,9 +164,13 @@ function seededProfiles(runSeed: string, version: SeededMarketVersion) {
     const seed = key + ':' + (i + 1);
     const events = { ...chapter, stockMoodHalfLife: RECOVERY_STOCK_MOOD_HALF_LIFE };
     // 재사용하는 시장 자료의 지문은 정적으로 계산되어 있다. 요청마다 전체 종목·기사 원문을 다시 해시하지 않는다.
-    const payload = JSON.stringify([seed, entryDate, recoveryLifeMarkets[i]!.dataVersion, events, REGIME_TIMING, SEEDED_LAYER_INTERVAL,
-      ...(version === '2' ? [DELISTING_RULES] : []),
-    ]);
+    // v3는 기사 글을 뺀 구조만 지문에 넣는다. 글을 고쳐도 시작한 판이 그대로 이어진다.
+    const payload = JSON.stringify(version === '3'
+      ? [seed, entryDate, recoveryLifeMarkets[i]!.dataVersion, { ...events, templates: lifeV3Structure(events.templates) },
+        REGIME_TIMING, SEEDED_LAYER_INTERVAL, DELISTING_RULES, LIFE_V3_STRUCTURE]
+      : [seed, entryDate, recoveryLifeMarkets[i]!.dataVersion, events, REGIME_TIMING, SEEDED_LAYER_INTERVAL,
+        ...(version === '2' ? [DELISTING_RULES] : []),
+      ]);
     const digest = [0, 1, 2, 3].map(n => hashKey(generator, n, payload).toString(16).padStart(8, '0')).join('');
     return { market: { seed, startDate, entryDate, dataVersion: generator + '-' + digest }, events };
   });
@@ -131,6 +185,27 @@ export function seededLifeMarkets(runSeed: string): ChapterMarket[] {
 
 export function seededLifeMarketsV2(runSeed: string): ChapterMarket[] {
   return seededProfiles(runSeed, '2').map(({ market }) => ({ ...market }));
+}
+
+export function seededLifeMarketsV3(runSeed: string): ChapterMarket[] {
+  return seededProfiles(runSeed, '3').map(({ market }) => ({ ...market }));
+}
+
+/** life-v3 판의 수익 인증방 사건. 정체(kind), 종목, 날짜별 시세와 기사를 읽는다 */
+export function proofRoomEvent(runSeed: string): ProofRoomEvent | undefined {
+  if (!/^[0-9a-f]{32}$/.test(runSeed)) throw new RangeError('Invalid life market seed');
+  return planProofRoom(runSeed, planLifeRegimes(runSeed, lifeMarketDates));
+}
+
+/** 장 시드(life-v3:...:n)에서 그 판의 인증방 사건을 읽는다. v3가 아니면 없다 */
+export function proofRoomEventOf(seed: string): ProofRoomEvent | undefined {
+  const match = SEEDED_LIFE_MARKET_SEED.exec(seed);
+  if (match?.[1] === '3') return proofRoomEvent(match[2]!);
+}
+
+/** 시드에 적힌 시장 버전. 시드 생애 시장이 아니면 없다 */
+export function seededMarketVersion(seed: string): SeededMarketVersion | undefined {
+  return SEEDED_LIFE_MARKET_SEED.exec(seed)?.[1] as SeededMarketVersion | undefined;
 }
 
 function seededProfile(market: ChapterMarket) {

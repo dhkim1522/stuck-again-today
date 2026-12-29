@@ -100,6 +100,43 @@ describe('다음 소식까지 감기', () => {
     expect(G.now(g).minute).toBe(13 * 60 + 2);
   });
 
+  it('시작 분에 소수가 있어도 끝까지 감으면 정확히 목적지에서 끝난다 (여러 배속)', () => {
+    for (const [i, speed] of [1, 2, 4, 6].entries()) {
+      const day = 8 + i;
+      const g = gameAt(day, 9 * 60);
+      g.clock = { ...g.clock, msPerMinute: TIME.chapterMsPerGameMinuteAt1x };
+      G.setSpeed(g, speed);
+      // 한 분의 일부만 흘러 시작 분이 소수가 된다
+      vi.advanceTimersByTime(TIME.chapterMsPerGameMinuteAt1x * 0.37 / speed);
+      const from = G.now(g);
+      expect(from.minute % 1).not.toBe(0);
+      const to = { day, minute: 13 * 60 };
+      const ms = F.ffDuration(Math.ceil(to.minute - from.minute));
+      G.startFastForward(g, to, ms);
+      for (let step = 0; step < 10; step++) {
+        vi.advanceTimersByTime(ms / 10);
+        expect(G.now(g).minute).toBeLessThanOrEqual(to.minute);
+      }
+      expect(G.now(g)).toEqual(to);
+      expect(G.fastForwardDone(g)).toBe(true);
+      expect(G.endFastForward(g)).toEqual(to);
+      expect(g.clock.speed).toBe(speed);
+    }
+  });
+
+  it('화면 확인용으로 멈춘 감기는 끝까지 가도 끝난 것으로 치지 않는다', () => {
+    const g = gameAt(12, 10 * 60);
+    vi.advanceTimersByTime(37_000);
+    const to = { day: 12, minute: 15 * 60 };
+    G.startFastForward(g, to, 1000, 1);
+    expect(G.now(g)).toEqual(to);
+    expect(G.fastForwardDone(g)).toBe(false);
+    G.startFastForward(g, to, 1000, 0.5);
+    vi.advanceTimersByTime(5000);
+    expect(G.fastForwardDone(g)).toBe(false);
+    G.endFastForward(g);
+  });
+
   it('감는 중에 멈추면(폰을 열거나 화면을 누름) 그 자리에서 평소 배속으로', () => {
     const g = gameAt(6, 10 * 60);
     G.startFastForward(g, { day: 6, minute: 16 * 60 }, 2000);

@@ -1,4 +1,5 @@
-import { compareTime } from '../engine/clock.ts';
+import { compareTime, type GameTime } from '../engine/clock.ts';
+import { THREE_DAYS_OUTFIT_CARD } from '../engine/threeDays.ts';
 import { completedLife, LIFE_AGES, type CompletedLife } from '../engine/chapterLife.ts';
 import { isChapterProgress, restoreChapterProgress, sameChapterCursor, type ChapterCursor, type ChapterProgress } from '../engine/chapterProgress.ts';
 import { chapterTestMode } from '../edition.ts';
@@ -37,6 +38,19 @@ function keepCompletedProof(store: IDBObjectStore, progress: ChapterProgress, ra
   };
 }
 
+/**
+ * 사흘의 옷 길: 판 옷 하나가 옷장에서 빠지거나(판매) 끝에 하나 돌아온다(되사기).
+ * 같은 시각의 옷 줄이 금액 방향까지 맞아야 한다. 나머지 옷의 순서는 그대로다
+ */
+function outfitTrade(before: readonly string[], after: readonly string[], next: ChapterProgress, at: GameTime) {
+  const sold = after.length === before.length - 1;
+  const item = sold ? before.find(id => !after.includes(id)) : after.at(-1);
+  if (!item || (sold ? before.filter(id => id !== item) : [...before, item]).some((id, index) => after[index] !== id) ||
+    (!sold && after.length !== before.length + 1)) return false;
+  return next.account.ledger.some(entry => entry.kind === 'card' && entry.card === THREE_DAYS_OUTFIT_CARD &&
+    entry.wardrobeItem === item && compareTime(entry, at) === 0 && (sold ? entry.amount > 0 : entry.amount < 0));
+}
+
 function allowedWrite(current: ChapterProgress | null, { expected, next, restart, input }: Write): boolean {
   const owned = next.ownedWardrobe ?? [];
   const startsRun = owned.length === 0 && input?.kind !== 'wardrobePurchase' && next.revision === 0 && next.chapter === 1 &&
@@ -47,6 +61,10 @@ function allowedWrite(current: ChapterProgress | null, { expected, next, restart
   if (restart) return next.runId !== current.runId && startsRun;
   if (next.runId !== current.runId || next.revision !== current.revision + 1) return false;
   const previouslyOwned = current.ownedWardrobe ?? [];
+  if (input?.kind === 'bundle' && owned.length !== previouslyOwned.length) {
+    return current.phase === 'playing' && next.phase === 'playing' && next.chapter === current.chapter &&
+      outfitTrade(previouslyOwned, owned, next, input.at);
+  }
   if (!previouslyOwned.every((id, index) => owned[index] === id)) return false;
   if (input?.kind === 'wardrobePurchase') {
     const age = current.facts === undefined && next.facts !== undefined

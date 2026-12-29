@@ -3,12 +3,31 @@ import { NEW_LIFE_CARDS } from './newLifeStoryCopy.ts';
 import { REUNION_STORY, ROMANCE_CARDS, RUNNING_STORY } from './romanceStoryCopy.ts';
 import { SHAREHOLDER_CARDS, SHAREHOLDER_STORY } from './shareholderStory.ts';
 import type { WeekendPlace } from './weekend.ts';
+import type { StoryCond } from '../engine/storyConditions.ts';
+import { STORY_CARDS, type StoryId } from './stories/index.ts';
 
-type Start = { afterStart: number } | { date: string } | { payday: 'first' | 'last' } | { beforeDeadline: number } |
+export type StaticStart = { afterStart: number } | { date: string } | { payday: 'first' | 'last' } | { beforeDeadline: number } |
   { weekendAfter: string } | { beforeWeekend: string } | { afterWeekend: string } | { fixed: string; end: string };
+/**
+ * 계좌에 따라 정해지는 시작일(이야기 2 「사흘」, `src/engine/threeDays.ts`). 판의 기록이 아니라 그때의 계좌로 정한다.
+ * - `threeDays` 사흘 첫날에서 n 거래일 뒤
+ * - `rebuy` 첫날에서 `after` 거래일 뒤부터 처음 주식을 산 날에서 n 거래일 뒤
+ */
+export type DynamicStart = { threeDays: number } | { rebuy: number; after: number } | BridgeStart;
+/**
+ * 큰일 뒤의 빈자리를 잇는 장면(`src/data/stories/bridge.ts`). 반대매매·파산·퇴사·재기·희망퇴직 공고처럼 계좌의 사건에서 날을 센다.
+ * 여는 날과 닫는 판정은 `src/engine/bridgeStory.ts`가 정한다. `date`는 날이 정해진 장면의 그 나이 날짜, `latest`는 밀려도 열 수 있는 마지막 날이다.
+ */
+export interface BridgeStart {
+  bridge: 'margin-night' | 'tell' | 'tell-after' | 'first-weekday' | 'two-months' | 'paid-off' | 'umbrella' | 'jian' |
+    'notice-dinner' | 'notice-stay';
+  date?: string;
+  latest?: string;
+}
+export type Start = StaticStart | DynamicStart;
 type ResultKind = 'choice' | 'activity' | 'result';
 
-interface BundleAction {
+export interface BundleAction {
   label: string;
   fact: string;
   kind?: ResultKind;
@@ -17,12 +36,64 @@ interface BundleAction {
   selected?: string;
   requires?: readonly string[];
   place?: WeekendPlace;
+  /** 새 이야기(life-v3) 카드에서만 읽는다. 맞지 않으면 버튼을 숨긴다. */
+  when?: StoryCond;
+  /** 되돌리기 어려운 선택. 누르면 확인 창(`ConfirmationDialog`)을 먼저 띄운다. */
+  confirm?: { title: string; text: string; confirm: string; cancel: string };
+  /**
+   * 사흘의 옷 길(대본 2편 5절). list는 고른 옷을 중고로 올리고(돈은 움직이지 않는다), sell은 판 값이 들어오며 옷이 옷장에서 빠지고,
+   * buyback은 같은 값을 내고 옷을 되찾는다. 값은 카드가 아니라 고른 옷에서 정한다(`threeDaysOutfit`).
+   */
+  outfit?: 'list' | 'sell' | 'buyback';
 }
 
-interface BundleCard {
+/** 기록에 따라 바뀌는 문장. 맞는 것을 위에서부터 모두 겹친다. */
+/**
+ * 카드가 열려 있는 동안 화면 위 장소 글과 배경. 집 밖에서 벌어지는 저녁 카드에 쓴다.
+ * street면 그날 날씨에 맞는 퇴근길 거리 장면을 배경으로 쓴다. 없으면 시간표의 장면 그대로 둔다.
+ */
+export interface StoryPlace {
+  label: string;
+  street?: true;
+}
+
+/**
+ * 창이 다음 거래일까지 이어지는 카드를 그다음 날(자정을 넘긴 첫날 밤부터)에 볼 때의 화면 글과 그림. 「밤」「내일」처럼 첫날에만 맞는 말을 바꾼다.
+ * 아침 집·출근길·회사·퇴근 뒤 어디서 열어도 맞게 쓴다. 기록 문장·선택지와 서버 재생은 바꾸지 않는다.
+ */
+export interface StoryNextDay {
+  title?: string;
+  text?: string;
+  art?: BundleCard['art'];
+  place?: StoryPlace;
+}
+
+export interface StoryVariant {
+  when: StoryCond;
+  title?: string;
+  text?: string;
+  missed?: string;
+  /** 바뀐 본문에 맞는 그림. 없으면 카드의 그림을 쓴다. */
+  art?: BundleCard['art'];
+  /** 바뀐 본문의 장소. 없으면 카드의 장소를 쓴다. */
+  place?: StoryPlace;
+  /** 바뀐 본문의 다음 날 판. 카드의 다음 날 판 위에 겹친다. */
+  nextDay?: StoryNextDay;
+  /** 바뀐 본문에 맞는 건너뛰기 알림(`BundleCard.warning`) */
+  warning?: string;
+  hide?: readonly string[];
+  choices?: Readonly<Record<string, { label?: string; fact?: string; selected?: string; kind?: ResultKind; minutes?: number }>>;
+  /** 카드가 열리는 날을 옮긴다. 맞는 변형 중 마지막 것을 쓴다. 옮긴 카드는 월급날 조건과 개인판 문장을 쓰지 않는다. */
+  start?: Start;
+  minute?: number;
+  days?: number;
+  untilMinute?: number;
+}
+
+export interface BundleCard {
   age: number;
   story: 'household' | 'family-care' | 'coworker-dinner' | 'neighbor' | 'photo-walk' | 'home-lease' |
-    typeof SHAREHOLDER_STORY | typeof RUNNING_STORY | typeof REUNION_STORY;
+    typeof SHAREHOLDER_STORY | typeof RUNNING_STORY | typeof REUNION_STORY | StoryId;
   person?: string;
   start: Start;
   minute: number;
@@ -30,8 +101,16 @@ interface BundleCard {
   untilMinute?: number;
   title: string;
   text: string;
-  art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' |
-    'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion';
+  /** none은 그림 없이 글만 보인다(맞는 그림이 없는 변형) */
+  art: 'none' | 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' |
+    'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion' | 'reunion-invite' |
+    'running-notice' | 'reunion-old-photos' | 'commute' | 'blind-date-meet' | 'wedding' | 'queue-shop' |
+    'returned-night-message' | 'returned-rain-park' | 'returned-table-alert' | 'returned-bus-stop' | 'returned-umbrella-left' |
+    'returned-empty-seat' | 'returned-park-again' | 'returned-key-rain' | 'retire-offer-meeting' | 'retire-offer-box' | 'retire-offer-night' |
+    'passbook-box' | 'proof-room-feed' | 'messages-home' | 'returned-key-clear' | 'returned-board-autumn' |
+    'returned-empty-seat-diner' | 'returned-cafe-window' | 'passbook-drawer' | 'proof-room-silent' | 'limited-queue-summer' |
+    'three-days-warehouse' | 'three-days-handover' | 'limited-shoe-box' | 'limited-watch-box' |
+    'bridge-umbrella-sill' | 'retire-offer-pantry' | 'retire-offer-notice-monitor';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];
   excludes?: readonly string[];
@@ -42,6 +121,27 @@ interface BundleCard {
   weekend?: true;
   missed?: string;
   warning?: string;
+  /** 아래는 새 이야기(life-v3) 카드에서만 읽는다. */
+  when?: StoryCond;
+  variants?: readonly StoryVariant[];
+  /**
+   * 창이 열릴 때 남기는 숨은 기록. 같은 앞부분(`:` 앞)이 없을 때 처음 맞는 것 하나만 남긴다.
+   * `chance`가 있으면 판 시드와 앞부분으로 한 번 굴린 값(0 이상 1 미만)이 그보다 작을 때만 맞는다.
+   * 같은 앞부분의 표시는 모두 같은 값을 쓰므로 새로고침·이어하기·서버 재생에서 바뀌지 않는다.
+   */
+  marks?: readonly { fact: string; when?: StoryCond; chance?: number }[];
+  /** 열리기 전까지 일정표에 이 제목과 여는 시각을 보인다(약속처럼 시계를 멈추지는 않는다). */
+  scheduleTitle?: string;
+  /** 돈이 드는 버튼이 현금 부족으로 막혔을 때 카드에 쓰는 문장 */
+  shortfall?: string;
+  /** 나이가 다른 카드가 같은 기록 ID를 쓸 때의 앞부분. 없으면 카드 키를 쓴다. */
+  factStep?: string;
+  /** 앞 카드에 답한 바로 뒤에 뜨는 카드. 다른 카드보다 먼저 보인다. */
+  chained?: true;
+  /** 카드가 열려 있는 동안의 장소 글과 배경. 화면에만 쓰고 저장·서버 재생과는 상관없다. */
+  place?: StoryPlace;
+  /** 창이 열린 다음 거래일부터 보이는 화면 글과 그림. 화면에만 쓴다. */
+  nextDay?: StoryNextDay;
 }
 
 export const FAMILY_VISIT = 'family-hospital-visit:accompany';
@@ -56,6 +156,7 @@ export const BUNDLE_CARDS = {
   ...NEW_LIFE_CARDS,
   ...SHAREHOLDER_CARDS,
   ...ROMANCE_CARDS,
+  ...STORY_CARDS,
   'household-first-pay': {
     age: 29, story: 'household', start: { payday: 'first' }, minute: 19 * 60, days: 4,
     title: '첫 월급과 월세',
@@ -110,7 +211,7 @@ export const BUNDLE_CARDS = {
     text: '장부를 펼치고 주식 계좌를 열어 둔다.',
     art: 'bills',
     choices: {
-      record: { label: '두 숫자를 적는다', fact: '생활비와 투자 손익을 장부에 따로 적었다.' },
+      record: { label: '두 숫자를 적는다', fact: '생활비와 주식 손익을 장부에 따로 적었다.' },
       check: { label: '계좌만 살펴본다', fact: '투자 계좌와 남은 현금을 살펴봤다.' },
     },
   },
@@ -263,12 +364,12 @@ export const FAMILY_CHECK_IN_MEMORY = {
 export const householdCopy = {
   costs: (rent: string, daily: string, cash: string) => `월세 ${rent}, 하루 생활비 ${daily}, 남은 현금 ${cash}.`,
   noTrade: '이 장에서 매매한 기록은 아직 없다.',
-  flat: '이 장의 투자 손익은 0원이다.',
+  flat: '이 장의 주식 손익은 0원이다.',
   profit: (amount: string) => `이번 장에서 투자로 ${amount}을 벌었다.`,
   loss: (amount: string) => `이번 장에서 투자로 ${amount}을 잃었다.`,
   shortfall: '지금 현금으로는 다음 달 월세와 생활비를 모두 내기 어렵다.',
   orders: (count: number) => count ? `마지막 주에 주문 ${count}건이 체결됐다.` : '마지막 주에 직접 체결한 주문은 없었다.',
   final: (cash: string, trades: boolean, pnl: string) => trades
-    ? `마지막 정산을 마쳤다. 투자 손익 ${pnl}, 정산 후 순자산 ${cash}.`
+    ? `마지막 정산을 마쳤다. 주식 손익 ${pnl}, 정산 후 순자산 ${cash}.`
     : `67세에는 매매 없이 마지막 정산을 마쳤다. 정산 후 순자산 ${cash}.`,
 };

@@ -22,3 +22,27 @@ export const lifeIllustrations: Record<string, { scene: string; alt: string }> =
   'dinner-canceled': { scene: 'lifeMessages', alt: '책상 위 휴대폰에 열린 대화 화면' },
   'coworker-dinner': { scene: 'coworkerDinner', alt: '퇴근 뒤 작은 식당에서 저녁을 먹는 동기들' },
 };
+
+/**
+ * 연 때와 곳에 따라 바뀌는 그림의 설명 (src/ui/phoneArt.ts의 phoneSceneAt). 휴대폰(lifeMessages)·고지서(lifeBills)·명세서(lifeFinance)를
+ * 빌려 쓰는 카드가 지금 그림이 아닌 판으로 열리면 그 판의 설명을 쓴다. 지금 그림 그대로면 카드의 설명 그대로다.
+ * 설명은 그림에 보이는 것만 적는다. 명세서의 집 판(O3·O4·O5)에는 지폐·서류 묶음·봉투·도장이 있다.
+ * 낮 판은 해 뜬 뒤부터 노을 끝 전까지, 날씨와 상관없이 나오므로 「낮빛」이라 쓰고, 밤 판은 노을 끝 뒤와 해 뜨기 전에도 나오므로 창밖의 불 켜진 집들(길의 판은 켜진 전구)로 쓴다. 아침·저녁·밤이나 햇빛처럼 시각·날씨를 못 박는 말은 쓰지 않는다
+ */
+export const timedIllustrations: Record<string, string> = {
+  lifeMessagesMorning: '낮빛이 드는 부엌 식탁 위 휴대폰에 열린 대화 화면과 김이 나는 머그',
+  lifeMessagesMorningWinter: '잎 진 나무가 보이는 낮빛 드는 부엌 식탁 위 휴대폰에 열린 대화 화면과 김이 나는 머그',
+  lifeMessagesOffice: '사무실 책상 위 휴대폰에 열린 대화 화면과 출입증',
+  lifeMessagesHomeNight: '창밖에 불 켜진 집들이 보이는 부엌 식탁 위 휴대폰에 열린 대화 화면과 김이 나는 머그',
+  lifeMessagesHomeNightWinter: '잎 진 나무 너머 불 켜진 집들이 보이는 부엌 식탁 위 휴대폰에 열린 대화 화면과 김이 나는 머그',
+  lifeMessagesWayDay: '낮빛이 드는 골목 가게 앞 벤치에 놓인 가죽 서류 가방과 대화 화면이 열린 휴대폰',
+  lifeMessagesWayNight: '처마 전구가 켜진 골목 가게 앞 벤치에 놓인 가죽 서류 가방과 대화 화면이 열린 휴대폰',
+  lifeBillsWinter: '잎 진 나무 너머 불 켜진 집들이 보이는 창가 책상 위에 펼쳐진 고지서 두 장과 계산기',
+  lifeBillsMorningWarm: '낮빛이 드는 창가 책상 위에 펼쳐진 고지서 두 장과 계산기',
+  lifeBillsMorningWinter: '잎 진 나무가 보이는 낮빛 드는 창가 책상 위에 펼쳐진 고지서 두 장과 계산기',
+  lifeSheetsOffice: '사무실 책상 위에 놓인 표 두 장과 연필, 계산기',
+  lifeFinanceOffice: '사무실 책상 위에 놓인 봉투와 명세서',
+  lifeFinanceMorning: '낮빛이 드는 방 책상 위에 놓인 지폐와 서류 묶음, 봉투, 도장',
+  lifeFinanceMorningWinter: '잎 진 나무가 보이는 낮빛 드는 방 책상 위의 지폐와 서류 묶음, 봉투, 도장',
+  lifeFinanceWinter: '잎 진 나무 너머 불 켜진 집들이 보이는 창가 책상 위의 지폐와 서류 묶음, 봉투, 도장',
+};

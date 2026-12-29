@@ -206,7 +206,7 @@ export function EventModal({
     >
       <div className="scrim" onClick={close} />
       <Panel ref={dialog} className={`modal nw ${verdict}`} data-scope={item.layer} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} inert={leaving}>
-        <PanelHeader title="속보" icon="radio" />
+        <PanelHeader title="속보" icon="radio" closeLabel="속보 닫기" onClose={close} />
         {!chapterEdition && articleMetadata}
         <div className="news-article" role="region" aria-label="기사 본문" tabIndex={0}>
           {chapterEdition && articleMetadata}
@@ -228,6 +228,9 @@ export function EventModal({
           {result && <AnnouncementOpening result={result} />}
         </div>
         <div className="news-actions">
+          <ActionButton variant={onRelated ? 'secondary' : 'primary'} onClick={close}>
+            {onRelated ? '닫기' : '요약으로'}
+          </ActionButton>
           {onRelated && (
             <ActionButton variant="primary" className="news-related" onClick={() => {
               related.current = true;
@@ -236,9 +239,6 @@ export function EventModal({
               관련 종목 보기
             </ActionButton>
           )}
-          <ActionButton variant={onRelated ? 'secondary' : 'primary'} onClick={close}>
-            {onRelated ? '닫기' : '요약으로'}
-          </ActionButton>
         </div>
       </Panel>
     </div>

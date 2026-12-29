@@ -145,14 +145,28 @@ try {
   browser = await launch({ width: 390, height: 844, port: await availablePort() });
   await browser.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await browser.goto(app.resolvedUrls.local[0] + 'fixture');
+  // 이 검사의 날짜별 발표(1월 29일 발열 시험 탈락 등)는 구판 회복 시장(recoveryLifeMarkets[0])의 확정 대본이다.
+  // 바로 시작은 판마다 시드로 새 시장을 만들어 그 날짜에 발표가 없을 수 있으므로, 같은 순서로 고정 시장 저장을 만든다.
   const fixture = await browser.eval(`(async () => {
-    const { beginChapter } = await import('/src/ui/chapterPlay.ts');
-    const { loadChapter } = await import('/src/ui/chapterStore.ts');
-    const result = await beginChapter('마감 뉴스 검수', null, reason => { throw new Error(reason); }, true);
-    if (!result.ok) throw new Error(result.reason);
+    const { recoveryLifeMarkets } = await import('/src/data/lifeMarkets.ts');
+    const { openChapterMarket } = await import('/src/engine/chapterMarket.ts');
+    const { createChapterProgress } = await import('/src/engine/chapterProgress.ts');
+    const { FIRST_CHAPTER } = await import('/src/data/firstChapter.ts');
+    const { TIME } = await import('/src/data/time.ts');
+    const { newGame, playState } = await import('/src/ui/game.ts');
+    const { loadChapter, saveChapter } = await import('/src/ui/chapterStore.ts');
+    const market = recoveryLifeMarkets[0];
+    const { world } = openChapterMarket(market);
+    const game = newGame('마감 뉴스 검수', market.entryDate, world);
+    game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
+    game.account.firstDayDinner = true;
+    game.account.firstWeekStories = true;
+    game.account.lifeEventAge = FIRST_CHAPTER.age;
+    const chapter = createChapterProgress(crypto.randomUUID(), { market, target: 0, age: FIRST_CHAPTER.age }, game.account);
+    const saved = await saveChapter(null, { ...chapter, facts: [], play: playState(game) });
+    if (!saved.ok) throw new Error(saved.reason);
     const loaded = await loadChapter();
     if (!loaded.ok || loaded.progress.phase !== 'playing') throw new Error('뉴스 검수 저장 상태 오류');
-    const { world } = result.session.game;
     const { calendar } = world;
     const dates = ['2026-01-14', '2026-01-20', '2026-01-22', '2026-01-23', '2026-01-29', '2026-02-27', '2026-07-31', '2026-08-28'];
     const dayIndexes = Object.fromEntries(dates.map(date => [date, calendar.indexOf(date)]));

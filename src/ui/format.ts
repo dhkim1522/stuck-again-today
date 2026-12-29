@@ -57,14 +57,49 @@ export function gameCalendarDate(calendar: Calendar, { day, minute }: GameTime):
   return calendarDateTime(calendar.dateOf(day), minute).date;
 }
 
-/** '2026-11-16' → '11월 16일 월' */
+/** '2026-11-16' → '11월 16일(월)'. 창과 문장에 쓴다. */
 export function dateLabel(date: string): string {
+  const [, m, d] = date.split('-').map(Number) as [number, number, number];
+  return `${m}월 ${d}일(${WEEKDAY_NAMES[weekday(dateToEpochDay(date))]})`;
+}
+
+/** '2026-11-16' → '11월 16일 월'. 장면 위 시계에만 쓴다. */
+export function clockDateLabel(date: string): string {
   const [, m, d] = date.split('-').map(Number) as [number, number, number];
   return `${m}월 ${d}일 ${WEEKDAY_NAMES[weekday(dateToEpochDay(date))]}`;
 }
 
+/**
+ * 선택지의 금액. 50000 → '5만 원', 28000 → '28,000원'. 잔액·결산·영수증은 won으로 전체 숫자를 쓴다.
+ * 함께 놓이는 금액(together) 가운데 하나라도 만 원으로 나누어지지 않으면 모두 전체 숫자로 쓴다.
+ */
+export function choiceWon(amount: number, together: readonly number[] = [amount]): string {
+  const r = Math.abs(Math.round(amount));
+  return r !== 0 && together.every(value => Math.round(value) % 10_000 === 0) ? `${won(r / 10_000)}만 원` : `${won(r)}원`;
+}
+
+/**
+ * 어림 금액. 10만 원 미만은 그대로 쓰고, 그 위는 만 원 단위로 반올림해 억·만으로 나눈다.
+ * 1,218,690,000 → '12억 1,869만 원', 1,218,694,321 → '약 12억 1,869만 원'
+ */
+export function roughWon(value: number): string {
+  const n = Math.abs(Math.round(value));
+  if (n < 100_000) return `${won(n)}원`;
+  const man = Math.round(n / 10_000);
+  const eok = Math.floor(man / 10_000);
+  const rest = man % 10_000;
+  const text = eok ? `${won(eok)}억${rest ? ` ${won(rest)}만` : ''} 원` : `${won(man)}만 원`;
+  return (n % 10_000 ? '약 ' : '') + text;
+}
+
+/** 선택지의 금액에 부호를 붙인다. -50000 → '-5만 원' */
+export function signedChoiceWon(amount: number, together: readonly number[] = [amount]): string {
+  const r = Math.round(amount);
+  return `${r > 0 ? '+' : r < 0 ? '-' : ''}${choiceWon(r, together)}`;
+}
+
 export function appointmentSkipLabel({ date, title, minute }: { date: string; title: string; minute?: number }, today: string): string {
   if (minute === undefined) return `주말 · ${title}`;
-  const day = date === today ? '오늘' : `${dateLabel(date)}요일`;
+  const day = date === today ? '오늘' : dateLabel(date);
   return `${day} ${formatMinute(minute)} · ${title}`;
 }

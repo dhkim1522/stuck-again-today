@@ -34,6 +34,15 @@ export const CREDIT = {
 export const LIFE_CARD_DAILY_CHANCE = 0.3;
 /** 생활 카드가 뜨는 시각 범위 (그날 0시부터 센 분) */
 export const LIFE_CARD_MINUTES = { from: 7 * 60 + 20, to: 22 * 60 } as const;
+/**
+ * 장(인생 모드) 생활 카드가 뜨는 시각 범위(그날 0시부터 센 분). 새 판(life-v3)은 이야기 카드(연애·점심 내기 포함)가
+ * 열리는 시각과 storyGap분 이상 떨어지도록 그날 안에서 뒤로 옮기고, 범위 안에 자리가 없으면 그날은 띄우지 않는다.
+ * 새 판은 정해 둔 시각 뒤의 laterSlots(점심 12:20, 퇴근길 18:20, 집 19:20)에도 띄울 수 있다. 그날 뽑힌 카드가 글에 맞는 때
+ * (data/lifeCardTimes.ts)가 아니면 그 때가 올 때까지 기다린다. 모두 결산(20:00) 전이다.
+ */
+export const CHAPTER_LIFE_CARD_MINUTES = {
+  from: 11 * 60, to: 17 * 60, storyGap: 60, laterSlots: [12 * 60 + 20, 18 * 60 + 20, 19 * 60 + 20],
+} as const;
 
 /** "오늘의 한 줄": 최근 며칠 동안 쓴 문구는 다시 쓰지 않는다 */
 export const DAILY_LINE_MEMORY = 10;

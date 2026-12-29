@@ -18,14 +18,17 @@ import {
   type WeatherId,
 } from '../data/conditions.ts';
 import { EVENTS, type EventLayer, type StageTag } from '../data/events.ts';
+import { STORY_CLEAR_DATES, STORY_RAIN_DATES } from '../data/stories/index.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from '../data/firstLifeMarketEvents.ts';
 import { LIFE_MARKET_SERIES_EVENTS } from '../data/lifeMarketSeriesEvents.ts';
+import { LIFE_V3_EVENTS, LIFE_V3_ONLY_EVENTS } from '../data/lifeV3/rules.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar, dateToEpochDay, epochDayToDate, weekday } from './calendar.ts';
 import { sessionAt, type GameTime, type Session } from './clock.ts';
 import type { EventState, NewsItem } from './events.ts';
 import { fearGreedIndex, MINUTES_PER_DAY } from './market.ts';
 import { Rng } from './rng.ts';
+import { isNewStoryMarket } from './storyConditions.ts';
 import type { World } from './world.ts';
 
 export interface OngoingStory {
@@ -40,6 +43,7 @@ export interface OngoingStory {
 }
 
 export interface TodayConditions {
+  newStory?: boolean;
   date: string;
   day: number;
   minute: number;
@@ -104,12 +108,14 @@ export function accountMood(a: AccountSnapshot | undefined): AccountMoodId {
 export class WeatherBook {
   private readonly firstDay: number;
   private readonly days: WeatherId[] = [];
+  private readonly storyRain: boolean;
 
   constructor(
     private readonly seed: string,
     calendar: Calendar,
   ) {
     this.firstDay = calendar.startEpochDay - 7; // 첫날 전 일주일부터 굴려서 첫날도 자연스럽게
+    this.storyRain = isNewStoryMarket(calendar);
   }
 
   on(date: string): WeatherId {
@@ -138,6 +144,9 @@ export class WeatherBook {
       }
       this.days.push(w);
     }
+    // 새 이야기가 비나 맑은 하늘을 전제로 쓴 날은 그날만 그 날씨로 둔다. 다음 날로 이어지는 날씨 사슬은 건드리지 않는다.
+    if (this.storyRain && STORY_RAIN_DATES.includes(date)) return 'rain';
+    if (this.storyRain && STORY_CLEAR_DATES.includes(date)) return 'clear';
     return this.days[idx]!;
   }
 }
@@ -219,12 +228,23 @@ export function specialDaysOf(calendar: Calendar, day: number, playerStartDay = 
   return out;
 }
 
-const KNOWN_TEMPLATES = [...EVENTS, ...FIRST_LIFE_MARKET_EVENTS.templates, ...LIFE_MARKET_SERIES_EVENTS.flatMap(chapter => chapter.templates)];
+// life-v3은 같은 id의 사건에 단계를 더한다. 원래 단계의 종결 여부는 그대로라 합쳐서 찾는다.
+const KNOWN_TEMPLATES = [...EVENTS, ...LIFE_V3_EVENTS, ...LIFE_V3_ONLY_EVENTS, ...FIRST_LIFE_MARKET_EVENTS.templates, ...LIFE_MARKET_SERIES_EVENTS.flatMap(chapter => chapter.templates)];
 const TERMINAL = new Set(KNOWN_TEMPLATES.flatMap((e) => Object.entries(e.stages).filter(([, s]) => !s.next?.length).map(([k]) => `${e.id}:${k}`)));
 
 // ───────────────────────── 한 번에 ─────────────────────────
 
 const weatherBooks = new WeakMap<object, WeatherBook>();
+
+/** 이 세계의 날씨 기록부. todayConditions와 같은 기록부를 쓴다 */
+export function weatherBookOf(world: { seed: string; calendar: Calendar }): WeatherBook {
+  let book = weatherBooks.get(world);
+  if (!book) {
+    book = new WeatherBook(world.seed, world.calendar);
+    weatherBooks.set(world, book);
+  }
+  return book;
+}
 
 export function todayConditions(
   world: World<EventState, NewsItem>,
@@ -235,11 +255,7 @@ export function todayConditions(
   const minute = t.minute;
   const place = placeAt(minute, opts.asleep);
 
-  let book = weatherBooks.get(world);
-  if (!book) {
-    book = new WeatherBook(world.seed, world.calendar);
-    weatherBooks.set(world, book);
-  }
+  const book = weatherBookOf(world);
 
   // 이벤트: 오늘 아침까지 진행 중이던 이야기 + 오늘 지금까지 나온 뉴스
   const day = world.day(t.day);
@@ -262,6 +278,7 @@ export function todayConditions(
   return {
     date,
     day: t.day,
+    ...(isNewStoryMarket(world.calendar) && { newStory: true }),
     minute,
     weekday: weekday(world.calendar.epochDayOf(t.day)),
     place: place.id,

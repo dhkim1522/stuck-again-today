@@ -1,4 +1,5 @@
-import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { LIFE_CARDS, type LifeCard } from '../data/lifeCards.ts';
+import { LIFE_CARDS_V3 } from '../data/lifeCardsV3.ts';
 import { COWORKER_DINNER_ATTENDED } from '../data/lifeStoryBundle.ts';
 import { addFlow } from '../engine/account/state.ts';
 import { attendedCoworkerDinner, applyBundleEffect, bundleActive, bundleWindows, missedBundleWindows,
@@ -22,7 +23,7 @@ export interface StoryState {
   pendingWeekendPay?: { cost: number; at: GameTime };
 }
 
-export const cardDefinitions = new Map(LIFE_CARDS.map(card => [card.id, card]));
+export const cardDefinitions = new Map<string, LifeCard>([...LIFE_CARDS, ...LIFE_CARDS_V3].map(card => [card.id, card]));
 
 function remember(stories: StoryState, chapter: number, age: number, storyId: string, id: string, kind: LifeFact['kind'],
   date: string, text: string) {

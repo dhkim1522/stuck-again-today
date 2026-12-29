@@ -227,6 +227,20 @@ try {
     touch: ['.ui-header button', '.back-summary-actions button'],
     scroll: ['.back-body'],
   });
+  // 다른 창처럼 390 기준 양옆 12. 좁은 화면에서는 무대와 같은 비율로 줄어든다.
+  const margins = () => page.eval(`(() => {
+    const stage = document.getElementById('stage').getBoundingClientRect();
+    const box = ${select('.view.back .sum')}.getBoundingClientRect();
+    return [box.left - stage.left, stage.right - box.right].map(value => Math.round(value * 390 / stage.width));
+  })()`);
+  await capture(page, 'back-summary-390.png');
+  const wide = await margins();
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 1, mobile: false });
+  await sleep(200);
+  await capture(page, 'back-summary-320.png');
+  const narrow = await margins();
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  assert.deepEqual([wide, narrow], [[12, 12], [12, 12]], '복귀 요약은 다른 창과 같은 양옆 여백');
   await key(page, 'Escape', 27);
   assert.equal(await page.eval(`!!${select(dialog)}.closest('[inert]')`), true, '요약이 열리면 뒤의 결산은 조작할 수 없음');
   assert.equal(await page.eval(`!!${select(dialog)}.closest('.out')`), false, 'Escape가 뒤의 결산을 닫지 않음');

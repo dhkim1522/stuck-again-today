@@ -248,8 +248,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .modal.no-art { --modal-anchor: 200px; }
 /* 2.0 창의 화면 가장자리 여백. 속보·생활 카드·확인 창·저녁 생활이 같은 값을 쓴다(390 화면에서 12/366). */
 #stage[data-chapter-edition] { --panel-margin: 12px; }
-/* 2.0 확인 창: 속보와 같은 양옆 여백으로, 화면 높이에 맞춰 가운데에 연다. */
-#stage[data-chapter-edition] .modal.set-confirm { inset: var(--panel-margin); height: max-content; max-height: calc(100% - 2 * var(--panel-margin)); margin-block: auto; }
+/* 2.0 확인 창: 속보와 같은 양옆 여백으로, 화면 높이에 맞춰 가운데에 연다. 가운데는 바깥 층이 맞춰 창마다 여백 값이 달라지지 않는다. */
+#stage[data-chapter-edition] .set-layer { display: flex; align-items: center; }
+#stage[data-chapter-edition] .modal.set-confirm { inset: auto var(--panel-margin); max-height: calc(100% - 2 * var(--panel-margin)); }
 .cut { width: 358px; height: 240px; position: relative; background: #faf4e6; overflow: hidden; flex: none; }
 .cut > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .wc { position: absolute; inset: 0; background: #faf4e6; }
@@ -420,6 +421,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .back .prog i { flex: 1; height: 4px; background: var(--line); }
 .back .prog i.on { background: var(--sun); }
 .back .sum { position: relative; width: 358px; background: var(--sheet); padding: 18px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
+#stage[data-chapter-edition] .back :is(.sum, .card) { width: calc(100% - 2 * var(--panel-margin)); }
+#stage[data-chapter-edition] .back .sum { max-height: calc(100% - 2 * var(--panel-margin)); }
 .back .box { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px; }
 .back .r { display: flex; align-items: center; gap: 8px; min-height: 30px; }
 .back .r .nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

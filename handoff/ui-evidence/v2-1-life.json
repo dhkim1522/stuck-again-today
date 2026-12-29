@@ -42,7 +42,7 @@
     "src/ui/chapterStore.ts": "98e77681e5b223b2777413aa7dceddd38e389dc4",
     "src/ui/console-ui.css": "5aef3529c05902084b66d2106e20406ffd629959",
     "src/ui/dialogFocus.ts": "9bb9daf75e99665e225ec867e20130da72df3968",
-    "src/ui/evening-life.css": "78c3119aaf118e23f16639cda8c2104590c235cb",
+    "src/ui/evening-life.css": "e93fd548b6838bde94dd3ae34399cb81664941ef",
     "src/ui/event-layout.css": "f7f3607fc833a84f3282204568e8deeaa1c7d56b",
     "src/ui/game.ts": "9ca532908577cfbc76797d4004f12b59d28f552b",
     "src/ui/gameCommands.ts": "0b3392547efd62facf58330f0bc7e8d4d2e74d85",
@@ -60,7 +60,7 @@
     "src/ui/shareCard.ts": "702c6ef1a8b71bafb0fdd24fe39893c5ceb5f84c",
     "src/ui/shift-scene.css": "358d21f3edd2f138016e69a4100aec9d71b298d9",
     "src/ui/side-job-completion.css": "89d9ff0cf8af5d26260094fd54ee0f2ce56b3167",
-    "src/ui/style.css": "e0b2b913d74060854fe96067f761076de9fd3916",
+    "src/ui/style.css": "334b883262a5382addb75802d4c6f7825c8487d6",
     "src/ui/summaryDetails.css": "645ccd5fa58d505832a84dcc9510e59ae3e94920",
     "src/ui/weekend-place.css": "5192bd2440914c6d3eb0ff351be9221993e5da7a",
     "src/ui/weekend-race.css": "699361244c10ca6b016ab8cc4fa4500710eba006"
@@ -611,7 +611,7 @@
       }
     },
     {
-      "action": "저녁 생활 창을 다른 창과 같은 폭으로 열기",
+      "action": "저녁 생활 창을 메뉴와 같은 자리에서 열고 할 일 고르기",
       "files": [
         "src/ui/EveningLife.tsx",
         "src/ui/evening-life.css"
@@ -626,17 +626,17 @@
       ],
       "captures": [
         {
-          "before": "docs/screens/game-2.0/panel-size/before/390-evening-life.png",
-          "after": "docs/screens/game-2.0/v2-1-review/final/evening-life-390.png",
-          "conditions": "390×844, 기본 글자 크기. 이전은 창 폭을 맞추기 전 codex/v2.1 빌드, 이후는 최종 빌드의 같은 창."
+          "before": "docs/screens/game-2.0/v2-1-review/final/evening-detail-before-390.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/evening-detail-390.png",
+          "conditions": "같은 저장, 390×844 창, 100% 글자 크기, 대리운전을 고른 상태"
         }
       ],
       "review": {
-        "reviewer": "tester-v2-1-e",
-        "record": "handoff/features/v2-1-review-result.md#5차-확인",
+        "reviewer": "tester-v2-1-f",
+        "record": "handoff/features/v2-1-review-result.md#6차-확인",
         "result": "pass",
-        "steps": "저녁 생활 창의 좌우 자리를 상점·확인 창과 대조했다.",
-        "observed": "좌우 12, 폭 366으로 다른 창과 같다."
+        "steps": "집 → 생활하기 → 대리운전을 고른 뒤 목록과 상세의 윗선을 메뉴 창과 비교했다. 390, 320, 320 큰 글씨에서 반복했다.",
+        "observed": "윗선이 메뉴 창과 같은 100(320은 82.1)이고 고른 뒤에도 그대로다. 긴 내용은 창 안에서 스크롤되고 버튼에 닿는다."
       }
     },
     {
@@ -695,6 +695,34 @@
         "result": "pass",
         "steps": "같은 저장으로 연 안내 상자의 전후 캡처를 대조했다.",
         "observed": "안내 문구와 아래 띠가 모두 「내 주식」이다. 두 줄로 나뉘지만 안내 상자가 아래 띠를 가리지 않는다."
+      }
+    },
+    {
+      "action": "돌아온 뒤 요약 창을 다른 창과 같은 폭으로 열고 닫기",
+      "files": [
+        "src/ui/style.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/BackView.tsx",
+        "name": "BackView"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/final/back-summary-before-320.png",
+          "after": "docs/screens/game-2.0/v2-1-review/final/back-summary-320.png",
+          "conditions": "같은 저장, 320×568 창, 100% 글자 크기, 결산 위에 요약이 열린 상태"
+        }
+      ],
+      "review": {
+        "reviewer": "tester-v2-1-f",
+        "record": "handoff/features/v2-1-review-result.md#6차-확인",
+        "result": "pass",
+        "steps": "결산을 연 채 한 시간 자리를 비웠다가 돌아와 요약을 열고 Esc와 뒤로 가기로 닫았다. 나가기·새로 시작 확인 창과 폭을 비교했다.",
+        "observed": "양옆 여백이 확인 창과 같은 12이고, 요약이 먼저 초점을 받고 먼저 닫힌 뒤 결산으로 초점이 돌아온다."
       }
     }
   ]

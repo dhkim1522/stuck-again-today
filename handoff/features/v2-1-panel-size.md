@@ -48,14 +48,9 @@
 ## 남은 일
 
 - 합친 빌드의 독립 검수 통과: [5차 확인](v2-1-review-result.md#5차-확인). 화면 비교 승인(`docs/design-system/visual-approvals.json`)은 규칙상 `main`의 선행 PR이 필요하다. `main` 병합을 결정할 때 27개 상태를 비교해 함께 처리한다.
-- A3 저녁 생활을 위쪽 고정으로 할지 사용자 결정.
+- A3 저녁 생활은 메뉴 창과 같은 윗선(`--alert-top`)에 고정했다. (사용자 승인 2026-12-29) [6차 확인](v2-1-review-result.md#6차-확인)
+- 확인 창은 `margin: auto` 대신 바깥 층(`.set-layer`)이 가운데에 둔다. 글 길이에 따라 두 확인 창의 여백 계산값이 달라 화면 비교의 경로 대조가 실패했기 때문이다.
 - `docs/pixel/UI_RULES.md`의 모달 여백은 12px로 갱신했다.
 - 자산 탭의 자리 바뀜은 제품 문제가 아니다. 검수 스크립트의 `scrollIntoView` 때문이고, Tab·Enter로만 펼치면 `#stage`는 움직이지 않는다(390·320).
 - `CreditView.tsx`의 `.sum`은 `.back` 밖이라, `StockDetail.tsx`의 요약은 주식창이라 이번 변경에서 뺐다.
-- B1의 2.0 요약 창(`.back .sum`, `.back .card`) 12/366은 보류했다. `style.css`의 `.back` 공통 정의 옆에 두어도 커밋 검사가 막는다.
-  ```
-  src/ui/style.css:431 [override] 공통 부품 내부 스타일을 공통 구현에서 관리하세요. #stage[data-chapter-edition] .back :is(.sum, .card) { width: calc(100% - 2 * var(--panel-margin)) }
-  src/ui/style.css:432 [override] 공통 부품 내부 스타일을 공통 구현에서 관리하세요. #stage[data-chapter-edition] .back .sum { max-height: calc(100% - 2 * var(--panel-margin)) }
-  ```
-  - 원인: `.sum`·`.card`는 tsx에서 쓰는 클래스라 검사기의 별칭(`styleAliases`)에 들어가지만, `back`·`sum`·`card`는 `scripts/policy/ui-registry.mjs`의 `sharedClasses`에 없다. 그래서 공통 정의(`isSharedDefinition`)로 인정되지 않고 폭·최대 높이가 덮어쓰기로 판정된다.
-  - 재개 조건: main에서 요약 창(`BackView.tsx`의 `Panel className="sum"`/`"card"`)을 공통 부품으로 등록한 뒤, 위 두 규칙을 `style.css`의 `.back .sum` 정의 옆에 다시 넣는다.
+- B1의 2.0 요약 창(`.back .sum`, `.back .card`)도 12/366으로 맞췄다. `sum`·`card`는 다른 화면도 쓰는 이름이라 공통 부품으로 등록하지 않고, 규칙 두 건을 [사전 승인](v2-1-exceptions.md)으로 등록했다.

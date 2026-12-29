@@ -248,6 +248,13 @@ async function eveningFlow(base, size) {
   await sleep(delay + 400);
   steady(await frames('.evening-life-panel'), `${size.name} 저녁 생활`, { margin: true });
   await shot(size, 'evening-life');
+  // 고른 뒤 내용 길이가 달라져도 제목 줄은 목록과 같은 자리에 남는다.
+  const top = () => browser.eval(`Math.round(document.querySelector('.evening-life-panel').getBoundingClientRect().top * 10) / 10`);
+  const listTop = await top();
+  await tap('.evening-life-row');
+  await waitFor(`!!document.querySelector('.evening-life-detail')`, '저녁 생활 상세');
+  assert.equal(await top(), listTop, `${size.name} 저녁 생활: 고른 뒤 윗선이 움직임`);
+  await shot(size, 'evening-life-detail');
 }
 
 async function shopFlow(base, size) {

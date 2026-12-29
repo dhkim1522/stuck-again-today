@@ -20,7 +20,7 @@
 
 결과 장면, 이야기 수정, 결산 문장, 시계 보완을 `codex/v2.1`에 모았다. 29세부터 67세까지 다섯 판을 다시 플레이하고, 고친 이야기가 나오는 장을 한 번 더 확인했다. 검사와 검수 결과, 남은 일은 [후속 작업 검수 결과](v2-1-pending-checks.md)에 있다.
 
-다음은 [#324](https://github.com/dhkim1522/stuck-again-today/issues/324) 화면 비교를 사용자에게 보이고 승인을 받는 일이다. `main` 병합과 배포([#325](https://github.com/dhkim1522/stuck-again-today/issues/325))는 사용자가 정한 뒤에 한다. 아래 기록은 그 전 상태다.
+화면 비교와 병합·공개 배포는 2026-12-29에 사용자가 승인했다. 본체는 PR #329로 합치고 서버, 게임 순서로 공개한다([#325](https://github.com/dhkim1522/stuck-again-today/issues/325)). 승인과 예외는 [병합 전 승인 기록](v2-1-exceptions.md)에, 원격 검사에서 나온 것은 [검수 결과](v2-1-pending-checks.md)에 있다. 아래 기록은 그 전 상태다.
 
 ## 이전 작업 (2026-12-26 중간 마무리)
 

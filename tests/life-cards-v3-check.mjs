@@ -356,9 +356,8 @@ async function resultLayout(test, card) {
   assert.ok(layout.copy.bottom <= floor - 8, `${card.id}: 결과 자막이 아래 패널과 떨어짐 (${layout.copy.bottom} / ${floor})`);
   assert.ok(layout.copy.top >= layout.hud.bottom + 8, `${card.id}: 결과 자막이 HUD와 떨어짐 (${layout.copy.top} / ${layout.hud.bottom})`);
   assert.equal(layout.focus, !!test.keyboard, `${card.id}: 키보드로 왔을 때만 초점 표시`);
-  // 자막 상자 초점선(.place-result:focus-visible .px6)은 공통 목록의 PlaceResult 등록이 main에 들어간 뒤 넣는다.
-  // 그 전에는 커밋 검사가 공통 부품 덮어쓰기로 막는다. 보류한 변경: out/handover/place-result-focus.patch
-  if (process.env.LIFE_FOCUS_CAP) assert.equal(layout.cap, test.keyboard ? 'solid' : 'none', `${card.id}: 자막 상자 초점 테두리`);
+  assert.equal(layout.cap, test.keyboard ? 'solid' : 'none', `${card.id}: 자막 상자 초점 테두리`);
+  assert.equal(layout.button, 'none', `${card.id}: 화면 가장자리에는 초점 테두리가 없음`);
 }
 
 // 탭으로 선택 버튼까지 옮겨 Enter로 고른다(키 입력 문자까지 보내 브라우저의 기본 클릭을 확인)

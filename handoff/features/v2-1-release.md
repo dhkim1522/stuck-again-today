@@ -29,5 +29,5 @@
 
 ## 다음에 할 일
 
-- 결과 장면의 키보드 초점 테두리([#320](https://github.com/dhkim1522/stuck-again-today/issues/320)). 공통 부품 목록에 `PlaceResult`를 먼저 등록한다.
+- 결과 장면의 키보드 초점 테두리는 [후속 작업](place-result-focus.md)에서 고쳤다.
 - 펼침 부품 `SummaryDetails`를 공통 부품으로 등록한다.

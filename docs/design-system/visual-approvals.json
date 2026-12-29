@@ -188,6 +188,18 @@
     },
     {
       "id": "320x568-large/menu-info",
+      "before": "0bce6b0345d9dbc4ae08094c2f90ec1bf1197e00fbea2225d8dd6d38eb572cda",
+      "after": "4c82988ebc2efda3b0145b25fc3f144bfce13760f8563aaea784f83a0baeb571",
+      "reason": "handoff/features/v2-1-exceptions.md#화면-비교-승인"
+    },
+    {
+      "id": "320x568-large/menu-info",
+      "before": "3e4523342bfa2bde4e07a12050a77132b06cd3464ef17a81e214728a5c87eaac",
+      "after": "3bf96df53f9b3660786f41b774b24a035b42a877bf93d395b6db7e8e24e98a42",
+      "reason": "handoff/features/v2-1-exceptions.md#화면-비교-승인"
+    },
+    {
+      "id": "320x568-large/menu-info",
       "before": "3e4523342bfa2bde4e07a12050a77132b06cd3464ef17a81e214728a5c87eaac",
       "after": "4c82988ebc2efda3b0145b25fc3f144bfce13760f8563aaea784f83a0baeb571",
       "reason": "handoff/features/v2-1-exceptions.md#화면-비교-승인"
@@ -304,6 +316,12 @@
       "id": "390x844-default/menu-info",
       "before": "650ce2e8cecf55004a151bd576f6945c41b2f0313bdbeeab5214dd0bdbe09237",
       "after": "b3dbe7443a2b94538c8a4d4ef5cd43250bb297cf26983b66e11225cae5c5db10",
+      "reason": "handoff/features/v2-1-exceptions.md#화면-비교-승인"
+    },
+    {
+      "id": "390x844-default/menu-info",
+      "before": "650ce2e8cecf55004a151bd576f6945c41b2f0313bdbeeab5214dd0bdbe09237",
+      "after": "b39d50161a8eb946b34799e22dcd6a8477e8137efd931eb412a302bbaec678ed",
       "reason": "handoff/features/v2-1-exceptions.md#화면-비교-승인"
     },
     {

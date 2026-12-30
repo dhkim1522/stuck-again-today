@@ -1,1 +1,76 @@
-{"approvals":[]}
+{
+  "approvals": [
+    {
+      "id": "320x568-default/lobby",
+      "before": "bc8c667cfe9941a57b0ed659915910726eb5afe24ae4229e11a3db05c96fab53",
+      "after": "1c36496637cd678c80e408db49f613830d6c411e079b22d39426cce151003d2a",
+      "reason": "handoff/features/single-player-direction.md#화면-비교-승인"
+    },
+    {
+      "id": "320x568-default/restart-confirm",
+      "before": "4c218c1c6a38d3eecd0d35d27a53b185e97097d860437f35a76b73684accef14",
+      "after": "63dcbe1b42401f3a3745fa8a3e3da81520c00746c170064afa6ab2ae143b05c3",
+      "reason": "handoff/features/single-player-direction.md#화면-비교-승인"
+    },
+    {
+      "id": "320x568-default/restart-focus",
+      "before": "7ea440983cfd88e37e5cbf2d2ca8bb27c3661b5608945e2c5f90493232075dd0",
+      "after": "21dd41c2825145e4778660bbc4dfa7876e280efd115afe34f90af90eda448e4f",
+      "reason": "handoff/features/single-player-direction.md#화면-비교-승인"
+    },
+    {
+      "id": "320x568-large/lobby",
+      "before": "bc8c667cfe9941a57b0ed659915910726eb5afe24ae4229e11a3db05c96fab53",
+      "after": "1c36496637cd678c80e408db49f613830d6c411e079b22d39426cce151003d2a",
+      "reason": "handoff/features/single-player-direction.md#화면-비교-승인"
+    },
+    {
+      "id": "320x568-large/restart-confirm",
+      "before": "4c218c1c6a38d3eecd0d35d27a53b185e97097d860437f35a76b73684accef14",
+      "after": "63dcbe1b42401f3a3745fa8a3e3da81520c00746c170064afa6ab2ae143b05c3",
+      "reason": "handoff/features/single-player-direction.md#화면-비교-승인"
+    },
+    {
+      "id": "320x568-large/restart-focus",
+      "before": "7ea440983cfd88e37e5cbf2d2ca8bb27c3661b5608945e2c5f90493232075dd0",
+      "after": "21dd41c2825145e4778660bbc4dfa7876e280efd115afe34f90af90eda448e4f",
+      "reason": "handoff/features/single-player-direction.md#화면-비교-승인"
+    },
+    {
+      "id": "390x844-default/lobby",
+      "before": "23e00a5f5f459b8a25862928ef806af933c086a21fc593854699737fe19b4c03",
+      "after": "0aec08337f5d2826fda291b0407b8c81812246bdb92d5edebc3b3f0ab69d0f66",
+      "reason": "handoff/features/single-player-direction.md#화면-비교-승인"
+    },
+    {
+      "id": "390x844-default/restart-confirm",
+      "before": "c4b656780bcdc03c744009c0bc0ed817c5985175838dc7813b0b0ad3b10c06f9",
+      "after": "6f380379250efbb32ba84bbcd1bf31bc98383f096b8f50b0c30fbc955f7da536",
+      "reason": "handoff/features/single-player-direction.md#화면-비교-승인"
+    },
+    {
+      "id": "390x844-default/restart-focus",
+      "before": "a6caf04af7549325b296c87fe8a0aa8f3fac4cfd96793856fcf0806d48033bc0",
+      "after": "cc6de0759a32ca21ce354857582523dbe7349f7aa2422dccc4100579daecea95",
+      "reason": "handoff/features/single-player-direction.md#화면-비교-승인"
+    },
+    {
+      "id": "390x844-large/lobby",
+      "before": "23e00a5f5f459b8a25862928ef806af933c086a21fc593854699737fe19b4c03",
+      "after": "0aec08337f5d2826fda291b0407b8c81812246bdb92d5edebc3b3f0ab69d0f66",
+      "reason": "handoff/features/single-player-direction.md#화면-비교-승인"
+    },
+    {
+      "id": "390x844-large/restart-confirm",
+      "before": "c4b656780bcdc03c744009c0bc0ed817c5985175838dc7813b0b0ad3b10c06f9",
+      "after": "6f380379250efbb32ba84bbcd1bf31bc98383f096b8f50b0c30fbc955f7da536",
+      "reason": "handoff/features/single-player-direction.md#화면-비교-승인"
+    },
+    {
+      "id": "390x844-large/restart-focus",
+      "before": "a6caf04af7549325b296c87fe8a0aa8f3fac4cfd96793856fcf0806d48033bc0",
+      "after": "cc6de0759a32ca21ce354857582523dbe7349f7aa2422dccc4100579daecea95",
+      "reason": "handoff/features/single-player-direction.md#화면-비교-승인"
+    }
+  ]
+}

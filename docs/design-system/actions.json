@@ -60,12 +60,6 @@
     "differences": ["아이템 ID", "선택 여부와 가격은 그림 바깥에서 표시"]
   },
   {
-    "id": "ranking", "title": "자산 랭킹 열기", "component": "ChapterRanking", "source": "ChapterRanking.tsx",
-    "routes": {"로비": "ChapterApp.tsx", "완주 결과": "ChapterEnding.tsx"},
-    "states": ["불러오는 중", "내 기록", "비로그인", "오류", "복귀"],
-    "differences": ["완주 결과에서 해당 판의 기록 전달", "닫은 뒤 진입한 화면으로 복귀"]
-  },
-  {
     "id": "account", "title": "계정 인증", "component": "AccountFlow", "source": "Account.tsx",
     "routes": {"랭킹 기록하기": "ChapterRanking.tsx", "구판 친구": "Friends.tsx"},
     "states": ["입력", "처리 중", "오류", "취소"],

@@ -126,6 +126,20 @@ function readSlot() {
   });
 }
 
+function readCompleted(runId) {
+  return new Promise((done, fail) => {
+    const request = indexedDB.open('stuck-again-today-chapters', 1);
+    request.onerror = () => fail(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('progress', 'readonly');
+      const record = tx.objectStore('progress').get(['completed', runId]);
+      tx.onabort = () => { db.close(); fail(tx.error); };
+      tx.oncomplete = () => { db.close(); done(record.result); };
+    };
+  });
+}
+
 function savedWhere(condition = 'p') {
   return waitFor(`(${readSlot})().then(p => (${condition}) && JSON.stringify(p))`, `저장 조건 ${condition}`).then(JSON.parse);
 }
@@ -704,7 +718,11 @@ async function finishLifetime(runId) {
   await browser.eval(`[...document.querySelectorAll('.life-ending-chapter li')].find(row => row.textContent.includes('퇴사했다'))?.scrollIntoView({ block: 'center' })`);
   await shot('67-memoir');
   await tap('.life-ending-nav button', '주식 성적 보기');
-  await waitFor(query('.life-ending-saved'), '이 기기의 완주 기록');
+  await waitFor(query('.life-ending-totals'), '주식 성적');
+  const completed = await waitFor(`(${readCompleted})(${JSON.stringify(runId)}).then(record => record && JSON.stringify(record))`, '이 기기의 완주 기록').then(JSON.parse);
+  assert.equal(completed.runId, runId);
+  assert.equal(await browser.eval(`!!${query('.life-ending-saved')}`), false, '완주 기록 저장 안내 문장이 없다');
+  assert.equal(await browser.eval(`[...document.querySelectorAll('.life-ending button')].some(button => button.textContent.includes('랭킹'))`), false, '엔딩에 랭킹 보기 버튼이 없다');
   await shot('67-stocks');
-  console.log('PASS 같은 생애의 67세 회고·직업 이력·완주 기록');
+  console.log('PASS 같은 생애의 67세 회고·직업 이력·완주 기록 저장');
 }

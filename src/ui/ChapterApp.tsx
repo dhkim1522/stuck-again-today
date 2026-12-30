@@ -4,26 +4,21 @@ import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import type { CompletedLife } from '../engine/chapterLife.ts';
 import { chapterCursor } from '../engine/chapterProgress.ts';
 import { compareTime } from '../engine/clock.ts';
-import { lifeServerUrl } from '../net/lifeVerification.ts';
 import { Play, Stage, StartView, useAudioUnlock } from './App.tsx';
 import { ChapterInterlude } from './ChapterInterlude.tsx';
 import { chapterInterludeShots } from './chapterInterludeStory.ts';
 import ChapterEnding from './ChapterEnding.tsx';
-import { ChapterRanking } from './ChapterRanking.tsx';
-import { flushLifeRanks, watchLifeRanks } from './chapterRanking.ts';
 import { Opening } from './Opening.tsx';
 import { loadChapterMarketFiles } from './chapterMarketFiles.ts';
 import { beginChapterIntro, endingFor, enterNextAge, resumeChapterStage, type ChapterProblem, type LifeStage } from './chapterPlay.ts';
 import { CharacterSetup } from './CharacterSetup.tsx';
-import { loadCompletedLives } from './chapterStore.ts';
 import { now, type Game } from './game.ts';
-import { won } from './format.ts';
 import { saveOpen } from './phoneMode.ts';
 import { unreadBankruptcyClose } from './recoveryPlay.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
 import './chapterJourney.css';
 
-type Screen = 'loading' | 'lobby' | 'intro' | 'playing' | 'transition' | 'ending' | 'records' | 'ranking';
+type Screen = 'loading' | 'lobby' | 'intro' | 'playing' | 'transition' | 'ending';
 
 function readyToFinish(game: Game): boolean {
   const deadline = game.life?.deadline;
@@ -38,9 +33,7 @@ export default function ChapterApp() {
   const [screen, setScreen] = useState<Screen>('loading');
   const [problem, setProblem] = useState<ChapterProblem | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [records, setRecords] = useState<CompletedLife[]>([]);
   const [ending, setEnding] = useState<CompletedLife | null>(null);
-  const [rereading, setRereading] = useState(false);
   const [wardrobeDraft, setWardrobeDraft] = useState<{ runId: string; value: Wardrobe }>();
   const [savingAppearance, setSavingAppearance] = useState(false);
   const [appearanceSaveFailed, setAppearanceSaveFailed] = useState(false);
@@ -49,38 +42,14 @@ export default function ChapterApp() {
   const appearanceHeading = useRef<HTMLHeadingElement>(null);
   const busy = useRef(false);
   const firstMorning = useRef(false);
-  const rankingButton = useRef<HTMLButtonElement>(null);
-  const returnFromRanking = useRef(false);
-  const rankingBase = lifeServerUrl();
   useAudioUnlock();
-
-  useEffect(() => {
-    if (!rankingBase) return;
-    flushLifeRanks();
-    const refresh = watchLifeRanks(flushLifeRanks);
-    document.addEventListener('visibilitychange', flushLifeRanks);
-    return () => {
-      refresh();
-      document.removeEventListener('visibilitychange', flushLifeRanks);
-    };
-  }, [rankingBase]);
-
-  useLayoutEffect(() => {
-    if (screen === 'lobby' && returnFromRanking.current) {
-      returnFromRanking.current = false;
-      rankingButton.current?.focus({ preventScroll: true });
-    }
-  }, [screen]);
 
   const settled = useCallback((next: LifeStage) => {
     setMoveFailed(false);
     setStage(next);
     const record = endingFor(next);
     if (record) {
-      flushLifeRanks();
-      setRecords(list => [record, ...list.filter(other => other.runId !== record.runId)]);
       setEnding(record);
-      setRereading(false);
       setScreen('ending');
     } else setScreen('transition');
   }, []);
@@ -104,9 +73,6 @@ export default function ChapterApp() {
       const result = await resumeChapterStage(setProblem, loadChapterMarketFiles, true);
       if (!active) return;
       if (!result.ok) return setProblem(result.reason);
-      const saved = await loadCompletedLives();
-      if (!active) return;
-      setRecords(saved);
       const next = result.stage;
       setStage(next);
       if (next?.phase === 'intro') setScreen('intro');
@@ -274,28 +240,14 @@ export default function ChapterApp() {
         arrival={stage.phase === 'arrival' ? stage : undefined}
         pending={moving} failed={moveFailed} onComplete={finishInterlude} onClose={closeArrival} />
     ) : screen === 'ending' && ending ? (
-      <ChapterEnding key={ending.runId} record={ending} rankingBase={rankingBase} initialStep={rereading ? 'story' : 'scene'}
-        onDone={() => setScreen(rereading ? 'records' : 'lobby')} />
-    ) : screen === 'records' ? (
-      <main className="view lobby"><Panel className="lobby-actions lobby-name chapter-record-list">
-        <h1 className="t14">완주 기록</h1>
-        {records.map(record => <ActionButton key={record.runId} onClick={() => {
-          setEnding(record); setRereading(true); setScreen('ending');
-        }}>{record.name} · {won(record.finalCash)}원
-          {record.completedAt && <small>{new Date(record.completedAt).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })} 완주</small>}</ActionButton>)}
-        <ActionButton onClick={() => setScreen('lobby')}>로비로</ActionButton>
-      </Panel></main>
-    ) : screen === 'ranking' && rankingBase ? (
-      <ChapterRanking base={rankingBase} onBack={() => { returnFromRanking.current = true; setScreen('lobby'); }} />
+      <ChapterEnding key={ending.runId} record={ending} onDone={() => setScreen('lobby')} />
     ) : (
       <StartView game={session?.game ?? null}
         character={{
           wardrobe: session?.game.wardrobe ?? settledProgress?.wardrobe ?? DEFAULT_WARDROBE,
           age: session?.game.life?.age ?? settledProgress?.age ?? FIRST_CHAPTER.age,
         }}
-        onContinue={() => setScreen('playing')} onStart={start}
-        onRecords={records.length ? () => setScreen('records') : undefined}
-        onRanking={rankingBase ? () => setScreen('ranking') : undefined} rankingButton={rankingButton} />
+        onContinue={() => setScreen('playing')} onStart={start} />
     )}
   </Stage>;
 }

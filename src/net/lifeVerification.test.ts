@@ -58,3 +58,13 @@ it('연결이 끊겨도 로컬 판을 시작할 수 있게 한다', async () => 
   fetch.mockRejectedValue(new TypeError('Failed to fetch'));
   await expect(enrollLife()).resolves.toBeUndefined();
 });
+
+it('제품 빌드는 로컬 주소에서도 서버를 켜지 않고 시장을 기기에서 만든다', async () => {
+  vi.stubEnv('VITEST', '');
+  vi.resetModules();
+  const product = await import('./lifeVerification.ts');
+
+  expect(product.lifeServerUrl()).toBe('');
+  await expect(product.enrollLife()).resolves.toBeUndefined();
+  expect(fetch).not.toHaveBeenCalled();
+});

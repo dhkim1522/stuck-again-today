@@ -1,9 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CompletedLife } from '../engine/chapterLife.ts';
 import freeMorning from '../assets/ending/freeMorning.webp';
-import { Icon } from './art.tsx';
 import { lifeStoryEnding, lifeStoryTimeline, ordinaryEndingMemory } from './lifeStoryEnding.ts';
-import { ChapterRanking } from './ChapterRanking.tsx';
 import { tone, won } from './format.ts';
 import { useMusic } from './music.ts';
 import { recoveryEnding, recoveryTimeline } from './recoveryMemories.ts';
@@ -16,7 +14,6 @@ interface ChapterEndingProps {
   record: CompletedLife;
   onDone: () => void;
   initialStep?: 'scene' | 'story';
-  rankingBase?: string;
 }
 
 const SCENE_DURATION_MS = 6500;
@@ -34,13 +31,10 @@ function Amount({ amount, signed = false }: { amount: number; signed?: boolean }
   return <strong className={tone(value)}>{sign}{won(Math.abs(value))}<span>원</span></strong>;
 }
 
-export default function ChapterEnding({ record, onDone, initialStep = 'scene', rankingBase }: ChapterEndingProps) {
+export default function ChapterEnding({ record, onDone, initialStep = 'scene' }: ChapterEndingProps) {
   const [step, setStep] = useState<Step>(initialStep);
   const [autoplay, setAutoplay] = useState(initialStep === 'scene');
   const [artReady, setArtReady] = useState(false);
-  const [rankingOpen, setRankingOpen] = useState(false);
-  const rankingButton = useRef<HTMLButtonElement>(null);
-  const returnFromRanking = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const lastChapter = record.chapters.at(-1);
   const ages = `${record.chapters[0]?.age ?? 29}세부터 ${lastChapter?.age ?? 67}세까지`;
@@ -51,12 +45,6 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene', r
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [step]);
-  useLayoutEffect(() => {
-    if (!rankingOpen && returnFromRanking.current) {
-      returnFromRanking.current = false;
-      rankingButton.current?.focus({ preventScroll: true });
-    }
-  }, [rankingOpen]);
   useEffect(() => {
     if (step !== 'scene' || !autoplay || !artReady) return;
     const timeout = window.setTimeout(() => {
@@ -96,10 +84,6 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene', r
   const story = step === 'story';
   const totalProfit = record.chapters.reduce((total, chapter) => total + chapter.investmentProfit, 0);
   const facts = lifeStoryTimeline([...record.facts, ...recoveryTimeline(record.recovery)]);
-  if (rankingOpen && rankingBase) return <ChapterRanking base={rankingBase} runId={record.runId} onBack={() => {
-    returnFromRanking.current = true;
-    setRankingOpen(false);
-  }} />;
   return (
     <Panel as="main" className="view life-ending life-ending-panel" aria-labelledby="life-ending-heading">
       <header className="life-ending-header">
@@ -134,14 +118,11 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene', r
           })}
         </div>
       ) : (
-        <div key="result" className="life-ending-body life-ending-amounts" role="region" tabIndex={0} aria-label="주식 성적과 완주 기록">
+        <div key="result" className="life-ending-body life-ending-amounts" role="region" tabIndex={0} aria-label="주식 성적">
           <dl className="life-ending-totals">
             <div><dt>생애 주식 손익</dt><dd><Amount amount={totalProfit} signed /></dd></div>
             <div><dt>최종 순자산</dt><dd><Amount amount={record.finalCash} /></dd></div>
           </dl>
-          <p className="life-ending-saved">이 기기에 완주 기록을 저장했어요.</p>
-          {rankingBase && <ActionButton className="life-rank-launch life-ending-rank-launch" textSize="small" ref={rankingButton}
-            onClick={() => setRankingOpen(true)}><Icon name="crown" size={20} />랭킹 보기</ActionButton>}
           <details>
             <summary>나이별 주식 성적</summary>
             <div className="life-ending-results">

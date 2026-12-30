@@ -135,8 +135,9 @@ function readSlot(db: IDBDatabase, write?: Write): Promise<StoreResult> {
           const seq = current.verification.seq + 1;
           write.next.verification.seq = seq;
           const entry = { runId: current.runId, seq, chapter: current.chapter, input: write.input, token: current.verification.token };
-          const disabled = store.get(['unverified', current.runId]);
-          disabled.onsuccess = () => {
+          // 서버를 끈 판에서는 보낼 곳이 없는 입력을 쌓지 않는다.
+          const disabled = lifeServerUrl() ? store.get(['unverified', current.runId]) : undefined;
+          if (disabled) disabled.onsuccess = () => {
             if (!disabled.result) store.put(entry, ['input', current.runId, seq]);
           };
         }

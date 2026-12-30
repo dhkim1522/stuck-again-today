@@ -183,9 +183,9 @@ export async function playRecoveryLifetime({
   await chrome.eval("document.querySelector('.life-ending-recovery-status').scrollIntoView({ block: 'end' })");
   await shot('67-memoir');
   await tap('주식 성적 보기', '.life-ending-nav');
-  await poll(() => exists('.life-ending-saved'), '동일 생애 완주 기록 저장');
-  const record = await chrome.eval(`(async () => (await (await import('/src/ui/chapterStore.ts')).loadCompletedLives())
-    .find(record => record.runId === ${JSON.stringify(first.runId)}))()`);
+  const record = await poll(() => chrome.eval(`(async () => (await (await import('/src/ui/chapterStore.ts')).loadCompletedLives())
+    .find(record => record.runId === ${JSON.stringify(first.runId)}))()`), '동일 생애 완주 기록 저장');
+  assert.equal(await exists('.life-ending-saved'), false, '완주 기록 저장 안내 문장이 없다');
   assert.ok(Number.isSafeInteger(record?.completedAt));
   assert.deepEqual(record.chapters.map(chapter => chapter.age), ages);
   assert.equal(record.recovery.phase, 'normal');

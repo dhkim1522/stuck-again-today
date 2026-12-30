@@ -2,13 +2,12 @@
 // 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), settings.src.html(장면 위 아이콘·설정), notebook.src.html(수첩)
 
 import { chapterEdition, chapterTestMode } from '../edition.ts';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { EMPLOYMENT_COPY } from '../data/employmentCopy.ts';
 import { EMPLOYMENT_RULES } from '../data/employment.ts';
 import { currentEmployer, isEmployed } from '../engine/employment.ts';
 import { commitEmployment, employmentForGame } from './employmentPlay.ts';
 import officeArt from '../assets/redesign/scenes/dayOffice.png';
-import rankingCrown from '../assets/lobby/ranking-crown.png';
 import eveningLifeIcon from '../assets/evening/life.svg';
 import eveningSleepIcon from '../assets/evening/sleep.svg';
 import { BREAKING_COMPANY_SUBJECTS } from '../data/breakingSubjects.ts';
@@ -380,14 +379,11 @@ export function SceneCanvas({ frame, overlay, label, framePhase, still = false, 
 
 // ───────────────────────── 처음 시작 ─────────────────────────
 
-export function StartView({ game, character, onContinue, onStart, onRecords, onRanking, rankingButton }: {
+export function StartView({ game, character, onContinue, onStart }: {
   game: Game | null;
   character?: { wardrobe: Wardrobe; age: number };
   onContinue: () => void;
   onStart: (name: string, restart: boolean) => boolean | Promise<boolean>;
-  onRecords?: () => void;
-  onRanking?: () => void;
-  rankingButton?: Ref<HTMLButtonElement>;
 }) {
   const [step, setStep] = useState<'confirm' | 'start' | 'restart' | null>(null);
   const [name, setName] = useState('');
@@ -429,17 +425,12 @@ export function StartView({ game, character, onContinue, onStart, onRecords, onR
   const lastSeen = game?.lastSeen?.at ?? game?.clock.game;
   const background = scene ? ' lobby-scene' : character ? ' lobby-dressed' : '';
   return (
-    <main className={`view lobby${background}${game ? ' lobby-with-save' : ''}${onRecords ? ' lobby-with-records' : ''}`}>
+    <main className={`view lobby${background}${game ? ' lobby-with-save' : ''}`}>
       {scene ? <SceneCanvas frame={() => ({ name: scene })} label="아침 출근길 언덕 골목" />
         : character && <LobbyWardrobe {...character} />}
       <header className="lobby-title" inert={confirming}>
         <h1 className="logo-title">오늘도 물렸다</h1>
         <p className="lobby-subtitle t9">직장인 주식 인생</p>
-        {onRanking && !enterName && (
-          <ActionButton variant="bare" className="lobby-ranking-button" aria-label="자산 랭킹" ref={rankingButton} onClick={onRanking}>
-            <img src={rankingCrown} alt="" width={32} height={32} />
-          </ActionButton>
-        )}
       </header>
       {enterName ? (
         <Panel as="form" className="lobby-actions lobby-name" data-keyboard-inputs="name" onSubmit={submit} onKeyDown={(e) => {
@@ -480,7 +471,6 @@ export function StartView({ game, character, onContinue, onStart, onRecords, onR
           ) : (
             <ActionButton variant="primary" className="lobby-start" ref={launcher} onClick={() => setStep('start')}>게임 시작</ActionButton>
           )}
-          {onRecords && <ActionButton textSize="strong" onClick={onRecords}>완주 기록</ActionButton>}
         </div>
       )}
       {confirming && (

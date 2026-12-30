@@ -278,10 +278,11 @@ try {
   await tap('.life-ending button', '일대기 보기');
   assert.equal(await waitFor(`${select('.life-ending h1')}?.textContent`), '나의 일대기');
   await chrome.goto(new URL('test/', base).href, 100);
-  await tap('.lobby-actions button', '완주 기록');
-  assert.match(await waitFor(`${select('.chapter-record-list button')}?.textContent`), /^도구검수/);
+  await waitFor(exists('.lobby-start'));
+  assert.deepEqual(await chrome.eval(`[...document.querySelectorAll('.lobby-actions button')].map(button => button.textContent.trim())`), ['게임 시작'], '완주 기록이 있어도 로비는 게임 시작만 보인다');
+  assert.equal((await testProgress(['completed', final.runId])).runId, final.runId, '새로고침 뒤에도 완주 기록은 기기에 남는다');
   assert.deepEqual(chrome.logs.filter(line => line.startsWith('EXCEPTION:')), []);
-  console.log('2.0 로컬 테스트 도구, 일반판·저장 분리, 29~67세 결산·도착·재개·완주 기록 통과');
+  console.log('2.0 로컬 테스트 도구, 일반판·저장 분리, 29~67세 결산·도착·재개·완주 기록 저장 통과');
 } finally {
   chrome.close();
 }

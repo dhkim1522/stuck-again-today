@@ -195,7 +195,8 @@ it('상점은 나이별로 누적되고 잔액·구매 조건·착용 소유권�
 it.each(['conflict', 'storageFailure'] as const)('구매 저장 실패(%s)는 확정 보유나 추가 차감을 남기지 않는다', async reason => {
   const makeGame = () => newGame('봄', firstMarket.entryDate);
   const baseline = makeGame();
-  sync(baseline.account, baseline.world, now(baseline));
+  // 실제로 흐른 시간에 맞추면 느린 컴퓨터에서 계좌 시각이 구매 시각을 앞지를 수 있다.
+  sync(baseline.account, baseline.world, baseline.clock.game);
   const initial = createChapterProgress('shop-test', { market: firstMarket, age: 35, target: 0 }, baseline.account);
   let saved = initial;
   const onProblem = vi.fn();

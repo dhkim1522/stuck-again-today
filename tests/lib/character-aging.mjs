@@ -163,15 +163,14 @@ export async function checkPlayingAge({ chrome, tap, poll, progress, reload, dis
 
 export async function checkCompletedLook({ chrome, poll, shot, reload }, wardrobe) {
   await checkLook(chrome, poll, LOBBY, 67, wardrobe);
-  await checkLobbyControls(chrome, poll, ['게임 시작', '완주 기록']);
+  await checkLobbyControls(chrome, poll, ['게임 시작']);
   await shot('67-completed-lobby');
   await reload();
   await checkLook(chrome, poll, LOBBY, 67, wardrobe);
-  await checkLobbyControls(chrome, poll, ['게임 시작', '완주 기록']);
+  await checkLobbyControls(chrome, poll, ['게임 시작']);
 }
 
 export async function checkNewCharacterAfterEnding({ chrome, tap, poll, shot, reload, dismissIntervening }) {
-  await tap('로비로', '.chapter-record-list');
   await tap('게임 시작', '.lobby');
   await poll(() => chrome.eval('!!document.querySelector("#player-name")'), '완주 후 새 게임 이름');
   await chrome.eval('document.querySelector("#player-name").focus()');
@@ -187,13 +186,11 @@ export async function checkNewCharacterAfterEnding({ chrome, tap, poll, shot, re
   await checkLook(chrome, poll, INFO, 29, DEFAULT_LOOK);
   await leaveToLobby(tap);
   await checkLook(chrome, poll, LOBBY, 29, DEFAULT_LOOK);
-  await checkLobbyControls(chrome, poll, ['이어하기', '새로 시작', '완주 기록']);
-  await shot('29-saved-with-records-lobby');
+  await checkLobbyControls(chrome, poll, ['이어하기', '새로 시작']);
+  await shot('29-saved-after-ending-lobby');
   await reload();
   await checkLook(chrome, poll, LOBBY, 29, DEFAULT_LOOK);
-  await checkLobbyControls(chrome, poll, ['이어하기', '새로 시작', '완주 기록']);
-  await tap('완주 기록', '.lobby');
-  await tap('로비로', '.chapter-record-list');
+  await checkLobbyControls(chrome, poll, ['이어하기', '새로 시작']);
   await tap('이어하기', '.lobby');
   await openInfo();
   await checkLook(chrome, poll, INFO, 29, DEFAULT_LOOK);

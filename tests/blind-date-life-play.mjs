@@ -676,9 +676,10 @@ async function complete(route) {
     await chrome.shot(resolve(shots, 'D-neighbor-memoir.png'));
   }
   await tap('주식 성적 보기', '.life-ending-nav');
-  await poll(async () => await chrome.eval('!!document.querySelector(".life-ending-saved")'), 'completed record');
+  const saved = await poll(() => chrome.eval("(async()=> (await (await import('/src/ui/chapterStore.ts')).loadCompletedLives()).find(record => record.runId === " + JSON.stringify(state.runId) + "))()"), 'completed record');
   await checkEndingPanel('주식 성적');
-  const saved = await chrome.eval("(async()=> (await (await import('/src/ui/chapterStore.ts')).loadCompletedLives()).find(record => record.runId === " + JSON.stringify(state.runId) + "))()");
+  assert.equal(await chrome.eval('!!document.querySelector(".life-ending-saved")'), false, '완주 기록 저장 안내 문장이 없다');
+  assert.equal(await chrome.eval(`[...document.querySelectorAll('.life-ending button')].some(button => button.textContent.includes('랭킹'))`), false, '엔딩에 랭킹 보기 버튼이 없다');
   assert.ok(Number.isSafeInteger(saved?.completedAt), '정수 밀리초의 완주 날짜가 실제 보관함에 남는다.');
   assert.equal(saved.facts.filter(fact => fact.id === 'blind-date-' + endingFact).length, 1);
   assert.equal(saved.chapters.at(-1).date, '2065-01-13');
@@ -694,11 +695,8 @@ async function complete(route) {
   }
   await tap('완료', '.life-ending-nav');
   if (route === 'A') await checkCompletedLook(agingChecks(), state.wardrobe);
-  await tap('완주 기록', '.lobby');
-  await checkLayout(chrome, '완주 기록 목록', {
-    root: '.chapter-record-list',
-    touch: ['button'],
-  });
+  await poll(() => chrome.eval('!!document.querySelector(".lobby-start")'), '완주 뒤 로비');
+  assert.deepEqual(await chrome.eval(`[...document.querySelectorAll('.lobby-actions button')].map(button => button.textContent.trim())`), ['게임 시작'], '완주 기록이 있어도 로비는 게임 시작만 보인다');
   if (route === 'A') {
     await checkNewCharacterAfterEnding(agingChecks());
     if (wardrobeShop) assert.deepEqual((await progress()).ownedWardrobe, [], '새 판은 기본 옷으로 시작');

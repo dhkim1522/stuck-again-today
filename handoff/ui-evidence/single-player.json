@@ -1,0 +1,105 @@
+{
+  "author": "dhkim1522",
+  "changes": {
+    "src/ui/App.tsx": "3827765cd6a854252786b486dd4dcbc6225ffd7d",
+    "src/ui/ChapterApp.tsx": "4238175bbe25b6f9c174da99b62a1e6270d45a17",
+    "src/ui/ChapterEnding.tsx": "e85fd918dc9683e1848ebfb9c25ade2e622a2b38",
+    "src/ui/chapterEnding.css": "5601320d19e8c35248be9714f9555b21b37631bf",
+    "src/ui/chapterJourney.css": "4f571c27b8c4ad0aa5bf561e4030228a7d58179a",
+    "src/ui/chapterStore.ts": "c15fe0ee42aae739c06df0414bad907ca4bed45a",
+    "src/ui/lobby.css": "10bbcae22212287fbc4dbcfd209d83220eddd187"
+  },
+  "actions": [
+    {
+      "action": "로비에서 새 판을 시작하거나 하던 판을 이어 하기",
+      "files": [
+        "src/ui/App.tsx",
+        "src/ui/ChapterApp.tsx",
+        "src/ui/chapterJourney.css",
+        "src/ui/chapterStore.ts",
+        "src/ui/lobby.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/App.tsx",
+        "name": "StartView"
+      },
+      "callers": [
+        "src/ui/ChapterApp.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/single-player/before-lobby-new-390x844.png",
+          "after": "docs/screens/game-2.0/single-player/after-lobby-new-390x844.png",
+          "conditions": "390×844, 기본 글자 크기, 저장이 없는 로비"
+        },
+        {
+          "before": "docs/screens/game-2.0/single-player/before-lobby-new-320x568.png",
+          "after": "docs/screens/game-2.0/single-player/after-lobby-new-320x568.png",
+          "conditions": "320×568, 기본 글자 크기, 저장이 없는 로비"
+        },
+        {
+          "before": "docs/screens/game-2.0/single-player/before-lobby-in-progress-390x844.png",
+          "after": "docs/screens/game-2.0/single-player/after-lobby-in-progress-390x844.png",
+          "conditions": "390×844, 기본 글자 크기, 같은 진행 중 저장의 로비"
+        },
+        {
+          "before": "docs/screens/game-2.0/single-player/before-lobby-in-progress-320x568.png",
+          "after": "docs/screens/game-2.0/single-player/after-lobby-in-progress-320x568.png",
+          "conditions": "320×568, 기본 글자 크기, 같은 진행 중 저장의 로비"
+        },
+        {
+          "before": "docs/screens/game-2.0/single-player/before-lobby-records-only-390x844.png",
+          "after": "docs/screens/game-2.0/single-player/after-lobby-records-only-390x844.png",
+          "conditions": "390×844, 기본 글자 크기, 같은 완주 기록만 저장된 로비"
+        },
+        {
+          "before": "docs/screens/game-2.0/single-player/before-lobby-records-only-320x568.png",
+          "after": "docs/screens/game-2.0/single-player/after-lobby-records-only-320x568.png",
+          "conditions": "320×568, 기본 글자 크기, 같은 완주 기록만 저장된 로비"
+        }
+      ],
+      "review": {
+        "reviewer": "tester-single-player",
+        "record": "handoff/features/single-player-direction.md#독립-검수",
+        "result": "pass",
+        "steps": "판 없음, 판 있음, 완주 기록만 저장된 상태에서 로비를 열었다. Tab으로 첫 버튼에 이동하고, 새 게임을 첫 아침까지 진행한 뒤 새로고침해 이어하기를 눌렀다. 새로 시작 확인 창을 취소하고 확정했다.",
+        "observed": "판이 없으면 게임 시작만, 있으면 이어하기와 새로 시작만 보이고 완주 기록이 있어도 같다. 기존 ActionButton의 모양과 초점 테두리가 유지된다. 취소하면 저장이 그대로이고 확정하면 이름 입력으로 간다. 외부 요청은 0건이다."
+      }
+    },
+    {
+      "action": "엔딩에서 주식 성적을 보고 로비로 돌아가기",
+      "files": [
+        "src/ui/ChapterEnding.tsx",
+        "src/ui/chapterEnding.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/UiChrome.tsx",
+        "name": "ActionButton"
+      },
+      "callers": [
+        "src/ui/ChapterEnding.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/single-player/before-ending-result-390x844.png",
+          "after": "docs/screens/game-2.0/single-player/after-ending-result-390x844.png",
+          "conditions": "390×844, 기본 글자 크기, 같은 완주 기록의 주식 성적 화면"
+        },
+        {
+          "before": "docs/screens/game-2.0/single-player/before-ending-result-320x568.png",
+          "after": "docs/screens/game-2.0/single-player/after-ending-result-320x568.png",
+          "conditions": "320×568, 기본 글자 크기, 같은 완주 기록의 주식 성적 화면"
+        }
+      ],
+      "review": {
+        "reviewer": "tester-single-player",
+        "record": "handoff/features/single-player-direction.md#독립-검수",
+        "result": "pass",
+        "steps": "테스트 도구로 67세 엔딩까지 진행했다. 마지막 장면, 일대기, 주식 성적, 나이별 주식 성적 펼치기, 일대기로 돌아가기, 완료 순으로 누르고 Tab으로 초점을 옮겼다. 390×844와 320×568에서 반복했다.",
+        "observed": "랭킹 보기와 저장 문장이 없고 손익, 순자산, 접기 영역이 같은 간격으로 이어진다. 완료하면 게임 시작만 있는 로비로 가고 완주 기록이 기기에 남는다. 버튼 초점 테두리는 공통 모양이다."
+      }
+    }
+  ]
+}

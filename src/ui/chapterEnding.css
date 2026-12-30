@@ -109,15 +109,6 @@
   font-size: 0.8em;
 }
 
-.life-ending-saved {
-  margin: 18px 0 4px;
-}
-
-.life-ending-rank-launch {
-  width: 100%;
-  margin: 16px 0 12px;
-}
-
 .life-ending-amounts summary {
   box-sizing: border-box;
   min-height: var(--ui-touch);

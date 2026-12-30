@@ -46,7 +46,6 @@ const restartButton = '.lobby-restart';
 const restartConfirm = '.set-confirm[aria-labelledby="lobby-restart-title"]';
 const discover = '.discover-list:not([hidden])';
 const search = `${discover} input[type="search"]`;
-const rankingButton = '.lobby-ranking-button';
 const failures = [];
 
 async function waitFor(page, expression, label) {
@@ -175,34 +174,24 @@ async function captureConfirmation(page, name, selector) {
   }
 }
 
-async function checkRankingButton(page) {
-  const ranking = await page.eval(`(() => {
+async function checkLobbyHeader(page, buttons) {
+  const lobby = await page.eval(`(() => {
     const stage = document.querySelector('#stage');
     const header = document.querySelector('.lobby-title');
     const title = header.querySelector('.logo-title').getBoundingClientRect();
     const scale = stage.getBoundingClientRect().width / stage.offsetWidth;
-    const button = document.querySelector('${rankingButton}');
-    const { left, top, right, bottom, width, height } = button.getBoundingClientRect();
     const subtitle = header.querySelector('.lobby-subtitle').getBoundingClientRect();
     const actions = document.querySelector('.lobby-actions');
-    const actionBounds = actions.getBoundingClientRect();
-    const art = button.querySelector('img');
     return {
-      label: button.ariaLabel,
-      visibleText: button.textContent.trim(),
-      art: [art.getAttribute('alt'), art.naturalWidth, art.naturalHeight],
       loweredTitle: Math.abs(title.top - header.getBoundingClientRect().top - 17 * scale) < 1,
       subtitleUnderTitle: Math.abs(subtitle.top - title.bottom - 6 * scale) < 1,
-      besideSubtitle: top >= title.bottom && left >= subtitle.right && bottom < actionBounds.top &&
-        Math.abs(right - actionBounds.right) <= 1,
-      touchSize: width >= 43.99 && height >= 43.99,
-      oldButton: actions.textContent.includes('랭킹'),
+      rankingButton: !!document.querySelector('.lobby-ranking-button'),
+      oldButtons: /랭킹|완주 기록/.test(actions.textContent),
+      buttons: Array.from(actions.querySelectorAll('button'), button => button.textContent.trim()),
     };
   })()`);
-  assert.deepEqual(ranking, {
-    label: '자산 랭킹', visibleText: '', art: ['', 32, 32],
-    loweredTitle: true, subtitleUnderTitle: true, besideSubtitle: true, touchSize: true, oldButton: false,
-  });
+  // 싱글 게임 로비에는 랭킹·완주 기록 버튼이 없고 진행 여부에 따른 버튼만 남는다.
+  assert.deepEqual(lobby, { loweredTitle: true, subtitleUnderTitle: true, rankingButton: false, oldButtons: false, buttons });
 }
 
 async function checkWatchIcon(page, width) {
@@ -287,46 +276,26 @@ async function visibleAboveKeyboard(page, selector) {
   assert.ok(result === true || result >= 15.99, `${selector}: 키보드 위에서 읽고 누를 수 있는 조작부`);
 }
 
-async function accountKeyboard(page, width, height, kind) {
-  const labels = await page.eval('Array.from(document.querySelectorAll(".ac-form input"), input => input.ariaLabel)');
-  const field = label => `.ac-form input[aria-label="${label}"]`;
-  const focus = selector => page.eval(`document.querySelector(${JSON.stringify(selector)}).focus({ preventScroll: true })`);
-  await focus(field(labels[0]));
-  await keyboard(page, width, height, 'account', kind, async () => {
-    for (const label of labels) {
-      // 이미 키보드가 열린 채로 다음 입력칸으로 옮겨도 그 칸이 가려지지 않아야 한다.
-      await focus(field(label));
-      await visibleAboveKeyboard(page, field(label));
-    }
-    await page.eval('document.querySelector(".ac-modal").scrollTop = document.querySelector(".ac-modal").scrollHeight');
-    await visibleAboveKeyboard(page, '.ac-form .ac-go');
-  });
-}
-
 async function backToDiscover(page) {
   await tap(page, '.stock-detail [aria-label="종목 목록으로"]');
   await waitFor(page, `!!document.querySelector(${JSON.stringify(discover)}) && !document.querySelector('.stock-detail')`, '종목 목록 복귀');
 }
 
-function stubLifeApi() {
-  const realFetch = window.fetch.bind(window);
-  window.uiLayoutRankingReady = false;
-  window.fetch = (input, options) => {
-    // 새 게임은 서버 기록을 만들지 않고, 랭킹은 브라우저에서 고정 응답을 받는다.
-    const url = String(input);
-    if (url.endsWith('/api/life-runs')) return Promise.resolve(new Response('{}', { status: 503 }));
-    if (!url.endsWith('/api/life-rankings')) return realFetch(input, options);
-    if (!window.uiLayoutRankingReady) return Promise.resolve(new Response('{}', { status: 503 }));
-    const data = {
-      total: 2,
-      me: null,
-      entries: [
-        { rank: 1, nickname: '모바일화면검수열두글자', finalNetWorth: 9876543210 },
-        { rank: 2, nickname: 'LayoutTester', finalNetWorth: -123456789 },
-      ],
-    };
-    return Promise.resolve(Response.json(data));
+function recordServerRequests() {
+  // 싱글 게임은 서버에 보내지 않는다. 보낸 요청이 있으면 주소를 남겨 검사가 실패하게 한다.
+  window.serverRequests = [];
+  const note = url => {
+    const target = new URL(String(url), location.href);
+    if (target.origin !== location.origin || target.pathname.startsWith('/api/')) window.serverRequests.push(target.href);
   };
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (input, options) => { note(input instanceof Request ? input.url : input); return realFetch(input, options); };
+  const realOpen = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (method, url, ...rest) { note(url); return realOpen.call(this, method, url, ...rest); };
+  if (navigator.sendBeacon) {
+    const realBeacon = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = (url, data) => { note(url); return realBeacon(url, data); };
+  }
 }
 
 async function checkSetupDraft(page, expected) {
@@ -371,20 +340,16 @@ async function play(page, base, width, height) {
   await waitFor(page, '!!document.querySelector(".lobby-start")', '로비');
   const defaultHeadsetLobby = wardrobeLayers(`.lobby-wardrobe${defaultLook}`, 'base', 'hair', 'accessory');
   await waitFor(page, defaultHeadsetLobby, '새 게임 로비에서 기본 머리와 헤드셋 레이어 표시');
-  const lobbyLayout = { targets: ['.lobby-title'], touch: [rankingButton, '.lobby-actions button'] };
-  const focusedRankingButton = `document.activeElement?.matches('${rankingButton}')`;
-  await check('로비', '.lobby', lobbyLayout, () => checkRankingButton(page));
+  const lobbyLayout = { targets: ['.lobby-title'], touch: ['.lobby-actions button'] };
+  await check('로비', '.lobby', lobbyLayout, () => checkLobbyHeader(page, ['게임 시작']));
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-lobby.png`));
+  // 랭킹 버튼이 빠져 첫 Tab은 바로 게임 시작으로 간다.
   await pressKey(page, 'Tab', 9);
-  await waitFor(page, `${focusedRankingButton} && document.activeElement.matches(':focus-visible')`, '랭킹 버튼 키보드 포커스');
-  await pressKey(page, 'Enter', 13);
-  await waitFor(page, 'document.activeElement?.id === "life-rank-heading"', '저장 없는 로비에서 랭킹 열기');
-  await pressKey(page, 'Escape', 27);
-  await waitFor(page, focusedRankingButton, '랭킹 닫고 랭킹 버튼으로 복귀');
+  await waitFor(page, `document.activeElement?.matches('.lobby-start') && document.activeElement.matches(':focus-visible')`, '게임 시작 키보드 포커스');
 
   await tap(page, '.lobby-start');
   await check('이름 입력과 넓은 입력칸', '.lobby-name', { touch: ['#player-name', '.lobby-form-buttons button'] }, async label => {
-    assert.ok(await page.eval(`!document.querySelector('${rankingButton}')`), '이름 입력에서 랭킹 버튼 숨김');
+    assert.ok(await page.eval(`!document.querySelector('.lobby-ranking-button')`), '이름 입력에 랭킹 버튼 없음');
     await checkNameForm(page, label);
     await checkNameForm(page, `${label} · 기본 너비 확대`, { enlarge: true });
   });
@@ -741,7 +706,7 @@ async function play(page, base, width, height) {
   await waitFor(page, wardrobeVisible, '로비의 네 부위 선택과 웅덩이 반사');
   await page.send('Page.reload', { ignoreCache: true });
   await waitFor(page, wardrobeVisible, '새로고침 후 로비 착용 유지');
-  await check('이어하기 로비', '.lobby', lobbyLayout, () => checkRankingButton(page));
+  await check('이어하기 로비', '.lobby', lobbyLayout, () => checkLobbyHeader(page, ['이어하기', '새로 시작']));
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-wardrobe-lobby.png`));
   const askToRestart = async () => {
     await tap(page, restartButton);
@@ -753,7 +718,7 @@ async function play(page, base, width, height) {
   await askToRestart();
   await check('새로 시작 확인', restartConfirm, { targets: ['h2'], touch: ['button'] }, async () => {
     await checkConfirmationCopy(page, restartConfirm, '새로 시작할까요?', '새로 시작하면 진행 중인 게임 기록이 지워져요.');
-    assert.ok(await page.eval(`!!document.querySelector('${rankingButton}')?.closest('[inert]')`), '확인 창에서 랭킹 버튼 조작 차단');
+    assert.ok(await page.eval(`!!document.querySelector('.lobby-continue')?.closest('[inert]')`), '확인 창에서 로비 버튼 조작 차단');
     await pressKey(page, 'Tab', 9);
     assert.equal(await page.eval('document.activeElement.textContent.trim()'), '새로 시작');
     await pressKey(page, 'Tab', 9);
@@ -771,46 +736,11 @@ async function play(page, base, width, height) {
     await checkNameForm(page, label);
   });
   await tap(page, '.lobby-form-buttons button', '뒤로');
-  await tap(page, rankingButton);
-  await waitFor(page, '!!document.querySelector(".life-rank-error")', '랭킹 오류 상태');
-  await check('자산 랭킹 · 다시 시도', '.life-ranking', {
-    touch: ['.life-rank-header button', '.life-rank-error button'], scroll: ['.life-rank-body'],
-  });
-  await page.eval('window.uiLayoutRankingReady = true');
-  await tap(page, '.life-rank-error button');
-  await waitFor(page, '!!document.querySelector(".life-rank-list")', '랭킹 목록');
-  await check('자산 랭킹 · 기록', '.life-ranking', {
-    targets: ['.life-rank-row', '.life-rank-name', '.life-rank-amount'],
-    touch: ['.life-rank-header button', '.life-rank-own button'], scroll: ['.life-rank-body'],
-  });
-  // 등록된 패스키가 있는 브라우저에서 보이는 로그인 조작을 검사한다.
-  await page.eval('localStorage.setItem("stuck-again-today-chapters:account-passkey", "layout-tester")');
-  await tap(page, '.life-rank-own button', '로그인');
-  const account = '.ac-modal';
-  await check('랭킹 계정 · 로그인', account, {
-    targets: ['.ac-form button'], touch: ['.ac-head button', '.ac-field', '.ac-fpbtn'],
-  }, async () => {
-    await checkIcon(page, '.ac-fpbtn .icon', 'fingerprint', { size: 26 });
-    assert.equal(await page.eval('document.querySelector(".ac-fpbtn").textContent.trim()'), '기기 인증으로 로그인');
-  });
-  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-passkey.png`));
-  await accountKeyboard(page, width, height, 'visual');
-  await tap(page, `${account} button`, '비밀번호를 잊었어요');
-  await check('랭킹 계정 · 비밀번호 재설정', account, {
-    targets: ['.ac-form button', '.ac-field'], touch: ['.ac-head button'],
-  });
-  await accountKeyboard(page, width, height, 'layout');
-  await tap(page, `${account} [aria-label="로그인으로"]`);
-  await waitFor(page, `document.activeElement?.closest('${account}[aria-label="로그인"]') &&
-    document.activeElement.textContent.trim() === '비밀번호를 잊었어요'`, '재설정에서 로그인과 원래 조작으로 초점 복귀');
-  await tap(page, `${account} button`, '간단 가입');
-  await check('랭킹 계정 · 가입', account, {
-    targets: ['.ac-form button', '.ac-field'], touch: ['.ac-head button'],
-  });
-  await accountKeyboard(page, width, height, 'visual');
-  await tap(page, `${account} [aria-label="닫기"]`);
-  await tap(page, '.life-rank-header [aria-label="뒤로"]');
-  await waitFor(page, `${focusedRankingButton} && !!document.querySelector('.lobby-continue')`, '이어하기 로비의 랭킹 버튼으로 복귀');
+  // 싱글 게임은 랭킹·로그인을 열 길이 없고, 여기까지 서버에 요청하지 않는다.
+  await waitFor(page, '!!document.querySelector(".lobby-continue")', '이름 입력에서 이어하기 로비로 복귀');
+  await checkLobbyHeader(page, ['이어하기', '새로 시작']);
+  assert.ok(await page.eval('!document.querySelector(".ac-modal, .life-ranking")'), '랭킹과 로그인 창 없음');
+  assert.deepEqual(await page.eval('window.serverRequests'), [], '새 게임부터 로비 복귀까지 서버 요청 0');
 
   await tap(page, '.lobby-continue');
   await tap(page, '.chapter-more-button');
@@ -848,7 +778,7 @@ try {
   page = await launch({ port: Number(CHROME_PORT ?? 9498) });
   await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `Date.now = () => ${Date.now()}; (${stubLifeApi})();` });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `Date.now = () => ${Date.now()}; (${recordServerRequests})();` });
   for (const [width, height] of [[320, 568], [360, 780], [390, 844]]) {
     try {
       await play(page, base, width, height);

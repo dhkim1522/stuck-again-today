@@ -3,8 +3,8 @@
 import { createServer } from 'vite';
 import { launch } from './lib/chrome.mjs';
 
-const server = await createServer({
-  mode: 'chapters', logLevel: 'error', server: { host: '127.0.0.1', port: 0 },
+const serve = define => createServer({
+  mode: 'chapters', logLevel: 'error', server: { host: '127.0.0.1', port: 0 }, define,
   plugins: [{ name: 'blank-test-page', configureServer(vite) {
     vite.middlewares.use('/blank', (_req, res) => {
       res.setHeader('Content-Type', 'text/html');
@@ -12,20 +12,28 @@ const server = await createServer({
     });
   } }],
 });
+// 제품은 서버를 껐다. 이전에 서버에 등록한 판의 저장 규칙은 단위 검사처럼 서버를 켠 판에서 확인하고,
+// 서버를 끈 판은 따로 띄워 보낼 곳 없는 입력이 쌓이지 않는지 본다.
+const passes = [[{ 'import.meta.env.VITEST': '"true"' }, exercise], [undefined, offline]];
 let chrome;
 try {
-  await server.listen();
-  const url = server.resolvedUrls.local[0] + 'blank';
   chrome = await launch({ port: 9376 });
-  await chrome.goto(url, 100);
-  const result = await chrome.send('Runtime.evaluate', {
-    expression: '(' + exercise.toString() + ')()', awaitPromise: true, returnByValue: true, userGesture: true,
-  });
-  if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
-  console.log(result.result.value.join('\n'));
+  for (const [define, run] of passes) {
+    const server = await serve(define);
+    try {
+      await server.listen();
+      await chrome.goto(server.resolvedUrls.local[0] + 'blank', 100);
+      const result = await chrome.send('Runtime.evaluate', {
+        expression: '(' + run.toString() + ')()', awaitPromise: true, returnByValue: true, userGesture: true,
+      });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+      console.log(result.result.value.join('\n'));
+    } finally {
+      await server.close();
+    }
+  }
 } finally {
   chrome?.close();
-  await server.close();
 }
 
 async function exercise() {
@@ -329,5 +337,90 @@ async function exercise() {
   Object.defineProperty(tab, 'indexedDB', { configurable: true, value: undefined });
   check((await other.loadChapter()).reason === 'unavailable', '브라우저 저장 미지원 표시');
   tab.close();
+  return checks;
+}
+
+async function offline() {
+  const checks = [];
+  const check = (ok, what) => {
+    if (!ok) throw new Error(what);
+    checks.push(what);
+  };
+  const requests = [];
+  const fetchReal = window.fetch;
+  window.fetch = (input, init) => {
+    requests.push(String(input?.url ?? input));
+    return fetchReal(input, init);
+  };
+  const [engine, store, { World }, { newAccount }, { Calendar }, { LIFE_AGES }, { lifeServerUrl }] = await Promise.all([
+    import('/src/engine/chapterProgress.ts'), import('/src/ui/chapterStore.ts'), import('/src/engine/world.ts'),
+    import('/src/engine/player.ts'), import('/src/engine/calendar.ts'), import('/src/engine/chapterLife.ts'),
+    import('/src/net/lifeVerification.ts'),
+  ]);
+  check(lifeServerUrl() === '', '제품 빌드는 로컬 주소에서도 서버를 끔');
+  const keys = () => new Promise((resolve, reject) => {
+    const r = indexedDB.open('stuck-again-today-chapters', 1);
+    r.onerror = () => reject(r.error);
+    r.onsuccess = () => {
+      const tx = r.result.transaction('progress');
+      const request = tx.objectStore('progress').getAllKeys();
+      tx.oncomplete = () => { r.result.close(); resolve(request.result); };
+    };
+  });
+  const setup = (entryDate, age, cash) => {
+    const seed = 'off-' + age;
+    const world = new World({ seed, calendar: new Calendar(entryDate, []) });
+    const account = newAccount(world, entryDate);
+    account.cash = account.base = cash;
+    return { age, target: 1, market: { seed, startDate: entryDate, entryDate, dataVersion: 'test' },
+      account, world, dataVersion: 'test' };
+  };
+  const dates = ['2026-01-12', '2027-01-12', '2028-01-12', '2029-01-12', '2030-01-14'];
+  let market = setup(dates[0], LIFE_AGES[0], 5_000_000);
+  // 서버에 등록했던 판: 확인 자료와 순번을 가진 채 이어 간다.
+  const play = { name: '기기 완주' };
+  const verification = { token: 'enrolled-before-single-player', seq: 3 };
+  let current = { ...engine.createChapterProgress('offline-run', market, market.account), play, verification };
+  check((await store.saveChapter(null, current)).ok, '서버에 등록했던 판을 기기에 저장');
+  let saved = 0;
+  for (const index of LIFE_AGES.keys()) {
+    const p = (await store.loadChapter()).progress;
+    const upgraded = engine.updatePlayingAccount(p, p.account).next;
+    check((await store.saveChapter(engine.chapterCursor(p), upgraded, false, { kind: 'speed', at: p.account.at, speed: 2 })).ok,
+      LIFE_AGES[index] + '세 입력을 남긴 저장 성공');
+    saved++;
+    const before = (await store.loadChapter()).progress;
+    const advanced = engine.advanceChapter(before, market, { day: market.account.startDay, minute: 420 });
+    check(advanced.ok, LIFE_AGES[index] + '세 결산 준비 ' + (advanced.reason ?? ''));
+    const finish = { ...advanced.next, play };
+    if (index === LIFE_AGES.length - 1) {
+      // 완주 기록은 생활 기록이 있는 판에서만 만든다. 1년 시장을 돌리지 않으려고 마지막 결산에만 붙인다.
+      const settled = await store.saveChapter(engine.chapterCursor(before), { ...finish, facts: [] });
+      check(settled.ok, '67세 결산 저장 ' + (settled.reason ?? ''));
+      break;
+    }
+    const settled = await store.saveChapter(engine.chapterCursor(before), finish);
+    check(settled.ok, LIFE_AGES[index] + '세 결산 저장 ' + (settled.reason ?? ''));
+    const arrival = engine.chooseChapterLife(finish, { id: 'next', cost: 0 }, cash => {
+      market = setup(dates[index + 1], LIFE_AGES[index + 1], cash);
+      return market;
+    }).next;
+    check((await store.saveChapter(engine.chapterCursor(finish), arrival)).ok, LIFE_AGES[index + 1] + '세 도착 저장');
+    const next = engine.startArrivedChapter(arrival).next;
+    check((await store.saveChapter(engine.chapterCursor(arrival), next)).ok, LIFE_AGES[index + 1] + '세 시작 저장');
+  }
+  const last = (await store.loadChapter()).progress;
+  const completed = await store.loadCompletedLives();
+  const stored = await keys();
+  check(last.phase === 'choice' && last.chapter === LIFE_AGES.length && last.verification.token === verification.token &&
+    last.verification.seq === verification.seq + saved, '서버에 등록했던 판이 같은 확인 자료로 67세 결산까지 이어짐 ' +
+    JSON.stringify([last.phase, last.chapter, last.verification, saved]));
+  check(completed.length === 1 && completed[0].runId === 'offline-run' && completed[0].name === play.name,
+    '서버 없이 완주 기록을 저장 ');
+  check(!stored.some(key => Array.isArray(key) && key[0] === 'input'), '보낼 곳 없는 입력을 IndexedDB에 쌓지 않음');
+  store.flushLifeInputs();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  window.fetch = fetchReal;
+  check(requests.length === 0, '서버 요청 0건');
   return checks;
 }

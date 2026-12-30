@@ -14,7 +14,7 @@
 | 선택 뒤 장소와 쓴 돈 | 진행. 시계 감기 → 결과 자막 → 장면 복귀 | `App.tsx` · `PlaceResult.tsx` · `SceneClock.tsx` | `life-choice.css` · `onboard.css` |
 | 하루 장면과 시간 | 진행·알림. 오늘 할 일 → 시계와 다음 행동 | `App.tsx` · `SceneClock.tsx` · `DailyAttention.tsx` · `SpeedSeg.tsx` | `daily-play.css` · `hud-controls.css` |
 | 메뉴와 설정 | 목록·확인. 탭, 게임 나가기, 취소 시 원래 조작으로 복귀 | `ChapterMore.tsx` · `Settings.tsx` | `chapter-more.css` · `settings.css` |
-| 일정과 랭킹 | 목록·상세. 약속·발표, 자산 순위와 기록 | `ChapterSchedule.tsx` · `ChapterRanking.tsx` | `chapter-more.css` · `chapterRanking.css` |
+| 일정과 랭킹 | 목록·상세. 약속·발표. 자산 순위는 싱글 게임으로 바꾸며 진입을 껐다 | `ChapterSchedule.tsx` · `ChapterRanking.tsx`(보관) | `chapter-more.css` · `chapterRanking.css` |
 | 직업과 채용 | 내 정보 → 직업 → 공고 지원·지원 현황. 면접과 제안은 생활과 일정에서 답변 | `ChapterMore.tsx` · `EmploymentPanel.tsx` · `ArticleRow.tsx` · `BlindDateCard.tsx` | `employment-panel.css` · `article-row.css` · `event-layout.css` |
 | 내 정보와 내 모습 | 상세·목록. 착용 → 저장 → 닫기 | `CharacterInfo.tsx` · `CharacterPortrait.tsx` · `CharacterWardrobe.tsx` | `character-info.css` · `character-portrait.css` · `character-wardrobe.css` · `wardrobe-options.css` |
 | 상점 | 목록·상세·확인·결과. 상품 → 구매 → 내 모습 | `WardrobeShop.tsx` · `WardrobeItemImage.tsx` | `wardrobe-shop.css` |

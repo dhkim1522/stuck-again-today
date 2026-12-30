@@ -1,12 +1,15 @@
 import { CURRENT_LIFE_MARKET_GENERATOR, LIFE_RULESET, type LifeEnrollment } from '../engine/lifeVerification.ts';
 import { request } from './client.ts';
 
-/** Separate from the legacy social API and its account token. */
+// 싱글 게임으로 바꾸며 랭킹·로그인·서버 전송을 껐다. 단위 검사(vitest)에서만 로컬 주소로 다시 켠다.
+const LIFE_SERVER_ENABLED = import.meta.env?.VITEST === 'true';
+
+/** Separate from the legacy social API and its account token. Empty means the run stays on this device. */
 export function lifeServerUrl() {
-  if (import.meta.env?.MODE !== 'chapters' || !globalThis.location) return '';
+  if (!LIFE_SERVER_ENABLED || import.meta.env?.MODE !== 'chapters' || !globalThis.location) return '';
   const host = location.hostname;
-  if (host === 'localhost' || host === '127.0.0.1') return import.meta.env.VITE_SERVER_URL?.replace(/\/+$/, '') || 'http://' + host + ':8787';
-  return host === 'stuck-again-today.dhplay.workers.dev' ? 'https://stuck-again-today-api.dhplay.workers.dev' : '';
+  return host === 'localhost' || host === '127.0.0.1'
+    ? import.meta.env.VITE_SERVER_URL?.replace(/\/+$/, '') || 'http://' + host + ':8787' : '';
 }
 
 export interface LifeRankingEntry {

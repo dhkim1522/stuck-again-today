@@ -24,7 +24,7 @@
 | 3 첫 출근·도움말 | Opening, GuideNote | 조작 대상을 강조하는 FirstDayCoach는 실제 버튼 입력을 기다린다. |
 | 4 하루 장면·시간 | SceneClock, SpeedSeg, TopAlert | 근무 시계와 새 아침의 시각 출처, 알림을 열 수 있는지가 다르다. |
 | 5 메뉴·설정 | ChapterDialog, SoundSettings, ConfirmationDialog | 메뉴와 도구의 껍데기를 공유한다. 나가기는 저장 실패 시 복구가 필요하다. |
-| 6 일정·랭킹 | AppointmentRow, AnnouncementArticle, ChapterRanking | 로비와 엔딩의 랭킹은 같은 화면을 열고 이전 위치로 돌아간다. |
+| 6 일정 | AppointmentRow, AnnouncementArticle | 싱글 게임으로 바꾸며 로비와 엔딩의 랭킹 진입을 껐다. ChapterRanking은 코드만 남아 있고 호출하는 화면이 없다. |
 | 7 직업·채용 | EmploymentPanel, ArticleRow, LifeChoiceActions, LifeChoiceDialog | 현황은 조회 전용이다. 면접과 입사 결정은 생활 연락에서 하고 일정에서 다시 연다. |
 | 8 내 정보·내 모습 | CharacterWardrobe, useCharacterPortrait | 플레이 중에는 선택 즉시 착용한다. 상점 경유 시 해당 아이템에 초점만 준다. |
 | 9 상점 | WardrobeItemImage, CharacterWardrobe | 가격·잔액·구매 실패가 필요한 구매 상세와 착용 선택은 구분한다. |

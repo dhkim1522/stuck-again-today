@@ -1,4 +1,2 @@
-.chapter-record-list { max-height: calc(100% - 52px); overflow-y: auto; }
 .chapter-save-status { padding: 12px; text-align: center; }
 .chapter-save-status p { margin: 0; word-break: keep-all; }
-.chapter-record-list button small { display: block; margin-top: 4px; color: var(--sub); }

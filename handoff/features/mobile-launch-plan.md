@@ -2,6 +2,8 @@
 
 2026-12-12 기준. 최신 2.0 번들을 Android와 iOS 앱에 묶었다. iPhone 시뮬레이터에서 오프라인 새 게임의 첫 아침과 강제 종료 뒤 이어하기를 확인했다. 스토어 제출은 iOS 서명과 두 플랫폼의 실제 출시 후보 검수가 남아 있다. [이번 작업 결과](mobile-readiness.md) · [Android](mobile-app-bootstrap.md) · [iOS](ios-app-bootstrap.md)
 
+> **2026-12-30 변경:** 앱은 로그인·랭킹 없는 싱글 게임으로 출시한다. 2절의 순위표와 로그인, 3절의 계정 삭제 준비는 필요 없다. [싱글 게임 전환](single-player-direction.md)
+
 ## 완료한 것과 이어받을 파일
 
 | 상태 | 작업 | 이어받을 근거 |

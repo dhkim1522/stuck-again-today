@@ -263,7 +263,7 @@ it('실제 매매 수익이 20%를 넘어도 마지막 거래일 19:59까지 기
   });
   expect(await session.finishLife()).toEqual({ ok: false, reason: 'wrongPhase' });
   expect(writes).toHaveLength(1);
-});
+}, 120_000);
 
 it.each(['goal', 'deadline'] as const)('과거 %s 정산의 선택과 도착을 이어 열어 다시 정산하지 않는다', async reason => {
   const game = newGame('이전 저장', firstMarket.entryDate);

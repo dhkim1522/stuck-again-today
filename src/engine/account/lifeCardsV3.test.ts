@@ -17,13 +17,14 @@ import {
   drawNewStoryCard, followUpLeadDays, joinedDayThisAge, MAX_SHOWS_PER_AGE, newStoryBlockOpens, newStoryCandidates, newStoryChanceDay,
   newStoryPool,
 } from './lifeCardsV3Draw.ts';
-import { runLifeCards } from '../../tools/lifeCardRun.ts';
+import { runLifeCards, type CardRunAge } from '../../tools/lifeCardRun.ts';
 import { LIFE_CARD_TIMES } from '../../data/lifeCardTimes.ts';
 import { lifeCardTimeFits } from './lifeCardTime.ts';
 import { conditionsFor } from './valuation.ts';
 import { lifeChoicesShort } from '../../ui/lifeCardShortfall.ts';
 
 const SEED = '0123456789abcdef0123456789abcdef';
+const OTHER_SEED = 'fedcba9876543210fedcba9876543210';
 const MORNING = 9 * 60;
 
 function setup(age: number, log: Partial<LifeCardLog> = {}, seed = SEED) {
@@ -49,6 +50,14 @@ function daysOf(a: Account, world: GameWorld, last: number, id: string, from = a
 }
 
 const carBought = (a: Account, day: number) => { a.forks = [{ id: 'buy-car', day, pending: false, choice: 'yes' }]; };
+
+// 한 인생을 끝까지 돌리는 데 오래 걸려 시드마다 한 번만 계산한다. 함께 쓰는 결과이므로 검사에서 고치지 않는다
+const lifeRuns = new Map<string, CardRunAge[]>();
+function lifeRun(seed: string): CardRunAge[] {
+  let run = lifeRuns.get(seed);
+  if (!run) lifeRuns.set(seed, run = runLifeCards(seededLifeMarketsV3(seed), seed, { forkYes: 0.5, dating: () => true }));
+  return run;
+}
 
 describe('새 판 생활 카드 조건', () => {
   it('그 나이 범위의 카드만 후보에 든다', () => {
@@ -228,7 +237,7 @@ describe('새 판 생활 카드 조건', () => {
     expect(paid).toEqual([expect.objectContaining({ day: shown[0]!.day, amount: -1500000, note: '임플란트' })]);
   });
 
-  it('중고 모니터를 파는 카드는 29세에 모니터를 직접 골라 산 판에서만 뜬다', () => {
+  describe('중고 모니터를 파는 카드는 29세에 모니터를 직접 골라 산 판에서만 뜬다', () => {
     // 29세 둘째 주 출근길의 모니터 이야기(1주차 이야기 흐름)에서 고른 답이 lifeCardLog를 거쳐 35·45세로 넘어간다
     const play = (pick: 0 | 1 | 'none' | 'auto') => {
       const young = setup(29);
@@ -263,21 +272,28 @@ describe('새 판 생활 카드 조건', () => {
         at45: daysOf(late.a, late.world, late.last, 'secondhand').length,
       };
     };
-    const bought = play(0);
-    expect(bought.picked).toContain('secondhand-monitor:0');
-    expect(bought.at35).toBeGreaterThan(0);
-    expect(bought.at45).toBeGreaterThan(0);
-    for (const pick of [1, 'none', 'auto'] as const) {
+
+    it('산 판에는 35·45세에 뜬다', () => {
+      const bought = play(0);
+      expect(bought.picked).toContain('secondhand-monitor:0');
+      expect(bought.at35).toBeGreaterThan(0);
+      expect(bought.at45).toBeGreaterThan(0);
+    });
+
+    it.each([1, 'none', 'auto'] as const)('직접 골라 사지 않은 판(%s)에는 뜨지 않는다', pick => {
       const r = play(pick);
       expect(r.picked, String(pick)).not.toContain('secondhand-monitor:0');
       expect([r.at35, r.at45], String(pick)).toEqual([0, 0]);
-    }
-    // 카드를 못 본 판(29세 기록이 없는 판)
-    const unseen = setup(35);
-    expect(daysOf(unseen.a, unseen.world, unseen.last, 'secondhand')).toEqual([]);
-    // 같은 모니터는 한 번만 판다
-    const sold = setup(45, { seen: ['secondhand-monitor', 'secondhand'], picked: ['secondhand-monitor:0'] });
-    expect(daysOf(sold.a, sold.world, sold.last, 'secondhand')).toEqual([]);
+    });
+
+    it('카드를 못 본 판과 이미 판 판에는 뜨지 않는다', () => {
+      // 카드를 못 본 판(29세 기록이 없는 판)
+      const unseen = setup(35);
+      expect(daysOf(unseen.a, unseen.world, unseen.last, 'secondhand')).toEqual([]);
+      // 같은 모니터는 한 번만 판다
+      const sold = setup(45, { seen: ['secondhand-monitor', 'secondhand'], picked: ['secondhand-monitor:0'] });
+      expect(daysOf(sold.a, sold.world, sold.last, 'secondhand')).toEqual([]);
+    });
   });
 
   it('퇴근길 지하철 카드는 재직 중에만 뜬다', () => {
@@ -416,38 +432,34 @@ describe('안 나온 카드부터, 한 나이에 한 번(1회차 재주행 가4)
 });
 
 describe('새 판 한 인생', () => {
-  it('한 인생에서 같은 카드는 그날만의 카드가 아니면 한 나이에 한 번이다', () => {
+  it.each([OTHER_SEED, SEED])('한 인생에서 같은 카드는 그날만의 카드가 아니면 한 나이에 한 번이다(시드 %s)', seed => {
     const pool = new Map(newStoryPool().map(e => [e.card.id, e]));
-    for (const seed of ['fedcba9876543210fedcba9876543210', SEED]) {
-      const run = runLifeCards(seededLifeMarketsV3(seed), seed, { forkYes: 0.5, dating: () => true });
-      for (const r of run) {
-        const counts = new Map<string, number>();
-        for (const e of r.account.lifeCardLog!.here) counts.set(e.card, (counts.get(e.card) ?? 0) + 1);
-        for (const [id, n] of counts) if (pool.get(id) && !pool.get(id)!.card.always)
-          expect(n, `${seed} ${r.age}세 ${id}`).toBe(1);
-      }
+    const run = lifeRun(seed);
+    for (const r of run) {
+      const counts = new Map<string, number>();
+      for (const e of r.account.lifeCardLog!.here) counts.set(e.card, (counts.get(e.card) ?? 0) + 1);
+      for (const [id, n] of counts) if (pool.get(id) && !pool.get(id)!.card.always)
+        expect(n, `${seed} ${r.age}세 ${id}`).toBe(1);
     }
   });
 
   it('한 나이에 같은 카드는 세 번 이하, 한 번 카드는 규칙대로 뜬다', () => {
     const once = new Map(newStoryPool().filter(e => e.once).map(e => [e.card.id, e.once!]));
-    for (const seed of ['fedcba9876543210fedcba9876543210']) {
-      const life = new Set<string>();
-      const run = runLifeCards(seededLifeMarketsV3(seed), seed, { forkYes: 0.5, dating: () => true });
-      for (const r of run) {
-        const here = r.account.lifeCardLog!.here;
-        const counts = new Map<string, number>();
-        for (const e of here) counts.set(e.card, (counts.get(e.card) ?? 0) + 1);
-        for (const [id, n] of counts) {
-          expect(n, `${r.age}세 ${id}`).toBeLessThanOrEqual(MAX_SHOWS_PER_AGE);
-          if (once.has(id)) expect(n, `${r.age}세 ${id}`).toBe(1);
-          if (once.get(id) === 'life') {
-            expect(life.has(id), `${r.age}세 ${id}`).toBe(false);
-            life.add(id);
-          }
+    const life = new Set<string>();
+    const run = lifeRun(OTHER_SEED);
+    for (const r of run) {
+      const here = r.account.lifeCardLog!.here;
+      const counts = new Map<string, number>();
+      for (const e of here) counts.set(e.card, (counts.get(e.card) ?? 0) + 1);
+      for (const [id, n] of counts) {
+        expect(n, `${r.age}세 ${id}`).toBeLessThanOrEqual(MAX_SHOWS_PER_AGE);
+        if (once.has(id)) expect(n, `${r.age}세 ${id}`).toBe(1);
+        if (once.get(id) === 'life') {
+          expect(life.has(id), `${r.age}세 ${id}`).toBe(false);
+          life.add(id);
         }
-        expect(here.map(e => e.card)).toEqual(r.cards.filter(c => c.day >= r.startDay).map(c => c.card));
       }
+      expect(here.map(e => e.card)).toEqual(r.cards.filter(c => c.day >= r.startDay).map(c => c.card));
     }
   });
 
@@ -632,36 +644,34 @@ describe('45세 가을·연말 카드(#50, 13-midlife-cards)', () => {
 describe('한 해에 고르게 뽑기(#50)', () => {
   const pool = new Map(newStoryPool().map(e => [e.card.id, e]));
 
-  it('여러 시드의 한 인생에서 카드 없는 기간이 길지 않고 빈 달이 없다', () => {
-    for (const seed of [SEED, 'fedcba9876543210fedcba9876543210']) {
-      const run = runLifeCards(seededLifeMarketsV3(seed), seed, { forkYes: 0.5, dating: () => true });
-      for (const r of run) {
-        // 55세 산책(회사에 다니는 판 19:00, 떠난 판 09:00)이 열릴 수 있는 날에는 그 앞뒤 60분에 생활 카드를 띄우지 않는다(#50)
-        const walks = retirementWalkOpenings(r.age, r.startDay, chapterDeadline(r.world.calendar, r.startDay), r.world.calendar);
-        expect(walks.length > 0, `${seed} ${r.age}세 산책`).toBe(r.age === 55);
-        for (const walk of walks) {
-          for (const c of r.account.cards.filter(c => c.day === walk.day)) {
-            expect(Math.abs(c.minute - walk.minute), `${seed} ${c.card} ${r.world.calendar.dateOf(c.day)}`).toBeGreaterThanOrEqual(60);
-          }
+  it.each([SEED, OTHER_SEED])('한 인생에서 카드 없는 기간이 길지 않고 빈 달이 없다(시드 %s)', seed => {
+    const run = lifeRun(seed);
+    for (const r of run) {
+      // 55세 산책(회사에 다니는 판 19:00, 떠난 판 09:00)이 열릴 수 있는 날에는 그 앞뒤 60분에 생활 카드를 띄우지 않는다(#50)
+      const walks = retirementWalkOpenings(r.age, r.startDay, chapterDeadline(r.world.calendar, r.startDay), r.world.calendar);
+      expect(walks.length > 0, `${seed} ${r.age}세 산책`).toBe(r.age === 55);
+      for (const walk of walks) {
+        for (const c of r.account.cards.filter(c => c.day === walk.day)) {
+          expect(Math.abs(c.minute - walk.minute), `${seed} ${c.card} ${r.world.calendar.dateOf(c.day)}`).toBeGreaterThanOrEqual(60);
         }
-        const days = r.account.lifeCardLog!.here.filter(e => pool.has(e.card)).map(e => e.day - r.startDay);
-        let gap = 0;
-        let prev = -1;
-        for (const day of [...days, r.days]) {
-          gap = Math.max(gap, day - prev - 1);
-          prev = day;
-        }
-        // 45세도 가을·연말 카드(13-midlife-cards)가 들어와 다른 나이와 같은 기준이다(측정: handoff/features/v2-1-playthrough-fixes.md)
-        expect(gap, `${seed} ${r.age}세`).toBeLessThanOrEqual(20);
-        const months = new Map<string, number>();
-        // 장의 마지막 달(다음 해 1월)은 며칠뿐이라 뺀다
-        for (let o = 0; o < r.days - 10; o++) months.set(r.world.calendar.dateOf(r.startDay + o).slice(0, 7), 0);
-        for (const day of days) {
-          const month = r.world.calendar.dateOf(r.startDay + day).slice(0, 7);
-          if (months.has(month)) months.set(month, months.get(month)! + 1);
-        }
-        for (const [month, n] of months) expect(n, `${seed} ${r.age}세 ${month}`).toBeGreaterThan(0);
       }
+      const days = r.account.lifeCardLog!.here.filter(e => pool.has(e.card)).map(e => e.day - r.startDay);
+      let gap = 0;
+      let prev = -1;
+      for (const day of [...days, r.days]) {
+        gap = Math.max(gap, day - prev - 1);
+        prev = day;
+      }
+      // 45세도 가을·연말 카드(13-midlife-cards)가 들어와 다른 나이와 같은 기준이다(측정: handoff/features/v2-1-playthrough-fixes.md)
+      expect(gap, `${seed} ${r.age}세`).toBeLessThanOrEqual(20);
+      const months = new Map<string, number>();
+      // 장의 마지막 달(다음 해 1월)은 며칠뿐이라 뺀다
+      for (let o = 0; o < r.days - 10; o++) months.set(r.world.calendar.dateOf(r.startDay + o).slice(0, 7), 0);
+      for (const day of days) {
+        const month = r.world.calendar.dateOf(r.startDay + day).slice(0, 7);
+        if (months.has(month)) months.set(month, months.get(month)! + 1);
+      }
+      for (const [month, n] of months) expect(n, `${seed} ${r.age}세 ${month}`).toBeGreaterThan(0);
     }
   });
 

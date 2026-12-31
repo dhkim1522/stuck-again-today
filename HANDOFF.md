@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-31 2.0 닫은 엔딩 다시 열기
+
+- [PR #341](https://github.com/dhkim1522/stuck-again-today/pull/341) 병합 `7b24e9a`. 엔딩에서 「완료」를 누르기 전에 닫으면 로비의 「이어하기」로 같은 엔딩과 카드를 다시 연다.
+- [공개 2.0](https://stuck-again-today.dhplay.workers.dev/) `22fcb1f0-463d-4b8e-8ff8-f3b250388bf6`. 되돌릴 버전은 `1ef0b70b-c0ab-4d6c-a0ac-223741e9c8e1`. 서버 변경은 없다. [검수·배포 기록](handoff/features/ending-reopen.md)
+
 ## 2026-12-31 2.0 엔딩 카드 공유
 
 - [PR #340](https://github.com/dhkim1522/stuck-again-today/pull/340) 병합 `3dad187`. 67세 엔딩에서 내 주식 인생 카드를 크게 보고 공유하거나 저장한다. 공유가 막히면 카드 파일을 저장한다.

@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-30 2.0 로비 단순화와 멀티 기능 끄기
+
+- [PR #337](https://github.com/dhkim1522/stuck-again-today/pull/337) 병합 `ed2d814`. 로비에는 `이어하기`·`새로 시작` 또는 `게임 시작`만 있다. 랭킹과 로그인을 끄고 서버로 요청을 보내지 않는다. 완주 기록은 기기에 계속 저장한다.
+- [공개 2.0](https://stuck-again-today.dhplay.workers.dev/) `04f861d1-5598-4f08-9bf9-e288dd278f3e`. 되돌릴 버전은 `819ad3b1-f5ee-4f55-8ba5-c1ade34a0c4a`. 서버 변경은 없다. [검수·배포 기록](handoff/features/single-player-direction.md)
+
 ## 2026-12-30 2.0 결과 장면 초점 테두리
 
 - [PR #333](https://github.com/dhkim1522/stuck-again-today/pull/333) 병합 `ece43c0`. 생활 선택의 결과를 키보드로 읽을 때 초점 테두리가 결과 문구 상자에 보인다. 터치에서는 나오지 않는다.

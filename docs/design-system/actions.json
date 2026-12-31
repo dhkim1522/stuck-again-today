@@ -136,5 +136,11 @@
     "routes": {"지난 소식": "BackView.tsx", "도감": "DexView.tsx"},
     "states": ["기본", "그림 변경"],
     "differences": ["사건에 맞는 장면과 대체 설명"]
+  },
+  {
+    "id": "ending-card", "title": "엔딩 카드 보내기", "component": "EndingCardButton", "source": "EndingCardButton.tsx",
+    "routes": {"67세 완주 주식 성적": "ChapterEnding.tsx"},
+    "states": ["준비 중", "공유", "저장", "오류", "초점"],
+    "differences": ["터치 기기는 공유, 그 밖은 저장"]
   }
 ]

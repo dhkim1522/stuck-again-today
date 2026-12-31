@@ -677,7 +677,8 @@ async function complete(route) {
   }
   await tap('주식 성적 보기', '.life-ending-nav');
   const saved = await poll(() => chrome.eval("(async()=> (await (await import('/src/ui/chapterStore.ts')).loadCompletedLives()).find(record => record.runId === " + JSON.stringify(state.runId) + "))()"), 'completed record');
-  await checkEndingPanel('주식 성적');
+  await poll(() => chrome.eval('document.querySelector(".life-ending-action")?.dataset.endingCard !== "busy"'), 'ending card');
+  await checkEndingPanel('주식 성적', true);
   assert.equal(await chrome.eval('!!document.querySelector(".life-ending-saved")'), false, '완주 기록 저장 안내 문장이 없다');
   assert.equal(await chrome.eval(`[...document.querySelectorAll('.life-ending button')].some(button => button.textContent.includes('랭킹'))`), false, '엔딩에 랭킹 보기 버튼이 없다');
   assert.ok(Number.isSafeInteger(saved?.completedAt), '정수 밀리초의 완주 날짜가 실제 보관함에 남는다.');
@@ -741,11 +742,12 @@ async function checkMarketClosure() {
   console.log(`  67세 ${dates[1]} 휴장 → ${morning.date} 07:00`);
 }
 
-async function checkEndingPanel(label) {
+async function checkEndingPanel(label, result = false) {
+  // 결과 단계는 카드가 제목을 대신하므로 화면 제목은 보이지 않고, 카드 버튼이 탐색 위에 고정된다.
   await checkLayout(chrome, label, {
     root: '.life-ending-panel',
-    targets: ['.life-ending-header', '.life-ending-nav'],
-    touch: ['.life-ending-nav button'],
+    targets: result ? ['.life-ending-action', '.life-ending-nav'] : ['.life-ending-header', '.life-ending-nav'],
+    touch: result ? ['.life-ending-action button', '.life-ending-nav button'] : ['.life-ending-nav button'],
     scroll: ['.life-ending-body'],
   });
 }

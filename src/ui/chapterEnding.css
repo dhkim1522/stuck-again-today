@@ -227,3 +227,84 @@
   border-top: 1px solid var(--line);
   color: var(--sub);
 }
+
+/* 67세 결과: 카드 미리보기가 맨 위에서 시작하고, 공유 버튼은 스크롤 밖 하단 탐색 바로 위에 둔다. */
+.life-ending-header:has(~ .life-ending-action:not([data-ending-card="error"])) {
+  /* 카드에 같은 제목이 있으므로 화면 제목은 화면 읽기 프로그램과 초점 이동에만 남긴다. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.life-ending-amounts:has(~ .life-ending-action) {
+  padding: 0 12px 18px;
+  scrollbar-width: none;
+}
+
+.life-ending-amounts:has(~ .life-ending-action:not([data-ending-card="error"])) {
+  padding-top: calc(var(--ui-gutter) + env(safe-area-inset-top, 0px));
+}
+
+.life-ending-amounts details {
+  padding: 4px 8px 8px;
+}
+
+.life-ending-amounts summary,
+.life-ending-results {
+  font-size: var(--reading-item);
+}
+
+.life-ending-amounts :is(dt, h2) {
+  font-size: var(--reading-body);
+}
+
+.life-ending-amounts:has(~ .life-ending-action) .life-ending-totals {
+  margin: 0 8px;
+}
+
+.life-ending-amounts:has(~ .life-ending-action) .life-ending-totals strong {
+  font-size: var(--reading-amount);
+}
+
+.life-ending-amounts:has(~ .life-ending-action) .life-ending-totals > div {
+  padding-block: 12px;
+}
+
+/* 금액은 카드가 없을 때만 글로 보여 준다. */
+.life-ending-amounts:has(~ .life-ending-action:not([data-ending-card="error"])) .life-ending-totals,
+.life-ending-amounts:has(~ [data-ending-card="error"]) .life-ending-preview {
+  display: none;
+}
+
+.life-ending-preview {
+  aspect-ratio: 9 / 16;
+  background: var(--card);
+}
+
+.life-ending-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.life-ending-action {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  padding: 12px 20px 0;
+  border-top: 1px solid var(--line);
+}
+
+.life-ending-action [role="alert"] {
+  margin: 0;
+  font-size: var(--reading-body);
+}
+
+.life-ending-action ~ .life-ending-nav {
+  border: 0;
+  padding-top: 10px;
+}

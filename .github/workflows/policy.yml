@@ -11,7 +11,7 @@ on:
 # Base and head updates supersede work for the same PR and review mode. Evidence and main runs are independent.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base) && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.draft) || format('run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base != null) }}
 
 permissions:
   contents: read
@@ -136,11 +136,19 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
+      pull-requests: read
     outputs:
-      code: ${{ steps.scope.outputs.code }}
-      maintenance: ${{ steps.scope.outputs.maintenance }}
-      roadmap_tests: ${{ steps.scope.outputs.roadmap_tests }}
-      server_flow: ${{ steps.scope.outputs.server_flow }}
+      code: ${{ steps.plan.outputs.code }}
+      maintenance: ${{ steps.plan.outputs.maintenance }}
+      roadmap_tests: ${{ steps.plan.outputs.roadmap_tests }}
+      server_flow: ${{ steps.plan.outputs.server_flow }}
+      app_tests: ${{ steps.plan.outputs.app_tests }}
+      server_checks: ${{ steps.plan.outputs.server_checks }}
+      reuse: ${{ steps.plan.outputs.reuse }}
+      reuse_pr: ${{ steps.plan.outputs.reuse_pr }}
+      policy_run: ${{ steps.plan.outputs.policy_run }}
+      design_run: ${{ steps.plan.outputs.design_run }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -157,12 +165,35 @@ jobs:
           mkdir "$RUNNER_TEMP/ci-scope"
           git archive "$BASE_SHA" scripts/policy/ci-scope.mjs | tar -x -C "$RUNNER_TEMP/ci-scope"
           node "$RUNNER_TEMP/ci-scope/scripts/policy/ci-scope.mjs" "$BASE_SHA" "$HEAD_SHA" --maintenance >> "$GITHUB_OUTPUT"
+      # A main push may reuse the PR run only when the trusted base script proves the merge kept the tested tree.
+      - name: Check whether the merged PR results can be reused
+        id: reuse
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          trusted="$RUNNER_TEMP/ci-reuse"
+          mkdir "$trusted"
+          if git cat-file -e "$BASE_SHA:scripts/policy/remote.mjs" \
+            && git archive "$BASE_SHA" scripts/policy/remote.mjs | tar -x -C "$trusted" \
+            && result=$(node "$trusted/scripts/policy/remote.mjs" main-reuse "$BASE_SHA" "$HEAD_SHA"); then
+            printf '%s\n' "$result" >> "$GITHUB_OUTPUT"
+          else
+            echo 'reuse=false' >> "$GITHUB_OUTPUT"
+          fi
       - name: Assert the repository plan is explicit
+        id: plan
         env:
           CODE_REQUIRED: ${{ steps.scope.outputs.code }}
           MAINTENANCE: ${{ steps.scope.outputs.maintenance }}
           ROADMAP_REQUIRED: ${{ steps.scope.outputs.roadmap_tests }}
           FLOW_REQUIRED: ${{ steps.scope.outputs.server_flow }}
+          APP_TESTS: ${{ steps.scope.outputs.app_tests }}
+          SERVER_CHECKS: ${{ steps.scope.outputs.server_checks }}
+          REUSE: ${{ steps.reuse.outputs.reuse }}
+          REUSE_PR: ${{ steps.reuse.outputs.pr }}
+          POLICY_RUN: ${{ steps.reuse.outputs.policy_run }}
+          DESIGN_RUN: ${{ steps.reuse.outputs.design_run }}
         run: |
           for flag in "$CODE_REQUIRED" "$MAINTENANCE" "$ROADMAP_REQUIRED" "$FLOW_REQUIRED"; do
             if [[ "$flag" != true && "$flag" != false ]]; then
@@ -170,11 +201,57 @@ jobs:
               exit 1
             fi
           done
+          # A base script without the test plan predates scoped tests, so it keeps the complete run.
+          APP_TESTS=${APP_TESTS:-full}
+          SERVER_CHECKS=${SERVER_CHECKS:-true}
+          if [[ "$APP_TESTS" != none && "$APP_TESTS" != related && "$APP_TESTS" != full ]] || [[ "$SERVER_CHECKS" != true && "$SERVER_CHECKS" != false ]]; then
+            echo '::error::Trusted repository scope returned an unknown test plan.'
+            exit 1
+          fi
+          if [[ "$CODE_REQUIRED" == true && "$APP_TESTS" == none ]]; then
+            echo '::error::A code change must run application tests.'
+            exit 1
+          fi
+          if [[ "$MODE" == main ]]; then
+            REUSE=${REUSE:-false}
+            if [[ "$REUSE" == true ]]; then
+              for value in "$REUSE_PR" "$POLICY_RUN" "$DESIGN_RUN"; do
+                if [[ ! "$value" =~ ^[1-9][0-9]*$ ]]; then
+                  echo '::error::Reused results must name the PR and its verified runs.'
+                  exit 1
+                fi
+              done
+            elif [[ "$REUSE" == false ]]; then
+              # Without a verified PR run, main repeats every application and server check.
+              CODE_REQUIRED=true
+              APP_TESTS=full
+              SERVER_CHECKS=true
+              REUSE_PR= POLICY_RUN= DESIGN_RUN=
+            else
+              echo '::error::Trusted reuse check returned an unknown result.'
+              exit 1
+            fi
+          else
+            REUSE=false
+            REUSE_PR= POLICY_RUN= DESIGN_RUN=
+          fi
+          {
+            echo "code=$CODE_REQUIRED"
+            echo "maintenance=$MAINTENANCE"
+            echo "roadmap_tests=$ROADMAP_REQUIRED"
+            echo "server_flow=$FLOW_REQUIRED"
+            echo "app_tests=$APP_TESTS"
+            echo "server_checks=$SERVER_CHECKS"
+            echo "reuse=$REUSE"
+            echo "reuse_pr=$REUSE_PR"
+            echo "policy_run=$POLICY_RUN"
+            echo "design_run=$DESIGN_RUN"
+          } >> "$GITHUB_OUTPUT"
 
   application-tests:
     name: Application checks
     needs: repository-scope
-    if: ${{ !cancelled() && needs.repository-scope.result == 'success' && (needs.repository-scope.outputs.code == 'true' || needs.repository-scope.outputs.maintenance == 'true') }}
+    if: ${{ !cancelled() && needs.repository-scope.result == 'success' && needs.repository-scope.outputs.reuse != 'true' && (needs.repository-scope.outputs.code == 'true' || needs.repository-scope.outputs.maintenance == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -202,6 +279,9 @@ jobs:
           npm run prepare:chapter-markets
           npm run typecheck
           npm run test:ui:standards -- --base "$BASE_SHA"
+      - name: Confirm the application test shards cover every test once
+        if: needs.repository-scope.outputs.code == 'true'
+        run: node scripts/policy/test-shards.mjs --check 4
       - name: Run repository policy tests
         run: node --test tests/policy-*.test.mjs
       - name: Run targeted roadmap tool tests
@@ -212,14 +292,64 @@ jobs:
       - name: Run application tests related to the draft change
         if: env.MODE == 'draft' && needs.repository-scope.outputs.code == 'true'
         run: npm test -- --changed "$BASE_SHA" --passWithNoTests
-      - name: Run the complete application test suite
-        if: env.MODE != 'draft' && needs.repository-scope.outputs.code == 'true'
-        run: npm test
+
+  # Ready PRs and main split the application tests by recorded duration. The shard check above keeps every file in exactly one shard.
+  application-test-shards:
+    name: Application tests ${{ matrix.shard }}/4
+    needs: repository-scope
+    if: ${{ !cancelled() && needs.repository-scope.result == 'success' && github.event.pull_request.draft != true && needs.repository-scope.outputs.reuse != 'true' && (needs.repository-scope.outputs.app_tests == 'full' || needs.repository-scope.outputs.app_tests == 'related') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm the checked-out test revision
+        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Prepare generated test data
+        run: npm run prepare:chapter-markets
+      - name: Run application test shard
+        if: needs.repository-scope.outputs.app_tests == 'full'
+        run: |
+          list=$(node scripts/policy/test-shards.mjs --shard "$SHARD/4")
+          mapfile -t files <<< "$list"
+          npx --no-install vitest run "${files[@]}"
+      # Related runs add every test that reads repository files, since a changed asset or document can break them without an import.
+      - name: Run related application test shard
+        if: needs.repository-scope.outputs.app_tests == 'related'
+        run: |
+          related="$RUNNER_TEMP/related-tests.txt"
+          {
+            npx --no-install vitest list --changed "$BASE_SHA" --filesOnly --passWithNoTests
+            node scripts/policy/test-shards.mjs --fs
+          } | sort -u > "$related"
+          list=$(node scripts/policy/test-shards.mjs --shard "$SHARD/4" --list "$related")
+          if [[ -z "$list" ]]; then
+            echo "No related tests fall in shard $SHARD."
+            exit 0
+          fi
+          mapfile -t files <<< "$list"
+          npx --no-install vitest run "${files[@]}"
 
   server-tests:
     name: Server checks
     needs: repository-scope
-    if: ${{ !cancelled() && needs.repository-scope.result == 'success' && (needs.repository-scope.outputs.server_flow == 'true' || (github.event.pull_request.draft != true && needs.repository-scope.outputs.code == 'true')) }}
+    if: ${{ !cancelled() && needs.repository-scope.result == 'success' && needs.repository-scope.outputs.reuse != 'true' && (needs.repository-scope.outputs.server_flow == 'true' || (github.event.pull_request.draft != true && needs.repository-scope.outputs.server_checks == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -248,7 +378,7 @@ jobs:
 
   repository-tests:
     name: "${{ github.event.pull_request.draft && 'Repository draft tests' || 'Repository tests' }}"
-    needs: [pull-request-policy, main-provenance, repository-scope, application-tests, server-tests]
+    needs: [pull-request-policy, main-provenance, repository-scope, application-tests, application-test-shards, server-tests]
     if: ${{ always() && !(github.event.action == 'edited' && !github.event.changes.base) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -263,12 +393,22 @@ jobs:
           MAINTENANCE: ${{ needs.repository-scope.outputs.maintenance }}
           FLOW_REQUIRED: ${{ needs.repository-scope.outputs.server_flow }}
           APPLICATION: ${{ needs.application-tests.result }}
+          SHARDS: ${{ needs.application-test-shards.result }}
           SERVER: ${{ needs.server-tests.result }}
+          APP_TESTS: ${{ needs.repository-scope.outputs.app_tests }}
+          SERVER_CHECKS: ${{ needs.repository-scope.outputs.server_checks }}
+          REUSE: ${{ needs.repository-scope.outputs.reuse }}
+          REUSE_PR: ${{ needs.repository-scope.outputs.reuse_pr }}
+          POLICY_RUN: ${{ needs.repository-scope.outputs.policy_run }}
+          DESIGN_RUN: ${{ needs.repository-scope.outputs.design_run }}
         run: |
           {
             printf '### Repository checks (%s)\n\n' "$MODE"
             printf 'Base `%s` · Head `%s`\n\n' "$BASE_SHA" "$HEAD_SHA"
-            printf -- '- Trusted scope: %s\n- Application checks: %s\n- Server checks: %s\n' "$SCOPE" "$APPLICATION" "$SERVER"
+            printf -- '- Trusted scope: %s\n- Application checks: %s\n- Application tests (%s): %s\n- Server checks: %s\n' "$SCOPE" "$APPLICATION" "${APP_TESTS:-missing}" "$SHARDS" "$SERVER"
+            if [[ "$REUSE" == true ]]; then
+              printf 'Reused the verified results of PR #%s · policy run %s · design run %s.\n' "$REUSE_PR" "$POLICY_RUN" "$DESIGN_RUN"
+            fi
             if [[ "$MAINTENANCE" == true ]]; then
               echo 'Trusted policy confirmed isolated maintenance.'
             elif [[ "$CODE" == false ]]; then
@@ -288,9 +428,36 @@ jobs:
             require_success 'PR policy' "$PR_POLICY"
           fi
           require_success 'Repository test scope' "$SCOPE"
+          # Every flag must be explicit so an empty output can never skip a required job.
+          for flag in "$CODE" "$MAINTENANCE" "$FLOW_REQUIRED" "$SERVER_CHECKS" "$REUSE"; do
+            if [[ "$flag" != true && "$flag" != false ]]; then
+              echo '::error::Repository test scope returned an incomplete plan.'
+              exit 1
+            fi
+          done
+          if [[ "$APP_TESTS" != none && "$APP_TESTS" != related && "$APP_TESTS" != full ]]; then
+            echo '::error::Repository test scope returned an unknown application test plan.'
+            exit 1
+          fi
+          if [[ "$REUSE" == true ]]; then
+            if [[ "$MODE" != main ]]; then
+              echo '::error::Only a main push can reuse PR results.'
+              exit 1
+            fi
+            for value in "$REUSE_PR" "$POLICY_RUN" "$DESIGN_RUN"; do
+              if [[ ! "$value" =~ ^[1-9][0-9]*$ ]]; then
+                echo '::error::Reused results must name the PR and its verified runs.'
+                exit 1
+              fi
+            done
+            exit 0
+          fi
           if [[ "$CODE" == true || "$MAINTENANCE" == true ]]; then
             require_success 'Application checks' "$APPLICATION"
           fi
-          if [[ "$FLOW_REQUIRED" == true || ( "$MODE" != draft && "$CODE" == true ) ]]; then
+          if [[ "$MODE" != draft && "$APP_TESTS" != none ]]; then
+            require_success 'Application tests' "$SHARDS"
+          fi
+          if [[ "$FLOW_REQUIRED" == true || ( "$MODE" != draft && "$SERVER_CHECKS" == true ) ]]; then
             require_success 'Server checks' "$SERVER"
           fi

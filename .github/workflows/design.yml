@@ -11,10 +11,12 @@ on:
 # Base and head updates supersede work for the same PR and review mode. Evidence and main runs are independent.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base) && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.draft) || format('run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base != null) }}
 
 permissions:
+  actions: read
   contents: read
+  pull-requests: read
 
 defaults:
   run:
@@ -58,11 +60,32 @@ jobs:
           mkdir "$RUNNER_TEMP/ci-scope"
           git archive "$BASE_SHA" scripts/policy/ci-scope.mjs | tar -x -C "$RUNNER_TEMP/ci-scope"
           node "$RUNNER_TEMP/ci-scope/scripts/policy/ci-scope.mjs" "$BASE_SHA" "$HEAD_SHA" --maintenance >> "$GITHUB_OUTPUT"
+      # A main push may reuse the PR comparison only when the trusted base script proves the merge kept the tested tree.
+      - name: Check whether the merged PR results can be reused
+        id: reuse
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          trusted="$RUNNER_TEMP/ci-reuse"
+          mkdir "$trusted"
+          if git cat-file -e "$BASE_SHA:scripts/policy/remote.mjs" \
+            && git archive "$BASE_SHA" scripts/policy/remote.mjs | tar -x -C "$trusted" \
+            && result=$(node "$trusted/scripts/policy/remote.mjs" main-reuse "$BASE_SHA" "$HEAD_SHA"); then
+            printf '%s\n' "$result" >> "$GITHUB_OUTPUT"
+          else
+            echo 'reuse=false' >> "$GITHUB_OUTPUT"
+          fi
       - name: Assert the design plan is explicit
         id: plan
         env:
           BROWSER_REQUIRED: ${{ steps.scope.outputs.browser }}
           MAINTENANCE: ${{ steps.scope.outputs.maintenance }}
+          DESIGN: ${{ steps.scope.outputs.design }}
+          REUSE: ${{ steps.reuse.outputs.reuse }}
+          REUSE_PR: ${{ steps.reuse.outputs.pr }}
+          POLICY_RUN: ${{ steps.reuse.outputs.policy_run }}
+          DESIGN_RUN: ${{ steps.reuse.outputs.design_run }}
         run: |
           for flag in "$BROWSER_REQUIRED" "$MAINTENANCE"; do
             if [[ "$flag" != true && "$flag" != false ]]; then
@@ -74,10 +97,51 @@ jobs:
             echo '::error::Trusted maintenance scope must exclude browser checks.'
             exit 1
           fi
-          if [[ "$MODE" == main && "$MAINTENANCE" == false ]]; then
-            BROWSER_REQUIRED=true
+          # Older base scripts do not report a design scope, so they keep the full comparison.
+          DESIGN=${DESIGN:-full}
+          if [[ "$DESIGN" != none && "$DESIGN" != tests && "$DESIGN" != full ]]; then
+            echo '::error::Trusted design scope returned an unknown design plan.'
+            exit 1
           fi
-          echo "browser=$BROWSER_REQUIRED" >> "$GITHUB_OUTPUT"
+          if [[ "$BROWSER_REQUIRED" == true && "$DESIGN" == none ]]; then
+            DESIGN=full
+          fi
+          if [[ "$MODE" == main ]]; then
+            REUSE=${REUSE:-false}
+            if [[ "$REUSE" == true ]]; then
+              for value in "$REUSE_PR" "$POLICY_RUN" "$DESIGN_RUN"; do
+                if [[ ! "$value" =~ ^[1-9][0-9]*$ ]]; then
+                  echo '::error::Trusted reuse check must name the PR and its verified runs.'
+                  exit 1
+                fi
+              done
+              BROWSER_REQUIRED=false
+            elif [[ "$REUSE" == false ]]; then
+              REUSE_PR='' POLICY_RUN='' DESIGN_RUN=''
+              if [[ "$MAINTENANCE" == false ]]; then
+                BROWSER_REQUIRED=true
+                DESIGN=full
+              fi
+            else
+              echo '::error::Trusted reuse check returned an unknown result.'
+              exit 1
+            fi
+          else
+            REUSE=false REUSE_PR='' POLICY_RUN='' DESIGN_RUN=''
+          fi
+          COMPARE=false
+          if [[ "$MODE" != draft && "$BROWSER_REQUIRED" == true && "$DESIGN" == full ]]; then
+            COMPARE=true
+          fi
+          {
+            echo "browser=$BROWSER_REQUIRED"
+            echo "compare=$COMPARE"
+            echo "design=$DESIGN"
+            echo "reuse=$REUSE"
+            echo "reuse_pr=$REUSE_PR"
+            echo "policy_run=$POLICY_RUN"
+            echo "design_run=$DESIGN_RUN"
+          } >> "$GITHUB_OUTPUT"
       - name: Verify required npm scripts
         id: scripts
         run: |
@@ -121,7 +185,7 @@ jobs:
           echo "CHROME=$wrapper" >> "$GITHUB_ENV"
       - name: Build the baseline revision
         id: baseline
-        if: env.MODE != 'draft' && steps.plan.outputs.browser == 'true'
+        if: steps.plan.outputs.compare == 'true'
         run: |
           baseline="$RUNNER_TEMP/design-base"
           mkdir "$baseline"
@@ -132,14 +196,19 @@ jobs:
       - name: Check the design system and player interface
         id: browser
         if: env.MODE != 'draft' && steps.plan.outputs.browser == 'true'
+        env:
+          COMPARE: ${{ steps.plan.outputs.compare }}
         run: |
           npm run test:design
-          npm run build:chapters
-          npm run test:ui
-          WARDROBE_SHOP_ONLY=1 WARDROBE_SHOTS=out/design-review/shop node tests/character-wardrobe-coverage.mjs
+          # Changes that only touch design tests or approvals skip the player interface build and comparison.
+          if [[ "$COMPARE" == true ]]; then
+            npm run build:chapters
+            npm run test:ui
+            WARDROBE_SHOP_ONLY=1 WARDROBE_SHOTS=out/design-review/shop node tests/character-wardrobe-coverage.mjs
+          fi
       - name: Compare the player interface with the baseline
         id: comparison
-        if: env.MODE != 'draft' && steps.plan.outputs.browser == 'true'
+        if: steps.plan.outputs.compare == 'true'
         env:
           DESIGN_BASE_DIR: ${{ runner.temp }}/design-base/out/chapters
           DESIGN_APPROVALS: ${{ runner.temp }}/design-base/docs/design-system/visual-approvals.json
@@ -150,13 +219,13 @@ jobs:
           fi
           node tests/design/visual.mjs
       - name: Confirm record-only design scope
-        if: steps.plan.outputs.browser == 'false' && steps.scope.outputs.maintenance == 'false'
+        if: steps.plan.outputs.browser == 'false' && steps.scope.outputs.maintenance == 'false' && steps.plan.outputs.reuse != 'true'
         run: |
           echo 'Verified by the base policy that this PR changes only operational Markdown records.' >> "$GITHUB_STEP_SUMMARY"
       - name: Confirm maintenance design scope
-        if: steps.scope.outputs.maintenance == 'true'
+        if: steps.scope.outputs.maintenance == 'true' || (env.MODE != 'draft' && steps.plan.outputs.browser == 'true' && steps.plan.outputs.compare == 'false') || steps.plan.outputs.reuse == 'true'
         run: |
-          echo 'Verified by the base policy that this change is limited to isolated maintenance.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Verified by the base policy that this change is limited to isolated maintenance, design tests, or a reused PR comparison.' >> "$GITHUB_STEP_SUMMARY"
       - name: Summarize design checks
         if: ${{ !cancelled() }}
         env:
@@ -166,6 +235,11 @@ jobs:
           BASELINE: ${{ steps.baseline.conclusion }}
           BROWSER: ${{ steps.browser.conclusion }}
           COMPARISON: ${{ steps.comparison.conclusion }}
+          DESIGN: ${{ steps.plan.outputs.design }}
+          REUSE: ${{ steps.plan.outputs.reuse }}
+          REUSE_PR: ${{ steps.plan.outputs.reuse_pr }}
+          POLICY_RUN: ${{ steps.plan.outputs.policy_run }}
+          DESIGN_RUN: ${{ steps.plan.outputs.design_run }}
         run: |
           {
             printf '### Design checks (%s)\n\n' "$MODE"
@@ -173,6 +247,10 @@ jobs:
             printf -- '- Exact revisions: %s\n- Required npm scripts: %s\n' "$REVISIONS" "$SCRIPTS"
             printf -- '- Draft static checks: %s\n- Baseline build: %s\n' "$STATIC" "$BASELINE"
             printf -- '- Catalog, layout, and wardrobe: %s\n- Visual comparison: %s\n' "$BROWSER" "$COMPARISON"
+            printf -- '- Design scope: %s\n' "${DESIGN:-unknown}"
+            if [[ "$REUSE" == true ]]; then
+              printf -- '- Reused PR #%s: Policy run %s, Design run %s\n' "$REUSE_PR" "$POLICY_RUN" "$DESIGN_RUN"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: failure()

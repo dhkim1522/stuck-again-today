@@ -1,0 +1,49 @@
+{
+  "author": "dhkim1522",
+  "changes": {
+    "src/ui/ChapterEnding.tsx": "92cc0d79c8d9499dcef05b64aa97da879a5f1d56",
+    "src/ui/EndingCardButton.tsx": "342fa57bd87fd049467fe86e96ae55f9a43ca128",
+    "src/ui/chapterEnding.css": "91813f35d77c90172161f217fba8137adde1142b",
+    "src/ui/endingCard.ts": "95ba51959e03b59c421862e8105cb23dc1cbdd44",
+    "src/ui/shareCard.ts": "4a6bc3df7698ae3745d19a63c69dbfc131cfb854"
+  },
+  "actions": [
+    {
+      "action": "67세 완주 주식 성적에서 내 주식 인생 카드를 미리 보고 터치 기기는 공유, 그 밖의 기기는 저장한다",
+      "files": [
+        "src/ui/ChapterEnding.tsx",
+        "src/ui/EndingCardButton.tsx",
+        "src/ui/chapterEnding.css",
+        "src/ui/endingCard.ts",
+        "src/ui/shareCard.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EndingCardButton.tsx",
+        "name": "EndingCardButton"
+      },
+      "callers": [
+        "src/ui/ChapterEnding.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/ending-share-card/before-390.png",
+          "after": "docs/screens/game-2.0/ending-share-card/after-390.png",
+          "conditions": "390×844, 기본 글자 크기, 67세 완주 직후 주식 성적 단계. 이전 빌드(origin/main ed2d814f)는 위쪽 제목 「29세부터 67세까지 / 나의 주식 기록」과 금액 요약, 나이별 주식 성적, 일대기·완료 버튼만 보인다. 현재 빌드는 위쪽 제목을 화면에서 빼고 「내 주식 인생」 카드를 폭에 맞춰 먼저 보여 주며, 아래 내비 바로 위에 「카드 공유」 버튼을 고정한다. 순자산 숫자는 고정 시각과 진행 차이로 두 빌드가 다르다."
+        },
+        {
+          "before": "docs/screens/game-2.0/ending-share-card/before-320.png",
+          "after": "docs/screens/game-2.0/ending-share-card/after-320.png",
+          "conditions": "320×640, 기본 글자 크기, 같은 진입 경로. 이전 빌드는 위쪽 제목과 금액 요약, 나이별 주식 성적과 일대기·완료 버튼만 있다. 현재 빌드는 스크롤 본문에 카드 미리보기와 나이별 주식 성적을 두고, 스크롤 밖 아래 내비 바로 위에 「카드 공유」 버튼을 고정한다. 큰 글자·오류·끝까지 스크롤 화면은 같은 폴더의 after-320-large, after-320-error, after-390-end에 있다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-ending-card",
+        "result": "pass",
+        "record": "handoff/features/ending-share-card.md#독립-검수",
+        "steps": "테스트 도구로 67세 엔딩까지 진행해 결과 화면에서 카드 공유와 완료를 눌렀다. 공유 성공·취소·권한 거부, PC 저장, 생성 실패 뒤 다시 시도, 연타, 카드 준비 중 일대기와 완료 이동을 확인했다. 결과와 일대기를 4번 오가고 완료 뒤 새 게임을 시작했다. 390×844와 320×568에서 기본·큰 글자로 끝까지 스크롤했다.",
+        "observed": "카드 미리보기가 1080×1920으로 깨짐 없이 보이고 하단 버튼과 탐색이 고정된다. 가로 넘침과 준비 중에서 완료로의 배치 이동이 없다. 공유가 막히면 카드가 저장되고 일대기와 완료는 정상이다. 공통 ActionRow·ActionButton·Icon을 쓰며 버튼 내부를 덮어쓰는 스타일이 없다. 외부 요청은 0건이다. 손실·음수 순자산·긴 문장 카드는 테스트 도구 경로에서 만들지 못해 직접 보지 못했다."
+      }
+    }
+  ]
+}

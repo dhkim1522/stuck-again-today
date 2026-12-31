@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CompletedLife } from '../engine/chapterLife.ts';
 import freeMorning from '../assets/ending/freeMorning.webp';
-import { lifeStoryEnding, lifeStoryTimeline, ordinaryEndingMemory } from './lifeStoryEnding.ts';
+import { endingMemory } from './endingCardData.ts';
+import { EndingCardButton, EndingCardPreview, useEndingCard } from './EndingCardButton.tsx';
+import { lifeStoryTimeline } from './lifeStoryEnding.ts';
 import { tone, won } from './format.ts';
 import { useMusic } from './music.ts';
-import { recoveryEnding, recoveryTimeline } from './recoveryMemories.ts';
+import { recoveryTimeline } from './recoveryMemories.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
 import './chapterEnding.css';
 
@@ -31,6 +33,37 @@ function Amount({ amount, signed = false }: { amount: number; signed?: boolean }
   return <strong className={tone(value)}>{sign}{won(Math.abs(value))}<span>원</span></strong>;
 }
 
+function LifeEndingResult({ record, totalProfit }: { record: CompletedLife; totalProfit: number }) {
+  const card = useEndingCard(record);
+  return (
+    <>
+      <div className="life-ending-body life-ending-amounts" role="region" tabIndex={0} aria-label="주식 성적">
+        <EndingCardPreview card={card} />
+        {/* 카드를 만들지 못했을 때만 보이는 금액. 카드 안에 같은 금액이 있다 */}
+        <dl className="life-ending-totals">
+          <div><dt>생애 주식 손익</dt><dd><Amount amount={totalProfit} signed /></dd></div>
+          <div><dt>최종 순자산</dt><dd><Amount amount={record.finalCash} /></dd></div>
+        </dl>
+        <details>
+          <summary>나이별 주식 성적</summary>
+          <div className="life-ending-results">
+            {record.chapters.map(chapter => (
+              <section key={chapter.chapter}>
+                <h2>{chapter.age}세</h2>
+                <dl>
+                  <div><dt>주식 손익</dt><dd><Amount amount={chapter.investmentProfit} signed /></dd></div>
+                  <div><dt>정산 후 순자산</dt><dd><Amount amount={chapter.endCash} /></dd></div>
+                </dl>
+              </section>
+            ))}
+          </div>
+        </details>
+      </div>
+      <EndingCardButton card={card} />
+    </>
+  );
+}
+
 export default function ChapterEnding({ record, onDone, initialStep = 'scene' }: ChapterEndingProps) {
   const [step, setStep] = useState<Step>(initialStep);
   const [autoplay, setAutoplay] = useState(initialStep === 'scene');
@@ -38,9 +71,7 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene' }:
   const heading = useRef<HTMLHeadingElement>(null);
   const lastChapter = record.chapters.at(-1);
   const ages = `${record.chapters[0]?.age ?? 29}세부터 ${lastChapter?.age ?? 67}세까지`;
-  const lifeMemory = lifeStoryEnding(record.facts);
-  const financialMemory = record.recovery && recoveryEnding(record.recovery, record.finalCash, record.newStory);
-  const memory = lifeMemory === ordinaryEndingMemory && financialMemory ? financialMemory : lifeMemory;
+  const { memory, financialMemory } = endingMemory(record);
 
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -118,26 +149,7 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene' }:
           })}
         </div>
       ) : (
-        <div key="result" className="life-ending-body life-ending-amounts" role="region" tabIndex={0} aria-label="주식 성적">
-          <dl className="life-ending-totals">
-            <div><dt>생애 주식 손익</dt><dd><Amount amount={totalProfit} signed /></dd></div>
-            <div><dt>최종 순자산</dt><dd><Amount amount={record.finalCash} /></dd></div>
-          </dl>
-          <details>
-            <summary>나이별 주식 성적</summary>
-            <div className="life-ending-results">
-              {record.chapters.map(chapter => (
-                <section key={chapter.chapter}>
-                  <h2>{chapter.age}세</h2>
-                  <dl>
-                    <div><dt>주식 손익</dt><dd><Amount amount={chapter.investmentProfit} signed /></dd></div>
-                    <div><dt>정산 후 순자산</dt><dd><Amount amount={chapter.endCash} /></dd></div>
-                  </dl>
-                </section>
-              ))}
-            </div>
-          </details>
-        </div>
+        <LifeEndingResult key="result" record={record} totalProfit={totalProfit} />
       )}
       <div className="life-ending-nav">
         <ActionButton textSize="inherit" onClick={() => setStep(story ? 'scene' : 'story')}>

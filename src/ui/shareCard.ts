@@ -126,7 +126,7 @@ const FONTS = ['36px G9', '44px G11', '66px G11', '84px G14'];
 /** 캔버스 글자는 글꼴이 없으면 기본 글꼴로 찍히므로 먼저 싣는다 */
 const cardFonts = (): Promise<unknown> => (document.fonts ? Promise.all(FONTS.map((f) => document.fonts.load(f))).catch(() => undefined) : Promise.resolve());
 
-function hash2(x: number, y: number): number {
+export function hash2(x: number, y: number): number {
   // 수첩 표지(Notebook.tsx drawCover)와 같은 종이 결
   let n = (x * 374761393 + y * 668265263) | 0;
   n = ((n ^ (n >>> 13)) * 1274126177) | 0;
@@ -134,7 +134,7 @@ function hash2(x: number, y: number): number {
 }
 
 /** 띄어쓰기에서만 줄을 바꾼다 (낱말 하나가 너비를 넘으면 글자로) */
-function wrapText(g: CanvasRenderingContext2D, s: string, max: number): string[] {
+export function wrapText(g: CanvasRenderingContext2D, s: string, max: number): string[] {
   const lines: string[] = [];
   let cur = '';
   for (const w of s.split(' ')) {

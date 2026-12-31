@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
-import { mergePullRequest, recoverCi, validatePrEvidence, verifyDeployment, verifyMainPush } from '../scripts/policy/remote.mjs';
+import { mainReuse, mergePullRequest, recoverCi, validatePrEvidence, verifyDeployment, verifyMainPush } from '../scripts/policy/remote.mjs';
 
 const base = 'a'.repeat(40);
 const head = 'b'.repeat(40);
@@ -36,8 +36,8 @@ function recordWorkflows(api, sha, ...filenames) {
 }
 
 function manifestContent(transitions) {
-  transitions = transitions.map(approval => approval.contract === 'ci-v4'
-    ? { ...approval, contract: 'ci-v3', verification: 'ci-v4' } : approval);
+  transitions = transitions.map(approval => ['ci-v4', 'ci-v5'].includes(approval.contract)
+    ? { ...approval, contract: 'ci-v3', verification: approval.contract } : approval);
   return JSON.stringify({ version: 1, transitions });
 }
 
@@ -650,3 +650,165 @@ describe('워크플로 실행 계약', () => {
     assert.equal(verifyDeployment(api), merged);
   });
 });
+
+const step = (name, conclusion = 'success') => ({ name, conclusion });
+const shardJob = (index, conclusion = 'success') =>
+  ({ name: `Application tests ${index}/4`, conclusion, steps: [step('Run application test shard', conclusion)] });
+
+function scopeJobs({ shards = false } = {}) {
+  return [
+    { name: 'Application checks', conclusion: 'success',
+      steps: [step('Run the complete application test suite', shards ? 'skipped' : 'success')] },
+    ...(shards ? [1, 2, 3, 4].map(index => shardJob(index)) : []),
+    { name: 'Server checks', conclusion: 'success', steps: [step('Run server type and unit checks')] },
+  ];
+}
+
+function reuseFixture({ prScope = { shards: true }, mainScope = null, mainCompared = false } = {}) {
+  const fixture = verifiedRecordFixture('ci-v5');
+  const { api, prRun, pushRun, designPr, designPush } = fixture;
+  for (const [run, scope] of [[prRun, prScope], [pushRun, mainScope]]) {
+    const list = api.routes.get(jobsPath(run.id))[0].jobs;
+    list.find(job => job.name === 'Repository tests').steps = [step('Require successful scoped tests')];
+    if (scope) list.push(...scopeJobs(scope));
+  }
+  const designSteps = compared => [
+    step('Evaluate trusted design scope'),
+    step('Compare the player interface with the baseline', compared ? 'success' : 'skipped'),
+    step('Confirm record-only design scope', compared ? 'skipped' : 'success'),
+    step('Confirm maintenance design scope', 'skipped'),
+  ];
+  api.routes.get(jobsPath(designPr.id))[0].jobs[0].steps = designSteps(true);
+  api.routes.get(jobsPath(designPush.id))[0].jobs[0].steps = designSteps(mainCompared);
+  const prJobs = api.routes.get(jobsPath(prRun.id))[0].jobs;
+  return { ...fixture, prJobs, designJob: api.routes.get(jobsPath(designPr.id))[0].jobs[0] };
+}
+
+describe('ci-v5 검사 재사용', () => {
+  it('트리가 같은 PR의 전체 범위 검사와 화면 비교를 재사용한다', () => {
+    for (const shards of [true, false]) {
+      const { api, prRun, designPr } = reuseFixture({ prScope: { shards } });
+      assert.deepEqual(mainReuse(api, base, merged), { reuse: true, pr: 10, policyRun: prRun.id, designRun: designPr.id });
+    }
+  });
+
+  it('병합 트리가 PR 머리와 다르면 재사용하지 않는다', () => {
+    const { api } = reuseFixture();
+    api.routes.set(`git/commits/${head}`, { tree: { sha: older } });
+    const result = mainReuse(api, base, merged);
+    assert.equal(result.reuse, false);
+    assert.match(result.reason, /트리/);
+  });
+
+  it('직접 푸시나 다른 기준에서 온 커밋은 재사용하지 않는다', () => {
+    const { api } = reuseFixture();
+    assert.equal(mainReuse(api, older, merged).reuse, false);
+    api.parents = [base];
+    const result = mainReuse(api, base, merged);
+    assert.equal(result.reuse, false);
+    assert.match(result.reason, /직접 푸시/);
+  });
+
+  it('일부 범위만 검사한 PR 실행은 재사용하지 않는다', () => {
+    const { api, prJobs } = reuseFixture();
+    prJobs.find(job => job.name === 'Application tests 3/4').conclusion = 'skipped';
+    assert.match(mainReuse(api, base, merged).reason, /전체 범위 검사 기록이 없습니다/);
+
+    const single = reuseFixture({ prScope: { shards: false } });
+    single.prJobs.find(job => job.name === 'Application checks').steps[0].conclusion = 'skipped';
+    assert.equal(mainReuse(single.api, base, merged).reuse, false);
+
+    const server = reuseFixture();
+    server.prJobs.find(job => job.name === 'Server checks').steps[0].conclusion = 'skipped';
+    assert.equal(mainReuse(server.api, base, merged).reuse, false);
+  });
+
+  it('분할 작업 하나라도 실패·취소·진행 중이면 재사용하지 않는다', () => {
+    for (const conclusion of ['failure', 'cancelled', null]) {
+      const { api, prJobs } = reuseFixture();
+      const index = prJobs.findIndex(job => job.name === 'Application tests 2/4');
+      prJobs[index] = conclusion
+        ? shardJob(2, conclusion)
+        : { name: 'Application tests 2/4', status: 'in_progress', conclusion: null, steps: [step('Run application test shard', null)] };
+      assert.equal(mainReuse(api, base, merged).reuse, false, String(conclusion));
+    }
+  });
+
+  it('PR 디자인 실행이 화면 비교를 건너뛰었으면 재사용하지 않는다', () => {
+    const { api, designJob } = reuseFixture();
+    designJob.steps[1].conclusion = 'skipped';
+    designJob.steps[2].conclusion = 'success';
+    assert.match(mainReuse(api, base, merged).reason, /화면 비교 성공 기록이 없습니다/);
+  });
+
+  it('GitHub 조회 오류는 예외 없이 재사용 불가로 돌려준다', () => {
+    const { api } = reuseFixture();
+    const get = api.get;
+    api.get = path => {
+      if (path === `commits/${merged}`) throw new Error('GitHub API 502');
+      return get(path);
+    };
+    assert.deepEqual(mainReuse(api, base, merged), { reuse: false, reason: 'GitHub API 502' });
+    assert.equal(mainReuse(api, 'zz', merged).reuse, false);
+  });
+
+  it('워크플로 전환 PR과 ci-v4 계약은 재사용하지 않는다', () => {
+    const transition = transitionFixture({ contract: 'ci-v5', deployed: true });
+    transition.api.routes.get(jobsPath(transition.prRun.id))[0].jobs
+      .find(job => job.name === 'Repository tests').steps = [step('Require successful scoped tests')];
+    recordDesignSteps(transition.api, transition.designPr, true);
+    transition.api.routes.get(jobsPath(transition.designPr.id))[0].jobs[0].steps
+      .push(step('Confirm maintenance design scope', 'skipped'));
+    assert.match(mainReuse(transition.api, base, merged).reason, /워크플로 전환 PR/);
+    const previous = verifiedRecordFixture('ci-v4');
+    previous.api.routes.get(jobsPath(previous.prRun.id))[0].jobs
+      .find(job => job.name === 'Repository tests').steps = [step('Require successful scoped tests')];
+    recordDesignSteps(previous.api, previous.designPr, true);
+    previous.api.routes.get(jobsPath(previous.designPr.id))[0].jobs[0].steps
+      .push(step('Confirm maintenance design scope', 'skipped'));
+    assert.match(mainReuse(previous.api, base, merged).reason, /ci-v5가 아닙니다/);
+  });
+
+  it('main 실행 자체의 전체 범위 검사와 화면 비교로 배포를 확인한다', () => {
+    const { api, prJobs } = reuseFixture({ mainScope: { shards: true }, mainCompared: true });
+    prJobs.splice(prJobs.findIndex(job => job.name === 'Server checks'), 1);
+    const reused = [];
+    assert.equal(verifyDeployment(api, { onReuse: reuse => reused.push(reuse) }), merged);
+    assert.deepEqual(reused, []);
+  });
+
+  it('문서만 바뀐 main은 전체 범위 검사와 유지보수 디자인 판정으로 배포를 확인한다', () => {
+    const { api, prJobs, designPush } = reuseFixture({ mainScope: { shards: true }, mainCompared: false });
+    prJobs.splice(prJobs.findIndex(job => job.name === 'Server checks'), 1);
+    const steps = api.routes.get(jobsPath(designPush.id))[0].jobs[0].steps;
+    steps.find(item => item.name === 'Confirm record-only design scope').conclusion = 'skipped';
+    steps.find(item => item.name === 'Confirm maintenance design scope').conclusion = 'success';
+    const reused = [];
+    assert.equal(verifyDeployment(api, { onReuse: reuse => reused.push(reuse) }), merged);
+    assert.deepEqual(reused, []);
+
+    steps.find(item => item.name === 'Confirm maintenance design scope').conclusion = 'skipped';
+    assert.throws(() => verifyDeployment(api), /PR 검사 결과도 재사용할 수 없습니다/);
+  });
+
+  it('main 실행에 근거가 없으면 같은 트리의 PR 검사 결과를 재사용한다', () => {
+    const { api, prRun, designPr } = reuseFixture();
+    const reused = [];
+    assert.equal(verifyDeployment(api, { onReuse: reuse => reused.push(reuse) }), merged);
+    assert.deepEqual(reused, [{ reuse: true, pr: 10, policyRun: prRun.id, designRun: designPr.id }]);
+  });
+
+  it('main 실행에도 PR 실행에도 근거가 없으면 배포를 막는다', () => {
+    const { api, prJobs } = reuseFixture({ mainScope: { shards: false }, mainCompared: false });
+    prJobs.find(job => job.name === 'Application tests 1/4').steps[0].conclusion = 'skipped';
+    assert.throws(() => verifyDeployment(api), /PR 검사 결과도 재사용할 수 없습니다/);
+  });
+
+  it('승인 파일은 ci-v3 계약의 ci-v5 검증만 새로 받아들인다', () => {
+    const { api } = reuseFixture();
+    assert.equal(verifyDeployment(api), merged);
+    const unknown = verifiedRecordFixture('ci-v6');
+    assert.throws(() => verifyDeployment(unknown.api), /워크플로 전환 승인 형식이 올바르지 않습니다/);
+  });
+});
+

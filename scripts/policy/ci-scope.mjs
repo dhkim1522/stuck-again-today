@@ -45,12 +45,16 @@ function isMarkdownRecord({ path, mode, id }) {
   return !utf8.decode(git('cat-file', 'blob', id)).includes('\0');
 }
 
+const artProvenance = 'tests/fixtures/art/provenance.json';
+
 function referencesRecord(commit, records) {
-  const paths = utf8.decode(git('ls-tree', '-r', '--name-only', '-z', commit, '--', visualApprovals, uiEvidence))
-    .split('\0').filter(path => path === visualApprovals || path.startsWith(uiEvidence) && path.endsWith('.json'));
+  const paths = utf8.decode(git('ls-tree', '-r', '--name-only', '-z', commit, '--', visualApprovals, uiEvidence, artProvenance))
+    .split('\0').filter(path => path === visualApprovals || path === artProvenance ||
+      path.startsWith(uiEvidence) && path.endsWith('.json'));
   return paths.some(path => {
     const data = JSON.parse(utf8.decode(git('show', `${commit}:${path}`)));
-    const items = path === visualApprovals ? data?.approvals : path === uiExceptions ? data : data?.actions;
+    const items = path === visualApprovals ? data?.approvals : path === uiExceptions || path === artProvenance ? data
+      : data?.actions;
     if (!Array.isArray(items)) throw new Error(`Cannot classify references in ${path}.`);
     // Treat bare filenames and relative paths as references too. This covers notes inside free-form approval reasons.
     const values = JSON.stringify(data).replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
@@ -85,7 +89,30 @@ const browserOrDocs = [
 const matchesAny = (path, patterns) => patterns.some(pattern => pattern.test(path));
 const roadmapTool = 'scripts/roadmap-next.mjs';
 const roadmapTests = 'src/tools/roadmap-next.test.ts';
-const maintenanceDocs = new Set(['docs/policy.md']);
+// Only the roadmap tool and the policy scripts read this plan. Its tests use fixtures, and the policy tests always run.
+const roadmapPlan = 'ROADMAP.md';
+// Notes and their pictures that no test, build or check reads. Tests that read docs keep their folders out of this list;
+// tests/policy-ci-scope.test.mjs fails when a test or app file starts reading a light document.
+const testedDocs = /^(?:docs\/(?:design-system|pixel|art|screens)\/|handoff\/ui-evidence\/|ROADMAP\.md$)/;
+export const isLightDoc = path => !testedDocs.test(path) &&
+  (/^(?:docs|handoff)\/(?:[^/]+\/)*[^/]+\.(?:md|png|webp|jpe?g|svg|gif)$/.test(path) || /^[A-Z_]+\.md$/.test(path));
+// Player interface files that neither the server nor the game rules import.
+const interfaceOnly = [/^(?:assets|public|src\/assets)\//, /^src\/ui\//, /^tests\/ui-[^/]+$/, /^(?:index\.html|src\/main\.tsx)$/];
+const isInterfaceOnly = path => !accountAndDataClients.test(path) && matchesAny(path, interfaceOnly);
+
+// Wider runs for the newer workflow. Older workflows ignore these values and keep using the flags above.
+function testPlan(entries, light) {
+  if (light) return { app_tests: 'none', design: 'none', server_checks: false };
+  const paths = entries.map(entry => entry.path);
+  const regularFiles = entries.every(({ mode }) => mode === '100644' || mode === '100755');
+  if (!paths.length || !regularFiles ||
+    paths.some(path => path !== visualApprovals && !isInterfaceOnly(path) && !isLightDoc(path))) {
+    return { app_tests: 'full', design: 'full', server_checks: true };
+  }
+  return paths.some(isInterfaceOnly)
+    ? { app_tests: 'related', design: 'full', server_checks: false }
+    : { app_tests: 'related', design: 'tests', server_checks: false };
+}
 
 export function classifyChanges(baseSha, headSha, { maintenance = false } = {}) {
   const base = readCommit(baseSha);
@@ -94,7 +121,8 @@ export function classifyChanges(baseSha, headSha, { maintenance = false } = {}) 
   const entries = changedEntries(base, head);
   const paths = [...new Set(entries.map(entry => entry.path))];
   const scope = (flags, maintenanceOnly = false, roadmap = false) => maintenance
-    ? { ...flags, maintenance: maintenanceOnly, roadmap_tests: roadmap }
+    ? { ...flags, maintenance: maintenanceOnly, roadmap_tests: roadmap,
+      ...testPlan(entries, !flags.code) }
     : flags;
   const minimal = { browser: false, code: false, server_flow: false, db_permissions: false };
   if (entries.length && entries.every(isMarkdownRecord)) {
@@ -104,11 +132,12 @@ export function classifyChanges(baseSha, headSha, { maintenance = false } = {}) 
     }
   }
   if (maintenance && entries.length && entries.every(entry =>
-    entry.mode === '100644' && (maintenanceDocs.has(entry.path) || isRecordPath(entry.path) ||
-      entry.path === roadmapTool || entry.path === roadmapTests))) {
+    entry.mode === '100644' && (isLightDoc(entry.path) || isRecordPath(entry.path) ||
+      [roadmapTool, roadmapTests, roadmapPlan].includes(entry.path)))) {
     const markdown = entries.filter(entry => entry.path.endsWith('.md'));
-    const names = [...new Set(markdown.map(entry => basename(entry.path).toLowerCase()))];
-    const roadmap = paths.includes(roadmapTool) || paths.includes(roadmapTests);
+    const documents = entries.filter(entry => isLightDoc(entry.path) || isRecordPath(entry.path));
+    const names = [...new Set(documents.flatMap(entry => [entry.path.toLowerCase(), basename(entry.path).toLowerCase()]))];
+    const roadmap = [roadmapTool, roadmapTests, roadmapPlan].some(path => paths.includes(path));
     const toolingPresent = !roadmap || [roadmapTool, roadmapTests].every(path =>
       git('ls-tree', head, '--', path).toString().startsWith('100644 blob '));
     if (toolingPresent && markdown.every(entry => !utf8.decode(git('cat-file', 'blob', entry.id)).includes('\0')) &&

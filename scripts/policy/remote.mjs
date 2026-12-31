@@ -20,6 +20,14 @@ const scopeJob = 'Repository test scope';
 const applicationJob = 'Application checks';
 const serverJob = 'Server checks';
 const scopedTestsStep = 'Require successful scoped tests';
+const applicationShardJobs = [1, 2, 3, 4].map(index => `Application tests ${index}/4`);
+const applicationShardStep = 'Run application test shard';
+const completeApplicationStep = 'Run the complete application test suite';
+const serverUnitStep = 'Run server type and unit checks';
+const serverFlowStep = 'Run the server flow for server and shared game code changes';
+const compareStep = 'Compare the player interface with the baseline';
+const reuseContract = 'ci-v5';
+const scopedContract = contract => contract === 'ci-v4' || contract === reuseContract;
 const recovery = {
   repo: 'dhkim1522/stuck-again-today',
   base: 'd165a419637d650e6edd1663f9bc8bb61c91d629',
@@ -150,7 +158,7 @@ function validateReviewRun(run, review, label) {
 }
 
 function validateRepositoryTests(jobs, label, contract) {
-  if (contract !== 'ci-v4') return;
+  if (!scopedContract(contract)) return;
   const tests = jobs.find(job => job.name === testsJob);
   requirePolicy(stepConcluded(tests, scopedTestsStep, 'success'),
     `${label}에서 검사 범위와 작업 결과를 확인한 기록이 없습니다.`);
@@ -161,28 +169,47 @@ function stepConcluded(job, name, conclusion) {
   return matches.length === 1 && matches[0].conclusion === conclusion;
 }
 
+function applicationFullScope(jobs) {
+  const app = matchingJob(jobs, applicationJob, 'success');
+  if (stepConcluded(app, completeApplicationStep, 'success')) return true;
+  return applicationShardJobs.every(name => stepConcluded(matchingJob(jobs, name, 'success'), applicationShardStep, 'success'));
+}
+
+function fullScopeEvidence(jobs) {
+  return applicationFullScope(jobs) && stepConcluded(matchingJob(jobs, serverJob, 'success'), serverUnitStep, 'success');
+}
+
+function designCompared(job) {
+  return stepConcluded(job, compareStep, 'success');
+}
+
+function designMaintenance(job) {
+  return stepConcluded(job, 'Evaluate trusted design scope', 'success') && stepConcluded(job, compareStep, 'skipped') &&
+    stepConcluded(job, 'Confirm maintenance design scope', 'success');
+}
+
 function validateRecoveryTests(jobs, label) {
   const app = matchingJob(jobs, applicationJob, 'success');
   const server = matchingJob(jobs, serverJob, 'success');
   requirePolicy(stepConcluded(app, 'Run application type and static checks', 'success') &&
     stepConcluded(app, 'Run repository policy tests', 'success') &&
-    stepConcluded(app, 'Run the complete application test suite', 'success') &&
-    stepConcluded(server, 'Run server type and unit checks', 'success') &&
-    stepConcluded(server, 'Run the server flow for server and shared game code changes', 'success'),
+    applicationFullScope(jobs) &&
+    stepConcluded(server, serverUnitStep, 'success') &&
+    stepConcluded(server, serverFlowStep, 'success'),
   `${label}에서 복구에 필요한 전체 앱·서버 검사의 성공 기록이 없습니다.`);
 }
 
 function validateDesignRun(api, run, jobName, label, contract, { allowRecordOnly = false, allowMaintenance = false } = {}) {
   const [job] = successfulRun(api, run, [jobName], label, '디자인');
-  if (contract !== 'ci-v3' && contract !== 'ci-v4') return;
+  if (contract !== 'ci-v3' && !scopedContract(contract)) return;
   const concluded = (name, conclusion) => stepConcluded(job, name, conclusion);
-  const compare = 'Compare the player interface with the baseline';
+  const compare = compareStep;
   const recordOnly = 'Confirm record-only design scope';
   const maintenance = 'Confirm maintenance design scope';
   const maintenanceSkipped = contract === 'ci-v3' || concluded(maintenance, 'skipped');
   const compared = concluded(compare, 'success') && concluded(recordOnly, 'skipped') && maintenanceSkipped;
   const verifiedRecord = allowRecordOnly && concluded(compare, 'skipped') && concluded(recordOnly, 'success') && maintenanceSkipped;
-  const verifiedMaintenance = contract === 'ci-v4' && allowMaintenance &&
+  const verifiedMaintenance = scopedContract(contract) && allowMaintenance &&
     concluded(compare, 'skipped') && concluded(recordOnly, 'skipped') && concluded(maintenance, 'success');
   requirePolicy(concluded('Evaluate trusted design scope', 'success') && (compared || verifiedRecord || verifiedMaintenance),
   `${label}에서 디자인 비교 또는 순수 기록 확인 단계의 성공 기록이 없습니다.`);
@@ -201,7 +228,7 @@ function validatePrRun(api, pr, base, verification) {
   validateRepositoryTests(jobs, label, contract);
   if (verification.recovery) validateRecoveryTests(jobs, label);
   validateReviewRun(run, review, label);
-  if (contract === 'ci-v3' || contract === 'ci-v4') {
+  if (contract === 'ci-v3' || scopedContract(contract)) {
     const evidence = workflowRun(runs, policyWorkflow, candidate => candidate.display_title === `Policy evidence PR #${pr.number}`);
     if (evidence?.id > run.id) successfulRun(api, evidence, [policyJob(pr.number, base, head)], label);
   }
@@ -257,7 +284,7 @@ function workflowTransitions(api, entry) {
   for (const approval of manifest.transitions) {
     requirePolicy(hasValidBlobs(approval?.from) && hasValidBlobs(approval.to) && !sameBlobs(approval.from, approval.to) &&
       ['ci-v2', 'ci-v3'].includes(approval.contract) &&
-      (approval.verification === undefined || (approval.contract === 'ci-v3' && approval.verification === 'ci-v4')), error);
+      (approval.verification === undefined || (approval.contract === 'ci-v3' && ['ci-v4', reuseContract].includes(approval.verification))), error);
     const target = `${approval.to.policy}/${approval.to.design}`;
     requirePolicy(!targets.has(target), error);
     targets.add(target);
@@ -364,6 +391,28 @@ function validateMerged(api, head, expectedBase) {
   return { pr, source, verification };
 }
 
+export function mainReuse(api, base, head) {
+  try {
+    checkSha(base);
+    checkSha(head);
+    const { pr, verification } = validateMerged(api, head, base);
+    requirePolicy(verification.contract === reuseContract, `PR #${pr.number}의 검사 계약이 ${reuseContract}가 아닙니다.`);
+    requirePolicy(!verification.transition, `PR #${pr.number}은 워크플로 전환 PR이라 검사 결과를 재사용할 수 없습니다.`);
+    const prHead = pr.head.sha;
+    const label = `PR #${pr.number} ${prHead.slice(0, 12)}`;
+    const runs = workflowRuns(api, 'pull_request', prHead);
+    const run = workflowRun(runs, policyWorkflow, candidate => candidate.display_title === `Policy PR #${pr.number}`);
+    successfulRun(api, run, [policyJob(pr.number, base, prHead), testsJob], label);
+    requirePolicy(fullScopeEvidence(workflowJobs(api, run)), `${label}의 정책 실행에 전체 범위 검사 기록이 없습니다.`);
+    const design = workflowRun(runs, designWorkflow, candidate => candidate.display_title === `Design PR #${pr.number}`);
+    const [job] = successfulRun(api, design, [designPrJob(pr.number, base, prHead)], label, '디자인');
+    requirePolicy(designCompared(job), `${label}의 디자인 실행에 화면 비교 성공 기록이 없습니다.`);
+    return { reuse: true, pr: pr.number, policyRun: run.id, designRun: design.id };
+  } catch (error) {
+    return { reuse: false, reason: String(error?.message ?? error).replace(/\s*\n\s*/g, ' ') };
+  }
+}
+
 function validateMainRun(api, head, verification) {
   const label = `main ${head.slice(0, 12)}`;
   const runs = workflowRuns(api, 'push', head);
@@ -374,11 +423,26 @@ function validateMainRun(api, head, verification) {
   const jobs = successfulRun(api, run, requiredJobs, label);
   validateRepositoryTests(jobs, label, verification.contract);
   if (verification.recovery) validateRecoveryTests(jobs, label);
+  if (verification.contract === reuseContract && !verification.recovery) {
+    const fullScope = fullScopeEvidence(workflowJobs(api, run));
+    let compared = true;
+    if (verification.requireDesign) {
+      const design = workflowRun(runs, designWorkflow, onMain);
+      const [job] = successfulRun(api, design, [designMainJob(head)], label, '디자인');
+      compared = designCompared(job) || designMaintenance(job);
+    }
+    if (fullScope && compared) return undefined;
+    const parent = api.get(`commits/${head}`).parents?.[0]?.sha;
+    const reuse = mainReuse(api, parent, head);
+    requirePolicy(reuse.reuse, `${label}에 전체 범위 검사나 화면 비교 기록이 없고, PR 검사 결과도 재사용할 수 없습니다. ${reuse.reason}`);
+    return reuse;
+  }
   if (verification.requireDesign) {
     const design = workflowRun(runs, designWorkflow, onMain);
     validateDesignRun(api, design, designMainJob(head), label, verification.contract,
       { allowMaintenance: !verification.transition });
   }
+  return undefined;
 }
 
 function validateFailedRecoveryBase(api) {
@@ -424,13 +488,14 @@ function mergeVerifiedPullRequest(api, pr, base) {
   return result.sha;
 }
 
-export function mergePullRequest(api, number) {
+export function mergePullRequest(api, number, { onReuse } = {}) {
   const base = latestMain(api);
   const pr = openPullRequest(api, number);
   const source = installedWorkflows(api, base);
   if (source.installed.has(policyWorkflow)) {
     const { verification } = validateMerged(api, base);
-    validateMainRun(api, base, verification);
+    const reuse = validateMainRun(api, base, verification);
+    if (reuse) onReuse?.(reuse);
   }
   validatePrHead(api, pr, base, source);
   return mergeVerifiedPullRequest(api, pr, base);
@@ -457,7 +522,7 @@ export function verifyMainPush(api, before, after) {
   }
 }
 
-export function verifyDeployment(api) {
+export function verifyDeployment(api, { onReuse } = {}) {
   requirePolicy(api.git('status', '--porcelain=v1', '--untracked-files=all', '--ignore-submodules=none') === '',
     '배포는 작업 파일과 스테이징이 깨끗한 Git 작업 트리에서만 가능합니다.');
   const head = checkSha(api.git('rev-parse', 'HEAD'));
@@ -465,10 +530,13 @@ export function verifyDeployment(api) {
   requirePolicy(!/^[a-zS] /m.test(api.git('ls-files', '-v')),
     '변경 감지가 꺼진 Git 파일이 있습니다. 일반 체크아웃에서 배포하세요.');
   const { verification } = validateMerged(api, head);
-  validateMainRun(api, head, verification);
+  const reuse = validateMainRun(api, head, verification);
+  if (reuse) onReuse?.(reuse);
   requirePolicy(latestMain(api) === head, '배포 검수 중 main이 변경됐습니다. 다시 검수하세요.');
   return head;
 }
+
+const printReuse = reuse => console.log(`재사용 근거 · PR #${reuse.pr} · 정책 실행 ${reuse.policyRun} · 디자인 실행 ${reuse.designRun}`);
 
 function mainCommand([command, ...args]) {
   if (command === 'pr-evidence' && args.length === 2) {
@@ -480,7 +548,7 @@ function mainCommand([command, ...args]) {
     return;
   }
   if (command === 'merge' && args.length === 1) {
-    console.log(`PR #${args[0]} 병합 완료 · ${mergePullRequest(liveDependencies(), args[0])}`);
+    console.log(`PR #${args[0]} 병합 완료 · ${mergePullRequest(liveDependencies(), args[0], { onReuse: printReuse })}`);
     return;
   }
   if (command === 'recover-ci' && (args.length === 1 || (args.length === 2 && args[1] === '--check'))) {
@@ -490,14 +558,28 @@ function mainCommand([command, ...args]) {
     return;
   }
   if (command === 'deploy' && args.length === 0) {
-    console.log(`배포 사전 검수 통과 · ${verifyDeployment(liveDependencies())}`);
+    console.log(`배포 사전 검수 통과 · ${verifyDeployment(liveDependencies(), { onReuse: printReuse })}`);
+    return;
+  }
+  if (command === 'main-reuse') {
+    requirePolicy(args.length === 2 && args.every(sha => shaPattern.test(sha)), '사용법  node scripts/policy/remote.mjs main-reuse <BASE> <HEAD>');
+    let result;
+    try {
+      result = mainReuse(liveDependencies(), ...args);
+    } catch (error) {
+      result = { reuse: false, reason: String(error?.message ?? error).replace(/\s*\n\s*/g, ' ') };
+    }
+    const lines = result.reuse
+      ? ['reuse=true', `policy_run=${result.policyRun}`, `design_run=${result.designRun}`, `pr=${result.pr}`]
+      : ['reuse=false', `reason=${result.reason}`];
+    console.log(lines.join('\n'));
     return;
   }
   if (command === 'main-push' && args.length === 2) {
     verifyMainPush(liveDependencies(), ...args);
     return;
   }
-  throw new Error('사용법  node scripts/policy/remote.mjs merge <PR번호> | recover-ci <커밋 SHA> [--check] | deploy');
+  throw new Error('사용법  node scripts/policy/remote.mjs merge <PR번호> | recover-ci <커밋 SHA> [--check] | deploy | main-reuse <BASE> <HEAD>');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

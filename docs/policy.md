@@ -50,11 +50,28 @@ node "$(git rev-parse --path-format=absolute --git-common-dir)/project-policy/cu
 3. PR 본문의 `## 검수 결과` 아래에 실행한 검사, 결과와 미검증 사항을 남기고, 이 PR에서 변경한 `handoff/features/<기능명>.md`의 Markdown 링크를 넣는다. 초안에서는 정책, 변경 관련 검사와 디자인 정적 검사를 확인한다. 검토 근거를 기록한 뒤 초안을 해제하고, 해당 PR과 최신 main을 기준으로 Repository policy와 Design verification 전체 검사가 성공할 때까지 기다린다. 기준이나 커밋이 바뀌면 새 결과가 필요하다.
    제목이나 본문만 수정하면 해당 근거를 다시 확인한다. 같은 PR, 최신 base, 동일 head의 유효한 전체 검사에 연결하며, 앞선 전체 검사가 누락·실패·취소된 경우 병합할 수 없다. 본문 문제로 전체 검사가 시작되지 않았다면 근거를 보완한 뒤 PR을 초안으로 돌렸다가 검토 준비로 전환해 새 전체 검사를 요청한다. 순수 기록으로 확인된 PR은 검사를 줄이되 디자인 승인, UI 증빙, 코드와 공통 의존성은 관련 검사를 유지한다.
 4. `npm run policy:merge -- <PR번호>`로 최종 검사와 병합을 실행한다. main의 후속 검사가 병합 이력, PR과 커밋 일치를 다시 확인한다. 검사 실패·지연·실행 한도 초과 시 원인을 해결하기 전에는 다음 병합이나 배포를 하지 않는다.
-5. 최신 main의 깨끗한 작업 폴더에서 `npm run policy:deploy-check`로 배포 가능 여부만 확인할 수 있다. 공개 2.0은 `npm run deploy:chapters`, 기존 테스트판은 `npm run deploy:test`, 서버는 `npm run server:deploy` 또는 `npm run server:deploy:test`를 사용한다. 실제 배포는 해당 판 변경이 필요할 때만 한다.
+5. 최신 main의 깨끗한 작업 폴더에서 `npm run policy:deploy-check`로 배포 가능 여부만 확인할 수 있다. main 실행이 PR 결과를 재사용하지 못하면 그 실행의 전체 검사가 성공해야 배포할 수 있다. 공개 2.0은 `npm run deploy:chapters`, 기존 테스트판은 `npm run deploy:test`, 서버는 `npm run server:deploy` 또는 `npm run server:deploy:test`를 사용한다. 실제 배포는 해당 판 변경이 필요할 때만 한다.
+
+## 변경 범위별 검사
+
+검사 범위는 PR의 base 커밋에 있는 `scripts/policy/ci-scope.mjs`가 정한다. base에 이 스크립트가 없거나 판정 값이 비었거나 낯설면 전체 검사로 처리하거나 실패시킨다.
+
+| 바뀐 경로 | Repository policy | Design verification |
+|---|---|---|
+| 문서만(테스트가 읽는 문서 제외) | 문서·정책 검사 | 기록 확인 |
+| `docs/design-system/visual-approvals.json`만 | 정책 검사 | 디자인 정적 검사 |
+| 화면·에셋(`src/ui`, `src/assets`, `public`, `assets` 등) | 관련 테스트와 저장소 파일을 읽는 테스트 | 디자인 정적 검사와 전체 비교 |
+| 엔진·데이터·네트워크·서버·저장, 공통 설정·패키지·테스트 도구·워크플로, 분류 밖 경로 | 전체 테스트와 서버 검사 | 디자인 정적 검사와 전체 비교 |
+
+- 테스트가 읽는 문서(`docs/design-system`, `docs/pixel`, `docs/art`, `docs/screens`, `handoff/ui-evidence`, `ROADMAP.md`)는 문서만으로 보지 않고 관련 검사를 돌린다.
+- 애플리케이션 테스트는 `scripts/policy/test-shards.mjs`가 기록한 시간으로 네 조각에 나눈다. 새 테스트 파일은 자동으로 들어가고, 모든 파일이 정확히 한 조각에 있는지 매번 확인한다. 초안에서는 조각을 생략하고 변경 관련 테스트만 돌린다.
+- 조각 하나라도 실패·취소·생략되면 `Repository tests`가 실패한다.
+- 병합 뒤 main은 병합 커밋의 트리가 PR head와 같고 부모가 PR base이며, PR head에서 전체 범위 검사와 디자인 비교가 성공한 경우에만 그 결과를 재사용한다. 요약에 재사용한 PR과 실행 번호를 남긴다. 확인하지 못하면 main이 전체 검사를 다시 돈다.
+- 일부만 검사한 PR은 병합 뒤 main의 전체 검사가 성공해야 배포할 수 있다.
 
 ## 워크플로 변경
 
-설치된 정책이나 디자인 워크플로를 바꿀 때는 전환 대상과 정확한 파일 내용을 먼저 검토한다. 선행 PR에서 `.github/workflow-transitions.json`에 기존과 후보의 Git blob SHA 및 결과 확인 규칙을 기록한다. YAML을 바꾸는 다음 PR에서는 기준 main에 이미 기록된 파일 쌍만 사용할 수 있다. 후보 PR이 자체 승인 기록을 추가해 자신의 실행을 인정하게 할 수 없다.
+설치된 정책이나 디자인 워크플로를 바꿀 때는 전환 대상과 정확한 파일 내용을 먼저 검토한다. 선행 PR에서 `.github/workflow-transitions.json`에 기존과 후보의 Git blob SHA 및 결과 확인 규칙을 기록한다. YAML을 바꾸는 다음 PR에서는 기준 main에 이미 기록된 파일 쌍만 사용할 수 있다. 후보 PR이 자체 승인 기록을 추가해 자신의 실행을 인정하게 할 수 없다. 새 결과 확인 규칙이 필요하면 먼저 그 규칙을 읽는 정책 스크립트를 병합하고, 다음 PR에서 매니페스트를 기록한 뒤, 마지막 PR에서 YAML을 바꾼다.
 
 비교 기준, 검사 입력이나 결과 선택 규칙을 바꾸는 경우 기존 PR·병합 커밋의 증빙을 계속 읽을 수 있는지 확인한다. 초안·본문 편집처럼 경량 검사만 도는 실행은 최종 검사 근거가 될 수 없다. 디자인 변경에는 [같은 조건의 시안 비교와 사용자 승인](design-system/README.md#의도한-화면-변경)을 적용한다.
 

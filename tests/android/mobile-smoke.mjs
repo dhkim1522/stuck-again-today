@@ -227,8 +227,17 @@ await inApp(async page => {
   shot('3-appearance');
   await page.tap('.character-setup-start');
   await verifyMorning(page, '4-first-morning');
+  // Each back press closes one nested window and keeps the app open.
+  await page.click('.chapter-more-tabs button', '내 정보');
+  await page.tap('.character-info-wardrobe');
+  await page.see('.chapter-more[aria-label="내 모습"]');
   key('BACK');
+  await page.see('.character-info-wardrobe');
+  key('BACK');
+  await sleep(1_000);
+  if (!shell('dumpsys', 'window').match(/mCurrentFocus=.*/)?.[0].includes(app)) throw new Error('back press left the app');
   await page.gone('.chapter-more-tabs');
+  await page.see(work);
   key('HOME');
   start();
   await page.see(work);

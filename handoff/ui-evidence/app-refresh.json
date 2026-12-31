@@ -1,0 +1,41 @@
+{
+  "author": "dhkim1522",
+  "changes": {
+    "src/ui/shareCard.ts": "4f76b8360df1a33b62ed9a8a9ece3bfb7307269e"
+  },
+  "actions": [
+    {
+      "action": "67세 완주 주식 성적의 카드 공유가 앱에서는 시스템 공유 창으로 카드 PNG를 보낸다(화면·부품은 그대로)",
+      "files": [
+        "src/ui/shareCard.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EndingCardButton.tsx",
+        "name": "EndingCardButton"
+      },
+      "callers": [
+        "src/ui/ChapterEnding.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/ending-share-card/after-390.png",
+          "after": "docs/screens/game-2.0/app-refresh/web-390.png",
+          "conditions": "390×844, 기본 글자 크기, 67세 완주 직후 주식 성적 단계, 카드 준비가 끝난 상태. 이전 작업(ending-share-card)의 기준 화면과 이번 빌드의 웹 화면이 같다. 「내 주식 인생」 카드 미리보기, 아래 고정된 「카드 공유」 버튼과 일대기·완료 버튼이 그대로다. 순자산 숫자는 고정 시각과 진행 차이로 빌드마다 다르다. 앱에서 버튼을 누른 뒤의 화면은 같은 폴더의 ios-ending-card, ios-share-sheet, ios-photo-permission, ios-photo-saved, ios-photo-denied, ios-share-cancelled, android-share-sheet, android-shared-card에 있다."
+        },
+        {
+          "before": "docs/screens/game-2.0/ending-share-card/after-320.png",
+          "after": "docs/screens/game-2.0/app-refresh/web-320.png",
+          "conditions": "320×640, 기본 글자 크기, 같은 진입 경로와 상태. 스크롤 본문의 카드 미리보기와 스크롤 밖에 고정된 「카드 공유」 버튼이 이전 작업의 기준 화면과 같다. 순자산 숫자만 빌드마다 다르다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-app-refresh",
+        "result": "pass",
+        "record": "handoff/features/app-refresh.md#독립-검수",
+        "steps": "기준 커밋 6afe8811의 후보 작업본으로 웹 미리보기, Android 가상 기기(API 36), iOS 시뮬레이터에서 확인했다. 엔딩 저장은 시험판 저장을 디버그 앱에 넣어 만들었다. 웹은 tsc, nativeShare·endingReopen 단위 테스트 15건, ending-share-card-check를 돌렸다. Android는 엔딩에서 카드 공유를 눌러 시스템 공유창을 연 뒤 취소하고, 앱으로 돌아와 다시 공유하고, 홈에 갔다 온 뒤 다시 공유했다. iOS는 엔딩에서 카드 공유를 눌렀다.",
+        "observed": "웹 회귀가 모두 통과했고 웹 버튼 문구는 카드 저장 그대로다. Android 공유창에 카드 썸네일이 보이고 취소 후 앱 복귀, 재공유, 홈 복귀 뒤 재공유가 통과했다. iOS 공유창에 이미지 저장 항목이 보이고 앱이 멈추지 않았다. 재현되는 결함은 없다. iOS 이미지 저장 탭과 권한 창, 공유창 취소 후 재공유는 검수 환경에서 탭을 보낼 수 없어 미검증으로 남겼다."
+      }
+    }
+  ]
+}

@@ -52,7 +52,7 @@
 - App Store 아이콘은 [1024px A안 원본](../../assets/app-icons/ios-app-icon-1024.png), Play 아이콘은 [512px A안 원본](../../assets/app-icons/android-play-icon-512.png)을 사용한다.
 - Google Play [피처 그래픽 시안](media/google-play-feature-graphic.png)은 기존 공유 표지를 1024×500으로 맞췄다. [그래픽 출처와 검증](media/asset-manifest.json)
 - 스크린샷은 실제 게임 화면을 크기별로 다시 그려 찍었다. 글자를 얹거나 합성하지 않았다. [iPhone 6.9형 1320×2868](media/iphone-69/) · [Android 전화 1080×1920](media/android-phone/). [App Store 스크린샷 규격](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) · [Google Play 이미지 규격](https://support.google.com/googleplay/android-developer/answer/9866151)
-- 올리는 순서는 로비(08) → 내 주식(01) → 속보(02) → 종목(03) → 결산(05) → 생활(04) → 엔딩 카드(07) → 35세의 방(06)이다. 실제로 매매해 나온 화면이며 `node src/tools/capture-store-shots.mjs`로 다시 찍는다.
+- 올리는 순서는 로비(08) → 내 주식(01) → 속보(02) → 종목(03) → 결산(05) → 생활(04) → 엔딩 카드(07) → 35세의 방(06)이다. 실제로 매매해 나온 화면이며 `node src/tools/capture-store-shots.mjs`로 다시 찍어 `out/store-shots/final/`에서 확인한 뒤 옮긴다.
 - iPad 이미지는 iPad 출시 여부를 정한 뒤 같은 명령으로 찍는다.
 
 ## 등록에 필요한 운영 정보

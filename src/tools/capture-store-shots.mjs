@@ -3,7 +3,7 @@
 // 일반 판(/)에서 김대리로 시작해 실제로 기사를 읽고 종목을 사고 결산까지 간다.
 // 나이 전환과 엔딩은 테스트 판(/test/)의 나이 이동으로 저장을 만든 뒤 일반 판 저장소에 옮겨 /에서 연다.
 // 한 저장을 세 크기로 바꿔 가며 찍고, 화면을 합성하거나 글자를 얹지 않는다.
-// STORE_SHOTS_RAW(기본 out/store-shots/raw)에 원본을, docs/mobile-store/media/<크기>/에 무손실로 줄인 PNG를 둔다.
+// STORE_SHOTS_RAW(기본 out/store-shots/raw)에 원본을, out/store-shots/final/<크기>/에 무손실로 줄인 PNG를 둔다. 확인한 그림만 스토어 자료 폴더로 옮긴다.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -14,7 +14,7 @@ import { launch, sleep } from '../../tests/lib/chrome.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const raw = resolve(process.env.STORE_SHOTS_RAW ?? resolve(root, 'out/store-shots/raw'));
-const media = resolve(root, 'docs/mobile-store/media');
+const media = resolve(root, 'out/store-shots/final');
 const only = process.env.STORE_SHOTS_ONLY?.split(',');
 const SIZES = [
   { dir: 'iphone-69', width: 440, height: 956, scale: 3 },
@@ -249,7 +249,7 @@ async function main() {
   const { TIME } = await tsImport('../data/time.ts', import.meta.url);
   const { COWORKER_DINNER_MINUTE } = await tsImport('../data/lifeCards.ts', import.meta.url);
 
-  for (const size of SIZES) mkdirSync(resolve(raw, size.dir), { recursive: true });
+  for (const size of SIZES) for (const dir of [raw, media]) mkdirSync(resolve(dir, size.dir), { recursive: true });
   const port = await freePort();
   server = spawn(process.execPath, [resolve(root, 'src/tools/preview-chapters-local.mjs'), String(port)], { cwd: root, stdio: 'ignore' });
   origin = `http://127.0.0.1:${port}`;

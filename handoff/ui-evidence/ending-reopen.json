@@ -1,0 +1,43 @@
+{
+  "author": "dhkim1522",
+  "changes": {
+    "src/ui/App.tsx": "4e86a6d7ce51e5614c2f1aa5c0f5edefd95e1d28",
+    "src/ui/ChapterApp.tsx": "162ab7ceb3a1dc5e26dc77dbfd25156fa940faed"
+  },
+  "actions": [
+    {
+      "action": "엔딩의 완료를 누르기 전에 닫은 판을 로비에서 이어하기로 다시 열거나 새로 시작한다",
+      "files": [
+        "src/ui/App.tsx",
+        "src/ui/ChapterApp.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/App.tsx",
+        "name": "StartView"
+      },
+      "callers": [
+        "src/ui/ChapterApp.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/ending-reopen/before-390.png",
+          "after": "docs/screens/game-2.0/ending-reopen/after-390.png",
+          "conditions": "390×844, 기본 글자 크기, 67세 엔딩의 주식 성적 단계에서 새로고침한 직후의 로비. 시각은 2026-12-31 03:00 UTC로 고정했다. 이전 빌드(origin/main 3dad1879)는 「게임 시작」만 보인다. 현재 빌드는 기존 저장 표시와 「이어하기」「새로 시작」을 같은 로비 부품으로 보인다."
+        },
+        {
+          "before": "docs/screens/game-2.0/ending-reopen/before-320.png",
+          "after": "docs/screens/game-2.0/ending-reopen/after-320.png",
+          "conditions": "320×640, 기본 글자 크기, 같은 진입 경로와 고정 시각. 이전 빌드는 「게임 시작」만, 현재 빌드는 저장 표시와 「이어하기」「새로 시작」을 보인다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-ending-reopen",
+        "result": "pass",
+        "record": "handoff/features/ending-reopen.md#독립-검수",
+        "steps": "390×844·320×568에서 엔딩 장면·일대기·성적 단계 새로고침 반복, 이어하기, 완료 후 새로고침, 새로 시작 취소·확정, 표시 없음·깨짐·저장소 차단, 두 탭 동시 진행을 실제 빌드에서 조작했다.",
+        "observed": "이어하기 뒤 카드와 금액이 처음과 같고 완료 뒤에는 게임 시작만 보인다. 새로 시작 확정 뒤 옛 엔딩은 돌아오지 않는다. 두 탭에서 새 판은 최신 기록 보호 안내로 보존된다. 외부 요청과 예외는 0건이다."
+      }
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import { Play, Stage, StartView, useAudioUnlock } from './App.tsx';
 import { ChapterInterlude } from './ChapterInterlude.tsx';
 import { chapterInterludeShots } from './chapterInterludeStory.ts';
 import ChapterEnding from './ChapterEnding.tsx';
+import { clearEndingOpen, markEndingOpen, reopenableEnding } from './endingReopen.ts';
 import { Opening } from './Opening.tsx';
 import { loadChapterMarketFiles } from './chapterMarketFiles.ts';
 import { beginChapterIntro, endingFor, enterNextAge, resumeChapterStage, type ChapterProblem, type LifeStage } from './chapterPlay.ts';
@@ -49,6 +50,7 @@ export default function ChapterApp() {
     setStage(next);
     const record = endingFor(next);
     if (record) {
+      markEndingOpen(record.runId);
       setEnding(record);
       setScreen('ending');
     } else setScreen('transition');
@@ -78,7 +80,11 @@ export default function ChapterApp() {
       if (next?.phase === 'intro') setScreen('intro');
       else if (next?.phase === 'playing' && readyToFinish(next.game)) {
         await finish(next);
-      } else if (next && endingFor(next)) setScreen('lobby');
+      } else if (next && endingFor(next)) {
+        // 「완료」 전에 닫은 엔딩만 로비의 「이어하기」로 다시 연다.
+        setEnding(reopenableEnding(endingFor(next)) ?? null);
+        setScreen('lobby');
+      }
       else if (next && next.phase !== 'playing') settled(next);
       else setScreen('lobby');
     })().catch(() => { if (active) setProblem('storageFailure'); });
@@ -102,13 +108,17 @@ export default function ChapterApp() {
     if (chooseAppearance) appearanceHeading.current?.focus({ preventScroll: true });
   }, [chooseAppearance]);
 
+  // 「완료」하지 않은 엔딩은 로비에서 하던 판으로 보인다.
+  const openEnding = () => stage?.phase === 'choice' && ending?.runId === stage.progress.runId ? ending : null;
+
   const checkStartProblem = (reason: ChapterProblem) => {
     if (reason === 'conflict' || reason === 'corrupt' || reason === 'unsupportedVersion') setProblem(reason);
   };
 
   const start = async (name: string, restart: boolean) => {
     const session = stage?.phase === 'playing' ? stage : null;
-    if (!!session !== restart) return false;
+    const unfinished = openEnding();
+    if (!!(session || unfinished) !== restart) return false;
     const previous = session?.cursor() ?? (stage && stage.phase !== 'playing' ? chapterCursor(stage.progress) : null);
     try {
       const result = await beginChapterIntro(name, previous, setProblem);
@@ -116,6 +126,8 @@ export default function ChapterApp() {
         checkStartProblem(result.reason);
         return false;
       }
+      if (unfinished) clearEndingOpen(unfinished.runId);
+      setEnding(null);
       saveOpen(false);
       setWardrobeDraft(undefined);
       setAppearanceSaveFailed(false);
@@ -199,6 +211,7 @@ export default function ChapterApp() {
 
   const session = stage?.phase === 'playing' ? stage : null;
   const settledProgress = stage?.phase === 'choice' ? stage.progress : undefined;
+  const unfinished = openEnding();
   return <Stage>
     {problem || screen === 'loading' ? (
       <main className="view lobby"><Panel className="lobby-actions chapter-save-status">
@@ -240,14 +253,19 @@ export default function ChapterApp() {
         arrival={stage.phase === 'arrival' ? stage : undefined}
         pending={moving} failed={moveFailed} onComplete={finishInterlude} onClose={closeArrival} />
     ) : screen === 'ending' && ending ? (
-      <ChapterEnding key={ending.runId} record={ending} onDone={() => setScreen('lobby')} />
+      <ChapterEnding key={ending.runId} record={ending} onDone={() => {
+        clearEndingOpen(ending.runId);
+        setEnding(null);
+        setScreen('lobby');
+      }} />
     ) : (
       <StartView game={session?.game ?? null}
+        savedLife={unfinished ? { name: unfinished.name, date: unfinished.chapters.at(-1)?.date } : undefined}
         character={{
           wardrobe: session?.game.wardrobe ?? settledProgress?.wardrobe ?? DEFAULT_WARDROBE,
           age: session?.game.life?.age ?? settledProgress?.age ?? FIRST_CHAPTER.age,
         }}
-        onContinue={() => setScreen('playing')} onStart={start} />
+        onContinue={() => setScreen(unfinished ? 'ending' : 'playing')} onStart={start} />
     )}
   </Stage>;
 }

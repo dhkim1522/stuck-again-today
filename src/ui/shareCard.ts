@@ -2,12 +2,13 @@
 // 카드는 1080×1350(4:5) "수첩에서 찢은 일기 한 장": 종이 → 스프링 구멍 → 붙인 사진 → 영수증과 오늘 손익 → 오늘의 한 줄 → 게임 이름 · N일째.
 // 모든 치수는 6의 배수(카드의 도트 한 칸 = 6px), 글꼴은 Galmuri의 4배·6배.
 // 친구에게 보내도 부담 없게 총자산·현금·보유 종목 이름·수량은 넣지 않는다. 금액은 오늘 손익 하나뿐.
-// 보내기: 폰(손가락 화면이고 파일 공유가 되면)은 기기 공유 시트, 아니면 PNG 내려받기.
+// 보내기: 폰(손가락 화면이고 파일 공유가 되면)은 기기 공유 시트, 아니면 PNG 내려받기. 앱은 공유 플러그인으로 기기 공유 시트(nativeShare.ts).
 
 import type { DayRecord } from '../engine/player.ts';
 import { cardPhoto, type CardPhoto } from './cardPhoto.ts';
 import { dateLabel, pct, won } from './format.ts';
 import type { Game } from './game.ts';
+import { isNativeApp, shareNative } from './nativeShare.ts';
 import { paintPixelScene, preparePixelDesign, PXScenes } from './pixel.ts';
 import { loadEventImage, loadLegacyScene } from './watercolor.ts';
 
@@ -253,6 +254,7 @@ export async function drawCard(c: HTMLCanvasElement, d: CardData): Promise<void>
 
 /** 기기 공유 시트로 그림 파일을 보낼 수 있나 (폰). PC는 공유가 되더라도 PNG 저장 쪽이 낫다 */
 export function canShareFiles(): boolean {
+  if (isNativeApp()) return true;
   try {
     const touch = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
     return touch && !!navigator.canShare?.({ files: [new File([''], 'x.png', { type: 'image/png' })] });
@@ -274,6 +276,8 @@ function saveFile(file: File): void {
 
 /** 보낸다: 폰은 공유 시트(카톡·인스타·사진 저장), 안 되면 PNG 내려받기. 사용자가 공유 시트를 닫으면 'cancelled' */
 export async function sendCard(file: File): Promise<'shared' | 'saved' | 'cancelled'> {
+  // 앱 웹뷰는 navigator.share가 없고 내려받기도 조용히 실패하므로 앱 공유 시트만 쓴다. 실패하면 던져서 버튼이 「다시 시도」로
+  if (isNativeApp()) return shareNative(file, '오늘도 물렸다');
   if (canShareFiles()) {
     try {
       await navigator.share({ files: [file], title: '오늘도 물렸다' });

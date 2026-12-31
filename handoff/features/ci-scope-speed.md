@@ -36,7 +36,7 @@
 
 ## 다음 할 일
 
-- A1은 [PR #342](https://github.com/dhkim1522/stuck-again-today/pull/342)로 병합했다(`533edb55`). A2는 [PR #343](https://github.com/dhkim1522/stuck-again-today/pull/343)으로 병합했다. 남은 B를 병합한다. 앞 PR이 병합될 때까지 다음 PR을 열지 않는다.
+- A1은 [PR #342](https://github.com/dhkim1522/stuck-again-today/pull/342)로 병합했다(`533edb55`). A2는 [PR #343](https://github.com/dhkim1522/stuck-again-today/pull/343)으로 병합했다. B는 [PR #344](https://github.com/dhkim1522/stuck-again-today/pull/344)로 병합했다(`d95cb9a0`). 앞 PR이 병합될 때까지 다음 PR을 열지 않는다.
 - B 병합 뒤 main 실행에서 `npm run policy:deploy-check`가 통과하는지 확인한다.
 - B 병합 뒤 문서만 바꾼 PR, 화면만 바꾼 PR, 엔진을 바꾼 PR을 하나씩 실행해 범위와 재사용 요약을 확인한다.
 - 7~14일 뒤 변경 유형별 PR당 경과 시간과 러너 사용량을 이전 기록과 비교한다.
@@ -52,3 +52,14 @@
 - 메인 확인: 그림 출처 기록(`tests/fixtures/art/provenance.json`)이 가리키는 인수인계 문서는 `referencesRecord`가 가벼운 문서에서 뺀다. 시장 파일을 `import.meta.glob`으로 읽는 테스트는 항상 실행 목록에 들어간다.
 - PR 본문만 고친 실행이 1~2초 만에 실패하던 문제는 `cancel-in-progress` 식이 참·거짓이 아닌 값을 내는 것이 유력한 원인이다. B에서 `!= null`로 고치며, 병합 뒤 본문을 고쳐 확인한다.
 - 문서만 바꾼 PR도 병합 뒤 main에서는 전체 검사를 돈다. 줄일지는 실제 시간을 보고 정한다.
+
+## 적용 결과 (2026-12-31)
+
+| 실행 | 이전 | 적용 뒤 |
+|---|---|---|
+| PR 전체 검사(Policy) | 16~22분 | 8분 2초 (#344) |
+| 병합 뒤 main 전체 검사(Policy) | 14~23분 | 7분 3초 (`d95cb9a0`) |
+
+- 네 조각은 #344에서 268~412초, main에서 232~368초가 걸렸다. Design은 6분 안쪽이다.
+- 전환 뒤 `npm run policy:deploy-check`가 통과했다.
+- 다음 전체 범위 PR의 병합 뒤 main에서 결과 재사용을 확인한다.

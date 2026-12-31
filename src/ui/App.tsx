@@ -379,8 +379,10 @@ export function SceneCanvas({ frame, overlay, label, framePhase, still = false, 
 
 // ───────────────────────── 처음 시작 ─────────────────────────
 
-export function StartView({ game, character, onContinue, onStart }: {
+export function StartView({ game, savedLife, character, onContinue, onStart }: {
   game: Game | null;
+  /** 진행 중인 하루는 없지만 「완료」하지 않은 엔딩이 남은 판. 하던 판처럼 이어하기와 새로 시작을 보인다. */
+  savedLife?: { name: string; date?: string };
   character?: { wardrobe: Wardrobe; age: number };
   onContinue: () => void;
   onStart: (name: string, restart: boolean) => boolean | Promise<boolean>;
@@ -395,7 +397,8 @@ export function StartView({ game, character, onContinue, onStart }: {
   const [busy, setBusy] = useState(false);
   const confirming = step === 'confirm';
   const restarting = step === 'restart';
-  const enterName = restarting || (step === 'start' && !game);
+  const hasSave = !!game || !!savedLife;
+  const enterName = restarting || (step === 'start' && !hasSave);
   const backToLobby = () => {
     if (submitting.current) return;
     setStep(null);
@@ -423,9 +426,10 @@ export function StartView({ game, character, onContinue, onStart }: {
     }
   };
   const lastSeen = game?.lastSeen?.at ?? game?.clock.game;
+  const saved = game ? lastSeen && { name: game.name, date: game.world.calendar.dateOf(lastSeen.day) } : savedLife;
   const background = scene ? ' lobby-scene' : character ? ' lobby-dressed' : '';
   return (
-    <main className={`view lobby${background}${game ? ' lobby-with-save' : ''}`}>
+    <main className={`view lobby${background}${hasSave ? ' lobby-with-save' : ''}`}>
       {scene ? <SceneCanvas frame={() => ({ name: scene })} label="아침 출근길 언덕 골목" />
         : character && <LobbyWardrobe {...character} />}
       <header className="lobby-title" inert={confirming}>
@@ -457,13 +461,13 @@ export function StartView({ game, character, onContinue, onStart }: {
         </Panel>
       ) : (
         <div className="lobby-actions" inert={confirming}>
-          {game && lastSeen && (
+          {saved && (
             <p className="lobby-save t9">
-              <strong>{game.name}</strong>
-              <span>{dateLabel(game.world.calendar.dateOf(lastSeen.day))}</span>
+              <strong>{saved.name}</strong>
+              {saved.date && <span>{dateLabel(saved.date)}</span>}
             </p>
           )}
-          {game ? (
+          {hasSave ? (
             <>
               <ActionButton variant="primary" className="lobby-continue" onClick={onContinue}>이어하기</ActionButton>
               <ActionButton textSize="strong" className="lobby-restart" ref={launcher} onClick={() => setStep('confirm')}>새로 시작</ActionButton>

@@ -28,7 +28,7 @@
 
 - iPhone 17 Pro Max와 iPad Pro 13형 시뮬레이터에서 XCUITest가 각각 통과했다. 두 기기에서 오프라인 검수 모드의 새 게임, 1월 12일 첫 아침과 현금 4,975,000원, 홈 복귀, 강제 종료 후 저장 복구를 확인했다.
 - Pixel 7 API 36에서 디버그 APK를 실제 설치했다. 비행기 모드 첫날, 메뉴 뒤로가기, 홈 복귀, 강제 종료 및 동일 APK 덮어쓰기 후 저장 복구를 확인했다.
-- [iPhone](../../docs/mobile-store/media/iphone-69/) 1320×2868, [iPad](../../docs/mobile-store/media/ipad-13/) 2064×2752, [Android](../../docs/mobile-store/media/android-phone/) 1080×1920으로 스토어용 실제 앱 이미지 4장씩을 확보했다. 소스 PNG와 결과 번들은 로컬 `store-captures/`에 있다.
+- [iPhone](../../docs/mobile-store/media/iphone-69/) 1320×2868, iPad 2064×2752, [Android](../../docs/mobile-store/media/android-phone/) 1080×1920으로 스토어용 실제 앱 이미지 4장씩을 확보했다. 소스 PNG와 결과 번들은 로컬 `store-captures/`에 있다. 이 이미지는 2026-12-31에 지금 화면으로 바꿨다. [갱신 기록](store-materials.md)
 - 2.0 브라우저 빌드의 경마 검사를 재현해 적중·낙첨·무료 관전과 장부 반영을 확인했다. [경마 기능 자료와 영상](../../docs/mobile-store/rating-evidence.md)
 - 게스트 후보의 소스와 번들에서 순위 API와 PostHog 비활성 조건을 확인했다. 스토어 개인정보 설문은 최종 서명 빌드의 온라인 상태에서 실제 외부 요청과 SDK를 확인한 뒤 확정한다.
 

@@ -19,9 +19,13 @@
 
 ## 검수 상태
 
-진행 중.
+- `npm run test:assets` 12개, 전체 `npm test` 2,052개, `npm run build:chapters`(아이콘 규격 검사 포함) 통과.
+- iOS 시뮬레이터(iPhone 16 Plus, iOS 27.2) 홈 화면, Android 가상 기기의 앱 목록·홈 화면·시작 화면에서 새 아이콘을 확인했다. [기기 화면](../../docs/screens/game-2.0/icon-hero-match/devices.png)
+- iOS 시작 화면은 시뮬레이터에서 아이콘 없이 검게 나온다. 이전 아이콘으로 빌드해도 같아 이번 변경과 무관하다. 시뮬레이터만의 현상인지는 확인하지 못했다.
 
 ## 다음 할 일
 
+- iOS 시작 화면(`LaunchScreen.storyboard`의 `LaunchArt`)이 왜 검게 나오는지 실제 iPhone에서 먼저 확인한다.
 - 실제 iPhone과 Android 휴대폰의 홈 화면은 내부 테스트 때 확인한다.
 - 이미 홈 화면에 추가한 웹 아이콘은 기기에 따라 바로 바뀌지 않을 수 있다.
+- Android 빌드는 `ANDROID_HOME="$HOME/Library/Android/sdk"`를 줘야 한다. `node_modules`를 심볼릭 링크로 쓴 작업 폴더에서 `cap sync`를 하면 `capacitor.settings.gradle`과 `Package.swift`의 경로가 바뀌므로 커밋 전에 되돌린다.

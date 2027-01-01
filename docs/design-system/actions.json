@@ -142,5 +142,11 @@
     "routes": {"67세 완주 주식 성적": "ChapterEnding.tsx"},
     "states": ["준비 중", "공유", "저장", "오류", "초점"],
     "differences": ["터치 기기는 공유, 그 밖은 저장"]
+  },
+  {
+    "id": "full-version", "title": "전체 버전 열기", "component": "FullVersionDialog", "source": "FullVersionDialog.tsx",
+    "routes": {"29세 다음 아침 결산 닫기": "ChapterApp.tsx", "로비 이어하기": "ChapterApp.tsx"},
+    "states": ["기본", "불러오는 중", "가격 실패", "처리 중", "승인 대기", "복원할 구매 없음", "웹 체험판", "초점"],
+    "differences": ["멈춘 방 위의 전용 창(사용자 승인 예외)", "가격은 스토어 문자열만 사용", "웹 체험판은 가격·복원 대신 앱 받기, 주소가 없으면 버튼 생략"]
   }
 ]

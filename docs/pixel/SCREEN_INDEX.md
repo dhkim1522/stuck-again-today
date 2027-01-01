@@ -29,6 +29,7 @@
 | 가계부와 기록 | 목록·상세. 항목 펼치기, 일기와 도감. 2.0 자산 탭과 결산의 접고 펴는 요약 | `Notebook.tsx` · `DexView.tsx` · `SummaryDetails.tsx` | `notebook.css` · `dex.css` · `summaryDetails.css` |
 | 생활비와 회복 | 상세·알림·결과. 예산, 부족액, 파산과 상환 상태 | `RecoveryBudget.tsx` · `RecoverySettlement.tsx` | `recoveryBudget.css` · `recovery-settlement.css` |
 | 나이 전환과 엔딩 | 진행·결과. 지난 선택 → 새 아침 또는 완주 기록과 「내 주식 인생」 카드 공유·저장 | `ChapterInterlude.tsx` · `ChapterEnding.tsx` · `EndingCardButton.tsx` | `chapterInterlude.css` · `chapterEnding.css` |
+| 전체 버전 열기 | 결제. 29세 다음 아침 결산 닫기 또는 로비 이어하기 → 멈춘 방 위 전용 창(가격·구매·구매 복원·나중에, 웹 체험판은 앱 받기) → 같은 판의 다음 아침 | `FullVersionDialog.tsx` · `ChapterApp.tsx` | `full-version.css` |
 | 계정·기록과 알림 권한 | 상세·확인. 인증·복구, 저장본 비교, 허용 여부 | `Account.tsx` · `SaveRecords.tsx` · `NotifyAsk.tsx` | 설정과 공통 창 |
 | 친구와 초대 보상 | 목록·이벤트·진행·결과. 친구, 보상 카드, 복권 | `Friends.tsx` · `JoinCard.tsx` · `Lottery.tsx` | `friends.css` |
 | 개발용 조작 | 목록·상세. 테스트판 상태와 재현 도구 | `TestPanel.tsx` | 설정과 공통 창 |

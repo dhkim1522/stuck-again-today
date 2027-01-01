@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import dayOffice from '../assets/redesign/scenes/dayOffice.png';
 import { TIME } from '../data/time.ts';
 import { dateToEpochDay } from '../engine/calendar.ts';
@@ -27,6 +27,8 @@ type Arrival = { progress: ChapterProgress; world: GameWorld };
 type PlaybackProps = {
   shots: readonly [InterludeShot, InterludeShot, InterludeShot];
   arrival?: Arrival;
+  /** 전체 버전이 있어야 이어 가는 아침. 있으면 방을 멈추고 결산 대신 이 창을 띄운다 */
+  purchase?: ReactNode;
   pending: boolean;
   failed: boolean;
   onComplete: () => void;
@@ -59,7 +61,7 @@ function ShotPictures({ shot, frozen, decorative }: { shot: InterludeShot; froze
   </div>;
 }
 
-export function ChapterInterlude({ shots, arrival, pending, failed, onComplete, onClose }: PlaybackProps) {
+export function ChapterInterlude({ shots, arrival, purchase, pending, failed, onComplete, onClose }: PlaybackProps) {
   const [memoryShot, setMemoryShot] = useState<0 | 1>(0);
   const [paused, setPaused] = useState(false);
   const [reduce, setReduce] = useState(reducedMotion);
@@ -77,21 +79,24 @@ export function ChapterInterlude({ shots, arrival, pending, failed, onComplete, 
   const showingMorning = shot === ARRIVAL_SHOT && !showSummary;
   const currentShot = shots[shot];
   const waiting = saving && !arrival;
-  const frozen = paused || reduce || waiting || showSummary;
+  const locked = !!purchase;
+  const frozen = paused || reduce || waiting || showSummary || locked;
   const room = useMemo(() => arrival && openingRoom(arrival), [arrival]);
   const roomArt = room?.useRetirementArt && currentShot.arrival && currentShot.still ? currentShot : undefined;
   const progress = arrival?.progress;
   const date = progress?.market.entryDate;
 
-  useLayoutEffect(() => { scene.current?.focus({ preventScroll: true }); }, []);
+  // 구매 창은 스스로 초점을 가져간다
+  useLayoutEffect(() => { if (!locked) scene.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
+    if (locked) return;
     if (showSummary && !pending) close.current?.focus({ preventScroll: true });
     else if (waiting && !pending && failed) retry.current?.focus({ preventScroll: true });
     else if (arrival && restoreNextFocus.current) {
       restoreNextFocus.current = false;
       nextButton.current?.focus({ preventScroll: true });
     }
-  }, [arrival, failed, pending, showSummary, waiting]);
+  }, [arrival, failed, locked, pending, showSummary, waiting]);
 
   useMusic({
     song: arrival || waiting ? null : 'interlude',
@@ -136,20 +141,20 @@ export function ChapterInterlude({ shots, arrival, pending, failed, onComplete, 
   }, [next, paused, shot, showSummary, waiting]);
 
   return <main className={arrival ? 'view chapter-landscape chapter-interlude chapter-interlude-morning' : 'view chapter-interlude'}
-    aria-label={arrival ? '아침' : '흘러간 시간'} tabIndex={-1} ref={scene} data-frozen={frozen}>
+    aria-label={arrival ? '아침' : '흘러간 시간'} tabIndex={-1} ref={scene} data-frozen={frozen} data-locked={locked || undefined}>
     {room ? <>
       <SceneCanvas frame={() => ({ name: room.scene })} label={roomArt?.alt ?? '아침 방'} still={frozen} />
       {roomArt && <ShotPictures shot={roomArt} frozen={frozen} decorative />}
     </> : <ShotPictures key={shot} shot={currentShot} frozen={frozen} decorative={false} />}
-    {!showSummary && <>
+    {!showSummary && !locked && <>
       <div className="chapter-interlude-shade" aria-hidden="true" />
       <div className="chapter-interlude-copy" aria-live="polite"><p key={shot}>{currentShot.text}</p></div>
     </>}
-    {progress && date && <div className="hud" aria-hidden={showSummary || undefined}>
+    {progress && date && !locked && <div className="hud" aria-hidden={showSummary || undefined}>
       <SceneClock morning time={formatMinute(TIME.wakeMinute)} place="집"
         date={showSummary ? undefined : <><time dateTime={date}>{date.replaceAll('-', '.')}</time> · {progress.age}세</>} />
     </div>}
-    {showSummary && arrival ? (
+    {locked ? purchase : showSummary && arrival ? (
       <MorningSummary arrival={arrival} pending={pending} failed={failed} onClose={onClose} close={close} />
     ) : <div className="chapter-interlude-controls">
       {waiting ? failed && !pending ? <>

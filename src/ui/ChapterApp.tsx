@@ -6,6 +6,10 @@ import { chapterCursor } from '../engine/chapterProgress.ts';
 import { compareTime } from '../engine/clock.ts';
 import { Play, Stage, StartView, useAudioUnlock } from './App.tsx';
 import { ChapterInterlude } from './ChapterInterlude.tsx';
+import { FullVersionDialog } from './FullVersionDialog.tsx';
+import { appStoreUrl, lifeNeedsFullVersion, needsFullVersion } from './fullVersion.ts';
+import { loadStore } from './fullVersionStore.ts';
+import { useFullVersion } from './useFullVersion.ts';
 import { chapterInterludeShots } from './chapterInterludeStory.ts';
 import ChapterEnding from './ChapterEnding.tsx';
 import { clearEndingOpen, markEndingOpen, reopenableEnding } from './endingReopen.ts';
@@ -43,6 +47,9 @@ export default function ChapterApp() {
   const appearanceHeading = useRef<HTMLHeadingElement>(null);
   const busy = useRef(false);
   const firstMorning = useRef(false);
+  const [purchaseOpen, setPurchaseOpen] = useState(false);
+  const full = useFullVersion(purchaseOpen, loadStore);
+  const locked = full.mode !== 'off' && !full.owned;
   useAudioUnlock();
 
   const settled = useCallback((next: LifeStage) => {
@@ -118,7 +125,9 @@ export default function ChapterApp() {
   const start = async (name: string, restart: boolean) => {
     const session = stage?.phase === 'playing' ? stage : null;
     const unfinished = openEnding();
-    if (!!(session || unfinished) !== restart) return false;
+    // 전체 버전 창 앞에서 멈춘 나이 아침도 하던 판이다.
+    const waiting = stage?.phase === 'arrival' ? stage : null;
+    if (!!(session || unfinished || waiting) !== restart) return false;
     const previous = session?.cursor() ?? (stage && stage.phase !== 'playing' ? chapterCursor(stage.progress) : null);
     try {
       const result = await beginChapterIntro(name, previous, setProblem);
@@ -131,6 +140,7 @@ export default function ChapterApp() {
       saveOpen(false);
       setWardrobeDraft(undefined);
       setAppearanceSaveFailed(false);
+      setPurchaseOpen(false);
       setStage(result.stage);
       setScreen('intro');
       return true;
@@ -192,6 +202,10 @@ export default function ChapterApp() {
 
   const closeArrival = async () => {
     if (stage?.phase !== 'arrival' || busy.current) return;
+    if (locked && needsFullVersion(stage.progress)) {
+      setPurchaseOpen(true);
+      return;
+    }
     busy.current = true;
     setMoving(true);
     setMoveFailed(false);
@@ -208,6 +222,20 @@ export default function ChapterApp() {
     } catch { setMoveFailed(true); }
     finally { setMoving(false); busy.current = false; }
   };
+
+  // 사거나 복원하면 창을 닫고 같은 판의 다음 아침으로 간다. 시작 저장이 실패하면 기존 다시 시도로 남는다.
+  useEffect(() => {
+    if (!purchaseOpen || !full.owned) return;
+    setPurchaseOpen(false);
+    full.reset();
+    if (stage?.phase === 'arrival') void closeArrival();
+    else if (stage?.phase === 'playing') setScreen('playing');
+  });
+
+  const purchase = purchaseOpen && full.mode !== 'off' ? <FullVersionDialog mode={full.mode} price={full.price} priceFailed={full.priceFailed}
+    notice={full.notice} busy={full.busy} pending={full.pending} storeUrl={appStoreUrl() ?? undefined}
+    onBuy={full.buy} onRestore={full.restore} onRetry={full.retry}
+    onLater={() => { setPurchaseOpen(false); full.reset(); setScreen('lobby'); }} /> : undefined;
 
   const session = stage?.phase === 'playing' ? stage : null;
   const settledProgress = stage?.phase === 'choice' ? stage.progress : undefined;
@@ -251,21 +279,30 @@ export default function ChapterApp() {
           stage.progress.account.recovery,
         )}
         arrival={stage.phase === 'arrival' ? stage : undefined}
-        pending={moving} failed={moveFailed} onComplete={finishInterlude} onClose={closeArrival} />
+        pending={moving} failed={moveFailed} onComplete={finishInterlude} onClose={closeArrival}
+        purchase={screen === 'transition' ? purchase : undefined} />
     ) : screen === 'ending' && ending ? (
       <ChapterEnding key={ending.runId} record={ending} onDone={() => {
         clearEndingOpen(ending.runId);
         setEnding(null);
         setScreen('lobby');
       }} />
-    ) : (
+    ) : (<>
       <StartView game={session?.game ?? null}
-        savedLife={unfinished ? { name: unfinished.name, date: unfinished.chapters.at(-1)?.date } : undefined}
+        savedLife={unfinished ? { name: unfinished.name, date: unfinished.chapters.at(-1)?.date }
+          : stage?.phase === 'arrival' ? { name: stage.name, date: stage.progress.history.at(-1)?.date } : undefined}
         character={{
           wardrobe: session?.game.wardrobe ?? settledProgress?.wardrobe ?? DEFAULT_WARDROBE,
           age: session?.game.life?.age ?? settledProgress?.age ?? FIRST_CHAPTER.age,
         }}
-        onContinue={() => setScreen(unfinished ? 'ending' : 'playing')} onStart={start} />
-    )}
+        onContinue={() => {
+          if (stage?.phase === 'arrival') {
+            setScreen('transition');
+            if (locked && needsFullVersion(stage.progress)) setPurchaseOpen(true);
+          } else if (session && locked && lifeNeedsFullVersion(session.game.life?.age)) setPurchaseOpen(true);
+          else setScreen(unfinished ? 'ending' : 'playing');
+        }} onStart={start} />
+      {screen !== 'transition' && purchase}
+    </>)}
   </Stage>;
 }

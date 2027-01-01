@@ -1,6 +1,6 @@
 # 오늘도 물렸다 모바일 스토어 등록 자료
 
-2026-12-31 갱신. 첫 출시 후보는 한국 스토어의 한국어판이며 로그인 없이 혼자 하는 게임이다. 내려받기와 29세는 무료이고, 35세부터 67세까지는 2,900원 한 번 결제로 연다(사용자 결정, 2026-12-31). 결제 기능은 구현 전이므로 구현을 마친 앱과 대조한 뒤 등록한다. [결제 계획](../../handoff/features/age-unlock-plan.md) 배포 범위, 스토어 표시 버전과 첫 공개 날짜는 운영자가 제출 전에 확정한다. [출시 후보와 남은 작업](../../handoff/features/mobile-pre-account-release.md)
+2026-12-31 갱신. 첫 출시 후보는 한국 스토어의 한국어판이며 로그인 없이 혼자 하는 게임이다. 내려받기와 29세는 무료이고, 35세부터 67세까지는 2,900원 한 번 결제로 연다(사용자 결정, 2026-12-31). 결제는 연습용 스토어로만 확인했으므로 실제 스토어에서 시험한 뒤 등록한다. [결제 계획](../../handoff/features/age-unlock-plan.md) 배포 범위, 스토어 표시 버전과 첫 공개 날짜는 운영자가 제출 전에 확정한다. [출시 후보와 남은 작업](../../handoff/features/mobile-pre-account-release.md)
 
 ## 한국어 등록 문구
 
@@ -53,7 +53,7 @@
 - Google Play [피처 그래픽 시안](media/google-play-feature-graphic.png)은 기존 공유 표지를 1024×500으로 맞췄다. [그래픽 출처와 검증](media/asset-manifest.json)
 - 스크린샷은 실제 게임 화면을 크기별로 다시 그려 찍었다. 글자를 얹거나 합성하지 않았다. [iPhone 6.9형 1320×2868](media/iphone-69/) · [Android 전화 1080×1920](media/android-phone/). [App Store 스크린샷 규격](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) · [Google Play 이미지 규격](https://support.google.com/googleplay/android-developer/answer/9866151)
 - 올리는 순서는 로비(08) → 내 주식(01) → 속보(02) → 종목(03) → 결산(05) → 생활(04) → 엔딩 카드(07) → 35세의 방(06)이다. 실제로 매매해 나온 화면이며 `node src/tools/capture-store-shots.mjs`로 다시 찍어 `out/store-shots/final/`에서 확인한 뒤 옮긴다.
-- iPad 이미지는 iPad 출시 여부를 정한 뒤 같은 명령으로 찍는다.
+- 첫 출시는 iPhone과 Android 휴대폰이다(사용자 결정, 2026-12-31). iPad 이미지는 준비하지 않는다.
 
 ## 등록에 필요한 운영 정보
 

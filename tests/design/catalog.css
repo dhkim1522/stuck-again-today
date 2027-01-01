@@ -59,3 +59,6 @@
 .catalog-section code {
   overflow-wrap: anywhere;
 }
+
+/* 전체 버전 창은 제품에서 멈춘 방 위에 뜬다. 카탈로그에서는 화면 전체를 그 자리로 쓴다. */
+.catalog-full-version { position: fixed; inset: 0; z-index: 50; background: #101722; }

@@ -1,0 +1,55 @@
+{
+  "author": "dhkim1522",
+  "changes": {
+    "src/ui/ChapterApp.tsx": "84c535afea447759e6487fd0e445c683df917997",
+    "src/ui/ChapterInterlude.tsx": "508caa18bb8a22dff53008f480ab189759b2df07",
+    "src/ui/FullVersionDialog.tsx": "4356025d7de12cc52c9bb600da7df1de5bc738ae",
+    "src/ui/chapterPlay.ts": "b0389e79771a596ad83af2513a4157e30cd46d3b",
+    "src/ui/full-version.css": "9687f2099dd05a36bf9d07e3d116b0a85c29da1c",
+    "src/ui/fullVersion.ts": "bf6eca33bfcfa38d48f9f13a5e588aeb08864426",
+    "src/ui/fullVersionStore.ts": "a3218ec529d522a24cfec139c3dc1a514f0c085e",
+    "src/ui/useFullVersion.ts": "d0fbbd3b388ad5e651b5b1a522d6a7441666e8b0"
+  },
+  "actions": [
+    {
+      "action": "결제가 켜진 앱에서 29세 다음 아침 결산을 닫거나 로비에서 이어하기를 누르면, 전체 버전이 없을 때 전용 구매 창을 연다",
+      "files": [
+        "src/ui/ChapterApp.tsx",
+        "src/ui/ChapterInterlude.tsx",
+        "src/ui/FullVersionDialog.tsx",
+        "src/ui/chapterPlay.ts",
+        "src/ui/full-version.css",
+        "src/ui/fullVersion.ts",
+        "src/ui/fullVersionStore.ts",
+        "src/ui/useFullVersion.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/FullVersionDialog.tsx",
+        "name": "FullVersionDialog"
+      },
+      "callers": [
+        "src/ui/ChapterApp.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/age-unlock/before-390.png",
+          "after": "docs/screens/game-2.0/age-unlock/after-390.png",
+          "conditions": "390×844, 기본 글자 크기, 35세 첫 아침. 왼쪽은 결산, 오른쪽은 결산을 닫은 뒤의 구매 창(가짜 스토어 가격). 사용자가 승인한 시안은 approved-390.png. 실제 결제를 게임 속 창과 구분하려고 전용 모양을 쓰는 승인된 예외다(2027-01-01)."
+        },
+        {
+          "before": "docs/screens/game-2.0/age-unlock/approved-320.png",
+          "after": "docs/screens/game-2.0/age-unlock/after-320.png",
+          "conditions": "320×568, 기본 글자 크기. 승인 시안과 실제 구매 창. 설명이 한 줄에 들어가고 버튼 세 개가 모두 보인다. 배경의 방은 판마다 다르다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-age-unlock",
+        "result": "pass",
+        "record": "handoff/features/age-unlock.md#독립-검수",
+        "steps": "기준 커밋 123d54e1의 후보 작업본을 로컬 테스트판으로 빌드해 크롬 390×844와 320×568에서 가짜 스토어로 조작했다. 결산 닫기와 로비 이어하기 두 경로에서 구매, 나중에, 복원, 취소, 실패, 승인 대기, 응답 없음, 늦은 완료, 환불, 연타, 새로 시작을 확인하고 IndexedDB 기록을 비교했다. Tab·Enter·Esc·뒤로가기와 초점, 동작 줄이기, 일반 웹과 웹 체험판 설정도 확인했다.",
+        "observed": "승인 시안과 문구가 같고 두 크기에서 잘림과 겹침이 없다. 게임 시계는 보이지 않는다. 세 번 연타해도 구매는 한 번이고 35세는 한 번만 시작한다. 처리 중에도 나중에로 나갈 수 있고, 시간이 지나면 안내와 함께 버튼이 풀린다. 승인 대기 안내는 창을 열 때부터 보인다. 일반 웹에는 창이 나오지 않는다. 실제 스토어 결제는 확인하지 않았다."
+      }
+    }
+  ]
+}

@@ -172,6 +172,7 @@ function introStage(progress: ChapterIntroProgress, play: PlayState, market: Cha
 function arrivalStage(progress: ChapterProgress, play: PlayState, market: ChapterWorld, onProblem: OnProblem, write: Writer) {
   return {
     phase: 'arrival' as const,
+    name: play.name,
     progress: structuredClone(progress),
     world: market.world,
     async start() {

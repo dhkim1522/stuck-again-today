@@ -8,7 +8,7 @@
 
 - 스크린샷: 옛 화면을 지우고 iPhone 6.9형과 Android 전화용 8장씩을 다시 찍었다. 실제로 매매해 나온 화면이며 합성하거나 수치를 바꾸지 않았다. [capture-store-shots.mjs](../../src/tools/capture-store-shots.mjs)
 - 문구: [등록 문구](../../docs/mobile-store/listing-ko.md), [개인정보·이용 안내·지원](../../docs/mobile-store/policy-support-ko.md), [등급분류 자료](../../docs/mobile-store/rating-evidence.md)를 고치고 [등급 문의 글](../../docs/mobile-store/rating-inquiry-ko.md) 초안을 썼다. 문의 글은 보내지 않았다.
-- 결제: 29세 무료, 35세부터 2,900원 한 번 결제([결정](age-unlock-plan.md))를 반영했다. 구현 전이므로 구매·복원·환불 문구는 제출 전에 실제 앱과 대조한다.
+- 결제: 29세 무료, 35세부터 2,900원 한 번 결제([결정](age-unlock-plan.md))를 반영했다. 구매·복원·환불 문구는 제출 전에 실제 스토어에서 시험하며 대조한다. [구현](age-unlock.md)
 
 ## 확인한 조건과 남은 확인
 
@@ -24,5 +24,5 @@
 ## 다음 할 일
 
 1. 사용자가 스크린샷과 소개 문구를 확인한다.
-2. iPad 출시 여부, 운영자 이름, 문의 이메일을 정한다.
+2. 운영자 이름과 문의 이메일을 정한다.
 3. 결제 구현 뒤 구매 화면과 문구를 대조하고 최종 앱으로 다시 찍는다.

@@ -25,6 +25,7 @@ export const uiComponentModules = {
   ConfirmationDialog: { ConfirmationDialog: ['exit-layer', 'exit-confirm'] },
   PlaceResult: { PlaceResult: ['place-result'] },
   LifeChoiceDialog: { LifeChoiceDialog: ['life-choice-dialog', 'fork-modal'] },
+  FullVersionDialog: { FullVersionDialog: ['full-version-card'] },
 };
 
 const componentSources = new Set(Object.keys(uiComponentModules).map(name => `src/ui/${name}.tsx`));

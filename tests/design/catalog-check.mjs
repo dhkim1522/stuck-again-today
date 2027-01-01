@@ -104,7 +104,7 @@ async function inspectCatalog(page, url, size, actions) {
     actions.map(action => action.id));
 
   const shown = new Set(await page.eval(`[...document.querySelectorAll('[data-specimen]')].map(node => node.dataset.specimen)`));
-  const openOnDemand = new Set(['ConfirmationPanel', 'ConfirmationDialog', 'LifeChoiceDialog', 'PlaceResult']);
+  const openOnDemand = new Set(['ConfirmationPanel', 'ConfirmationDialog', 'LifeChoiceDialog', 'PlaceResult', 'FullVersionDialog']);
   assert.deepEqual(shown, new Set([...sharedComponents].filter(name => !openOnDemand.has(name))));
   await capture(page, sizeName);
 

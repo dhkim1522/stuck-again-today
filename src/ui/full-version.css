@@ -1,0 +1,196 @@
+/* 전체 버전 창. 승인된 시안 docs/screens/game-2.0/age-unlock/approved-390.png을 제품 부품으로 옮긴 전용 모양이다. */
+.full-version-layer {
+  --full-version-gold: #ffcd73;
+  --full-version-hi: #fff1a5;
+  --full-version-lo: #b25832;
+  --full-version-cut: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px));
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgb(8 13 32 / 0.59);
+  overflow-y: auto;
+}
+
+.full-version-frame {
+  position: relative;
+  width: min(89vw, 356px);
+  filter: drop-shadow(0 6px #080a1c) drop-shadow(0 10px 18px #06061abf);
+}
+
+.full-version-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#ffedac, #cb8750 40%, #936046 85%, #ffd888);
+  clip-path: var(--full-version-cut);
+}
+
+.full-version-card {
+  position: relative;
+  margin: 4px;
+  padding: 14px 16px 16px;
+  background: #192344;
+  clip-path: var(--full-version-cut);
+  box-shadow: inset 0 0 0 3px #0c1129, inset 0 0 0 5px #586080;
+  color: #fff5d8;
+  font: 600 16px GameUI, sans-serif;
+  text-align: center;
+  outline: none;
+}
+
+.full-version-card * { box-sizing: border-box; margin: 0; }
+
+.full-version-art {
+  position: relative;
+  height: 31vh;
+  margin: -6px -8px 0;
+}
+
+.full-version-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 14%;
+  image-rendering: pixelated;
+  clip-path: var(--full-version-cut);
+}
+
+.full-version-title {
+  position: absolute;
+  bottom: -10px;
+  left: 7%;
+  right: 7%;
+  padding: 9px 0;
+  background: #752e45;
+  clip-path: var(--full-version-cut);
+  border-block: 3px solid #f6bf69;
+  color: #fff5c7;
+  font: normal 26px/1.25 G11B, GameUI, sans-serif;
+  text-shadow: 0 3px #100f2b;
+}
+
+.full-version-title > span {
+  margin: 0 10px;
+  color: #ffca69;
+  font: 20px GameUI, sans-serif;
+}
+
+.full-version-body {
+  margin-top: 29px;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.full-version-note {
+  display: block;
+  margin: 6px 0 19px;
+  color: #d4ddfa;
+  font-size: 15px;
+  font-weight: 550;
+  word-break: keep-all;
+}
+
+.full-version-notice {
+  margin: 0 0 12px;
+  color: #ffe2a8;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.full-version-notice:empty { display: none; }
+
+.full-version-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px 10px;
+  margin-top: 20px;
+}
+
+.full-version-plain,
+.full-version-buy {
+  appearance: none;
+  border: 0;
+  min-height: var(--touch-size, 44px);
+  clip-path: var(--full-version-cut);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.full-version-plain {
+  height: 48px;
+  background: #303d61;
+  box-shadow: inset 0 2px #7584a4, inset 0 -4px #131833, inset 0 0 0 2px #485575;
+  color: #fff;
+  font: 700 16px GameUI, sans-serif;
+}
+
+.full-version-actions[data-single] .full-version-plain { grid-column: 1 / -1; }
+
+.full-version-buy {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  height: 68px;
+  padding: 0 0 5px;
+  background: linear-gradient(var(--full-version-hi) 0 5px, var(--full-version-gold) 5px 50%, color-mix(in srgb, var(--full-version-gold), var(--full-version-lo) 15%) 50%);
+  box-shadow: inset 0 -7px var(--full-version-lo), inset 0 0 0 3px var(--full-version-hi);
+  color: #301827;
+  font: 850 16px GameUI, sans-serif;
+  text-decoration: none;
+}
+
+.full-version-buy strong {
+  font: 900 30px GameUI, sans-serif;
+  letter-spacing: -1px;
+}
+
+.full-version-buy span {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.full-version-plain:active:not(:disabled),
+.full-version-buy:active:not(:disabled) {
+  transform: translateY(3px);
+  filter: brightness(0.9);
+}
+
+.full-version-plain:disabled,
+.full-version-buy:disabled {
+  cursor: default;
+  filter: saturate(0.55) brightness(0.82);
+}
+
+/* clip-path가 바깥 초점 테두리를 가리므로 안쪽 테두리로 보인다. */
+.full-version-plain:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--ui-focus, #f3d295), inset 0 -4px #131833;
+}
+
+.full-version-buy:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 4px var(--ui-focus, #f3d295), inset 0 -7px var(--full-version-lo);
+  filter: brightness(1.06);
+}
+
+@media (max-height: 680px), (max-width: 350px) {
+  .full-version-card { padding: 12px; }
+  .full-version-title { font-size: 21px; }
+  .full-version-body { margin-top: 22px; font-size: 17px; line-height: 22px; }
+  .full-version-note { margin: 4px 0 12px; font-size: 14px; }
+  .full-version-buy { height: 58px; }
+  .full-version-buy strong { font-size: 26px; }
+  .full-version-actions { gap: 8px; }
+  .full-version-plain { height: 45px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .full-version-plain:active:not(:disabled),
+  .full-version-buy:active:not(:disabled) { transform: none; }
+}

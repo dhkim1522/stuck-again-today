@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2027-01-01 앱 아이콘의 주인공 맞추기
+
+- [PR #352](https://github.com/dhkim1522/stuck-again-today/pull/352) 병합 `8296cb8`. 앱·웹 아이콘을 로비 원화에서 그대로 자른 그림으로 바꿔 게임 로비, 스토어 대표 이미지와 주인공이 같다.
+- [공개 2.0](https://stuck-again-today.dhplay.workers.dev/) `9478241a-bb30-4a8c-a758-990af66d3842`. 되돌릴 버전은 `22fcb1f0-463d-4b8e-8ff8-f3b250388bf6`. 서버 변경은 없다. [검수·배포 기록](handoff/features/icon-hero-match.md)
+
 ## 2026-12-31 2.0 닫은 엔딩 다시 열기
 
 - [PR #341](https://github.com/dhkim1522/stuck-again-today/pull/341) 병합 `7b24e9a`. 엔딩에서 「완료」를 누르기 전에 닫으면 로비의 「이어하기」로 같은 엔딩과 카드를 다시 연다.

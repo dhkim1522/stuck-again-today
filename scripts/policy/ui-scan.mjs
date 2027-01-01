@@ -336,6 +336,9 @@ function isSharedDefinition(selector) {
 
 function isSharedStyle(path, selector) {
   if (sharedStyles.has(path)) return isSharedDefinition(selector);
+  // 전체 버전 창은 승인된 전용 부품이라 자기 CSS 한 곳에서만 모습을 정한다.
+  if (path === 'src/ui/full-version.css') return /^\.full-version-[\w-]+(?=[:\s.]|$)/.test(selector) &&
+    isSharedDefinition(selector);
   return path === 'src/ui/back-button.css' && /^\.ui-back-button-labeled(?=[:\s]|$)/.test(selector) &&
     isSharedDefinition(selector);
 }

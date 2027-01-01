@@ -10,4 +10,250 @@
   "fingerprint": "580c393136837889f3ee1163e54853fb034bcd0ce34a04988dea8cbf05017255",
   "approval": "handoff/features/v2-1-exceptions.md#요약-창-폭-예외-승인",
   "reason": "같은 요약 창의 최대 높이를 같은 여백 값으로 맞추는 규칙. 비교 화면 검토 뒤 사용자 승인"
+}, {
+  "path": "src/ui/FullVersionDialog.tsx",
+  "rule": "raw-dialog",
+  "fingerprint": "84ea60700da1efcaa09f42bae9bd1a5a36247af140c3f06be57865f90f3a3b56",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "실제 결제를 게임 속 창과 구분하려고 전용 구매 창을 쓰기로 사용자가 승인"
+}, {
+  "path": "src/ui/FullVersionDialog.tsx",
+  "rule": "raw-control",
+  "fingerprint": "e71741005b5f6ccf950bf1c9a42701ff3aba54ceb5c0d249da17e664a4e2ee98",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창의 가격·복원·나중에 버튼이라 공통 버튼 모양을 쓰지 않음"
+}, {
+  "path": "src/ui/FullVersionDialog.tsx",
+  "rule": "raw-control",
+  "fingerprint": "b58e09b982d9a366292ced7fd7df2059de2c5a704d1422078bfae80b85002491",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창의 가격·복원·나중에 버튼이라 공통 버튼 모양을 쓰지 않음"
+}, {
+  "path": "src/ui/FullVersionDialog.tsx",
+  "rule": "raw-control",
+  "fingerprint": "4032252d423251f01702fc33145a7af73cdbaca7622143f4215d30819ad560f9",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창의 가격·복원·나중에 버튼이라 공통 버튼 모양을 쓰지 않음"
+}, {
+  "path": "src/ui/FullVersionDialog.tsx",
+  "rule": "raw-control",
+  "fingerprint": "68a3453dd715a073354c9df21c5989de137473877b3606aadf63a44253334a99",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창의 가격·복원·나중에 버튼이라 공통 버튼 모양을 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "a95e7e077af56d6f6cf6a146630e0aa1554609103ca828bb2d5e91eca2c50492",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "54bc9e9f7871e5eba23b3af9f4164fc220cef9878c1caf336d6b9595e405a4a1",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "262870a6bfcadd557518b96b90b4faad6e94cee7cf28bdb1066fb569a91d2450",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "d0bd8d304ec3d83fd8c5dc0abef1473d7158f518f7307206271110a48eb6e940",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "c750e5ae97c394af542366dd17ffedc09e8ab02745bbacaa468bfbc31c0d4282",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "cade9e8b0182becab38ddabbedc893f2c3ce0a75ae9d2d3b16537a54e33857bf",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "858f0d9099ae9a6bf649ac3cb7ce968f470cdda39fe50b79a5fe927627702344",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "9d13f9e015a3eb247743c8b6d443c3b95164283842e07081587af81ff473381d",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "4d400be79c3e9c17fec93dc9f4919cad089d47f90c412e652feb57e530ba6b5d",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "aa2037af6529e4b2aa7353aa5a98dfe4be4972b1e2637438ff458fe0548c8711",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "1ea11e19d1ac65df7ddc1403e4f834ef7f44b5ecdf0aa7d478cc89e481a53864",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "8b8ddc8ab95ed6a87fd1309ffb311e0067e634ba99a0d66b1f54b2b6db55a469",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "fa05ff2ee89b395f20762e6829452fcf2ca9f13568d1a86ee1bd334a49756105",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "c766c26ae8ebf5cf6cb21e5df45572b4146168cd32aeb45b939019d228f62e00",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "9a1e126e784a8a37a0c8b0d495673a526e86aeba3996c61a3242d16ff037cfa9",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "7addb904312e7e39742d85d6dfe8dbcb246326caf407908633a6d1d2dc616871",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "1c53ef1e5faa9d80cb314a8bfa1ed48e90c1d84ec52b57609a2d43399754daf4",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "e9491715733e1043a6c34ff3755dc7d6c84bc1a55cb666fa36d1d3cafba65f2d",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "04e14796bf919e69a6609fd0da12ae0ae12faebdf1ab70eb4dc710a71b8d7f7b",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "2a70fd2efeb5528804d1d87d8b9f7afd3c3854d1af9e6d3df675a26baf5912fb",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "8320ea9072e95ecdcb6cf707a3010303f8d52ec4d8273f2ace1c1a9242ffa401",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "8d1ee20bde88604e511b772e2fb02fb921202eb25bcdb86ca20f699db4eebadc",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "289ce6ee81dae0201d9d94007772da936d63f485bfc64aa19d57fe9b1cb2b31c",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "9551b8dd403dc58a68a7b820395a991e7477e02055045d520098c37dc14d70ae",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "7f1d06eba849f288255a2a9bcc42eaeb3dab7524b07538eef5bae92179666c35",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "3877d00f25328df9f5fbd14297dbc5968e475c726fa5be18ce339026b2849f79",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "50a9b6482bb35c79f0d3b06c63be9a97496d894e05b037312c48579025d830ac",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "ebe9306ea1d49301f99d0a435d5bd4eda0b5c7488f146d5740c947ebea8a8672",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "53374e88ea7fcfb75ae0cb8b298f9e959cec4f4484e6c8fe8a84322d2ce93abf",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "509cc7b6cce9fce7c8cc25d5a2c30f4ae36773404a9616d1a1c64a6fa5661116",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "709cafb03c675789b2ced219007e54233c18d20197b6e236e802c2a3f4522894",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "color",
+  "fingerprint": "8ecc110b728c35a377ec3ade7f82474cfe1a6a78fe22b6d653448ff8b31c045d",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 색이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "05b8c8013c1b03bf13072e115b9f8cb867ef9a698e35cda3f0e586f660df6672",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "268dfacc4ad2d875a12b18da16bc6881209b16151a5a2d8c9409f2d976408350",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "ce27090e91b5a8135a3d3640fe799ec9eb089b4ac938c61668b976254b377cc3",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
+}, {
+  "path": "src/ui/full-version.css",
+  "rule": "text-size",
+  "fingerprint": "2af8eb62206b2487d28da59b6b8fbb4bbc3074065c2e26f7b4d85521e43885ec",
+  "approval": "handoff/features/full-version-approval.md#별도-구현-승인",
+  "reason": "승인된 전용 구매 창 시안의 글자 크기이며 다른 화면에는 쓰지 않음"
 }]

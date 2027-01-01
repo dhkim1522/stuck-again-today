@@ -3794,5 +3794,23 @@
     "assets": {
       "src/assets/redesign/scenes/placeStationDayWinter.png": "30b1b4d6d0304775d258c076b6a6b7a81426c593a43915ee8c6a04476ecf12f8"
     }
+  },
+  {
+    "kind": "utility",
+    "method": "로비 원화 자르기와 크기 변환",
+    "purpose": "웹 설치 아이콘, Apple touch, 브라우저 탭 아이콘",
+    "source": "docs/art/app-icon.md",
+    "rights": "프로젝트의 승인된 로비 원화",
+    "review": "handoff/features/icon-hero-match.md",
+    "capture": "docs/screens/game-2.0/icon-hero-match/review.png",
+    "assets": {
+      "public/apple-touch-icon.png": "798d998919a53b7d9a62f8e84986e2fff2d3f8452bff5936d5ddf9bceb7f840b",
+      "public/favicon-16.png": "8b70085e318168d949901430809e603db72c34c677d27887ac33ba2ce91d4383",
+      "public/favicon-32.png": "f9bb801e52b1c2844b323b2306e5ac141ab1700071779952d9e95cee9a239b12",
+      "public/favicon.ico": "c08ca325ff3f60fbb69545ae01a39f2438365b6f5dce172c2e77ff92195ef519",
+      "public/icon-192.png": "3c6d12036ea65ddfd9dd6787779f914dd6326bff01081b74ae863d9519538646",
+      "public/icon-512.png": "2011bb1fd15432a81c02c812d5c709b7ac6f8b46db1afedca47304d04b127ed7",
+      "public/icon-maskable-512.png": "24ea6caaa93d0287c80485d0a28eb550625d658872f932c6d4ce673c6fde0cf3"
+    }
   }
 ]

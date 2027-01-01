@@ -84,7 +84,7 @@
       "id": "v2-rain",
       "role": "비 오는 퇴근길 시안",
       "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/v2/rain-icon-1024.png",
-      "status": "approved-direction",
+      "status": "superseded-2027-01-01 (docs/art/app-icon.md)",
       "technical": {
         "dimensions": "1024x1024",
         "alpha": false,
@@ -145,7 +145,7 @@
       "additional_paths": [
         "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/v2/rain-favicon-32.png"
       ],
-      "status": "approved-direction",
+      "status": "superseded-2027-01-01 (docs/art/app-icon.md)",
       "technical": {
         "dimensions": "16x16, 32x32",
         "alpha": false,
@@ -173,7 +173,7 @@
       "id": "web-16",
       "role": "소형 전용 favicon",
       "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/favicon-16.png",
-      "status": "approved-direction-exported",
+      "status": "superseded-2027-01-01 (docs/art/app-icon.md)",
       "technical": {
         "dimensions": "16x16",
         "alpha": false,
@@ -196,7 +196,7 @@
       "id": "web-32",
       "role": "소형 전용 favicon",
       "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/favicon-32.png",
-      "status": "approved-direction-exported",
+      "status": "superseded-2027-01-01 (docs/art/app-icon.md)",
       "technical": {
         "dimensions": "32x32",
         "alpha": false,
@@ -219,7 +219,7 @@
       "id": "web-180",
       "role": "Apple touch",
       "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/apple-touch-icon.png",
-      "status": "approved-direction-exported",
+      "status": "superseded-2027-01-01 (docs/art/app-icon.md)",
       "technical": {
         "dimensions": "180x180",
         "alpha": false,
@@ -242,7 +242,7 @@
       "id": "web-192",
       "role": "PWA 일반",
       "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/icon-192.png",
-      "status": "approved-direction-exported",
+      "status": "superseded-2027-01-01 (docs/art/app-icon.md)",
       "technical": {
         "dimensions": "192x192",
         "alpha": false,
@@ -265,7 +265,7 @@
       "id": "web-512",
       "role": "PWA 일반",
       "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/icon-512.png",
-      "status": "approved-direction-exported",
+      "status": "superseded-2027-01-01 (docs/art/app-icon.md)",
       "technical": {
         "dimensions": "512x512",
         "alpha": false,
@@ -288,7 +288,7 @@
       "id": "web-mask",
       "role": "PWA maskable",
       "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/icon-maskable-512.png",
-      "status": "approved-direction-exported",
+      "status": "superseded-2027-01-01 (docs/art/app-icon.md)",
       "technical": {
         "dimensions": "512x512",
         "alpha": false,
@@ -311,7 +311,7 @@
       "id": "ios",
       "role": "iOS AppIcon",
       "path": "assets/app-icons/ios-app-icon-1024.png",
-      "status": "approved-direction-exported",
+      "status": "superseded-2027-01-01 (docs/art/app-icon.md)",
       "technical": {
         "dimensions": "1024x1024",
         "alpha": false,
@@ -334,7 +334,7 @@
       "id": "play",
       "role": "Google Play",
       "path": "assets/app-icons/android-play-icon-512.png",
-      "status": "approved-direction-exported",
+      "status": "superseded-2027-01-01 (docs/art/app-icon.md)",
       "technical": {
         "dimensions": "512x512",
         "alpha": false,
@@ -357,7 +357,7 @@
       "id": "android-bg",
       "role": "Android adaptive 배경",
       "path": "assets/app-icons/android-adaptive-background-432.png",
-      "status": "approved-direction-exported",
+      "status": "superseded-2027-01-01 (docs/art/app-icon.md)",
       "technical": {
         "dimensions": "432x432",
         "alpha": false,
@@ -380,7 +380,7 @@
       "id": "android-fg",
       "role": "Android adaptive 전경",
       "path": "assets/app-icons/android-adaptive-foreground-432.png",
-      "status": "approved-direction-exported",
+      "status": "superseded-2027-01-01 (docs/art/app-icon.md)",
       "technical": {
         "dimensions": "432x432",
         "alpha": true,

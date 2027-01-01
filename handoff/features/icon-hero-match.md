@@ -29,3 +29,7 @@
 - 실제 iPhone과 Android 휴대폰의 홈 화면은 내부 테스트 때 확인한다.
 - 이미 홈 화면에 추가한 웹 아이콘은 기기에 따라 바로 바뀌지 않을 수 있다.
 - Android 빌드는 `ANDROID_HOME="$HOME/Library/Android/sdk"`를 줘야 한다. `node_modules`를 심볼릭 링크로 쓴 작업 폴더에서 `cap sync`를 하면 `capacitor.settings.gradle`과 `Package.swift`의 경로가 바뀌므로 커밋 전에 되돌린다.
+
+### 독립 검수
+
+제작에 참여하지 않은 tester가 커밋 `0fa86f2e`의 빌드를 확인했다. 변경 범위, 아이콘 주소와 새 버전 쿼리, 규격 검사, 대표 이미지와의 일치, 원형 잘림, iOS 심볼릭 링크를 통과했다. 헤드리스 캡처에서 로비가 불러오는 중에 머물러 메인이 `tests/chapter-ui-layout-check.mjs`를 390×844와 320×568에서 돌려 로비·매매·이어하기·새로 시작이 통과하는 것을 확인했다. Android 전경 그림은 알파가 모두 255다. 실제 휴대폰은 미검증이다.

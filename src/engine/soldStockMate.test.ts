@@ -8,7 +8,7 @@ import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
 import { openChapterMarket } from './chapterMarket.ts';
 import { isLunchScheduled } from './lunchBet.ts';
 import { buy, newAccount, sell, sync } from './player.ts';
-import { applySoldMateChoice, soldMateOpened, soldMateRate, soldStockMate } from './soldStockMate.ts';
+import { applySoldMateChoice, soldMateOpened, soldMateRate, soldStockMate, validSoldStockMate } from './soldStockMate.ts';
 
 const SEED = '0123456789abcdef0123456789abcdef';
 const V3 = seededLifeMarketsV3(SEED);
@@ -106,15 +106,17 @@ describe('동기가 판 종목을 산다: 첫 매도', () => {
     expect(soldMateOpened(p.a, 'report', p.entryDay + 1)).toBe(true);
   });
 
-  it('일부만 판 첫 매도는 기록만 남고, 그 뒤 전량 매도에도 장면이 없다', () => {
+  it('일부 매도는 적지 않고, 나눠 팔아 마지막 주까지 판 주문이 첫 매도다', () => {
     const p = play();
     p.trade('buy', p.entryDay, 570, 2);
     p.trade('sell', p.entryDay, 600, 1);
-    expect(soldStockMate(p.a)).toMatchObject({ skipped: true, unscheduled: true });
+    expect(p.a.soldStockMates).toEqual([]);
     p.trade('sell', p.entryDay, 620, 1);
-    expect(p.a.soldStockMates).toHaveLength(1);
+    expect(soldStockMate(p.a)).toMatchObject({ stock: p.stock, sold: { day: p.entryDay, minute: 620 }, lunchDay: p.entryDay, reportDay: p.entryDay });
+    expect(soldStockMate(p.a)!.unscheduled).toBeUndefined();
     p.at(p.entryDay, 1000);
-    expect(soldMateOpened(p.a, 'lunch', p.entryDay) || soldMateOpened(p.a, 'report', p.entryDay)).toBe(false);
+    const rec = soldStockMate(p.a)!;
+    if (!rec.skipped) expect(soldMateOpened(p.a, 'lunch', p.entryDay)).toBe(true);
   });
 
   it('장면 전에 같은 종목을 다시 사면 쉰다', () => {
@@ -172,7 +174,7 @@ describe('동기가 판 종목을 산다: 첫 매도', () => {
       p.trade('sell', p.entryDay, 600);
       for (const m of cuts) p.at(p.entryDay, m);
       const saved = structuredClone(p.a);
-      return { rec: soldStockMate(saved), cash: saved.cash, cards: saved.cards.length };
+      return { rec: soldStockMate(saved), cash: saved.cash, cards: cardTimes(saved) };
     };
     expect(run([1000])).toEqual(run([700, 741, 800, 939, 941, 1000]));
   });
@@ -185,5 +187,100 @@ describe('동기가 판 종목을 산다: 첫 매도', () => {
     expect(soldMateMove(-0.029)).toBe('flat');
     expect(soldMateMove(-0.03)).toBe('down');
     expect(soldMateMove(0.97 - 1)).toBe('down');
+  });
+});
+
+/** 점심 내기 날(그 전날부터 거래일). 그날 판 기록은 쉰다. */
+function lunchBetDay(p: ReturnType<typeof play>) {
+  for (let d = p.entryDay + 1; d < p.deadline.day - 3; d++) if (isLunchScheduled(p.a, p.world, d)) return d;
+  throw new Error('no lunch bet day');
+}
+
+function cardTimes(a: Pick<Account, 'cards'>) {
+  return a.cards.map(c => ({ key: c.key, card: c.card, day: c.day, minute: c.minute, missed: c.missed }));
+}
+
+describe('동기가 판 종목을 산다: 장면 없이 지나간 기록은 다음 날의 전량 매도가 대신한다', () => {
+  /** 점심 내기 날에 팔아 쉬게 한 판 */
+  function restedPlay() {
+    const p = play();
+    const day = lunchBetDay(p);
+    p.trade('buy', day, 570);
+    p.trade('sell', day, 600);
+    p.at(day, 1000);
+    expect(soldStockMate(p.a)).toMatchObject({ skipped: true, sold: { day, minute: 600 } });
+    return { ...p, day };
+  }
+
+  it('쉰 날 다시 사고 팔아도 그날은 바꾸지 않는다', () => {
+    const p = restedPlay();
+    p.trade('buy', p.day, 1010);
+    p.trade('sell', p.day, 1020);
+    expect(soldStockMate(p.a)!.sold).toEqual({ day: p.day, minute: 600 });
+    expect(p.a.soldStockMates).toHaveLength(1);
+  });
+
+  it('다음 날부터의 전량 매도가 기록을 대신하고, 그 날 장면이 열릴 수 있다', () => {
+    const p = restedPlay();
+    const next = quietDay(p, p.day + 1);
+    p.trade('buy', next, 570);
+    p.trade('sell', next, 600);
+    expect(p.a.soldStockMates).toHaveLength(1);
+    expect(soldStockMate(p.a)).toMatchObject({ sold: { day: next, minute: 600 }, lunchDay: next, reportDay: next });
+    expect(soldStockMate(p.a)!.skipped).toBeUndefined();
+    p.at(next, 1000);
+    const rec = soldStockMate(p.a)!;
+    if (!rec.skipped) expect(soldMateOpened(p.a, 'lunch', next) && soldMateOpened(p.a, 'report', next)).toBe(true);
+  });
+
+  it('다시 사서 쉰 기록도 다음 날의 전량 매도가 대신한다', () => {
+    const p = play();
+    p.trade('buy', p.entryDay, 570);
+    p.trade('sell', p.entryDay, 600);
+    p.trade('buy', p.entryDay, 700);
+    p.at(p.entryDay, 1000);
+    expect(soldStockMate(p.a)).toMatchObject({ rebought: true, skipped: true });
+    p.trade('sell', p.entryDay + 1, 600);
+    expect(soldStockMate(p.a)).toMatchObject({ sold: { day: p.entryDay + 1, minute: 600 } });
+    expect(soldStockMate(p.a)!.rebought).toBeUndefined();
+  });
+
+  it('한 번이라도 장면이 열린 기록은 바꾸지 않는다(한 판에 한 번)', () => {
+    const p = play();
+    p.trade('buy', p.entryDay, 570);
+    p.trade('sell', p.entryDay, 600);
+    p.at(p.entryDay, 1000);
+    const opened = structuredClone(soldStockMate(p.a)!);
+    expect(opened.lunchOpen || opened.reportOpen).toBe(true);
+    const next = quietDay(p, p.entryDay + 2);
+    p.trade('buy', next, 570);
+    p.trade('sell', next, 600);
+    p.at(next, 1000);
+    expect(soldStockMate(p.a)).toEqual(opened);
+    expect(soldMateOpened(p.a, 'lunch', next) || soldMateOpened(p.a, 'report', next)).toBe(false);
+  });
+
+  it('교체가 있어도 동기화 분할과 저장·이어하기에서 기록과 카드 시각이 같다', () => {
+    const run = (cuts: readonly (readonly [number, number])[], reload: boolean) => {
+      const p = restedPlay();
+      const next = quietDay(p, p.day + 1);
+      p.trade('buy', next, 570);
+      p.trade('sell', next, 600);
+      for (const [d, m] of cuts) {
+        p.at(d, m);
+        if (reload) Object.assign(p.a, JSON.parse(JSON.stringify(p.a)));
+      }
+      p.at(next + 1, 1000);
+      expect(p.a.soldStockMates!.length).toBeLessThanOrEqual(1);
+      expect(p.a.soldStockMates!.every(validSoldStockMate)).toBe(true);
+      return { rec: soldStockMate(p.a), cash: p.a.cash, cards: cardTimes(p.a) };
+    };
+    const p = restedPlay();
+    const next = quietDay(p, p.day + 1);
+    const whole = run([], false);
+    expect(whole.rec!.sold.day).toBe(next);
+    const cuts = [[next, 700], [next, 741], [next, 939], [next, 941], [next, 1200], [next + 1, 540], [next + 1, 745]] as const;
+    expect(run(cuts, false)).toEqual(whole);
+    expect(run(cuts, true)).toEqual(whole);
   });
 });

@@ -9,6 +9,7 @@ import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { createChapterProgress, isChapterProgress, type ChapterMarket, type ChapterProgress } from '../engine/chapterProgress.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { LifeInput } from '../engine/lifeVerification.ts';
+import { isLunchScheduled } from '../engine/lunchBet.ts';
 import { sync } from '../engine/player.ts';
 import { SOLD_MATE_LUNCH_STOP, SOLD_MATE_REPORT_STOP, soldMateRate, soldStockMate } from '../engine/soldStockMate.ts';
 
@@ -113,6 +114,43 @@ describe('첫 매도 장면', () => {
     const server = run.replay();
     expect(server.account.soldStockMates).toEqual(run.game.account.soldStockMates);
     expect(server.account.cash).toBe(run.game.account.cash);
+    const saved = run.writes.at(-1)!.progress;
+    expect(isChapterProgress(saved)).toBe(true);
+    expect(saved.account.soldStockMates).toEqual(run.game.account.soldStockMates);
+  });
+  it('장면 없이 쉰 기록을 다음 날의 전량 매도가 대신해도 서버 재생과 저장이 같다', async () => {
+    const run = scenario();
+    const start = run.game.account.startDay;
+    let rest = start + 1;
+    while (!isLunchScheduled(run.game.account, run.world, rest)) rest++;
+    const stock = Object.keys(run.world.day(rest).stocks)[0]!;
+    const trade = async (side: 'buy' | 'sell', day: number, minute: number) => {
+      const at = { day, minute };
+      run.at(at);
+      expect(await run.game.commands!.trade({ stock, side, qty: 1, pay: 'cash', at })).toMatchObject({ ok: true });
+    };
+    // 점심 내기 날에 팔면 두 장면 모두 쉰다.
+    await trade('buy', rest, TIME.preOpen + 90);
+    await trade('sell', rest, TIME.preOpen + 120);
+    run.at({ day: rest, minute: 1000 });
+    expect(soldStockMate(run.game.account)).toMatchObject({ skipped: true, sold: { day: rest } });
+    let next = rest + 1;
+    while (isLunchScheduled(run.game.account, run.world, next) || isLunchScheduled(run.game.account, run.world, next + 1)) next++;
+    await trade('buy', next, TIME.preOpen + 90);
+    await trade('sell', next, TIME.preOpen + 120);
+    expect(soldStockMate(run.game.account)).toMatchObject({ sold: { day: next, minute: TIME.preOpen + 120 }, lunchDay: next, reportDay: next });
+    // 입력으로 넘긴 멈춤만 서버가 안다. 두 장면을 dailyStop으로 지나 저장까지 남긴다.
+    const toLunch = await run.game.commands!.dailyStop(next);
+    expect(toLunch?.stop).toMatchObject({ at: { day: next, minute: SOLD_STOCK_MATE_RULES.lunchMinute }, id: SOLD_MATE_LUNCH_STOP });
+    await run.choose('sold-mate-stop');
+    const toReport = await run.game.commands!.dailyStop(next);
+    expect(toReport?.stop).toMatchObject({ at: { day: next, minute: SOLD_STOCK_MATE_RULES.reportMinute }, id: SOLD_MATE_REPORT_STOP });
+    await run.choose('sold-mate-seen');
+    expect(soldStockMate(run.game.account)).toMatchObject({ lunchOpen: true, reportOpen: true, choice: 'stop' });
+
+    const server = run.replay();
+    expect(server.account.soldStockMates).toEqual(run.game.account.soldStockMates);
+    expect(server.account.cards.map(c => [c.key, c.day, c.minute])).toEqual(run.game.account.cards.map(c => [c.key, c.day, c.minute]));
     const saved = run.writes.at(-1)!.progress;
     expect(isChapterProgress(saved)).toBe(true);
     expect(saved.account.soldStockMates).toEqual(run.game.account.soldStockMates);

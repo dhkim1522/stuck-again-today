@@ -1,9 +1,11 @@
 /**
  * 「판 종목을 동기가 산다」의 첫 매도 장면(기획 `docs/game-2.0/sold-stock-story.md`, 문구 `src/data/stories/soldStockMate.ts`).
  *
- * 판이 시작될 때 `soldStockMates = []`를 두고, 그 판에서 플레이어가 처음 판 주문이 남긴 한 줄을 계좌에 적는다.
- * 전량 매도면 12:20(「네가 판 거, 내가 샀다」)과 15:40(「동기의 성적」)을 연다. 12:00부터 판 것은 15:40 한 장으로 합치고,
- * 15:20부터 판 것은 다음 거래일 12:20에 시작한다. 일부만 팔았으면 기록만 남기고 장면은 없다(그 판의 첫 매도는 지나갔다).
+ * 판이 시작될 때 `soldStockMates = []`를 두고, 그 판에서 한 종목을 처음 다 판 주문(전량 매도)을 계좌에 한 줄 적는다.
+ * 12:20(「네가 판 거, 내가 샀다」)과 15:40(「동기의 성적」)을 연다. 12:00부터 판 것은 15:40 한 장으로 합치고,
+ * 15:20부터 판 것은 다음 거래일 12:20에 시작한다. 일부 매도는 적지 않는다(나눠 팔면 마지막 주까지 판 주문이 첫 매도다).
+ * 두 장면이 모두 나오지 않은 기록(쉬는 날, 다시 삼, 판 끝을 넘김, 가격 0)은 그 기록의 마지막 장면 날 다음 날부터의 전량 매도가
+ * 대신한다. 같은 날에 바꾸면 그날 이미 정해진 생활 카드 시각이 움직이므로 받지 않는다. 한 번이라도 열린 기록은 바꾸지 않는다.
  * 시각은 매도 시각으로, 등락은 체결가와 15:40 시세로만 정해진다. 플레이어가 고르는 일은 `applySoldMateChoice` 하나로,
  * 클라이언트와 서버 재생이 같이 쓴다. 옛 저장은 `soldStockMates`가 없어 장면이 나오지 않는다.
  */
@@ -32,9 +34,9 @@ export interface SoldStockMate {
   choice?: SoldMateChoice;
   lunchOpen?: true;
   reportOpen?: true;
-  /** 장면 없이 지나간 기록(일부 매도, 쉬는 날, 판 끝을 넘김) */
+  /** 장면 없이 지나간 기록(쉬는 날, 다시 삼, 판 끝을 넘김, 가격 0). 다음 날부터의 전량 매도가 대신할 수 있다 */
   skipped?: true;
-  /** 매도 때 이미 장면이 없던 기록(일부 매도, 판 끝을 넘김). 생활 카드 시각도 비키지 않는다 */
+  /** 매도 때 이미 장면이 없던 기록(판 끝을 넘김, 가격 0). 생활 카드 시각도 비키지 않는다 */
   unscheduled?: true;
   /** 12:20은 나왔고 15:40만 쉬었다 */
   reportSkipped?: true;
@@ -50,25 +52,36 @@ export function soldStockMate(a: Pick<Account, 'soldStockMates'>): SoldStockMate
 }
 
 /**
- * 플레이어의 매도가 체결된 뒤(`checkedSale`). 이 판의 첫 매도만 적는다. 판이 바뀌며 정리하는 매도와 반대매매는 부르지 않는다.
+ * 두 장면 모두 나오지 않은 기록을 이 시각의 전량 매도가 대신할 수 있나. 기록의 매도일·장면 날 중 가장 늦은 날의 다음 날부터다.
+ * 그날까지는 기록의 장면 시각이 그날 생활 카드 시각에 들어가 있을 수 있어, 바꾸면 이미 정해진 시각이 움직인다.
+ */
+function replaceable(rec: SoldStockMate, t: GameTime): boolean {
+  return !!rec.skipped && !rec.lunchOpen && !rec.reportOpen &&
+    t.day > Math.max(rec.sold.day, rec.reportDay, rec.lunchDay ?? rec.reportDay);
+}
+
+/**
+ * 플레이어의 매도가 체결된 뒤(`checkedSale`). 이 판에서 처음 다 판 주문만 적는다. 판이 바뀌며 정리하는 매도와 반대매매는 부르지 않는다.
+ * 기록은 늘 한 줄이다. 장면 없이 지나간 기록은 다음 날부터의 전량 매도로 바꾼다(`replaceable`).
  */
 export function noteSoldStock(a: Account, world: GameWorld, t: GameTime, stock: string, price: number): void {
   const list = a.soldStockMates;
-  if (!list || list.length || !(RULES.ages as readonly number[]).includes(a.lifeEventAge ?? -1) ||
+  if (!list || a.holdings[stock] || !(RULES.ages as readonly number[]).includes(a.lifeEventAge ?? -1) ||
     !isNewStoryMarket(world.calendar)) return;
+  if (list.length && !replaceable(list[0]!, t)) return;
   const nextDay = t.minute >= RULES.nextDayFrom;
   const reportDay = nextDay ? t.day + 1 : t.day;
   const rec: SoldStockMate = { stock, sold: { day: t.day, minute: t.minute }, price, reportDay };
   if (t.minute < RULES.mergeFrom || nextDay) rec.lunchDay = reportDay;
   const end = lastDay(a);
-  if (a.holdings[stock] || price <= 0 || end === undefined || reportDay > end) rec.skipped = rec.unscheduled = true;
-  list.push(rec);
+  if (price <= 0 || end === undefined || reportDay > end) rec.skipped = rec.unscheduled = true;
+  list.splice(0, list.length, rec);
 }
 
 /** 플레이어의 매수가 체결된 뒤. 장면이 끝나기 전에 판 종목을 다시 사면 남은 장면을 쉰다 */
 export function noteBoughtStock(a: Account, stock: string): void {
   const rec = soldStockMate(a);
-  if (rec && rec.stock === stock && !rec.skipped) rec.rebought = true;
+  if (rec && rec.stock === stock && !rec.skipped && !rec.reportOpen && !rec.reportSkipped) rec.rebought = true;
 }
 
 /**

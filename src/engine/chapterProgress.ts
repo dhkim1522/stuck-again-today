@@ -12,6 +12,7 @@ import { dateToEpochDay, type Calendar } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
 import { debtOf, realizedFromLedger, sellForChapterTransition, type Account, type DayRecord, type GameWorld } from './player.ts';
 import { validLunchBet } from './lunchBet.ts';
+import { validSoldStockMate } from './soldStockMate.ts';
 import { validLifeCardLog } from './account/lifeCardLog.ts';
 
 export interface ChapterMarket {
@@ -241,6 +242,7 @@ function validAccount(v: unknown, market: ChapterMarket): v is Account {
       (c.chosenDay === undefined || count(c.chosenDay)) && (c.stock === undefined || named(c.stock)) &&
       (c.missed === undefined || typeof c.missed === 'boolean')) &&
     (v.lunchBets === undefined || (Array.isArray(v.lunchBets) && v.lunchBets.every(validLunchBet))) &&
+    (v.soldStockMates === undefined || (Array.isArray(v.soldStockMates) && v.soldStockMates.length <= 1 && v.soldStockMates.every(validSoldStockMate))) &&
     (v.dawnShift === undefined || (count(v.dawnShift) && v.dawnShift >= v.startDay && v.dawnShift <= v.at.day)) &&
     (v.outfitSale === undefined || validOutfitSale(v.outfitSale, v.startDay, v.at.day)) &&
     (v.forks === undefined || (Array.isArray(v.forks) && v.forks.every(f => object(f) && named(f.id) && count(f.day) &&

@@ -168,6 +168,8 @@ export interface Account {
   credit?: Credit;
   /** 이야기 1 「점심 내기」: 이 장에 열린 날마다 한 줄 (src/engine/lunchBet.ts). 연 적이 없으면 없음 */
   lunchBets?: import('../lunchBet.ts').LunchBet[];
+  /** 판 종목을 동기가 산다(29세, `soldStockMate.ts`). 새로 시작한 판에만 `[]`로 두고, 첫 매도 한 줄만 적는다 */
+  soldStockMates?: import('../soldStockMate.ts').SoldStockMate[];
   /** 이야기 2 「사흘」에서 새벽 일을 구한 거래일. 다음 거래일부터 사흘 아침에 일당이 든다 (src/engine/threeDays.ts) */
   dawnShift?: number;
   /**

@@ -10,6 +10,7 @@ import { chapterLifeBlock, chapterLifeDay, chapterLifeMinute, chapterLifeMinutes
 import { compareTime, type GameTime } from '../clock.ts';
 import { bundleCardOpenings } from '../lifeStoryBundle.ts';
 import { isLunchScheduled, lunchBetOn } from '../lunchBet.ts';
+import { soldMateMinutesOn } from '../soldStockMate.ts';
 import { specialDaysOf } from '../conditions.ts';
 import { isEmployed } from '../employment.ts';
 import { Rng } from '../rng.ts';
@@ -281,6 +282,8 @@ function calendarOpenings(age: number, startDay: number, deadline: GameTime, cal
  * 새 판: 그날 이야기 카드가 열리는(열릴 수 있는) 시각. 달력으로 정해지는 카드에 계좌로 정해지는 카드(사흘, 사흘 때문에 밀린 날)와
  * 입력마다 적어 둔 다 카드(`noteBridgeTimes`)를 더한다.
  * lunch: 점심 내기(12:10). 'now'는 지금 계좌로 본 그날 일정, 'any'는 일정과 상관없이 센다(후보 시각을 고를 때).
+ * 'none'은 점심 내기와 「판 종목을 산 동기」를 뺀 다른 이야기 시각만 본다(동기 장면이 비킬 곳을 찾을 때).
+ * 동기 장면(12:20·15:40)은 매도 때 정한 일정이라 'now'와 'any'가 같이 센다.
  */
 function storyOpenings(a: Account, world: GameWorld, day: number, lunch: 'now' | 'any' | 'none'): number[] {
   const deadline = chapterEnd(a);
@@ -293,7 +296,13 @@ function storyOpenings(a: Account, world: GameWorld, day: number, lunch: 'now' |
   if (lunch === 'any' || (lunch === 'now' && (lunchBetOn(a, day) || isLunchScheduled(a, world, day)))) {
     minutes.push(LUNCH_BET_RULES.offerMinute);
   }
+  if (lunch !== 'none') minutes.push(...soldMateMinutesOn(a, day));
   return minutes;
+}
+
+/** 새 판: 그날 점심 내기와 동기 장면을 뺀 다른 이야기 카드 시각. 동기 장면이 이 근처면 쉰다 */
+export function otherStoryMinutes(a: Account, world: GameWorld, day: number): number[] {
+  return storyOpenings(a, world, day, 'none');
 }
 
 /** 새 판: 달력으로 정해지는 이야기 카드만으로도 그날 생활 카드를 띄울 시각이 남지 않는다 */

@@ -51,6 +51,7 @@ export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismi
   ] : card.actions.map(action => ({
     key: String(action.choice),
     label: action.label,
+    ...(action.variant && { variant: action.variant }),
     disabled: pending || action.disabled || (action.requiredCash > 0 && cash < action.requiredCash),
     onClick: () => action.confirmWalk ? setConfirmWalk(true) : action.confirm ? setAsking(action.choice) : onChoose(action.choice),
     // 들어오는 돈(되팔기·용돈)은 생활 카드와 같이 부호와 색으로 읽힌다.

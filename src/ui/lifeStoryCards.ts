@@ -24,9 +24,13 @@ import { bundleCardDetails, chooseBundleCard, nextBundleMinute } from './lifeSto
 import {
   chooseLunchCard, isLunchCard, isLunchCardChoice, lunchCardDetails, nextLunchMinute, type LunchCardChoice, type LunchCardId,
 } from './lunchBet.ts';
+import {
+  chooseSoldMateCard, isSoldMateCard, isSoldMateCardChoice, nextSoldMateMinute, soldMateCardDetails,
+  type SoldMateCardChoice, type SoldMateCardId,
+} from './soldStockMate.ts';
 
-export type LifeStoryCardId = BlindDateCard | CareerStep | BundleStep | EmploymentCardId | LunchCardId;
-export type LifeStoryChoice = BlindDateChoice | CareerChoice | BundleChoice | EmploymentCardChoice | LunchCardChoice;
+export type LifeStoryCardId = BlindDateCard | CareerStep | BundleStep | EmploymentCardId | LunchCardId | SoldMateCardId;
+export type LifeStoryChoice = BlindDateChoice | CareerChoice | BundleChoice | EmploymentCardChoice | LunchCardChoice | SoldMateCardChoice;
 
 export interface LifeStoryCardDetails {
   id: LifeStoryCardId;
@@ -53,6 +57,8 @@ export interface LifeStoryCardDetails {
     /** 고르기 전에 띄우는 확인 창(ConfirmationDialog)의 문구 */
     confirm?: { title: string; text: string; confirm: string; cancel: string };
     disabled?: boolean;
+    /** 속보 창처럼 한 버튼을 강조할 때(「관련 종목 보기」) */
+    variant?: 'primary';
     cost: number;
     requiredCash: number;
     minutes: number;
@@ -124,6 +130,8 @@ export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCard
   // 점심 내기의 두 시 순위는 다른 이야기가 열려 있으면 건너뛴다(대본 1-lunch-bet.md 4절)
   const lunch = lunchCardDetails(game, at);
   if (lunch && !(lunch.id === LUNCH_MID_STOP && others.length)) others.push(lunch);
+  const soldMate = soldMateCardDetails(game, at);
+  if (soldMate) others.push(soldMate);
   // 휴대폰·고지서·명세서 그림은 지금 시각과 장소의 판(아침 식탁·사무실 책상·저녁 식탁·밤 책상, 겨울 판)으로 바꾼다(src/ui/phoneArt.ts).
   // 생활 카드도 같은 함수로 고른다(src/ui/lifeCardArt.ts). 장소는 장면과 같은 판정(scenePlace)이다.
   // 소개팅 상대와 걷는 그림도 같은 자리에서 연 시각의 낮빛·밤 판으로 바꾼다(src/ui/walkArt.ts)
@@ -145,8 +153,9 @@ export function openLifeStoryWindows(game: Game, at: GameTime): string[] {
   const career = careerCardDetails(game, at);
   const blindDate = blindDateCardDetails(game, at);
   const lunch = lunchCardDetails(game, at);
+  const soldMate = soldMateCardDetails(game, at);
   const cards: LifeStoryCardDetails[] = [...bundleCardDetails(game, at), ...employmentCards(game, at)];
-  for (const card of [career, blindDate, lunch]) if (card) cards.push(card);
+  for (const card of [career, blindDate, lunch, soldMate]) if (card) cards.push(card);
   return cards.filter(card => card.actions.length > 0 && !isLifeStoryDismissed(game, card)).map(lifeStoryWindowKey);
 }
 
@@ -155,7 +164,9 @@ function isEmploymentCard(id: LifeStoryCardId): id is EmploymentCardId {
 }
 
 export function chooseLifeStoryCard(game: Game, id: LifeStoryCardId, choice: LifeStoryChoice) {
-  if (isLunchCard(id)) {
+  if (isSoldMateCard(id)) {
+    if (isSoldMateCardChoice(choice)) return chooseSoldMateCard(game, id, choice);
+  } else if (isLunchCard(id)) {
     if (isLunchCardChoice(choice)) return chooseLunchCard(game, id, choice);
   } else if (isEmploymentCard(id)) {
     if (choice === 'employment-interview' || choice === 'employment-accept' || choice === 'employment-decline') {
@@ -182,7 +193,8 @@ function nextShownBundleMinute(game: Game, at: GameTime): number | undefined {
 }
 
 export function nextLifeStoryMinute(game: Game, at: GameTime) {
-  const minutes = [nextCareerMinute(game, at), nextBlindDateMinute(game, at), nextShownBundleMinute(game, at), nextLunchMinute(game, at)]
+  const minutes = [nextCareerMinute(game, at), nextBlindDateMinute(game, at), nextShownBundleMinute(game, at), nextLunchMinute(game, at),
+    nextSoldMateMinute(game, at)]
     .filter(minute => minute !== undefined);
   if (minutes.length) return Math.min(...minutes);
 }

@@ -1,0 +1,101 @@
+{
+  "author": "dev-355",
+  "changes": {
+    "src/ui/App.tsx": "f7f53cc1f0bc2c0b7ad9722904291b05133069b9",
+    "src/ui/BlindDateCard.tsx": "5172518e852c9f628eb9f72722202a21cb99afa6",
+    "src/ui/chapterPlay.ts": "fd437958f4a9cc8eff9534944a26a355b3ceb9a8",
+    "src/ui/gameCommands.ts": "76c0d1640883c69d49ce57ee80abcc2403d6ab86"
+  },
+  "actions": [
+    {
+      "action": "판 종목을 산 동기의 점심 질문에 답하고 장 마감 성적에서 관련 종목을 연다",
+      "files": [
+        "src/ui/BlindDateCard.tsx",
+        "src/ui/App.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/BlindDateCard.tsx",
+        "name": "BlindDateCard"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/d-lunch-pick-390.png",
+          "after": "docs/screens/game-2.0/sold-stock-mate/lunch-390.png",
+          "conditions": "390×844, 기본 글자 크기, 평일 점심. 같은 생활 이벤트 창을 쓰는 점심 내기의 고르기 카드와 동기의 점심 카드를 비교했다. 이야기, 그림, 선택지만 다르다."
+        },
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/d-lunch-result-390.png",
+          "after": "docs/screens/game-2.0/sold-stock-mate/report-up-390.png",
+          "conditions": "390×844, 기본 글자 크기. 점심 내기 결과 카드와 15시 40분 동기의 성적 카드(오름)를 비교했다. 성적 카드는 닫기와 관련 종목 보기를 둔다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-355",
+        "result": "pass",
+        "record": "handoff/features/sold-stock-mate.md#독립-검수",
+        "steps": "29세 새 판의 첫날 10시에 한 종목을 전량 매도해 12시 20분 카드에서 답하고, 15시 40분 카드에서 관련 종목 보기를 눌렀다. 다른 판에서는 닫기, × 버튼, Esc로 닫았다. 카드가 떠 있을 때와 답한 뒤 새로고침했다. 320×568에서도 점심과 내림 카드를 열었다.",
+        "observed": "기존 생활 이벤트 창과 선택 버튼으로 그려졌고 글자와 버튼이 넘치지 않았다. 답이 저장됐고 새로고침 뒤 카드가 사라지거나 두 번 나오지 않았다. 관련 종목 보기는 그 종목 상세를 열었다. 닫은 뒤 18시 30분 저녁까지 이어졌다."
+      }
+    },
+    {
+      "action": "동기 카드에서 고른 답을 저장하고 이어하기에서 같은 카드로 돌아온다",
+      "files": [
+        "src/ui/chapterPlay.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/App.tsx",
+        "name": "Play"
+      },
+      "callers": [
+        "src/ui/ChapterApp.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/life/d-lunch-pick-390.png",
+          "after": "docs/screens/game-2.0/sold-stock-mate/lunch-390.png",
+          "conditions": "390×844, 기본 글자 크기, 평일 점심. 같은 생활 이벤트 창을 쓰는 점심 내기의 고르기 카드와 동기의 점심 카드를 비교했다. 이야기, 그림, 선택지만 다르다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-355",
+        "result": "pass",
+        "record": "handoff/features/sold-stock-mate.md#독립-검수",
+        "steps": "점심 카드가 떠 있을 때, 답한 뒤 장 마감 전, 성적 카드가 떠 있을 때 각각 새로고침해 이어하기로 열었다. 기록 칸이 없는 예전 저장도 이어하기로 열어 보유 종목을 전량 매도했다.",
+        "observed": "새로고침 전후 카드가 한 장이고 문구와 고른 답이 같았다. 성적은 한 번만 나왔고 닫은 뒤에는 다시 나오지 않았다. 예전 저장에서는 오류와 동기 장면이 없었다."
+      }
+    },
+    {
+      "action": "보유 종목을 전량 매도하고 동기의 성적에서 같은 종목 상세를 다시 연다",
+      "files": [
+        "src/ui/gameCommands.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/StockDetail.tsx",
+        "name": "StockDetail"
+      },
+      "callers": [
+        "src/ui/Phone.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/stock-detail-after-390.png",
+          "after": "docs/screens/game-2.0/sold-stock-mate/stock-390.png",
+          "conditions": "390×844, 기본 글자 크기. 내 주식에서 연 기존 종목 상세와 성적 카드의 관련 종목 보기로 연 종목 상세를 비교했다. 종목, 시각과 보유 여부만 다르다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-355",
+        "result": "pass",
+        "record": "handoff/features/sold-stock-mate.md#독립-검수",
+        "steps": "내 주식에서 종목 상세를 열어 전량 매도와 일부 매도를 각각 주문했다. 성적 카드의 관련 종목 보기로도 종목 상세를 열었다.",
+        "observed": "전량 매도한 판에서만 12시 20분 점심 카드가 나왔고 두 주 가운데 한 주만 판 판에서는 나오지 않았다. 관련 종목 보기는 같은 종목 상세 화면을 열었다."
+      }
+    }
+  ]
+}

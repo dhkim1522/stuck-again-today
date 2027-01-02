@@ -23,6 +23,7 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
 import { validRaceResult } from '../engine/weekendRace.ts';
 import { bridgeCardTimes, bundleFactIds } from '../engine/lifeStoryBundle.ts';
 import { applyLunchChoice } from '../engine/lunchBet.ts';
+import { applySoldMateChoice } from '../engine/soldStockMate.ts';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { hourlyJobReceipt } from '../engine/hourlyJobReceipt.ts';
 import { canStartHourlyJob, completeHourlyJob } from '../engine/hourlySideJob.ts';
@@ -325,6 +326,15 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         sync(draft.account, draft.world, at);
         return { ok: applyLunchChoice(draft.account, draft.world, at, choice, bundleFactIds(draft.life.facts)), at };
       }, receipt => ({ kind: 'lunch', at: receipt.at, choice }));
+      return !!result?.ok;
+    },
+    async soldMate(expectedDay, choice) {
+      const result = await commitCommand(draft => {
+        const at = now(draft);
+        if (at.day !== expectedDay || !draft.life) return;
+        sync(draft.account, draft.world, at);
+        return { ok: applySoldMateChoice(draft.account, at, choice), at };
+      }, receipt => ({ kind: 'soldMate', at: receipt.at, choice }));
       return !!result?.ok;
     },
     async beginSideJob(kind, expectedDay) {
@@ -698,6 +708,7 @@ function firstChapter(name: string, generateMarkets?: typeof seededLifeMarkets, 
   game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
   game.account.firstDayDinner = true;
   game.account.firstWeekStories = true;
+  game.account.soldStockMates = [];
   const { age, target } = FIRST_CHAPTER;
   if (life) game.account.lifeEventAge = age;
   const chapter = createChapterProgress(enrollment?.runId ?? crypto.randomUUID(), { market: settings, target: life ? 0 : target, age }, game.account);

@@ -30,6 +30,7 @@ import { isRomanceFollowUp, isVersionedRomanceChoice } from '../../src/engine/ro
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
 import { raceWeekendWindow, settleWeekendRace, validRaceChoice } from '../../src/engine/weekendRace.ts';
 import { applyLunchChoice, isLunchChoice } from '../../src/engine/lunchBet.ts';
+import { applySoldMateChoice, isSoldMateChoice } from '../../src/engine/soldStockMate.ts';
 import { buy, CHAPTER_TRADE_RULES, chapterTradeRules, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
 import { fail } from './http.ts';
 import { RecordedWorld, type SeededMarketGenerator } from './lifeMarket.ts';
@@ -71,6 +72,8 @@ export function freshLife(chapter = 1, previous?: VerifiedLife, market = lifeMar
     carryLifeCardLog(previous.account, account, world.calendar, datingNow(previous.stories));
   } else {
     account.firstDayDinner = account.firstWeekStories = true;
+    // 판 종목을 동기가 산다(29세): 첫 주 이야기처럼 새로 시작한 판에만 빈 목록을 둔다. 옛 저장에는 없어 장면이 나오지 않는다
+    account.soldStockMates = [];
   }
   return { chapter, account, runSeed: previous?.runSeed, marketGenerator: previous?.marketGenerator, stories: previous ? [...previous.stories] : [], dinnerEvidenceChecked: previous?.dinnerEvidenceChecked ?? (!previous ? true : undefined),
     ownedWardrobe: previous?.ownedWardrobe && [...previous.ownedWardrobe],
@@ -128,6 +131,7 @@ export function validInput(v: unknown): v is LifeInput {
         fields('step', 'choice', 'storySet') && v.storySet === CURRENT_LIFE_STORY_SET && isVersionedRomanceChoice(v.step));
     case 'race': return fields('choice') && validRaceChoice(v.choice);
     case 'lunch': return fields('choice') && isLunchChoice(v.choice);
+    case 'soldMate': return fields('choice') && isSoldMateChoice(v.choice);
     case 'settle': return fields('expectedCash') && Number.isSafeInteger(v.expectedCash);
     default: return false;
   }
@@ -367,6 +371,10 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     }
     case 'lunch': {
       if (!applyLunchChoice(a, world, at, input.choice, run.stories)) return reject();
+      break;
+    }
+    case 'soldMate': {
+      if (!applySoldMateChoice(a, at, input.choice)) return reject();
       break;
     }
     case 'recoveryClose': {

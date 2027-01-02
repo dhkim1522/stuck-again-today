@@ -3812,5 +3812,20 @@
       "public/icon-512.png": "2011bb1fd15432a81c02c812d5c709b7ac6f8b46db1afedca47304d04b127ed7",
       "public/icon-maskable-512.png": "24ea6caaa93d0287c80485d0a28eb550625d658872f932c6d4ce673c6fde0cf3"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/sold-stock-mate/result.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/sold-stock-mate.md",
+    "capture": "docs/screens/game-2.0/sold-stock-mate/report-up-390.jpg",
+    "originalSha256": "04cb0875b5a2a0a3d3cbd2f343a49a3c3b3544ea762321705265998f62f63b1c",
+    "assets": {
+      "src/assets/events/soldMateLunch.webp": "bbe490e5938ec4d44a62669756c4cd6d1f800ff138d8751dc8bb12ba3aed3139",
+      "src/assets/events/soldMateUp.webp": "2b2e0010418122d60052cb37bc5c298f4f9f6936cb132f193309997571920205",
+      "src/assets/events/soldMateDown.webp": "df0a2c5ce5ddafac222e48509158111af6b2870151ae63e65b0c2e02450a9af1",
+      "src/assets/events/soldMateFlat.webp": "810026942755a242da9774fb9d4ce95e5b7ff1f8bb84c9755a14e3181101ffa9"
+    }
   }
 ]

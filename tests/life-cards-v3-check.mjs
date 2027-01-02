@@ -4,6 +4,8 @@
 // 엔진으로 그 카드가 뜨는 날까지 진행한 저장을 넣고 이어하기로 열어, 실제 카드 창과 고른 기록을 본다.
 // 45세 이상은 앞 나이를 엔진으로 정산하고 「몇 년이 흘렀다」로 넘긴 저장이다.
 // 휴대폰·고지서·명세서 그림을 빌려 쓰는 카드는 겨울·봄의 집 저녁에 열어, 이야기 카드와 같은 판(src/ui/phoneArt.ts)과 그 판의 대체 글인지 본다.
+// 나이 전환(#356): 29·35세 마지막 날 저장을 열어 「몇 년이 흘렀다」와 도착 창을 넘기고, 35세 새 카드 표식과 고른 기록이 이어지는지,
+// 35세에 새 카드가 실제로 뜨고 새로고침 뒤에도 다시 열리는지 본다.
 // LIFE_WIDTH=320 또는 390, LIFE_BUILD와 LIFE_SHOTS로 빌드와 캡처 경로를, LIFE_CASES=이름,이름으로 일부만 고를 수 있다.
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
@@ -22,7 +24,7 @@ const modal = '.event-layer.life [role="dialog"]';
 const query = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const exists = selector => `Boolean(${query(selector)})`;
 const runSeed = '0123456789abcdef0123456789abcdef';
-const { LIFE_CARDS_V3, LEGACY_CARD_RANGES } = await tsImport('../src/data/lifeCardsV3.ts', import.meta.url);
+const { LIFE_CARDS_V3, LEGACY_CARD_RANGES, FROM_35_NEW } = await tsImport('../src/data/lifeCardsV3.ts', import.meta.url);
 const { lifeChoiceResultPlace } = await tsImport('../src/data/resultPlaces.ts', import.meta.url);
 const { shortPlace } = await tsImport('../src/ui/hudPlace.ts', import.meta.url);
 const { LIFE_CARDS } = await tsImport('../src/data/lifeCards.ts', import.meta.url);
@@ -101,6 +103,9 @@ const CASES = [
   // 같은 저장을 두 창에서 열고 같은 카드를 서로 다르게 고르면 먼저 고른 것만 남고, 늦은 창은 최신 기록으로 이어진다
   { name: 'two-windows', pick: ['meetup', 'cafe-regular', 'gym-text', 'two-servings', 'christmas-cake'], twoWindows: true },
   { name: 'v2-reopen-after-refresh', version: 'v2', pick: ['tip', 'meetup', 'subscriptions', 'umbrella', 'wedding'], reopen: true },
+  // 나이 마지막 날 저장에서 다음 나이로 넘어간다(#356)
+  { name: 'age29-to-35', age: 29, transition: true },
+  { name: 'age35-to-45', age: 35, transition: true },
 ].filter(test => !process.env.LIFE_CASES || process.env.LIFE_CASES.split(',').includes(test.name));
 
 let source, app, page;
@@ -133,6 +138,10 @@ try {
       if (test.optional && /뜨지 않았어요/.test(error.message)) return undefined;
       throw error;
     });
+    if (test.transition) {
+      await crossAge(test, fixture);
+      continue;
+    }
     if (!fixture) {
       console.log(`${test.name}: ${test.pick.join(', ')} 카드가 이 판에 뜨지 않아 건너뜀 (그림이 없는 카드가 이것뿐)`);
       continue;
@@ -385,11 +394,114 @@ async function press(selector, label) {
 
 async function enter(test) {
   const origin = app.resolvedUrls.local[0];
+  if (test.transition) page.logs.length = 0;
   await page.goto(origin + 'fixture', 50);
   const fixture = await page.eval(`(${seed})(${JSON.stringify({ ...test, runSeed })}, ${progressSlot})`);
   await page.goto(origin, 100);
-  await tap('.lobby-continue', '이어하기');
+  // 마지막 날 저장은 로비 없이 바로 「몇 년이 흘렀다」로 간다(ChapterApp readyToFinish)
+  if (!test.transition) await tap('.lobby-continue', '이어하기');
   return fixture;
+}
+
+// 나이 마지막 날 저장을 열면 정산 → 「몇 년이 흘렀다」 → 도착 창 → 다음 나이 놀이로 이어진다
+async function crossAge(test, fixture) {
+  const next = test.age === 29 ? 35 : 45;
+  const label = `${test.name} ${shots}`;
+  try {
+    await waitFor(exists('[aria-label="흘러간 시간"]'), `${test.name}: 흘러간 시간 화면`, 40_000);
+    await shot(`${test.name}-interlude`);
+    for (let step = 0; step < 12 && !(await page.eval(exists('.chapter-arrival[role="dialog"]'))); step++) {
+      await tap('button', '다음 ›').catch(() => undefined);
+      await sleep(400);
+    }
+    await waitFor(exists('.chapter-arrival[role="dialog"]'), `${test.name}: 도착 창`);
+    await shot(`${test.name}-arrival`);
+    await tap('.chapter-arrival button', '닫기');
+    await waitFor(exists('.chapter-more-button'), `${test.name}: ${next}세 놀이 화면`);
+    await sleep(800);
+    const saved = await page.eval(readProgress());
+    assert.equal(saved.age, next, `${test.name}: 저장 나이`);
+    assert.equal(saved.phase, 'playing', `${test.name}: 저장 단계`);
+    assert.equal(saved.account.lifeCards35, true, `${test.name}: 35세 새 카드 표식이 이어지지 않음`);
+    const before = [...(fixture.log?.seen ?? []), ...(fixture.log?.here ?? []).map(entry => entry.card ?? entry)];
+    const seen = saved.account.lifeCardLog?.seen ?? [];
+    assert.ok(before.length > 0, `${test.name}: 앞 나이에 본 카드가 없음`);
+    for (const id of before) if (typeof id === 'string') assert.ok(seen.includes(id), `${test.name}: ${id}가 본 기록에서 빠짐`);
+    await shot(`${test.name}-playing`);
+    let opened = '';
+    if (next === 35) opened = await openNewAt35(test);
+    const errors = page.logs.filter(line => /^(EXCEPTION|error):/.test(line));
+    assert.deepEqual(errors, [], `${test.name}: 콘솔 오류`);
+    console.log(`PASS ${test.name}: ${test.age}→${next}세, 표식 유지, 본 카드 ${before.length}장 이어짐${opened}`);
+  } catch (error) {
+    await page.shot(resolve(shots, `${test.name}-failure.png`)).catch(() => undefined);
+    throw new Error(`${label}\n${error.message}`);
+  }
+}
+
+// 35세 저장에서 새 카드(FROM_35_NEW)가 처음 뜨는 시각으로 맞춰 열고, 새로고침 뒤에도 같은 카드가 다시 열리는지 본다
+async function openNewAt35(test) {
+  const origin = app.resolvedUrls.local[0];
+  await page.goto(origin + 'fixture', 50);
+  const found = await page.eval(`(${seekNew})(${JSON.stringify(FROM_35_NEW.map(card => card.id))}, ${progressSlot})`);
+  const title = LIFE_CARDS_V3.find(card => card.id === found.card)?.title;
+  assert.ok(title, `${test.name}: ${found.card} 제목`);
+  const openCard = async () => {
+    await tap('.lobby-continue', '이어하기');
+    await waitFor(exists('.chapter-more-button'), `${test.name}: 35세 이어하기`);
+    await waitFor(`${exists(modal)} && ${query(modal)}.textContent.includes(${JSON.stringify(title)})`, `${test.name}: 새 카드 「${title}」`);
+  };
+  await page.goto(origin, 100);
+  await openCard();
+  await shot(`${test.name}-new-card`);
+  await page.send('Page.reload', { ignoreCache: true });
+  await openCard();
+  return `, 35세 새 카드 「${title}」(${found.date} ${found.time}) 열림·새로고침 뒤 다시 열림`;
+}
+
+// 브라우저에서 돈다. 저장된 35세 첫날부터 엔진으로 날마다 진행해(뜬 카드는 첫 선택지로 고름) 새 카드가 처음 뜨는 시각으로 저장을 맞춘다
+async function seekNew(ids, slot) {
+  const [{ HOLIDAYS }, { openChapterMarket }, { isChapterProgress }, { newGame }, { chooseCard, sync },
+    { chapterDeadline }] = await Promise.all([
+    import('/src/data/holidays.ts'), import('/src/engine/chapterMarket.ts'), import('/src/engine/chapterProgress.ts'),
+    import('/src/ui/game.ts'), import('/src/engine/player.ts'), import('/src/engine/chapterLife.ts'),
+  ]);
+  const saved = await slot();
+  const { world } = openChapterMarket(saved.market, HOLIDAYS);
+  const deadline = chapterDeadline(world.calendar, saved.account.startDay);
+  // 제품은 판을 열 때 나이와 일수를 붙인다(src/ui/chapterPlay.ts prepareLifeAccount). 나이 전환 직후 저장에는 일수가 없으니 같은 값을 붙인다
+  const prepared = () => ({ ...structuredClone(saved.account), lifeEventDays: deadline.day - saved.account.startDay + 1 });
+  const account = prepared();
+  let shown;
+  for (let day = account.startDay; day <= deadline.day && !shown; day++) {
+    const at = { day, minute: 23 * 60 };
+    const before = new Set(account.cards.map(c => c.key));
+    sync(account, world, at);
+    shown = account.cards.find(c => !before.has(c.key) && ids.includes(c.card));
+    if (shown) {
+      // 그 카드가 뜬 시각까지만 다시 진행한다
+      const again = prepared();
+      for (let d = again.startDay; d < day; d++) {
+        sync(again, world, { day: d, minute: 23 * 60 });
+        for (const c of again.cards) if (c.pending) chooseCard(again, c.key, 0, { day: d, minute: 23 * 60 });
+      }
+      sync(again, world, { day, minute: shown.minute });
+      const when = { day, minute: shown.minute };
+      const game = newGame('새 판 카드 검수', saved.market.entryDate, world);
+      game.account = again;
+      const seen = [...(saved.play?.seen ?? []), ...again.cards.filter(c => c.key !== shown.key).map(c => `card:${c.key}`),
+        ...again.days.map(rec => `settle:${rec.day}`)];
+      const play = { ...saved.play, seen: [...new Set(seen)], clock: { ...saved.play.clock, game: when, real: Date.now() },
+        lastSeen: { at: when, total: again.cash } };
+      const fixture = { ...saved, account: again, play };
+      if (!isChapterProgress(fixture)) throw new Error('35세 새 카드 저장 검수값 오류');
+      await slot(fixture);
+      const time = `${String(Math.floor(when.minute / 60)).padStart(2, '0')}:${String(when.minute % 60).padStart(2, '0')}`;
+      return { card: shown.card, date: world.calendar.dateOf(day), time };
+    }
+    for (const c of account.cards) if (c.pending) chooseCard(account, c.key, 0, at);
+  }
+  throw new Error(`35세에 새 카드가 뜨지 않았어요 (표식 ${account.lifeCards35}, ${account.startDay}~${deadline.day}일, 뜬 카드 ${account.cards.map(c => c.card).join(',')})`);
 }
 
 async function shot(name) {
@@ -443,7 +555,7 @@ function progressSlot(value) {
 }
 
 // 브라우저에서 돈다. 같은 시드와 같은 진행은 같은 카드를 내니, 찾은 날까지 새 계좌로 다시 진행해 저장한다.
-async function seed({ name, front, pick, runSeed, age = 29, version = 'v3', months, openAt }, writeProgress) {
+async function seed({ name, front, pick, runSeed, age = 29, version = 'v3', months, openAt, transition }, writeProgress) {
   const [{ seededLifeMarketsV2, seededLifeMarketsV3, nextLifeMarket }, { HOLIDAYS }, { openChapterMarket },
     { advanceChapter, chooseChapterLife, createChapterProgress, isChapterProgress, startArrivedChapter },
     { newGame, playState }, { chooseCard, sync }, { chapterDeadline, LIFE_AGES }, { TIME }, { carryEmployment },
@@ -499,6 +611,26 @@ async function seed({ name, front, pick, runSeed, age = 29, version = 'v3', mont
     game.account = structuredClone(start.account);
     return { game, deadline: chapterDeadline(world.calendar, game.account.startDay) };
   };
+  // 나이 전환: 마지막 날 장 마감까지 날마다 진행하며 뜬 카드를 첫 선택지로 고르고, 그 시각에 저장한다
+  if (transition) {
+    const { game, deadline } = fresh();
+    const account = game.account;
+    const pickAll = at => { for (const c of account.cards) if (c.pending) chooseCard(account, c.key, 0, at); };
+    for (let day = account.startDay; day < deadline.day; day++) {
+      sync(account, world, { day, minute: 23 * 60 });
+      pickAll({ day, minute: 23 * 60 });
+    }
+    sync(account, world, deadline);
+    pickAll(deadline);
+    game.seen = [...account.cards.map(c => `card:${c.key}`), ...account.days.map(rec => `settle:${rec.day}`)];
+    game.clock = { game: deadline, real: Date.now(), speed: 1, msPerMinute: TIME.chapterMsPerGameMinuteAt1x };
+    game.lastSeen = { at: deadline, total: account.cash };
+    const fixture = { ...start, account, facts: [], play: playState(game) };
+    if (!isChapterProgress(fixture)) throw new Error('나이 전환 저장 검수값 오류');
+    await writeProgress(fixture);
+    return { transition: true, age, log: account.lifeCardLog, mark: account.lifeCards35,
+      picked: account.cards.filter(c => c.choice !== undefined).length };
+  }
   // 앞에서 정한 걸음(그 시각까지 진행, 고르기)을 따라간 뒤, wanted 가운데 처음 뜨는 카드를 찾는다
   const find = (steps, wanted) => {
     const { game, deadline } = fresh();

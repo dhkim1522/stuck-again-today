@@ -42,16 +42,23 @@
   - `src/ui/lifeCards35.test.ts`: 서버 재생과 클라이언트 카드가 같다, 저장·JSON 왕복 뒤 표식이 남는다, 옛 판은 35세에도 새 카드가 없다, 저장 검사, 나이 전환의 표식 전달.
   - `src/ui/lifeCardArt.test.ts`: 그림 카드 수 기대값을 새 카드 포함 식으로 바꿨다.
 - 화면 검사 도구 `tests/life-cards-v3-check.mjs`: 새 판 시드에 표식을 세우고(v2 판 제외) 35세 새 카드 네 케이스(`age35-new-*`)를 더했다.
+- 나이 전환 회귀 검사(독립 검수에서 만들지 못한 경로)
+  - `src/ui/lifeCards35Ages.test.ts`: v3 시장 시드로 첫 판부터 날마다 23시까지 진행하고 카드를 고르며 29→35→45세(표식 판), 29→35세(표식 없는 판)를 넘긴다. 나이마다 화면 계좌와 서버 `freshLife` 재생 결과가 같고, 표식 판은 35세에만 새 카드가 뜨며 표식 없는 판은 35세에도 새 카드가 없다.
+  - 화면 검사 도구에 `age29-to-35`, `age35-to-45` 케이스를 더했다. 실제 빌드에서 흘러간 시간 → 다음 › → 도착 창 → 놀이 화면으로 넘어가며 나이·표식·본 카드 이어짐과 콘솔 예외가 없는지 본다. 35세는 새 카드를 열고 새로고침 뒤 다시 연다.
+  - 실행: `npx vite build --mode chapters --outDir out/<폴더> --emptyOutDir` 뒤 `LIFE_BUILD=out/<폴더> LIFE_CASES=age29-to-35,age35-to-45 CHROME_PORT=<포트> node tests/life-cards-v3-check.mjs`.
+  - 나이 전환 직후 저장된 계좌에는 `lifeEventDays`가 없다. 제품은 판을 열 때 `src/ui/chapterPlay.ts`의 `prepareLifeAccount`로 나이와 일수를 붙인다. 저장을 직접 고쳐 카드를 찾는 검사는 같은 값을 붙여야 한다(없으면 카드 일정이 비어 한 장도 뜨지 않는다).
 
 ## 검수 상태
 
 - 통과: 루트·server `tsc --noEmit`, vitest(src/engine 875, server·tests·scripts 60, src/ui·data·net·tools·edition 1165), `npm run build`, `npm run build:chapters`, `npm run test:assets`, `npm run test:ui`.
 - 화면: `npm run build:chapters && LIFE_WIDTH=390|320 node tests/life-cards-v3-check.mjs`. 35세 새 카드 dads-shoes(warm, 가장 긴 글, 수채화), photo-cloud(funny), photo-restoration(money), name-card(awkward)를 390×844와 320×568에서 열었다. 줄바꿈이 어절 단위로 끊기고 두 버튼과 금액이 잘리지 않는다.
 - 회귀: 같은 검사의 전체 36개 케이스(29·35·45·55·67세, v2 이어하기 포함)가 두 폭 모두 `PASS life-v3 cards`로 끝났다. 45·55·67세 케이스의 카드는 표식을 세운 뒤에도 그대로 떴다.
-- 독립 검수: 아직 하지 않았다(메인이 맡긴다).
+- 독립 검수: 메인이 맡긴 검수에서 결함은 없었다. 검수자가 나이 전환 경로를 만들지 못해 위 회귀 검사로 남겼다.
+- 나이 전환: `lifeCards35Ages.test.ts` 2개 통과(표식 판 29세 고름 2·새 0, 35세 5·새 3, 45세 2·새 0 / 표식 없는 판 35세 12·새 0). 화면 검사 `age29-to-35`(본 카드 36장 이어짐, 35세 새 카드 「물렸다는 게 뭐니」 열림·새로고침 뒤 다시 열림), `age35-to-45`(본 카드 80장 이어짐) 모두 PASS, 콘솔 예외 없음.
+- 검수자 재현의 `invalidProgress`는 제품 결함이 아니다. 검수 파일이 `createChapterProgress`에 계좌 복사본을 넘겨 복구 상태(`initializeRecovery`)가 화면 계좌에 반영되지 않았고, 첫 선택의 초안 적용이 실패해 멈췄다. 제품 첫 판처럼 원본 계좌를 넘기면 같은 경로에서 실패가 없다(복사본: 성공 0·실패 76, 원본: 성공 3·실패 0).
 
 ## 다음 할 일
 
 1. 메인이 독립 `tester`에게 빌드와 위 화면 검사, 재생 근거를 넘겨 35세 플레이를 확인받는다.
 2. PR 본문에 `Refs #356`과 이 문서를 연결한다. 배포 뒤 공개판에서 새 판 35세 카드를 확인하고 이슈를 닫는다.
-3. 살펴볼 점: `name-card`(「밥을 먹다 … 명함을 바꿨다」)가 18:20 퇴근길 배경에서 뜬다. 글과 장면이 크게 어긋나지 않지만 시간대를 저녁 식사 뒤로 옮길지 메인이 판단한다.
+3. `name-card` 시간대는 `9fd98ae9`에서 점심으로 옮겼다.

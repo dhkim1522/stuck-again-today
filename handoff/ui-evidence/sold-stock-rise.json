@@ -1,0 +1,43 @@
+{
+  "author": "dev-372",
+  "changes": {
+    "src/ui/App.tsx": "85628e73dec6713d4fe7975249210f06d97b0427",
+    "src/ui/game.ts": "8f7457fac97faca73e62a244bcc1e8bed2b56ac3"
+  },
+  "actions": [
+    {
+      "action": "매도한 종목이 크게 오르면 위쪽 알림으로 알고 종목 화면 열기",
+      "files": [
+        "src/ui/App.tsx",
+        "src/ui/game.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EventModal.tsx",
+        "name": "TopAlert"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/big-moments/after/after-intraday-up-390.png",
+          "after": "docs/screens/game-2.0/sold-stock-rise/alert-390.png",
+          "conditions": "390×844, 기본 글자 크기, 장중 14:00. 변경 전은 같은 TopAlert의 보유 종목 급등 알림, 변경 후는 전량 매도한 종목이 매도가보다 30% 넘게 오른 재생 저장의 알림이다."
+        },
+        {
+          "before": "docs/screens/game-2.0/big-moments/after/after-intraday-up-320.png",
+          "after": "docs/screens/game-2.0/sold-stock-rise/alert-320.png",
+          "conditions": "320×568, 기본 글자 크기, 장중 14:00. 변경 전은 같은 TopAlert의 보유 종목 급등 알림, 변경 후는 전량 매도한 종목이 매도가보다 30% 넘게 오른 재생 저장의 알림이다."
+        }
+      ],
+      "review": {
+        "reviewer": "",
+        "result": "",
+        "record": "handoff/features/sold-stock-rise.md#독립-검수",
+        "steps": "",
+        "observed": ""
+      }
+    }
+  ]
+}

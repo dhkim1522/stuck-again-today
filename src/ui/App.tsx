@@ -81,6 +81,8 @@ import { SettleModal } from './Settle.tsx';
 import { CardPreview } from './CardPreview.tsx';
 import { LIMIT_NAME, stockOf } from './market.ts';
 import { bumpToday, haptic, unseenBigMove } from './bigReactions.ts';
+import { unseenSoldRise } from './soldStockRise.ts';
+import { SOLD_RISE_TAG, soldRiseText } from '../data/soldStockRise.ts';
 import { useBackStep } from './backstep.ts';
 import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { sourceDayNews } from './marketNews.ts';
@@ -1481,6 +1483,24 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       firstDayCard: nextLife?.day === game.account.startDay && nextLife.card === COWORKER_DINNER_ID,
     })) {
       if (showPopup[popup]()) return;
+    }
+    // 매도한 종목이 그 뒤 크게 오르면 담백한 한 줄(soldStockRise.ts). 가장 낮은 순위라 지켜보기·감기 중이나
+    // 주문·창이 열려 있으면 다음 평상시로 미룬다. 누르면 그 종목
+    if (ordering || paused || watching.current || watchDone || game.ff || ffShow || note || settings || fw || chapterPanel) return;
+    const rise = unseenSoldRise(game, t);
+    if (rise) {
+      markSeen(game, rise.key);
+      setAlert({
+        tag: SOLD_RISE_TAG,
+        tone: 'up',
+        title: soldRiseText(rise.quote.stock.name, rise.pct),
+        open: () => {
+          setAlert(null);
+          setOpen(true);
+          setTab('mine');
+          setView({ kind: 'stock', id: rise.stock });
+        },
+      });
     }
   });
   // 새 메시지 (사용자 결정 2026-11-16): 친구 아이콘의 빨간 점과, 게임을 켜 둔 동안 위쪽 알림 한 줄 "은빈: 나 또 물렸어"(폰 푸시는 없다).

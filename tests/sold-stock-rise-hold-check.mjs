@@ -18,13 +18,13 @@ const LEAD = process.argv[2] === 'watch' ? 40 : 20;
 
 // 퇴근길 날의 장중, 전량 매도한 종목이 처음 +30%를 넘는 분 m을 찾아 m-LEAD분을 현재로 둔다.
 async function seed(variant, lead, writeSlot) {
-  const [{ lifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress }, { newGame, playState }, player, { chapterDeadline, LIFE_AGES }, { quote }, { SOLD_STOCK_RISE }, { unseenSoldRise }, mateMod] = await Promise.all([
+  const [{ lifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress }, { newGame, playState }, player, { chapterDeadline, LIFE_AGES }, { quote }, { SOLD_STOCK_RISE }, { unseenSoldRise }] = await Promise.all([
     import('/src/data/lifeMarkets.ts'), import('/src/data/holidays.ts'), import('/src/engine/chapterMarket.ts'), import('/src/engine/chapterProgress.ts'),
     import('/src/ui/game.ts'), import('/src/engine/player.ts'), import('/src/engine/chapterLife.ts'), import('/src/ui/market.ts'), import('/src/data/soldStockRise.ts'),
-    import('/src/ui/soldStockRise.ts'), import('/src/engine/soldStockMate.ts')]);
+    import('/src/ui/soldStockRise.ts')]);
   const { seededLifeMarketsV3 } = await import('/src/data/lifeMarkets.ts');
   const { sync, conditionsFor, buy, sell, maxBuy, CHAPTER_TRADE_RULES } = player;
-  const worlds = (variant === 'watch' ? seededLifeMarketsV3('05050505050505050505050505050505') : lifeMarkets).map(market => ({ market, world: openChapterMarket(market, HOLIDAYS).world }));
+  const worlds = (variant === 'watch' || variant === 'mate' ? seededLifeMarketsV3('05050505050505050505050505050505') : lifeMarkets).map(market => ({ market, world: openChapterMarket(market, HOLIDAYS).world }));
   const full = variant !== 'partial';
   for (const { market, world } of worlds) {
     const base = newGame('김대리', market.entryDate, world); const cutoff = chapterDeadline(world.calendar, base.account.startDay);
@@ -33,7 +33,7 @@ async function seed(variant, lead, writeSlot) {
       if (cond.place !== 'commuteHome') continue;
       const ids = Object.keys(world.day(day)?.stocks ?? {});
       for (const stock of ids) {
-        const sellRange = variant === 'mate' ? [day - 1, day - 2, day - 3] : [day - 2, day - 3, day - 4, day - 5, day - 6, day - 8, day - 10, day - 12];
+        const sellRange = [day - 2, day - 3, day - 4, day - 5, day - 6, day - 8, day - 10, day - 12];
         for (const sellDay of sellRange) {
           if (!world.day(sellDay)?.stocks?.[stock]) continue;
           const sellAt = { day: sellDay, minute: 660 };
@@ -64,13 +64,14 @@ async function seed(variant, lead, writeSlot) {
           const r = sell(a, world, sellAt, stock, sq, CHAPTER_TRADE_RULES);
           if (!r.ok || r.price !== then.price && Math.abs(r.price - then.price) > 1) continue;
           const soldPrice = r.price;
-          if (variant === 'mate') { mateMod.noteSoldStock(a, world, sellAt, stock, soldPrice); if (!a.soldStockMates.length) continue; a.soldStockMates.forEach(x => { if (x.stock === stock) x.reportDay = Math.max(x.reportDay, day); }); }
+          // 동기 이야기는 매도(sell)가 스스로 적고, 아래 sync가 그날 장면을 연다. 실제로 열린 판만 쓴다.
           // 다른 종목 한 주 이상을 들고 있어야 지켜보기 단추와 종목 목록 행이 생긴다.
           const bt2 = { day: day - 1, minute: 660 };
           const q2 = Math.floor(maxBuy(a, world, bt2, other, 'cash', CHAPTER_TRADE_RULES) * .3);
           if (!(q2 > 0) || !buy(a, world, bt2, other, q2, 'cash', CHAPTER_TRADE_RULES).ok) continue;
           const at = { day, minute: m - lead };
           sync(a, world, at);
+          if (variant === 'mate' && !(a.soldStockMates[0]?.stock === stock && (a.soldStockMates[0].lunchOpen || a.soldStockMates[0].reportOpen))) continue;
           const start = createChapterProgress('feel', { market, age: LIFE_AGES[0], target: 0 }, a);
           game.clock = { game: at, real: Date.now(), speed: 1, msPerMinute: 1000 }; game.lastSeen = { at, total: a.cash };
           game.seen.push(...a.days.map(x => 'settle:' + x.day));
@@ -79,7 +80,7 @@ async function seed(variant, lead, writeSlot) {
           const series = [];
           for (let x = m - 3; x <= m + 20; x += 1) { const q = quote(stock, { day, minute: x }, world); series.push([x, Math.floor(q.price * 100 / soldPrice) - 100, Math.round((q.price * 1000 / soldPrice - 1000)) / 10]); }
           await writeSlot('stuck-again-today-chapters', { ...start, chapter: 1, history: [], revision: 0, account: a, facts: [], play: playState(game) });
-          return { date: cond.date, day, m, lead, stock, name: quote(stock, at, world).stock.name, other, otherName: quote(other, at, world).stock.name, sold: { day: sellDay, price: soldPrice, qty: sq, of: bought.qty }, holdsAfter: a.holdings[stock] ?? null, mate: variant === 'mate' ? JSON.parse(JSON.stringify(a.soldStockMates)) : undefined, keyAtM: probe(m), keyBefore: probe(m - 1), series };
+          return { date: cond.date, day, m, lead, stock, name: quote(stock, at, world).stock.name, other, otherName: quote(other, at, world).stock.name, sold: { day: sellDay, price: soldPrice, qty: sq, of: bought.qty }, holdsAfter: a.holdings[stock] ?? null, mate: variant === 'mate' ? JSON.parse(JSON.stringify(a.soldStockMates)) : undefined, keyAtM: probe(m), keyBefore: probe(m - 1), series, ...(variant === 'mate' ? { keyWithoutMate: unseenSoldRise({ ...game, account: { ...a, soldStockMates: [] } }, { day, minute: m })?.key ?? null } : {}) };
         }
       }
     }

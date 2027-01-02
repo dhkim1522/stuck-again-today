@@ -10,7 +10,7 @@
 //   (newStoryBlockOpens), 날씨·특별한 날 카드와 달·계절이 곧 끝나는 카드를 먼저 뽑는다(pickNewStoryCard).
 import { SEASONS } from '../../data/conditions.ts';
 import { LIFE_CARDS, type LifeCard } from '../../data/lifeCards.ts';
-import { LEGACY_CARD_RANGES, LIFE_CARD_TENURE_DAYS, LIFE_CARDS_V3, type LifeCardFollow, type LifeCardTenure } from '../../data/lifeCardsV3.ts';
+import { FROM_35_NEW, LEGACY_CARD_RANGES, LIFE_CARD_TENURE_DAYS, LIFE_CARDS_V3, type LifeCardFollow, type LifeCardTenure } from '../../data/lifeCardsV3.ts';
 import { weekday, type Calendar } from '../calendar.ts';
 import type { GameTime } from '../clock.ts';
 import { specialDaysOf, weatherBookOf } from '../conditions.ts';
@@ -45,6 +45,8 @@ interface PoolEntry {
   partner?: 'dating';
   tenure?: LifeCardTenure;
   follows?: LifeCardFollow;
+  /** 35세 생활 카드 20장(#356). lifeCards35 표식이 있는 판에서만 후보가 된다 */
+  newAt35?: boolean;
 }
 
 const POOL: readonly PoolEntry[] = [
@@ -54,7 +56,8 @@ const POOL: readonly PoolEntry[] = [
       employedOnly: !!(card.employedOnly || range.employedOnly), car: range.car, tenure: range.tenure, follows: range.follows };
   }),
   ...LIFE_CARDS_V3.map(card => ({ card, ages: card.ages, once: card.once, cooldown: card.cooldown,
-    employedOnly: !!card.employedOnly, car: card.car, partner: card.partner, tenure: card.tenure, follows: card.follows })),
+    employedOnly: !!card.employedOnly, car: card.car, partner: card.partner, tenure: card.tenure, follows: card.follows,
+    newAt35: FROM_35_NEW.includes(card) || undefined })),
 ];
 
 /** 같은 나이 안의 뒤 카드를 앞 카드 id로 모은다 */
@@ -118,6 +121,8 @@ function allowed(entry: PoolEntry, a: Account, log: LifeCardLog, calendar: Calen
   const { card } = entry;
   const age = a.lifeEventAge!;
   if (card.weight <= 0 || (entry.employedOnly && !employed) || !entry.ages.includes(age)) return false;
+  // 표식 없는 판에는 없는 카드로 본다. 묶음 열림(newStoryBlockOpens)의 공급 수도 여기서 세므로 옛 판의 순서가 그대로다
+  if (entry.newAt35 && !a.lifeCards35) return false;
   let last: number | undefined;
   let shows = 0;
   for (const e of log.here) if (e.card === card.id) { last = e.day; shows++; }
@@ -292,6 +297,17 @@ function closingCard(card: LifeCard, months: readonly number[], from: number): b
   return true;
 }
 
+/**
+ * 35세 카드 표식 판(#356)의 35세에서 앞 나이에 본 카드를 공급 몫으로 셀 무게. 본 카드도 몫을 온전히 세면 묶음이 열려도 뽑을
+ * 안 본 카드가 없어 29세에 본 카드가 35세에 다시 뜬다(12시드 33%, 0.25로 24%). 45세 이후에 걸면 뜨는 장수가 14% 줄어
+ * 35세에만 건다. 표식 없는 판과 다른 나이는 1로 세어 순서가 그대로다
+ */
+const SEEN_SUPPLY_WORTH = 0.25;
+const SEEN_SUPPLY_AGE = 35;
+function supplyWorth(a: Account, log: LifeCardLog, card: LifeCard): number {
+  return a.lifeCards35 && a.lifeEventAge === SEEN_SUPPLY_AGE && log.seen.includes(card.id) ? SEEN_SUPPLY_WORTH : 1;
+}
+
 /** 두 묶음을 내리 쉬면 다음 묶음에는 띄운다 */
 const MAX_QUIET_BLOCKS = 2;
 
@@ -315,8 +331,9 @@ export function newStoryBlockOpens(a: Account, world: GameWorld, blockStart: num
   for (const entry of POOL) {
     const card = entry.card;
     if (!countsAsSupply(card) || !lifeCardTimeOpen(card.id, employed)) continue;
+    const worth = supplyWorth(a, log, card);
     if (!card.when?.months && !card.when?.season) {
-      if (allowed(entry, a, log, world.calendar, blockStart, employed)) yearRound++;
+      if (allowed(entry, a, log, world.calendar, blockStart, employed)) yearRound += worth;
       continue;
     }
     let fits = 0;
@@ -327,9 +344,9 @@ export function newStoryBlockOpens(a: Account, world: GameWorld, blockStart: num
       if (i < offset + blockDays) fitsNow = true;
     }
     if (!fitsNow || !allowed(entry, a, log, world.calendar, blockStart, employed)) continue;
-    // 달·계절이 곧 끝나는 카드가 남았으면 띄운다
-    if (closingCard(card, months, offset)) return true;
-    share += blockDays / fits;
+    // 달·계절이 곧 끝나는 카드가 남았으면 띄운다. 표식 판에서 앞 나이에 본 카드는 띄울 까닭으로 치지 않는다
+    if (worth === 1 && closingCard(card, months, offset)) return true;
+    share += worth * blockDays / fits;
   }
   // 뒤에 그날만의 카드가 뜰 묶음은 그 카드가 차지하니 남은 묶음에서 뺀다
   const blocks = alwaysBlocks(a, world.calendar, blockDays, employed).slice(offset / blockDays + 1).filter(b => !b).length + 1;

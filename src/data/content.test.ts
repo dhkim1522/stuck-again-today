@@ -10,7 +10,7 @@ import {
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
 import { lifeCardById } from './lifeCardCatalog.ts';
-import { LEGACY_CARD_RANGES, LIFE_CARDS_V3 } from './lifeCardsV3.ts';
+import { FROM_35_NEW, LEGACY_CARD_RANGES, LIFE_CARDS_V3 } from './lifeCardsV3.ts';
 import { LIFE_MARKET_SERIES_EVENTS } from './lifeMarketSeriesEvents.ts';
 import { lifeIllustrations } from './lifeIllustrations.ts';
 import { FIRST_DAY, GUIDE, OPENING } from './guide.ts';
@@ -140,6 +140,14 @@ describe('생활 카드', () => {
         expect(width(ch.label), ch.label).toBeLessThanOrEqual(7);
         expect(width(ch.after), ch.after).toBeLessThanOrEqual(50);
       }
+    }
+  });
+  it('35세 새 카드(#356) 20장은 35세부터 뜨고 새 판 목록에 들어 있다', () => {
+    expect(FROM_35_NEW).toHaveLength(20);
+    const all = new Set(LIFE_CARDS_V3.map((c) => c.id));
+    for (const c of FROM_35_NEW) {
+      expect(all.has(c.id), c.id).toBe(true);
+      expect([[35], [35, 45]].map((a) => a.join()), c.id).toContain(c.ages.join());
     }
   });
   it('조건에 쓴 이름이 실제로 있다', () => {

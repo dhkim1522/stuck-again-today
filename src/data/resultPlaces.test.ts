@@ -10,6 +10,10 @@ describe('새 판의 결과 장소', () => {
   const STAYS_HERE = new Set([
     'mom-sidedish:0', 'father-new-phone:0', 'father-emoji:1', 'kid-eleven:0', 'father-center:1',
     'new-washer-song:0', 'three-glasses:1', 'alumni-talk:0', 'friends-mother:1', 'sleep-order:0', 'own-voice-call:1',
+    // 35세 새 카드(#356): 휴대폰·통화·자료 작업이거나, 카드 글이 이미 그 자리(양복점, 스크린 골프장)에 있다.
+    'old-suit:0', 'old-suit:1', 'photo-cloud:0', 'dads-shoes:1', 'meeting-chart:0', 'meeting-chart:1',
+    'school-snack:0', 'school-snack:1', 'golf-screen:0', 'golf-screen:1', 'dad-lunch:0',
+    'stock-keyboard:0', 'stock-keyboard:1',
   ]);
   const lifeChoices = [...LIFE_CARDS, ...LIFE_CARDS_V3].flatMap(card =>
     (card.choices ?? []).map((choice, i) => ({ key: `${card.id}:${i}`, minutes: choice.minutes ?? 0 })));

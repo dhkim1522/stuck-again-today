@@ -149,7 +149,7 @@ function accountFor(market: ChapterMarket, world: GameWorld, age: number, cash: 
     account.forks = before.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: account.startDay }));
     carryLifeCardLog(before, account, world.calendar, datingNow(storyIds));
   } else {
-    account.firstDayDinner = account.firstWeekStories = true; account.soldStockMates = [];
+    account.firstDayDinner = account.firstWeekStories = true; account.soldStockMates = []; account.lifeCards35 = true;
   }
   return account;
 }

@@ -1,0 +1,263 @@
+import type { LifeCardV3 } from '../../src/data/lifeCardsV3.ts';
+import type { LifeCardTime } from '../../src/data/lifeCardTimes.ts';
+
+const MESSAGES = { scene: 'lifeMessages', alt: '휴대폰에 열린 대화 화면' };
+
+export const LIFE_CARDS_35: LifeCardV3[] = [
+  {
+    id: 'stock-candles', pic: 'gift',
+    title: '생일 초도 빨강과 파랑',
+    text: '친구의 서른다섯 번째 생일이다. 빵집에서 큰 초 셋, 작은 초 다섯을 꺼냈다. 빨강과 파랑이다.',
+    choices: [
+      { label: '빨강으로', cash: -30000, after: '빨간 초로 부탁했다. 여덟 개 연속 양봉은 빵집에서 처음 봤다.' },
+      { label: '반반씩', cash: -30000, after: '줄 세워 보니 영 안 좋다. 맨 오른쪽에 제일 긴 빨간 초를 옮겨 놨다.' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'funny',
+    draw: '빵집 계산대의 케이크 상자와 길이가 다른 빨강·파랑 초 여덟 개',
+  },
+  {
+    id: 'junior-speech', pic: 'bubble',
+    title: '말 편하게 하세요',
+    text: '회사 후배가 자꾸 말을 놓으란다. 지난번에 같이 놓자고 했더니 “네, 알겠습니다”라고 했다.',
+    choices: [
+      { label: '나부터 놓는다', cash: 0, after: '“어, 그래.” 후배가 웃었다. “그게 훨씬 자연스러우십니다.”' },
+      { label: '계속 존댓말', cash: 0, after: '“저는 이게 편해요.” 후배가 고개를 숙였다. “네. 그럼 저도 계속 불편하겠습니다.”' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'awkward',
+    employedOnly: true, tenure: 'month',
+    draw: '사무실 칸막이 양쪽에서 마주 보게 돌려 놓은 의자 두 개',
+  },
+  {
+    id: 'flat-plan', pic: 'phone',
+    title: '판상형이 좋대',
+    text: '친구들 단체방에 청약 평면도가 올라왔다. 다들 안방에서 작은방까지 가는 길을 안다.',
+    choices: [
+      { label: '아는 척한다', cash: 0, after: '“동선 좋네.” 친구가 내가 그은 선을 따라가 봤다. 벽을 두 번 뚫었다.' },
+      { label: '어디가 현관', cash: 0, after: '친구 셋이 동그라미를 쳤다. 셋 다 다른 데다. 한 곳은 실외기실이다.' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'funny',
+    art: MESSAGES,
+  },
+  {
+    id: 'old-suit', pic: 'bill',
+    title: '양복 바지의 여분',
+    text: '스물아홉에 맞춘 양복을 양복점에 가져왔다. 사장님이 허리 안쪽을 뒤집어 보신다.',
+    choices: [
+      { label: '허리를 늘린다', cash: -20000, minutes: 10, after: '“그때 넉넉히 남겨 놨네.” 스물아홉의 내가 나를 정확히 봤다.' },
+      { label: '바지만 새로', cash: -100000, minutes: 20, after: '같은 색 바지를 입었다. 거울 속에서 상체만 여섯 살 많다.' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'money',
+    draw: '수선대 위에 뒤집은 정장 바지 허리와 줄자, 초크',
+  },
+  {
+    id: 'mom-resume', pic: 'phone',
+    title: '엄마의 첫 줄',
+    text: '엄마가 동네 도서관에 낼 이력서를 찍어 보냈다. “경력에 너 키운 것도 되냐?”',
+    choices: [
+      { label: '경력을 묻는다', cash: 0, after: '책 읽어 준 경력이 몇 년이냐고 물었다. “너는 같은 책만 사 년.”' },
+      { label: '첫 줄을 쓴다', cash: 0, after: '“맡은 일은 끝까지 합니다.” 엄마가 그 줄을 지웠다. “내가 널 아직 다 못 키웠는데?”' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'warm',
+    art: MESSAGES,
+  },
+  {
+    id: 'chart-privacy', pic: 'phone',
+    title: '옆에서는 안 보입니다',
+    text: '휴대폰 가게에서 옆으로 보면 까매지는 필름을 붙여 준단다. 눈치 안 보고 주식 보기 좋겠다.',
+    choices: [
+      { label: '보안 필름', cash: -20000, after: '옆에서 안 보였다. 주식 앱을 켜고 나도 슬쩍 옆으로 기울였다.' },
+      { label: '일반 필름', cash: -10000, after: '점원이 화면을 닦다가 손을 멈췄다. “아, 이건 차트에 있는 줄이네요.”' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35, 45], tone: 'money',
+    draw: '휴대폰 가게 진열대에 나란히 세워 둔 맑은 필름과 검게 보이는 필름',
+  },
+  {
+    id: 'stock-wedding-song', pic: 'phone',
+    title: '축가 연습 중',
+    text: '친구가 축가 연습 영상을 보내 왔다. “고음 올라갈 때 손으로 자꾸 뭘 그리는데 이상하냐?”',
+    choices: [
+      { label: '솔직히 말한다', cash: 0, after: '“주식 차트 같아.” 친구가 물었다. “끝에 올라가긴 해?”' },
+      { label: '손을 가려 본다', cash: 0, after: '손을 가리고 다시 봤다. 이번엔 눈썹이 똑같은 차트를 그렸다.' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'funny',
+    art: MESSAGES,
+  },
+  {
+    id: 'name-card', pic: 'meal',
+    title: '실장님이 된 짝꿍',
+    text: '밥을 먹다 초등학교 짝꿍과 명함을 바꿨다. 얘가 실장님이다.',
+    choices: [
+      { label: '직함을 부른다', cash: 0, after: '“실장님.” 친구가 물을 뿜었다. 거래처에선 매일 듣는 말이란다.' },
+      { label: '별명으로 쓴다', cash: 0, after: '내 명함에 별명을 적어 줬다. 친구가 자기 명함에도 별명을 적었다. 실장님 밑에 방귀대장.' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'awkward',
+    employedOnly: true, tenure: 'month',
+    draw: '식당 물컵 옆에 서로 마주 보게 놓인 명함 두 장과 볼펜',
+  },
+  {
+    id: 'stock-dictation', pic: 'phone',
+    title: '물렸다는 게 뭐니',
+    text: '엄마한테 문자가 왔다. “너 주식 한다며. 물렸다는 게 무슨 뜻이니?”',
+    choices: [
+      { label: '예를 든다', cash: 0, after: '“만 원에 샀는데 지금 칠천 원인 거야.” 바로 전화가 왔다. “몇 개 샀어.”' },
+      { label: '왜 묻는데', cash: 0, after: '“아빠가 자꾸 모기한테 물렸대. 주식 뉴스 볼 때만.”' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'awkward',
+    art: MESSAGES,
+  },
+  {
+    id: 'group-badminton', pic: 'phone',
+    title: '복식 한 자리',
+    text: '대학 때 같이 배드민턴 치던 친구한테 문자가 왔다. “복식 한 자리 남아.” 대관료는 넷이 나눈단다.',
+    choices: [
+      { label: '자리 잡는다', cash: -10000, after: '입금하자마자 대진표가 왔다. 내 이름 옆에 괄호 치고 “무릎 괜찮음”이라고 쓰여 있다.' },
+      { label: '응원만 할게', cash: 0, after: '응원하러 간다고 했다. 친구가 답했다. “운동화 신고 와. 일단.”' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35, 45], tone: 'money',
+    art: MESSAGES,
+  },
+  {
+    id: 'photo-cloud', pic: 'phone',
+    title: '6년 전 오늘',
+    text: '사진 앱이 6년 전 오늘을 영상으로 만들었다. 첫 장이 주식 차트다.',
+    choices: [
+      { label: '끝까지 본다', cash: 0, minutes: 5, after: '잔잔한 피아노에 맞춰 차트 열두 장이 넘어갔다. 마지막에 “소중한 사람을 태그하세요.”' },
+      { label: '인물만 본다', cash: 0, after: '한 장 남았다. 증권사 광고판 앞에서 친구가 엄지를 치켜들고 있다.' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'funny',
+    draw: '휴대폰에 겹쳐 뜬 작은 주가 차트 사진들과 재생 삼각형',
+  },
+  {
+    id: 'dads-shoes', pic: 'phone',
+    title: '아빠 발은 몇이지',
+    text: '아빠 운동화를 사 드리려고 엄마한테 치수를 물었다. 답장이 왔다. “네 거보다 한 치수 작아.”',
+    choices: [
+      { label: '같은 걸 산다', cash: -90000, after: '내가 신는 걸로 주문했다. 엄마가 아빠 말을 옮겼다. “걔도 발이 그렇게 커졌어?”' },
+      { label: '같이 가자고', cash: 0, minutes: 10, after: '같이 사러 가자고 전화했다. 아빠가 물었다. “너 운동화 떨어졌냐?”' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'warm',
+    art: MESSAGES,
+  },
+  {
+    id: 'meeting-chart', pic: 'bill',
+    title: '그래프 좀 그려 봐요',
+    text: '회의 자료에 지난달까지 매출을 넣어 달란다. 월별 매출표에서 시가와 종가부터 찾았다.',
+    choices: [
+      { label: '막대그래프', cash: 0, minutes: 15, after: '오른 달은 빨강, 내린 달은 파랑으로 칠했다. 팀장이 물었다. “거래량은요?”' },
+      { label: '꺾은선', cash: 0, minutes: 10, after: '선 하나를 그었다. 나도 모르게 저점 두 개를 자로 잇고 있었다.' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35, 45], tone: 'funny',
+    employedOnly: true, tenure: 'month',
+    draw: '사무실 책상에 월별 매출 그래프 출력물과 투명한 자',
+  },
+  {
+    id: 'futsal-age', pic: 'ticket',
+    title: '서른다섯부터 이쪽',
+    text: '동네 풋살장에서 나이로 팀을 나눈다. 서른다섯부터 형님 팀이다. 동갑 친구가 동생 팀에 섰다.',
+    choices: [
+      { label: '친구를 부른다', cash: 0, after: '“야, 너 서른다섯이잖아.” 친구가 나를 가리켰다. “쟤랑 초등학교 동창입니다.”' },
+      { label: '혼자 넘어간다', cash: 0, after: '형님 팀에서 막내라고 조끼를 줬다. 건너편에서 친구가 불렀다. “형, 저도 하나 주세요.”' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'awkward',
+    draw: '풋살장 중앙선 위의 공과 양쪽에 나눠 놓은 주황색·연두색 팀 조끼',
+  },
+  {
+    id: 'photo-restoration', pic: 'envelope',
+    title: '수학여행 필름',
+    text: '고등학교 수학여행 때 쓴 일회용 카메라다. 사진관 사장님이 딱 두 장 건졌다고 한다.',
+    choices: [
+      { label: '두 장 인화', cash: -6000, after: '첫 장은 자는 친구, 둘째 장은 자는 나다. 둘 다 상대가 먼저 잠들었다고 우긴다.' },
+      { label: '파일로 받는다', cash: -4000, after: '친구에게 보냈다. “야, 나 저 옷 아직 입어.” 바로 같은 옷을 입은 사진이 왔다.' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'money',
+    draw: '사진관 카운터에 놓인 일회용 카메라와 필름, 뒤집힌 인화지 두 장',
+  },
+  {
+    id: 'school-snack', pic: 'phone',
+    title: '분식집에서 온 사진',
+    text: '친구가 모교 앞 분식집 사진을 보냈다. 벽에 우리가 쓴 낙서가 아직 있다고 한다.',
+    choices: [
+      { label: '확대해 본다', cash: 0, minutes: 5, after: '“서른다섯에 여기서 만나자.” 그 밑에 방금 쓴 글씨가 있다. “나 왔다.”' },
+      { label: '전화를 건다', cash: 0, minutes: 10, after: '수화기 너머로 익숙한 목소리가 들렸다. “한 놈은 또 늦니?”' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'warm',
+    art: MESSAGES,
+  },
+  {
+    id: 'golf-screen', pic: 'ticket',
+    title: '스크린 골프 첫날',
+    text: '친구가 스크린 골프를 가르쳐 준다. 공을 치니 화면 오른쪽에 내 자세가 다시 나온다.',
+    choices: [
+      { label: '다시 본다', cash: 0, minutes: 5, after: '화면 속 나는 한참 먼 곳을 봤다. 공은 발치에서 두 번 튀었다.' },
+      { label: '한 번 더 친다', cash: -20000, minutes: 50, after: '한 게임을 더 쳤다. 처음으로 내 공이 친구 공보다 멀리 갔다. 옆으로.' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35, 45], tone: 'funny',
+    draw: '스크린 골프 타석 매트와 흰 공, 화면 가장자리로 휜 궤적',
+  },
+  {
+    id: 'dad-lunch', pic: 'phone',
+    title: '주식도 점심시간이 있냐',
+    text: '아빠가 문자를 보냈다. “너 주식 할 때 점심시간은 몇 시부터냐?”',
+    choices: [
+      { label: '안 쉰다고 한다', cash: 0, minutes: 5, after: '“그럼 밥은 언제 먹어?” 그게 궁금해서 거래소 홈페이지까지 뒤졌다고 한다.' },
+      { label: '왜 그러시냐고', cash: 0, after: '“너 바쁠까 봐.” 아침에 찍어 둔 산책길 사진이 열두 장 왔다.' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'warm',
+    art: MESSAGES,
+  },
+  {
+    id: 'stock-keyboard', pic: 'phone',
+    title: '자주 쓰는 말',
+    text: '휴대폰에 “오늘”까지 쳤다. 자동 완성이 “팔걸”을 붙였다. 내 말버릇이 이 정도였나.',
+    choices: [
+      { label: '다음 말도 본다', cash: 0, minutes: 5, after: '“오늘 팔걸 그랬나 봐.” 마침표를 찍자마자 “아니”가 나왔다.' },
+      { label: '새로 가르친다', cash: 0, minutes: 5, after: '“오늘 잘 팔았다”를 열 번 쳤다. 열한 번째에 “오늘 잘 팔걸”이 떴다.' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35], tone: 'funny',
+    art: MESSAGES,
+  },
+  {
+    id: 'club-balance', pic: 'phone',
+    title: '통장에 남은 4만 원',
+    text: '독서 모임 총무를 넘긴다. 단체방에서 남은 4만 원을 넷이 나눌지 책을 기증할지 묻는다.',
+    choices: [
+      { label: '나눠 받는다', cash: 10000, after: '내 몫 만 원이 들어왔다. 입금자 이름이 “퇴직금”이다.' },
+      { label: '책을 보낸다', cash: 0, after: '넷 다 끝까지 읽은 책을 보내기로 했다. 그림책 두 권을 주문했다.' },
+    ],
+    weight: 1, cooldown: 300, once: 'life',
+    ages: [35, 45], tone: 'money',
+    art: MESSAGES,
+  },
+];
+
+// 제품에 연결할 때 LIFE_CARD_TIMES에 함께 옮길 항목.
+export const LIFE_CARD_TIMES_35: Record<string, { time: LifeCardTime; why: string }> = {
+  'stock-candles': { time: 'shopHours', why: '빵집에서 생일 초를 고른다' },
+  'junior-speech': { time: 'office', why: '회사에서 후배와 대화한다' },
+  'old-suit': { time: 'shopHours', why: '양복점에서 수선을 맡긴다' },
+  'chart-privacy': { time: 'shopHours', why: '휴대폰 가게에서 필름을 붙인다' },
+  'name-card': { time: 'lunch', why: '점심 자리에서 친구와 명함을 교환한다. 퇴근길 배경과 겹치지 않는다' },
+  'meeting-chart': { time: 'office', why: '회사에서 회의 자료를 만든다' },
+  'futsal-age': { time: 'out', why: '동네 풋살장에서 경기를 앞두고 팀을 나눈다' },
+  'photo-restoration': { time: 'shopHours', why: '사진관에서 필름 현상 결과를 확인한다' },
+  'golf-screen': { time: 'out', why: '스크린 골프장에서 한 게임 더 칠 수 있는 때다' },
+};

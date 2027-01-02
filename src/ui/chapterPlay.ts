@@ -709,6 +709,7 @@ function firstChapter(name: string, generateMarkets?: typeof seededLifeMarkets, 
   game.account.firstDayDinner = true;
   game.account.firstWeekStories = true;
   game.account.soldStockMates = [];
+  game.account.lifeCards35 = true;
   const { age, target } = FIRST_CHAPTER;
   if (life) game.account.lifeEventAge = age;
   const chapter = createChapterProgress(enrollment?.runId ?? crypto.randomUUID(), { market: settings, target: life ? 0 : target, age }, game.account);

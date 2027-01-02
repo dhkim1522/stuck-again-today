@@ -74,6 +74,8 @@ export function freshLife(chapter = 1, previous?: VerifiedLife, market = lifeMar
     account.firstDayDinner = account.firstWeekStories = true;
     // 판 종목을 동기가 산다(29세): 첫 주 이야기처럼 새로 시작한 판에만 빈 목록을 둔다. 옛 저장에는 없어 장면이 나오지 않는다
     account.soldStockMates = [];
+    // 35세 생활 카드 20장(#356): 새로 시작한 판에만 둔다. 다음 나이에는 carryLifeCardLog가 넘긴다
+    account.lifeCards35 = true;
   }
   return { chapter, account, runSeed: previous?.runSeed, marketGenerator: previous?.marketGenerator, stories: previous ? [...previous.stories] : [], dinnerEvidenceChecked: previous?.dinnerEvidenceChecked ?? (!previous ? true : undefined),
     ownedWardrobe: previous?.ownedWardrobe && [...previous.ownedWardrobe],

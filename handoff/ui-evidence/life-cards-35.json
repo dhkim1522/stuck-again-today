@@ -1,0 +1,41 @@
+{
+  "author": "dev-356",
+  "changes": {
+    "src/ui/chapterPlay.ts": "a895beb1d7964960e2699253a1dd5d27951c4200"
+  },
+  "actions": [
+    {
+      "action": "새 판의 35세에 처음 만나는 생활 카드를 열어 고르고 이어서 플레이한다",
+      "files": [
+        "src/ui/chapterPlay.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/App.tsx",
+        "name": "Play"
+      },
+      "callers": [
+        "src/ui/ChapterApp.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/life-cards-35/before-choice-390.png",
+          "after": "docs/screens/game-2.0/life-cards-35/dads-shoes-390.png",
+          "conditions": "390×844, 기본 글자 크기, 평일 낮 회사, 같은 빌드(9c1db135). 기존 29세 카드 「잘못 보낸 문자」와 35세 새 카드 「아빠 발은 몇이지」를 비교했다. 같은 생활 카드 창을 쓰며 이야기와 선택지의 시간·금액만 다르다."
+        },
+        {
+          "before": "docs/screens/game-2.0/life-cards-35/before-choice-320.png",
+          "after": "docs/screens/game-2.0/life-cards-35/dads-shoes-320.png",
+          "conditions": "320×568, 기본 글자 크기, 평일 낮 회사, 같은 빌드(9c1db135). 기존 29세 카드 「잘못 보낸 문자」와 35세 새 카드 「아빠 발은 몇이지」를 비교했다. 같은 생활 카드 창을 쓰며 이야기와 선택지의 시간·금액만 다르다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-356",
+        "result": "pass",
+        "record": "handoff/features/life-cards-35-play.md#독립-검수",
+        "steps": "합친 빌드(9c1db135) 390 폭에서 35세 카드 「수학여행 필름」의 첫 선택을 고르고, 다른 저장에서 ×와 Esc로 닫고, 카드를 연 채와 고른 뒤 새로고침했다. 390과 320 캡처로 기존 카드와 새 카드의 창을 대조했다.",
+        "observed": "현금이 20,606,000원에서 20,600,000원으로 줄어 선택 금액과 같았고 기록은 한 번만 남았다. 닫은 카드는 다시 뜨지 않았고 열어 둔 카드는 창 하나로 다시 떴다. 두 폭에서 기존 카드와 같은 창 틀이며 줄바꿈이나 버튼 잘림이 없었다."
+      }
+    }
+  ]
+}

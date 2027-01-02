@@ -61,7 +61,11 @@ for (const market of lifeMarkets) {
   a.lifeEventAge = [29, 35, 45, 55, 67][chapter - 1];
   a.lifeEventDays = deadline.day - entryDay + 1;
   if (cash !== undefined) a.cash = a.base = cash;
-  else a.firstDayDinner = a.firstWeekStories = true;
+  else {
+    // 화면의 새 판(chapterPlay.ts firstChapter)과 서버의 새 판(freshLife)이 두는 표식을 그대로 둔다
+    a.firstDayDinner = a.firstWeekStories = a.lifeCards35 = true;
+    a.soldStockMates = [];
+  }
   a.retired = chapter === 5;
   const start = { day: entryDay, minute: TIME.wakeMinute };
   const before = performance.now();

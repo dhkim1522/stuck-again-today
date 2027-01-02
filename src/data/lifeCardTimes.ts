@@ -167,4 +167,14 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   'lost-wallet': { time: 'out', why: '"파출소에서 전화가 왔다". 지갑을 찾으러 파출소에 간다' },
   'first-birthday-party': { time: 'dinner', why: '"뷔페를 두 접시". 돌잔치 저녁 자리' },
   'kid-twenty-one': { time: 'dinner', why: '"학교 앞 공연장에서 노래한다". 저녁 공연' },
+  // 35세 생활 카드 20장(#356). docs/game-2.0/life-cards-35.ts의 LIFE_CARD_TIMES_35 그대로
+  'stock-candles': { time: 'shopHours', why: '빵집에서 생일 초를 고른다' },
+  'junior-speech': { time: 'office', why: '회사에서 후배와 대화한다' },
+  'old-suit': { time: 'shopHours', why: '양복점에서 수선을 맡긴다' },
+  'chart-privacy': { time: 'shopHours', why: '휴대폰 가게에서 필름을 붙인다' },
+  'name-card': { time: 'meal', why: '식사 자리에서 친구와 명함을 교환한다' },
+  'meeting-chart': { time: 'office', why: '회사에서 회의 자료를 만든다' },
+  'futsal-age': { time: 'out', why: '동네 풋살장에서 경기를 앞두고 팀을 나눈다' },
+  'photo-restoration': { time: 'shopHours', why: '사진관에서 필름 현상 결과를 확인한다' },
+  'golf-screen': { time: 'out', why: '스크린 골프장에서 한 게임 더 칠 수 있는 때다' },
 };

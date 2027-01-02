@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
-import { LEGACY_CARD_RANGES, LIFE_CARDS_V3 } from '../data/lifeCardsV3.ts';
+import { FROM_35_NEW, LEGACY_CARD_RANGES, LIFE_CARDS_V3 } from '../data/lifeCardsV3.ts';
 import { lifeIllustrations, timedIllustrations } from '../data/lifeIllustrations.ts';
 import { lifeCardArt } from './lifeCardArt.ts';
 import { eventImageUrl } from './watercolor.ts';
@@ -16,7 +16,8 @@ describe('생활 카드 그림', () => {
   });
   it('새 판 카드는 자기 그림이 있으면 그것을 draw 설명과, 없으면 빌려 쓰는 수채화를, 그것도 없으면 도트 그림으로 나온다', () => {
     const withArt = LIFE_CARDS_V3.filter(card => card.art);
-    expect(withArt.length).toBe(24);
+    // 35세 새 카드(#356)는 초안이 고른 빌려 쓰는 수채화를 그대로 쓴다.
+    expect(withArt.length).toBe(24 + FROM_35_NEW.filter(card => card.art).length);
     for (const card of LIFE_CARDS_V3) {
       const own = ownArt[`../assets/events/cards/${card.id}.webp`];
       if (own) expect(lifeCardArt(card), card.id).toEqual({ url: own, alt: card.draw });

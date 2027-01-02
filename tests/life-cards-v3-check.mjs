@@ -88,6 +88,11 @@ const CASES = [
   { name: 'winter-evening-finance', pick: borrowing('lifeFinance'), months: WINTER, openAt: 20 * 60, scene: 'lifeFinanceWinter' },
   // 고정한 판의 29세 봄에는 휴대폰 그림 카드가 뜨지 않아 35세 봄에서 본다
   { name: 'spring-evening-messages', age: 35, pick: borrowing('lifeMessages', 35), months: SPRING, openAt: 20 * 60, scene: 'lifeMessagesHomeNight' },
+  // 35세 새 카드(#356). 말투마다 한 장, 가장 긴 글(dads-shoes)을 포함한다
+  { name: 'age35-new-warm-longest', age: 35, pick: ['dads-shoes'] },
+  { name: 'age35-new-funny', age: 35, pick: ['golf-screen', 'stock-candles', 'photo-cloud', 'meeting-chart'] },
+  { name: 'age35-new-money', age: 35, pick: ['old-suit', 'photo-restoration', 'chart-privacy', 'group-badminton'] },
+  { name: 'age35-new-awkward', age: 35, pick: ['futsal-age', 'junior-speech', 'name-card', 'stock-dictation'] },
   // 기존 판 저장: 기존 카드가 지금처럼 뜨고, 새 판 기록(lifeCardLog)은 생기지 않는다
   { name: 'v2-resume', version: 'v2', pick: ['tip', 'meetup', 'subscriptions', 'umbrella', 'wedding'] },
   // 답하지도 닫지도 않고 새로고침하면 새 판은 같은 카드가 다시 열리고, 기존 판은 연 때 읽음이라 다시 열리지 않는다(2026-12-26).
@@ -456,6 +461,8 @@ async function seed({ name, front, pick, runSeed, age = 29, version = 'v3', mont
   const first = newGame('새 판 카드 검수', market.entryDate, opened.world);
   first.account.firstDayDinner = true;
   first.account.firstWeekStories = true;
+  // 새 판에만 붙는 35세 새 카드 표식(#356, src/ui/chapterPlay.ts firstChapter). 기존 판 저장에는 없다
+  if (version !== 'v2') first.account.lifeCards35 = true;
   first.account.lifeEventAge = 29;
   first.account.lifeEventDays = ageDays(first.account, opened.world);
   let start = { ...createChapterProgress('life-cards-v3-' + name, { market, age: 29, target: 0 }, first.account), facts: [] };

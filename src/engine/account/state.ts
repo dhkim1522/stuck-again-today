@@ -170,6 +170,8 @@ export interface Account {
   lunchBets?: import('../lunchBet.ts').LunchBet[];
   /** 판 종목을 동기가 산다(29세, `soldStockMate.ts`). 새로 시작한 판에만 `[]`로 두고, 첫 매도 한 줄만 적는다 */
   soldStockMates?: import('../soldStockMate.ts').SoldStockMate[];
+  /** 35세 생활 카드 20장(#356, `FROM_35_NEW`)을 후보에 넣는 판. 새로 시작한 판에만 두고 다음 나이로 넘긴다. 옛 판은 없어 추첨 순서가 그대로다 */
+  lifeCards35?: true;
   /** 이야기 2 「사흘」에서 새벽 일을 구한 거래일. 다음 거래일부터 사흘 아침에 일당이 든다 (src/engine/threeDays.ts) */
   dawnShift?: number;
   /**

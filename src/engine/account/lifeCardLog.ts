@@ -115,6 +115,7 @@ export function boughtCar(a: Pick<Account, 'forks'>): boolean {
  */
 export function carryLifeCardLog(from: Account, to: Account, calendar: Calendar, dating: boolean): void {
   if (!isNewStoryMarket(calendar)) return;
+  if (from.lifeCards35) to.lifeCards35 = true;
   const log = from.lifeCardLog;
   const seen = [...log?.seen ?? []];
   const picked = [...log?.picked ?? []];

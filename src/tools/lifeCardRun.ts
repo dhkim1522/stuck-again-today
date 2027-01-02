@@ -24,6 +24,8 @@ export interface CardRunOptions {
   forkYes?: number;
   /** 나이를 넘길 때 「지금 사귀는 중」 */
   dating?: (before: Account) => boolean;
+  /** 35세 생활 카드 20장(#356)의 표식을 새 판에 붙인다 (기본 true). false면 표식 없는 옛 판을 재생한다 */
+  lifeCards35?: boolean;
 }
 
 export interface CardRunAge {
@@ -57,6 +59,7 @@ export function runLifeCards(markets: ChapterMarket[], seed: string, options: Ca
     } else {
       a.firstDayDinner = a.firstWeekStories = true;
       a.soldStockMates = [];
+      if (options.lifeCards35 ?? true) a.lifeCards35 = true;
     }
     const seen = new Map<string, CardShown>();
     const note = () => { for (const c of a.cards) seen.set(c.key, c); };

@@ -1,0 +1,57 @@
+# 35세 생활 카드 20장 반영 (#356)
+
+기준 커밋 `130bc2cf`(origin/main). 작업 브랜치 `claude/life-cards-35-play`는 `codex/life-cards-35`(카드 글 `4fb67c04`, #355 관련 커밋 포함) 병합 커밋 `5d58b806` 위에서 시작했다.
+
+## 목표
+
+35세에 이미 29세에 본 생활 카드가 다시 뜨는 비율을 1/4 이하로 낮춘다. 확정된 글과 금액([초안](../../docs/game-2.0/life-cards-35.ts))의 20장을 제품에 넣되, 진행 중인 판의 추첨 순서는 한 장도 바꾸지 않는다.
+
+## 확정된 결정
+
+1. 20장은 `src/data/lifeCardsV3.ts`의 `FROM_35_NEW`에 둔다. 글·금액·그림(art·pic·draw)은 초안 그대로다. 단, `lifeMessages` 그림의 대체 글은 제품에서 쓰는 상수(「책상 위 휴대폰에 열린 대화 화면」)를 따랐다.
+2. 새 판에만 계좌 표식 `lifeCards35: true`를 붙인다. 표식이 없는 판은 새 카드를 후보에 넣지 않으므로 옛 판의 추첨은 그대로다. `soldStockMates`(#355)는 표식으로 쓰지 않는다.
+   - 표식을 세우는 곳: 클라이언트 새 판 `src/ui/chapterPlay.ts` `firstChapter`, 서버 `server/src/verifiedLife.ts` `freshLife`(앞 판이 없을 때), 재생 도구 `src/tools/lifeCardRun.ts`·`src/tools/balance-audit.ts`.
+   - 나이 전환에서 넘기는 곳: `src/engine/account/lifeCardLog.ts` `carryLifeCardLog`(클라이언트 `enterNextAge`와 서버 `freshLife`가 함께 부른다). 표식이 없는 판에는 새로 만들지 않는다.
+   - 저장 검사: `src/engine/chapterProgress.ts`는 `true`와 없음만 받는다.
+3. 표식만으로는 35세 반복 비율이 33%에 머물렀다. 그래서 표식 판의 35세에서만, 앞 나이에 본 카드를 이야기 묶음 공급 계산에서 0.25장으로 센다(`src/engine/account/lifeCardsV3Draw.ts` `supplyWorth`, `SEEN_SUPPLY_WORTH`). 본 카드는 마지막 카드(closingCard)로 묶음을 열지 못한다. 가중치를 낮추는 방식은 효과가 없었고, 감쇠를 모든 나이에 걸면 45세가 나빠져서 35세로 한정했다.
+4. `dataVersion`, 시장 지문, `CURRENT_LIFE_STORY_SET`, #359의 `home` 칸, `LIFE_RULESET`, 시장 생성기는 바꾸지 않았다.
+5. 시간이 드는 선택 13개는 결과 장소를 새로 두지 않고 그 자리에 머문다(`src/data/resultPlaces.test.ts` `STAYS_HERE`). 휴대폰·통화·자료 작업이거나, 카드 글이 이미 그 장소(양복점, 스크린 골프장)에 있다.
+
+## 근거
+
+12씨앗 재생, 35세에 뜬 카드 가운데 29세에 이미 본 카드의 비율이다(`src/tools/lifeCardRun.ts` 기반 측정).
+
+| 나이 | 전 | 후 |
+|---|---|---|
+| 29 | 0% | 0% |
+| 35 | 263/435 = 60.5% (씨앗별 최대 65.7%) | 127/537 = 23.6% (최대 29.5%) |
+| 45 | 47.0% | 47.0% |
+| 55 | 46.7% | 46.6% |
+| 67 | 26.0% | 26.0% |
+
+- 35세 평균 카드 수 36.3 → 44.8장, 가장 긴 카드 공백 평균/최대 15.7/18일 → 13.7/16일.
+- 35세 현금 중앙값(v3 16씨앗): 26,265,500 → 26,378,750원. 씨앗별 차이 중앙값 +0.4%, 범위 -626,500 ~ +779,000원. 29세는 같다. `balance-audit`(옛 시장)는 전후가 같다.
+
+## 한 일
+
+- 데이터: `src/data/lifeCardsV3.ts`(20장), `src/data/lifeCardTimes.ts`(9장의 시간대).
+- 표식과 추첨: 위 결정 2·3의 파일.
+- 테스트
+  - `src/data/content.test.ts`: 20장이 35세부터 뜨고 새 판 목록에 있다.
+  - `src/engine/account/lifeCards35Legacy.test.ts` + `lifeCards35Legacy.fixture.ts`: 연결 전(`5d58b806`) 옛 판 추첨 결과(plain·forks)와 한 장도 다르지 않다. 표식 판에서만 새 카드가 뜬다. 35세 반복 비율이 0.3 이하이고 표식 없을 때보다 낮다.
+  - `src/ui/lifeCards35.test.ts`: 서버 재생과 클라이언트 카드가 같다, 저장·JSON 왕복 뒤 표식이 남는다, 옛 판은 35세에도 새 카드가 없다, 저장 검사, 나이 전환의 표식 전달.
+  - `src/ui/lifeCardArt.test.ts`: 그림 카드 수 기대값을 새 카드 포함 식으로 바꿨다.
+- 화면 검사 도구 `tests/life-cards-v3-check.mjs`: 새 판 시드에 표식을 세우고(v2 판 제외) 35세 새 카드 네 케이스(`age35-new-*`)를 더했다.
+
+## 검수 상태
+
+- 통과: 루트·server `tsc --noEmit`, vitest(src/engine 875, server·tests·scripts 60, src/ui·data·net·tools·edition 1165), `npm run build`, `npm run build:chapters`, `npm run test:assets`, `npm run test:ui`.
+- 화면: `npm run build:chapters && LIFE_WIDTH=390|320 node tests/life-cards-v3-check.mjs`. 35세 새 카드 dads-shoes(warm, 가장 긴 글, 수채화), photo-cloud(funny), photo-restoration(money), name-card(awkward)를 390×844와 320×568에서 열었다. 줄바꿈이 어절 단위로 끊기고 두 버튼과 금액이 잘리지 않는다.
+- 회귀: 같은 검사의 전체 36개 케이스(29·35·45·55·67세, v2 이어하기 포함)가 두 폭 모두 `PASS life-v3 cards`로 끝났다. 45·55·67세 케이스의 카드는 표식을 세운 뒤에도 그대로 떴다.
+- 독립 검수: 아직 하지 않았다(메인이 맡긴다).
+
+## 다음 할 일
+
+1. 메인이 독립 `tester`에게 빌드와 위 화면 검사, 재생 근거를 넘겨 35세 플레이를 확인받는다.
+2. PR 본문에 `Refs #356`과 이 문서를 연결한다. 배포 뒤 공개판에서 새 판 35세 카드를 확인하고 이슈를 닫는다.
+3. 살펴볼 점: `name-card`(「밥을 먹다 … 명함을 바꿨다」)가 18:20 퇴근길 배경에서 뜬다. 글과 장면이 크게 어긋나지 않지만 시간대를 저녁 식사 뒤로 옮길지 메인이 판단한다.

@@ -24,6 +24,7 @@ import { track } from './metrics.ts';
 import { play } from './sound.ts';
 import { minutesToAnnouncement, regularPublication, scheduledAnnouncements } from './scheduledCompanyNews.ts';
 import { useBackStep } from './backstep.ts';
+import { markBigMoveSeen, tradeReaction, type TradeReaction } from './bigReactions.ts';
 import { ActionButton, CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
 import { applyOrder } from './gameCommands.ts';
 import { firstDayOn } from './firstDay.ts';
@@ -122,8 +123,11 @@ function Chart({ data, name }: { data: Series; name: string }) {
 }
 
 type Side = 'buy' | 'sell';
-/** pnl: 매도면 판 손익 (체결 화면의 실현 손익). loan: 신용으로 빌린 돈, repaid: 판 돈으로 갚은 빌린 돈 */
-type Done = { side: Side; qty: number; price: number; amount: number; pnl?: number; loan?: number; repaid?: number };
+/** pnl: 매도면 판 손익 (체결 화면의 실현 손익). loan: 신용으로 빌린 돈, repaid: 판 돈으로 갚은 빌린 돈.
+ * reaction: 매도 손익이 팔기 직전 총자산에 비해 얼마나 큰지 (bigReactions.ts) */
+type Done = {
+  side: Side; qty: number; price: number; amount: number; pnl?: number; loan?: number; repaid?: number; reaction?: TradeReaction;
+};
 
 export function StockDetail({
   game,
@@ -446,6 +450,8 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
     if (!ready || placing.current) return;
     input.current?.blur();
     const order = { stock: id, side, qty, pay, at: t, news: sourceNews };
+    // 매도 반응의 크기는 팔기 직전 총자산과 견준다
+    const before = portfolio(a, game.world, t).total;
     placing.current = true;
     if (game.commands) setSaving(true);
     let r: TradeResult | undefined;
@@ -465,9 +471,12 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
       setFail(TRADE_FAIL_TEXT[r.reason]);
       return;
     }
-    play(isBuy ? 'buy' : 'sell');
+    const reaction = isBuy ? undefined : tradeReaction(r.pnl ?? 0, r.amount, before);
+    play(isBuy ? 'buy' : reaction === 'big' ? ((r.pnl ?? 0) > 0 ? 'bigGain' : 'bigLoss') : 'sell');
+    // 이미 급등락인 종목을 사면 그 반응은 본 것으로 한다
+    if (isBuy) markBigMoveSeen(game, id, t);
     track('trade', credit ? { side, credit: true } : { side });
-    onDone({ side, qty: r.qty, price: r.price, amount: r.amount, pnl: r.pnl, loan: r.loan, repaid: r.repaid });
+    onDone({ side, qty: r.qty, price: r.price, amount: r.amount, pnl: r.pnl, loan: r.loan, repaid: r.repaid, reaction });
   };
   // 마이너스 통장: 매수만 막는다 (매도는 된다). 신용으로도 못 산다
   const minus = isBuy && a.cash < 0;
@@ -641,9 +650,10 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
 }
 
 function DoneView({ done, onOk }: { done: Done; onOk: () => void }) {
+  const prize = done.side === 'sell' && done.pnl != null && done.reaction && done.reaction !== 'quiet' ? done.reaction : null;
   return (
     <div className="over done trade-done">
-      <Icon className="trade-done-mark" name="check" size={56} />
+      {prize ? <BigReaction done={done} reaction={prize} /> : <Icon className="trade-done-mark" name="check" size={56} />}
       <span className="t14">
         {won(done.qty)}주를 {done.side === 'buy' ? '매수했어요' : '매도했어요'}
       </span>
@@ -654,7 +664,7 @@ function DoneView({ done, onOk }: { done: Done; onOk: () => void }) {
       {done.loan ? <span className="t9">신용으로 빌린 돈 {won(done.loan)}원</span> : null}
       {done.repaid ? <span className="t9">신용 {won(done.repaid)}원을 먼저 갚았어요</span> : null}
       {/* 매도는 판 손익(실현 손익)을 함께 */}
-      {done.side === 'sell' && done.pnl != null && (
+      {!prize && done.side === 'sell' && done.pnl != null && (
         <span className={`t11 ${tone(done.pnl / Math.max(1, done.amount - done.pnl))}`}>
           실현 손익 {signedWon(done.pnl)} ({plainPct(done.pnl / Math.max(1, done.amount - done.pnl))})
         </span>
@@ -665,5 +675,46 @@ function DoneView({ done, onOk }: { done: Done; onOk: () => void }) {
         </ActionButton>
       </div>
     </div>
+  );
+}
+
+/** 크게 벌거나 잃은 매도. 체크와 실현 손익 줄 자리에 금액을 크게 띄운다. */
+function BigReaction({ done, reaction }: { done: Done; reaction: 'mid' | 'big' }) {
+  const pnl = done.pnl ?? 0;
+  const rate = pnl / Math.max(1, done.amount - pnl);
+  const gain = pnl > 0;
+  return (
+    <span className={`big-reaction big-reaction-${reaction} big-reaction-${gain ? 'gain' : 'loss'} ${tone(pnl)}`}>
+      <span className="t9">실현 손익 ({plainPct(rate)})</span>
+      <strong className="big-reaction-amount">{signedWon(pnl)}</strong>
+      {reaction === 'big' && <BigReactionBits gain={gain} />}
+    </span>
+  );
+}
+
+function BigReactionBits({ gain }: { gain: boolean }) {
+  const side = gain ? (
+    <>
+      <g transform="translate(34 10) scale(1.25)">
+        <path fill="var(--sun-deep)" d="M4 0h10v3h4v14h-4v3H4v-3H0V3h4Z" />
+        <path fill="var(--sun)" d="M4 0h8v3h3v11h-3v3H4v-3H0V3h4Z" />
+        <path fill="var(--sun-deep)" d="M6 4h3v9H6Z" />
+        <path fill="var(--ink)" d="M3 3h3v4H3Z" />
+      </g>
+      <path fill="var(--sun)" d="M12 66h5v7h7v5h-7v7h-5v-7H5v-5h7ZM84 19h5v6h6v5h-6v6h-5v-6h-6v-5h6Z" />
+      <path d="M20 29h6v6h-6ZM66 10h4v6h-4ZM17 95h6v4h-6Z" />
+    </>
+  ) : (
+    <>
+      <path fill="var(--edge)" d="M4 123h9v-9h11v5h12v5h18v4h15v5H4ZM77 128h25v5H77Z" />
+      <path d="M7 108h8v8H7ZM24 97h7v7h-7ZM29 114h10v7H29ZM49 121h8v6h-8ZM71 126h6v4h-6Z" />
+      <path fill="var(--sub)" d="M5 89h5v7H5ZM19 106h6v5h-6ZM39 109h5v5h-5Z" />
+    </>
+  );
+  return (
+    <svg className="big-reaction-bits" viewBox="0 0 336 160" aria-hidden="true" shapeRendering="crispEdges">
+      <g>{side}</g>
+      <g transform="translate(336 0) scale(-1 1)">{side}</g>
+    </svg>
   );
 }

@@ -79,14 +79,15 @@ import { pushTick, startPush } from './push.ts';
 import { availableLifeCards, dueSettlement, lifeAlertKey, lifeCardKey, nextCard, scheduledPopupOrder, settleSeen, unseenSettle } from './popups.ts';
 import { SettleModal } from './Settle.tsx';
 import { CardPreview } from './CardPreview.tsx';
-import { stockOf } from './market.ts';
+import { LIMIT_NAME, stockOf } from './market.ts';
+import { bumpToday, haptic, unseenBigMove } from './bigReactions.ts';
 import { useBackStep } from './backstep.ts';
 import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { sourceDayNews } from './marketNews.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { KeyboardPanelContext } from './keyboardPanel.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
-import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
+import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, pct, won } from './format.ts';
 import { shortPlace } from './hudPlace.ts';
 import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, dropFastForward, endFastForward, fastForwardDone, firstDayTrial, goToNightStory, goToSleep, nightStory, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
@@ -1375,6 +1376,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (mc) {
       markSeen(game, mc.key);
       play('marginCall');
+      haptic();
       setAlert({
         tag: '신용',
         title: mc.text,
@@ -1383,6 +1385,26 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
           setTab('mine');
           setView({ kind: 'list' });
           setOpen(true);
+        },
+      });
+      return;
+    }
+    // 가진 종목의 장중 급등락(±10%·상하한가): 종목마다 거래일에 한 번. 오늘 손익이 튀고, 누르면 그 종목(bigReactions.ts)
+    const move = unseenBigMove(game, t);
+    if (move) {
+      move.keys.forEach(key => markSeen(game, key));
+      const { limit, change, stock } = move.quote;
+      if (limit) haptic();
+      bumpToday();
+      setAlert({
+        tag: limit ? LIMIT_NAME[limit] : change > 0 ? '급등' : '급락',
+        tone: change > 0 ? 'up' : 'down',
+        title: `${stock.name} ${pct(change)}`,
+        open: () => {
+          setAlert(null);
+          setOpen(true);
+          setTab('mine');
+          setView({ kind: 'stock', id: move.stock });
         },
       });
       return;

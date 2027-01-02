@@ -198,3 +198,82 @@
 
 .sheet .trade-done { overflow: auto; justify-content: safe center; }
 .trade-done .acts { align-self: stretch; margin-top: 16px; padding: 0; }
+
+/* 크게 벌거나 잃은 매도: 체크와 실현 손익 줄 자리(56+8+28+10)에 금액을 크게 띄운다. 확인 버튼 자리는 그대로다. */
+.big-reaction {
+  position: relative;
+  flex: 0 0 102px;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.big-reaction-amount {
+  font: 800 var(--ui-prize-amount)/1.19 GameUI, sans-serif;
+  letter-spacing: -1px;
+}
+.big-reaction-mid .big-reaction-amount {
+  font-size: var(--ui-prize-amount-mid);
+  line-height: 1.27;
+  letter-spacing: 0;
+}
+.big-reaction-bits {
+  position: absolute;
+  width: 336px;
+  left: 50%;
+  top: calc(50% - 82px);
+  margin-left: -168px;
+  fill: currentColor;
+  opacity: 0;
+}
+@keyframes big-reaction-rise {
+  0% { transform: translateY(7px) scale(.86); }
+  32% { transform: translateY(-6px) scale(1.065); }
+  65% { transform: translateY(2px) scale(.99); }
+  100% { transform: none; }
+}
+@keyframes big-reaction-fall {
+  0% { transform: translateY(-8px) scale(.92); }
+  34% { transform: translateY(8px) scale(1.025, .94); }
+  44% { transform: translate(-3px, 3px); }
+  56% { transform: translate(2px, 2px); }
+  80%, 100% { transform: none; }
+}
+@keyframes big-reaction-scatter {
+  0% { opacity: 0; transform: translateY(21px) scale(.82); }
+  18%, 38% { opacity: 1; }
+  34%, 42% { transform: translateY(-6px) scale(1.04); }
+  100% { opacity: 0; transform: translateY(10px) scale(1.09); }
+}
+@keyframes big-reaction-dust {
+  0%, 23% { opacity: 0; transform: scaleX(.92); }
+  31%, 48% { opacity: 1; }
+  36% { transform: translateY(1px) scaleX(1.045); }
+  55% { transform: translateY(-3px) scaleX(1.07); }
+  100% { opacity: 0; transform: translateY(-16px) scaleX(1.12); }
+}
+@keyframes big-reaction-tap {
+  0%, 100% { transform: none; }
+  46% { transform: translateY(var(--big-reaction-lift, -5px)) scale(1.045); }
+}
+.big-reaction-loss { --big-reaction-lift: 5px; }
+.big-reaction-big.big-reaction-gain .big-reaction-amount { animation: big-reaction-rise 580ms ease-out both; }
+.big-reaction-big.big-reaction-loss .big-reaction-amount { animation: big-reaction-fall 510ms ease-in-out both; }
+.big-reaction-mid .big-reaction-amount { animation: big-reaction-tap 360ms ease-in-out both; }
+.big-reaction-gain .big-reaction-bits { animation: big-reaction-scatter 730ms ease-out both; }
+.big-reaction-loss .big-reaction-bits { animation: big-reaction-dust 680ms ease-out both; }
+/* 장중 급등락: 하단 오늘 손익이 한 번 튄다. */
+.peek-row .big-reaction-bump { display: inline-block; transform-origin: right center; animation: big-reaction-tap 440ms ease-in-out both; }
+.peek-row .big-reaction-bump.down { --big-reaction-lift: 5px; }
+/* 움직임 줄이기: 금액과 색만 남긴다. */
+.reduce-motion :is(.big-reaction-amount, .big-reaction-bump) { animation: none; }
+.reduce-motion .big-reaction-bits { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.big-reaction-amount, .big-reaction-bump) { animation: none; }
+  .big-reaction-bits { display: none; }
+}

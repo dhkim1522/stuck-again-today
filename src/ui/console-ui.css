@@ -12,6 +12,8 @@
   --ui-radius: 4px;
   --ui-gutter: 16px;
   --ui-amount-text: 1.3125rem;
+  --ui-prize-amount: 2.625rem;
+  --ui-prize-amount-mid: 1.875rem;
 }
 
 :root, #stage {
@@ -207,6 +209,8 @@
 .ui-status-badge[data-tone="life"] { background: #346a58; }
 .ui-status-badge[data-tone="warning"] { background: var(--ui-warning-surface); color: var(--sun); }
 .ui-status-badge[data-tone="friend"] { background: #bacdd0; color: var(--sheet); }
+.ui-status-badge[data-tone="up"] { background: var(--up); color: var(--sheet); }
+.ui-status-badge[data-tone="down"] { background: var(--down); color: var(--sheet); }
 
 .ui-empty-state { color: var(--ink); }
 #stage[data-chapter-edition] .ui-empty-state { flex: none; gap: 6px; }

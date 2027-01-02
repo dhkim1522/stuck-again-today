@@ -79,14 +79,17 @@ import { pushTick, startPush } from './push.ts';
 import { availableLifeCards, dueSettlement, lifeAlertKey, lifeCardKey, nextCard, scheduledPopupOrder, settleSeen, unseenSettle } from './popups.ts';
 import { SettleModal } from './Settle.tsx';
 import { CardPreview } from './CardPreview.tsx';
-import { stockOf } from './market.ts';
+import { LIMIT_NAME, stockOf } from './market.ts';
+import { bumpToday, haptic, unseenBigMove } from './bigReactions.ts';
+import { unseenSoldRise } from './soldStockRise.ts';
+import { SOLD_RISE_TAG, soldRiseText } from '../data/soldStockRise.ts';
 import { useBackStep } from './backstep.ts';
 import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { sourceDayNews } from './marketNews.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { KeyboardPanelContext } from './keyboardPanel.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
-import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
+import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, pct, won } from './format.ts';
 import { shortPlace } from './hudPlace.ts';
 import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, dropFastForward, endFastForward, fastForwardDone, firstDayTrial, goToNightStory, goToSleep, nightStory, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
@@ -1375,6 +1378,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (mc) {
       markSeen(game, mc.key);
       play('marginCall');
+      haptic();
       setAlert({
         tag: '신용',
         title: mc.text,
@@ -1383,6 +1387,26 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
           setTab('mine');
           setView({ kind: 'list' });
           setOpen(true);
+        },
+      });
+      return;
+    }
+    // 가진 종목의 장중 급등락(±10%·상하한가): 종목마다 거래일에 한 번. 오늘 손익이 튀고, 누르면 그 종목(bigReactions.ts)
+    const move = unseenBigMove(game, t);
+    if (move) {
+      move.keys.forEach(key => markSeen(game, key));
+      const { limit, change, stock } = move.quote;
+      if (limit) haptic();
+      bumpToday();
+      setAlert({
+        tag: limit ? LIMIT_NAME[limit] : change > 0 ? '급등' : '급락',
+        tone: change > 0 ? 'up' : 'down',
+        title: `${stock.name} ${pct(change)}`,
+        open: () => {
+          setAlert(null);
+          setOpen(true);
+          setTab('mine');
+          setView({ kind: 'stock', id: move.stock });
         },
       });
       return;
@@ -1459,6 +1483,24 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       firstDayCard: nextLife?.day === game.account.startDay && nextLife.card === COWORKER_DINNER_ID,
     })) {
       if (showPopup[popup]()) return;
+    }
+    // 매도한 종목이 그 뒤 크게 오르면 담백한 한 줄(soldStockRise.ts). 가장 낮은 순위라 지켜보기·감기 중이나
+    // 주문·창이 열려 있으면 다음 평상시로 미룬다. 누르면 그 종목
+    if (ordering || paused || watching.current || watchDone || game.ff || ffShow || note || settings || fw || chapterPanel) return;
+    const rise = unseenSoldRise(game, t);
+    if (rise) {
+      markSeen(game, rise.key);
+      setAlert({
+        tag: SOLD_RISE_TAG,
+        tone: 'up',
+        title: soldRiseText(rise.quote.stock.name, rise.pct),
+        open: () => {
+          setAlert(null);
+          setOpen(true);
+          setTab('mine');
+          setView({ kind: 'stock', id: rise.stock });
+        },
+      });
     }
   });
   // 새 메시지 (사용자 결정 2026-11-16): 친구 아이콘의 빨간 점과, 게임을 켜 둔 동안 위쪽 알림 한 줄 "은빈: 나 또 물렸어"(폰 푸시는 없다).

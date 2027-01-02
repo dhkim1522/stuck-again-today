@@ -180,7 +180,7 @@ type Priority = 'warning' | 'confirmation' | 'notice' | 'transition' | 'scene' |
 function priorityOf(id: SoundId): Priority {
   if (id === 'breaking' || id === 'marginCall') return 'warning';
   if (id === 'buy' || id === 'sell' || id === 'payment' || id === 'income' || id === 'settle' || id === 'recoverySettle' ||
-      id === 'savingPlan' || id === 'fitting' || id === 'shopPaid') return 'confirmation';
+      id === 'savingPlan' || id === 'fitting' || id === 'shopPaid' || id === 'bigGain' || id === 'bigLoss') return 'confirmation';
   if (id === 'sleep' || id === 'dawn' || id === 'alarm') return 'transition';
   // 질주와 출발 신호, 셔터와 입금처럼 같은 순간에도 각 소리가 들린다.
   if (id === 'shopClose' || id === 'driveStart' || id === 'driveRain' || id === 'raceCrowd' || id === 'gallop') return 'scene';

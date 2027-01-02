@@ -254,6 +254,8 @@ export interface TopAlertItem {
   friend?: boolean;
   /** 딱지 옆 작은 이름 (없으면 앱 이름 "주식". 친구 메시지는 "메시지") */
   app?: string;
+  /** 이름표 색. 들고 있는 종목의 급등(up)·급락(down) 알림(이슈 #354) */
+  tone?: 'up' | 'down';
   open?: () => void;
 }
 
@@ -262,13 +264,13 @@ export function TopAlert({ item, phoneOpen, placement }: { item: TopAlertItem; p
   const cls = `alert px6${devFlags.includes('still') ? ' still' : ''}`;
   const content = chapterEdition ? (
     <>
-      <StatusBadge label={item.tag} />
+      <StatusBadge label={item.tag} tone={item.tone} />
       <span className="ttl-line">{item.title}</span>
       {open && <Icon name="r" size={18} />}
     </>
   ) : (
     <>
-      <span className={`tag px6 t9${item.life ? ' life' : ''}${item.friend ? ' friend' : ''}${item.tag === '공식 발표' ? ' official' : ''}`}>{item.tag}</span>
+      <span className={`tag px6 t9${item.life ? ' life' : ''}${item.friend ? ' friend' : ''}${item.tag === '공식 발표' ? ' official' : ''}${item.tone ? ` ${item.tone}` : ''}`}>{item.tag}</span>
       <span className="tt col">
         {item.open && <span className="t9 app-name">{item.app ?? '주식'}</span>}
         <span className="t9 ttl-line">{item.title}</span>

@@ -7,6 +7,7 @@ import { chapterEdition } from '../edition.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { portfolio } from '../engine/player.ts';
 import { Icon, type IconName } from './art.tsx';
+import { BUMP_TODAY } from './bigReactions.ts';
 import { RepayView } from './CreditView.tsx';
 import { pct, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
@@ -44,6 +45,14 @@ function StockPeek({ amount, today, onOpen }: { amount: number; today: number; o
   const gesture = useRef<{ id: number; x: number; y: number; moved: boolean; cancelled: boolean } | null>(null);
   const suppressClick = useRef(false);
   const openFrame = useRef<number | undefined>(undefined);
+  // 들고 있는 종목이 장중에 크게 움직이면 「오늘 손익」이 한 번 튄다(이슈 #354).
+  const [bump, setBump] = useState(0);
+
+  useEffect(() => {
+    const onBump = () => setBump(n => n + 1);
+    window.addEventListener(BUMP_TODAY, onBump);
+    return () => window.removeEventListener(BUMP_TODAY, onBump);
+  }, []);
 
   useEffect(() => {
     const cancelOnSecondContact = (event: PointerEvent) => {
@@ -118,7 +127,7 @@ function StockPeek({ amount, today, onOpen }: { amount: number; today: number; o
         </span>
         <span className="col">
           <span className="t9 sub">오늘 손익</span>
-          <span className={`t14 ${tone(today)}`}>{pct(today)}</span>
+          <span key={bump} className={`t14 ${tone(today)}${bump ? ' big-reaction-bump' : ''}`}>{pct(today)}</span>
         </span>
       </span>
     </button>

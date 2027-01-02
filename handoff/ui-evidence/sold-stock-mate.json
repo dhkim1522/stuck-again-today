@@ -44,8 +44,7 @@
     {
       "action": "동기 카드에서 고른 답을 저장하고 이어하기에서 같은 카드로 돌아온다",
       "files": [
-        "src/ui/chapterPlay.ts",
-        "src/ui/gameCommands.ts"
+        "src/ui/chapterPlay.ts"
       ],
       "pattern": "일곱-유형의-적용-방법",
       "component": {
@@ -68,6 +67,34 @@
         "record": "handoff/features/sold-stock-mate.md#독립-검수",
         "steps": "점심 카드가 떠 있을 때, 답한 뒤 장 마감 전, 성적 카드가 떠 있을 때 각각 새로고침해 이어하기로 열었다. 기록 칸이 없는 예전 저장도 이어하기로 열어 보유 종목을 전량 매도했다.",
         "observed": "새로고침 전후 카드가 한 장이고 문구와 고른 답이 같았다. 성적은 한 번만 나왔고 닫은 뒤에는 다시 나오지 않았다. 예전 저장에서는 오류와 동기 장면이 없었다."
+      }
+    },
+    {
+      "action": "보유 종목을 전량 매도하고 동기의 성적에서 같은 종목 상세를 다시 연다",
+      "files": [
+        "src/ui/gameCommands.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/StockDetail.tsx",
+        "name": "StockDetail"
+      },
+      "callers": [
+        "src/ui/Phone.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/v2-1-review/market/stock-detail-after-390.png",
+          "after": "docs/screens/game-2.0/sold-stock-mate/stock-390.png",
+          "conditions": "390×844, 기본 글자 크기. 내 주식에서 연 기존 종목 상세와 성적 카드의 관련 종목 보기로 연 종목 상세를 비교했다. 종목, 시각과 보유 여부만 다르다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-355",
+        "result": "pass",
+        "record": "handoff/features/sold-stock-mate.md#독립-검수",
+        "steps": "내 주식에서 종목 상세를 열어 전량 매도와 일부 매도를 각각 주문했다. 성적 카드의 관련 종목 보기로도 종목 상세를 열었다.",
+        "observed": "전량 매도한 판에서만 12시 20분 점심 카드가 나왔고 두 주 가운데 한 주만 판 판에서는 나오지 않았다. 관련 종목 보기는 같은 종목 상세 화면을 열었다."
       }
     }
   ]

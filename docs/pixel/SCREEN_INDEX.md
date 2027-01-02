@@ -18,7 +18,7 @@
 | 직업과 채용 | 내 정보 → 직업 → 공고 지원·지원 현황. 면접과 제안은 생활과 일정에서 답변 | `ChapterMore.tsx` · `EmploymentPanel.tsx` · `ArticleRow.tsx` · `BlindDateCard.tsx` | `employment-panel.css` · `article-row.css` · `event-layout.css` |
 | 내 정보와 내 모습 | 상세·목록. 착용 → 저장 → 닫기 | `CharacterInfo.tsx` · `CharacterPortrait.tsx` · `CharacterWardrobe.tsx` | `character-info.css` · `character-portrait.css` · `character-wardrobe.css` · `wardrobe-options.css` |
 | 상점 | 목록·상세·확인·결과. 상품 → 구매 → 내 모습 | `WardrobeShop.tsx` · `WardrobeItemImage.tsx` | `wardrobe-shop.css` |
-| 주식 열기 | 목록·상세. 종목·내 주식·뉴스 → 종목 상세·기사 → 원래 탭 | `Phone.tsx` · `StockList.tsx` · `NewsTab.tsx` · `ArticleRow.tsx` | `investment-readability.css` · `article-row.css` |
+| 주식 열기 | 목록·상세. 종목·내 주식·뉴스 → 종목 상세·기사 → 원래 탭. 전량 매도한 종목의 위쪽 시세 알림 → 내 주식 탭의 종목 상세 | `Phone.tsx` · `App.tsx` · `StockList.tsx` · `NewsTab.tsx` · `ArticleRow.tsx` | `investment-readability.css` · `article-row.css` |
 | 종목과 주문 | 상세·확인·결과. 차트 → 주문 → 체결 또는 거절, 신용과 상환 | `StockDetail.tsx` · `StockChart.tsx` · `CreditView.tsx` | `stock-chart.css` · `broker-trade.css` |
 | 기업 발표와 속보 | 알림·이벤트. 발표 표식·상단 배너 → 기사·종목 | `AnnouncementMarker.tsx` · `CompanyAnnouncement.tsx` · `EventModal.tsx` | `company-announcement.css` · `event-layout.css` |
 | 인생 선택 | 이벤트. 사연·시간·비용 → 선택(되돌리기 어려운 선택은 확인 창) → 후속 이야기. 판 종목을 산 동기의 성적 카드는 속보처럼 닫기·관련 종목 보기 | `BlindDateCard.tsx` · `LifeCard.tsx` · `ForkCard.tsx` · `ChoiceDuration.tsx` · `LifeChoiceActions.tsx` · `LifeChoiceDialog.tsx` · `ConfirmationDialog.tsx` | `life-choice.css` · `lifeContinuity.css` |

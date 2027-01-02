@@ -1,0 +1,43 @@
+{
+  "author": "dev-372",
+  "changes": {
+    "src/ui/App.tsx": "85628e73dec6713d4fe7975249210f06d97b0427",
+    "src/ui/game.ts": "8f7457fac97faca73e62a244bcc1e8bed2b56ac3"
+  },
+  "actions": [
+    {
+      "action": "매도한 종목이 크게 오르면 위쪽 알림으로 알고 종목 화면 열기",
+      "files": [
+        "src/ui/App.tsx",
+        "src/ui/game.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EventModal.tsx",
+        "name": "TopAlert"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/big-moments/after/after-intraday-up-390.png",
+          "after": "docs/screens/game-2.0/sold-stock-rise/alert-390.png",
+          "conditions": "390×844, 기본 글자 크기, 장중 14:00. 변경 전은 같은 TopAlert의 보유 종목 급등 알림, 변경 후는 전량 매도한 종목이 매도가보다 30% 넘게 오른 재생 저장의 알림이다."
+        },
+        {
+          "before": "docs/screens/game-2.0/big-moments/after/after-intraday-up-320.png",
+          "after": "docs/screens/game-2.0/sold-stock-rise/alert-320.png",
+          "conditions": "320×568, 기본 글자 크기, 장중 14:00. 변경 전은 같은 TopAlert의 보유 종목 급등 알림, 변경 후는 전량 매도한 종목이 매도가보다 30% 넘게 오른 재생 저장의 알림이다."
+        }
+      ],
+      "review": {
+        "reviewer": "tester-372",
+        "result": "pass",
+        "record": "handoff/features/sold-stock-rise.md#독립-검수",
+        "steps": "out/chapters 빌드를 390x844·320x568에서 CDP로 열어 고정 저장으로 이어하기, 알림 확인, 알림 누르기, 새로고침, 알림 중 메뉴 열기, 24초 대기, 급등락·동기 이야기 회귀 재생, 추가로 실제 Chrome에서 메뉴·주문 창·지켜보기 중 보류, 같은 날 급등락 기록, 알림에서 연 종목 매수 뒤 새로고침, 부분 매도 저장 재생(tests/sold-stock-rise-hold-check.mjs)",
+        "observed": "알림 한 줄이 두 폭 모두 넘침 없이 두 줄로 줄바꿈되고, 56% 손계산 일치, 누르면 종목 화면, 새로고침·대기 뒤 재노출 없음, 콘솔 오류 없음. 메뉴·주문 창·지켜보기 중에는 알림과 기록이 보류되고 끝난 뒤 정상 노출, 지켜보기 알림과 겹치지 않음, 같은 날 급등락 기록·부분 매도 저장은 알림 없음, 알림에서 연 종목 매수·닫기 정상. 동기 이야기 종목 제외 브라우저 재생, 재매수, 나이 전환은 미검증"
+      }
+    }
+  ]
+}

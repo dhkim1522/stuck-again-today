@@ -604,6 +604,9 @@ export function markWorldNoticeShown(g: Game): void {
   save(g);
 }
 
+/** 매도 종목 알림(src/ui/soldStockRise.ts)의 한 나이 한 번 기록. 오래된 소식에 밀려 지워지면 같은 알림이 다시 뜬다 */
+const isRiseKey = (key: string) => key.startsWith('rise:');
+
 /** 소식을 열어 봤다. 오래 열린 생활 선택의 열람도 기존 300개 기록 안에 남긴다. */
 export function markSeen(g: Game, id: string): void {
   if (g.seen.includes(id)) return;
@@ -614,13 +617,17 @@ export function markSeen(g: Game, id: string): void {
       .filter(card => card.pending && isFirstWeekCard(g.account, card))
       .flatMap(card => [lifeCardKey(card), lifeAlertKey(card)]));
     // 이야기는 한 장에 몇 개만 열리고, 다음 나이의 새 Game은 빈 seen으로 시작한다.
-    const keep = (key: string) => pendingFirstWeek.has(key) ||
+    const keep = (key: string) => pendingFirstWeek.has(key) || isRiseKey(key) ||
       key.startsWith('story-read:') || key.startsWith('story-dismissed:');
     const reserved = seen.filter(keep).slice(-limit);
     const recent = seen.filter(key => !keep(key));
     g.seen = [...reserved, ...recent.slice(Math.max(0, recent.length - (limit - reserved.length)))];
+  } else if (seen.length > limit) {
+    const rise = seen.filter(isRiseKey).slice(-limit);
+    const rest = seen.filter(key => !isRiseKey(key));
+    g.seen = [...rise, ...rest.slice(Math.max(0, rest.length - (limit - rise.length)))];
   } else {
-    g.seen = seen.slice(-limit);
+    g.seen = seen;
   }
   save(g);
 }

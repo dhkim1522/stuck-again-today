@@ -5,6 +5,7 @@ import { DELISTING_ORDER_BLOCKED } from '../../data/delistingCopy.ts';
 import { TIME } from '../../data/time.ts';
 import { isMarketOpen, type GameTime } from '../clock.ts';
 import { isDelisted } from '../delisting.ts';
+import { noteBoughtStock, noteSoldStock } from '../soldStockMate.ts';
 import { borrow, creditRoom, repayFrom, sellAt } from './credit.ts';
 import { addFlow, type Account, type GameWorld } from './state.ts';
 import { sync } from './sync.ts';
@@ -111,6 +112,7 @@ export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qt
   a.ledger.push({ day: t.day, minute: t.minute, kind: 'buy', amount: -amount, stock, qty, price: c.price });
   recordRecoveryBuy(a, world, t, amount);
   a.everBought = true;
+  noteBoughtStock(a, stock);
   if (a.firstBuyDay === undefined || t.day < a.firstBuyDay) a.firstBuyDay = t.day;
   return loan > 0 ? { ok: true, price: c.price, qty, amount, loan } : { ok: true, price: c.price, qty, amount };
 }
@@ -133,7 +135,9 @@ function checkedSale(a: Account, world: GameWorld, t: GameTime, stock: string, q
   if (!rules.tradeAtPriceLimit && c.price <= c.lower) return { ok: false, reason: 'lowerLimit' };
   const h = a.holdings[stock];
   if (!h || h.qty < qty) return { ok: false, reason: 'notEnough' };
-  return { ok: true, price: c.price, qty, ...sellAt(a, t, stock, qty, c.price) };
+  const sold = sellAt(a, t, stock, qty, c.price);
+  if (!chapterTransition) noteSoldStock(a, world, t, stock, c.price);
+  return { ok: true, price: c.price, qty, ...sold };
 }
 
 /** 현금으로 갚기 (장이 닫혀 있어도 된다). 갚을 수 있는 만큼(현금과 빌린 돈 중 작은 쪽) 갚고, 갚은 돈을 돌려준다 */

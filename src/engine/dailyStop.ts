@@ -1,6 +1,8 @@
 import { TIME } from '../data/time.ts';
 import { LUNCH_BET_RULES } from '../data/stories/lunchBet.ts';
 import { LUNCH_MID_STOP, LUNCH_OFFER_STOP, lunchBetOn } from './lunchBet.ts';
+import { SOLD_STOCK_MATE_RULES } from '../data/stories/soldStockMate.ts';
+import { SOLD_MATE_LUNCH_STOP, SOLD_MATE_REPORT_STOP, soldMateOpened } from './soldStockMate.ts';
 import { SHAREHOLDER_STORY, SHAREHOLDER_TEMPLATE } from '../data/shareholderStory.ts';
 import { NEW_LIFE_CARDS } from '../data/newLifeStoryCopy.ts';
 import { blindDateWindows, resolveBlindDateChoice } from './blindDateWindows.ts';
@@ -68,6 +70,11 @@ export function nextDailyStop(account: Account, world: GameWorld, from: GameTime
     if (lunchBetOn(account, day)?.pick && from.minute < LUNCH_BET_RULES.midMinute) {
       consider(LUNCH_BET_RULES.midMinute, 'story', LUNCH_MID_STOP);
     }
+    // 판 종목을 동기가 산다: 12:20 점심 줄, 15:40 동기의 성적(그날 열리는지는 위 사본으로 본다)
+    if (!soldMateOpened(account, 'lunch', day) && soldMateOpened(preview, 'lunch', day))
+      consider(SOLD_STOCK_MATE_RULES.lunchMinute, 'story', SOLD_MATE_LUNCH_STOP);
+    if (!soldMateOpened(account, 'report', day) && soldMateOpened(preview, 'report', day))
+      consider(SOLD_STOCK_MATE_RULES.reportMinute, 'story', SOLD_MATE_REPORT_STOP);
   }
   for (const news of marketNews) {
     if (news.date === date && news.minute > from.minute && followedStock(account, news.stock))

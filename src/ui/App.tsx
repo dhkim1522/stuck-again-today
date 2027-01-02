@@ -2575,6 +2575,13 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
           setView({ kind: 'list' });
           setOpen(true);
         }
+        // 동기의 성적에서 관련 종목을 고르면 속보의 같은 버튼처럼 그 종목 화면을 연다.
+        const openStock = 'openStock' in result && typeof result.openStock === 'string' ? result.openStock : undefined;
+        if (openStock) {
+          setOpen(true);
+          setTab('mine');
+          setView({ kind: 'stock', id: openStock, news: undefined, n: Date.now(), fromNewsTab: false });
+        }
       } else setT(tick(game));
     } catch (error) {
       if (!employment) throw error;

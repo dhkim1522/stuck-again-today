@@ -54,7 +54,10 @@ export function runLifeCards(markets: ChapterMarket[], seed: string, options: Ca
       a.watch = [...before.watch];
       a.forks = before.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: a.startDay }));
       carryLifeCardLog(before, a, world.calendar, options.dating?.(before) ?? false);
-    } else a.firstDayDinner = a.firstWeekStories = true;
+    } else {
+      a.firstDayDinner = a.firstWeekStories = true;
+      a.soldStockMates = [];
+    }
     const seen = new Map<string, CardShown>();
     const note = () => { for (const c of a.cards) seen.set(c.key, c); };
     for (let day = a.startDay; day <= deadline.day; day++) {

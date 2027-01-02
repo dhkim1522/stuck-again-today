@@ -7,11 +7,13 @@ import { TIME } from '../../data/time.ts';
 import { compareTime, type GameTime } from '../clock.ts';
 import { specialDaysOf } from '../conditions.ts';
 import { chargeInterest, marginCall } from './credit.ts';
-import { missCards, restoreMovedStory, scheduledCardSteps } from './lifeCards.ts';
+import { missCards, otherStoryMinutes, restoreMovedStory, scheduledCardSteps } from './lifeCards.ts';
 import { forkStep, livingCosts } from './milestones.ts';
 import { closeDay } from './settlement.ts';
 import { lunchOfferStep, lunchSettleStep } from '../lunchBet.ts';
 import { LUNCH_BET_RULES } from '../../data/stories/lunchBet.ts';
+import { SOLD_STOCK_MATE_RULES } from '../../data/stories/soldStockMate.ts';
+import { soldMateLunchStep, soldMateReportStep } from '../soldStockMate.ts';
 import { addFlow, type Account, type GameWorld } from './state.ts';
 import { dawnShiftPays, THREE_DAYS_DAWN_CARD, THREE_DAYS_DAWN_NOTE, THREE_DAYS_DAWN_PAY } from '../threeDays.ts';
 
@@ -29,6 +31,8 @@ export function sync(a: Account, world: GameWorld, to: GameTime): void {
       ...scheduledCardSteps(a, world, day),
       { minute: TIME.preOpen, run: () => marginCall(a, world, day) },
       { minute: LUNCH_BET_RULES.offerMinute, run: () => lunchOfferStep(a, world, day) },
+      { minute: SOLD_STOCK_MATE_RULES.lunchMinute, run: () => soldMateLunchStep(a, world, day, otherStoryMinutes(a, world, day)) },
+      { minute: SOLD_STOCK_MATE_RULES.reportMinute, run: () => soldMateReportStep(a, world, day, otherStoryMinutes(a, world, day)) },
       { minute: RETIRE_OFFER_RULES.exitMinute, run: () => retireOfferStep(a, world, day) },
       { minute: TIME.afterClose, run: () => {
         lunchSettleStep(a, world, day);

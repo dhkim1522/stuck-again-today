@@ -13,7 +13,7 @@
   },
   {
     "id": "stock-detail", "title": "종목 상세", "component": "StockDetail", "source": "StockDetail.tsx",
-    "routes": {"내 주식": "Phone.tsx", "종목": "Phone.tsx", "기사 관련 종목": "Phone.tsx"},
+    "routes": {"내 주식": "Phone.tsx", "종목": "Phone.tsx", "기사 관련 종목": "Phone.tsx", "동기 이야기 관련 종목": "Phone.tsx"},
     "states": ["기본", "보유", "미보유", "주문"],
     "differences": ["연결된 기사", "원래 탭과 목록 위치", "주문·상환·완료에서도 시트 높이와 앱 머리(X·손잡이)를 유지하고 실제 키보드가 올라온 동안에만 머리를 접는다", "주문을 저장하는 동안에는 X·손잡이·뒤로 가기로 닫지 않는다"]
   },
@@ -31,13 +31,13 @@
   },
   {
     "id": "life-choice-dialog", "title": "생활 이벤트 읽고 답하기", "component": "LifeChoiceDialog", "source": "LifeChoiceDialog.tsx",
-    "routes": {"생활 카드": "LifeCard.tsx", "소개팅": "BlindDateCard.tsx", "면접과 채용 제안": "BlindDateCard.tsx", "자산 갈림길": "ForkCard.tsx"},
+    "routes": {"생활 카드": "LifeCard.tsx", "소개팅": "BlindDateCard.tsx", "면접과 채용 제안": "BlindDateCard.tsx", "판 종목을 산 동기": "BlindDateCard.tsx", "자산 갈림길": "ForkCard.tsx"},
     "states": ["기본", "비활성", "초점", "후속 질문", "지난 선택"],
     "differences": ["이야기와 선택에 필요한 시간·비용", "기존 경로별 닫기 허용과 처리 중 상태", "갈림길은 기존 제목과 세로 선택 유지", "구판의 그림 없는 카드는 선택을 본문에 표시"]
   },
   {
     "id": "life-choice", "title": "생활 선택", "component": "LifeChoiceActions", "source": "LifeChoiceActions.tsx",
-    "routes": {"생활 카드": "LifeCard.tsx", "소개팅": "BlindDateCard.tsx", "면접과 채용 제안": "BlindDateCard.tsx", "직업과 채용 공고": "EmploymentPanel.tsx", "자산 갈림길": "ForkCard.tsx"},
+    "routes": {"생활 카드": "LifeCard.tsx", "소개팅": "BlindDateCard.tsx", "면접과 채용 제안": "BlindDateCard.tsx", "판 종목을 산 동기": "BlindDateCard.tsx", "직업과 채용 공고": "EmploymentPanel.tsx", "자산 갈림길": "ForkCard.tsx"},
     "states": ["기본", "비활성", "초점"],
     "differences": ["선택에 필요한 시간과 비용", "후속 질문과 확정 기록", "자산 갈림길의 권장 선택 강조", "직업에서 공고에 지원한 뒤 생활 이벤트에서 면접·입사 여부를 결정"]
   },

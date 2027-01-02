@@ -1,8 +1,12 @@
 // 이야기 「판 종목을 동기가 산다」의 화면 카드. 규칙은 src/engine/soldStockMate.ts, 문구는 src/data/stories/soldStockMate.ts
-// 그림은 점심 내기 그림을 임시로 쓴다(전용 그림은 #355에 남긴 그림 요청으로 바꾼다)
-import lunchArt from '../assets/events/lunchBetPhones.webp';
-import reportArt from '../assets/events/lunchBetCoffee.webp';
-import { SOLD_MATE_COPY as COPY, SOLD_STOCK_MATE_RULES as RULES, soldMateMove, type SoldMateChoice } from '../data/stories/soldStockMate.ts';
+// 그림 기록은 docs/art/sold-stock-mate/result.md. 15:40 그림은 본문과 같은 등락 갈래를 따른다(합친 한 장도 같다)
+import lunchArt from '../assets/events/soldMateLunch.webp';
+import downArt from '../assets/events/soldMateDown.webp';
+import flatArt from '../assets/events/soldMateFlat.webp';
+import upArt from '../assets/events/soldMateUp.webp';
+import {
+  SOLD_MATE_COPY as COPY, SOLD_STOCK_MATE_RULES as RULES, soldMateMove, type SoldMateChoice, type SoldMateMove,
+} from '../data/stories/soldStockMate.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { sync } from '../engine/player.ts';
@@ -34,6 +38,8 @@ const between = (at: GameTime, from: number, until: number) => at.minute >= from
 const fill = (text: string, stock: string, rate?: number) =>
   text.replace('{종목}', stockOf(stock).name).replace('{등락}', rate === undefined ? '' : pct(rate));
 
+const REPORT_ART: Record<SoldMateMove, string> = { up: upArt, down: downArt, flat: flatArt };
+
 /** 15:40 장면의 본문. 12:00 이후에 팔아 점심 장면이 없던 날은 산 이야기와 성적을 한 장에 합친다 */
 export function soldMateReportText(game: Game): string | undefined {
   const rec = soldStockMate(game.account);
@@ -56,7 +62,8 @@ export function soldMateCardDetails(game: Game, at: GameTime): LifeStoryCardDeta
   if (soldMateOpened(game.account, 'report', at.day) && between(at, RULES.reportMinute, TIME.afterClose)
     && !read(game, SOLD_MATE_REPORT_STOP, at.day)) {
     const { day } = at;
-    return { ...common, art: reportArt, id: SOLD_MATE_REPORT_STOP, from: { day, minute: RULES.reportMinute },
+    const art = REPORT_ART[soldMateMove(soldMateRate(game.world, rec))];
+    return { ...common, art, id: SOLD_MATE_REPORT_STOP, from: { day, minute: RULES.reportMinute },
       title: COPY.report.title, text: soldMateReportText(game)!,
       actions: [action('sold-mate-seen', CLOSE), action('sold-mate-stock', RELATED, 'primary')] };
   }

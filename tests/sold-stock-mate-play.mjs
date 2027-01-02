@@ -2,7 +2,8 @@
 // 먼저 `npm run build:chapters`로 out/chapters를 만든다.
 // 29세 새 판의 실제 빌드에서 「첫날 10시쯤 1주 매수·전량 매도 → 12:20 점심 줄 → 15:40 동기의 성적 → 18:30 → 20:00」을 한 번에 지난다.
 // STORY_WIDTH=320이면 320×568, 기본은 390×844로 찍는다. STORY_CDP_PORT로 Chrome 포트를 고정할 수 있다.
-// 캡처는 out/sold-stock-mate-ui/<폭>/에 남는다.
+// STORY_SEED로 판의 씨앗을 바꾼다. 15:40 그림은 등락 갈래(up·down·flat)를 따르며, STORY_MOVE를 주면 그 갈래가 나왔는지 확인한다.
+// 캡처는 out/sold-stock-mate-ui/<폭>/에 남고 성적 카드는 sell-report-<갈래>.png로 찍는다.
 import assert from 'node:assert/strict';
 import { closePlaceResult } from './lib/place-result.mjs';
 import { access, mkdir } from 'node:fs/promises';
@@ -21,11 +22,14 @@ const width = Number(process.env.STORY_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어야 한다.');
 const height = width === 320 ? 568 : 844;
 const shots = resolve('out/sold-stock-mate-ui', String(width));
-// 그림은 점심 내기의 것을 임시로 쓴다(src/ui/soldStockMate.ts).
-const ART = { '네가 판 거, 내가 샀다': 'lunchBetPhones', '동기의 성적': 'lunchBetCoffee' };
+// 그림 기록은 docs/art/sold-stock-mate/result.md. 성적 그림은 본문 첫 문장과 같은 갈래를 따른다(src/ui/soldStockMate.ts).
+const ART = { '네가 판 거, 내가 샀다': 'soldMateLunch' };
+const REPORT_MOVES = [['up', '동기가 커피를 두 잔 들고 왔다', 'soldMateUp'], ['down', '동기가 자판기 앞에 오래 서 있다', 'soldMateDown'], ['flat', '동기가 휴대폰을 흔들어 본다', 'soldMateFlat']];
+const expectedMove = process.env.STORY_MOVE;
+assert.ok(expectedMove === undefined || REPORT_MOVES.some(([move]) => move === expectedMove), 'STORY_MOVE는 up, down, flat 중 하나여야 한다.');
 const options = '.blind-date-options';
 const order = '.trade-order';
-const SEED = '0123456789abcdef0123456789abcdef';
+const SEED = process.env.STORY_SEED ?? '0123456789abcdef0123456789abcdef';
 
 const seenTops = [];
 await mkdir(shots, { recursive: true });
@@ -177,8 +181,18 @@ async function card(route, name, titles, text) {
     touch: ['.ui-header button', `${options} button`],
     scroll: ['.scene-event-content'],
   });
-  await expectCardArt(chrome, title, ART[title]);
-  await chrome.shot(resolve(shots, `${route}-${name}.png`));
+  let stem = ART[title];
+  let shot = name;
+  if (title === '동기의 성적') {
+    const found = REPORT_MOVES.find(([, first]) => body.includes(first));
+    assert.ok(found, `성적 갈래를 알 수 없다: ${body}`);
+    if (expectedMove) assert.equal(found[0], expectedMove, '성적 갈래');
+    stem = found[2];
+    shot = `${name}-${found[0]}`;
+    console.log('  move', found[0]);
+  }
+  await expectCardArt(chrome, title, stem);
+  await chrome.shot(resolve(shots, `${route}-${shot}.png`));
   console.log('  card', title);
   return title;
 }

@@ -69,6 +69,12 @@ node "$(git rev-parse --path-format=absolute --git-common-dir)/project-policy/cu
 - 병합 뒤 main은 병합 커밋의 트리가 PR head와 같고 부모가 PR base이며, PR head에서 전체 범위 검사와 디자인 비교가 성공한 경우에만 그 결과를 재사용한다. 요약에 재사용한 PR과 실행 번호를 남긴다. 확인하지 못하면 main이 전체 검사를 다시 돈다.
 - 일부만 검사한 PR은 병합 뒤 main의 전체 검사가 성공해야 배포할 수 있다.
 
+### 변경 범위에 따른 자동 검사
+
+GitHub Actions의 `Repository test scope`에서 기준 main이 선택한 범위를 확인한다. 정책 문서 또는 로드맵 조회 도구만 바뀌면 정책 검사를 실행한다. 로드맵 도구가 바뀐 경우 문법·타입·전용 테스트도 실행한다. 제품 코드, 공통 의존성, 검사 정책이 함께 바뀌면 영향을 받는 제품 검사를 적용한다.
+
+앱과 서버 검사는 필요한 경우 동시에 실행된다. `Repository tests`는 범위 판정과 필수 작업이 모두 성공했을 때 통과한다. 로컬의 `npm --prefix server run flow`는 일반 API와 저장 흐름을 확인한다. 실제 시장 파일에 의존하는 인생 완주·기록 검수는 시세를 준비한 로컬 Worker를 대상으로 `npm --prefix server run flow:life`로 실행한다.
+
 ## 워크플로 변경
 
 설치된 정책이나 디자인 워크플로를 바꿀 때는 전환 대상과 정확한 파일 내용을 먼저 검토한다. 선행 PR에서 `.github/workflow-transitions.json`에 기존과 후보의 Git blob SHA 및 결과 확인 규칙을 기록한다. YAML을 바꾸는 다음 PR에서는 기준 main에 이미 기록된 파일 쌍만 사용할 수 있다. 후보 PR이 자체 승인 기록을 추가해 자신의 실행을 인정하게 할 수 없다. 새 결과 확인 규칙이 필요하면 먼저 그 규칙을 읽는 정책 스크립트를 병합하고, 다음 PR에서 매니페스트를 기록한 뒤, 마지막 PR에서 YAML을 바꾼다.

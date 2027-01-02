@@ -74,5 +74,5 @@
 
 ## 다음에 할 일
 
-1. 사용자가 이야기와 그림을 최종 확인하면 병합·배포한다.
+1. 초안 PR [#370](https://github.com/dhkim1522/stuck-again-today/pull/370)이 열려 있다. 사용자가 이야기와 그림을 최종 확인하면 병합·배포한다.
 2. 「그 뒤의 매도」: `SOLD_STOCK_MATE_RULES.ages`를 넓히고 `noteSoldStock`의 빈 목록 조건을 판마다 한 번으로 바꾼다. 기록 배열과 단계 함수는 그대로 쓸 수 있다.

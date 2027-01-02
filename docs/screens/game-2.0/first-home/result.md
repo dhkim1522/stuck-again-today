@@ -89,3 +89,41 @@
 ### 추가 검수
 
 새 그림 11장을 각각 열고 모음도 확인했다. 모든 장면을 디코드해 규격을 확인했고 기준 두 장의 SHA-256은 위 기록과 같다. 사람, 손, 글자, 가족을 암시하는 소품과 떨어지는 비·눈은 보이지 않았다. `TMPDIR="$PWD/out/tmp" npm run test:assets`는 12건 통과했다. 문서 폴더 이미지는 제품 검사 범위 밖이다. 추가분의 실제 게임 화면, 날씨 효과 겹침, 전환 시의 흔들림 검수와 커밋은 메인이 맡는다.
+
+
+## #358 특별 장면 세 장
+
+[원룸과 첫 집 비교](special-compare.png)는 왼쪽 원룸, 오른쪽 첫 집이며 위부터 대박, 겨울 대박, 큰 손실 순서다. 각 장을 260×563으로 축소하고 8px 간격으로 배치했다.
+
+### 연출과 화면 위치
+
+- 원룸의 대박은 조명 아래 치킨과 치킨무, 맥주 한 잔으로 드러난다. 첫 집은 같은 음식을 소파 앞 낮은 상에 놓았다. 두 장 모두 상자 뚜껑부터 치킨무까지 y≈490~630에 들어온다. 기존 [실제 화면](captures/sheet-390.jpg)에서 시계와 메뉴는 상단 양쪽, 접힌 주식 창은 y≈728부터다.
+- 원룸 큰 손실은 누워서 천장을 보며 창밖이 보이지 않는 구도다. 거실에서는 천장등을 끄고 커튼을 닫아 계절을 숨겼다. 중앙에는 푸른 그늘을 남기고 왼쪽 수납장만 약하게 밝혔다. 스탠드 받침은 제자리에 있고 갓은 평소보다 약 17px 왼쪽, 11px 아래로 기울었다.
+- `src/ui/moments.ts`에서 등락·손익·종목별 수치를 준비한다. `src/ui/sceneRedesign.ts`의 hasPixelForeground와 `src/ui/pixel.ts`에서 대박은 별도 숫자 전경을 그리지 않는다. 손실 요약은 `src/ui/App.tsx`와 `src/data/guide.ts`에서 3.2초 동안 표시한다. `docs/pixel/scene-special.js`의 195×422 좌표 (34,170), 126×158을 두 배로 환산한 영역은 x=68~319, y=340~655다. 320×568 하단 정렬에서는 x=33~284, y=64~379다.
+- 제품 연결 시 현재 손실 요약 조건이 정확히 `specialBigLoss`인 점에 유의한다. 기존 장면 이름을 유지하고 배경 파일만 고르면 해당 전경을 유지할 수 있다. 새 그림을 실제 제품 위에 띄운 검수는 메인이 맡는다.
+
+### 유리 경계 비교
+
+앞의 경계 측정법을 적용하되 뚜껑을 피하려고 가로선은 x=110~174에서 비교했다. 단위는 390×844 원화의 픽셀이다.
+
+| 장면 | x 왼쪽·중앙 양쪽·오른쪽 | y 위·아래 | 기준 대비 |
+|---|---|---|---|
+| homeNight | 76, 218, 229, 359 | 162, 519 | 일반 밤 기준 |
+| specialJackpotHome | 77, 219, 228, 359 | 160, 518 | x +1, +1, −1, 0 / y −2, −1 |
+| homeNightWinter | 76, 218, 229, 359 | 161, 517 | 겨울 밤 기준 |
+| specialJackpotWinterHome | 76, 218, 228, 359 | 160, 517 | x 0, 0, −1, 0 / y −1, 0 |
+| specialBigLossHome | 가림 | 가림 | 커튼이 닫혀 있어 측정 불가. 유리 효과를 끈다. |
+
+대박 두 장은 거실 공통 유리 범위에서 치킨 상자 뚜껑이 겹치는 x=175~275, y≥487도 제외한다. 입자 자체는 그리지 않았다.
+
+### 제작 및 검수
+
+프로젝트 제공 그림을 참고해 이 게임용으로 ImageGen에서 한 장씩 생성했다. 외부 소재는 없다. 첫 참고는 homeNight, 겨울만 homeNightWinter다. 두 번째는 `src/assets/redesign/scenes/`의 해당 원룸 그림 specialJackpot, specialJackpotWinter, specialBigLoss다. 겨울 대박에는 새 일반 대박을 세 번째로 첨부해 음식 위치를 맞췄다. 로컬 원화는 `out/<장면명>.png`에 보존했다. Sharp로 자르거나 덧그리지 않고 원화 전체를 390×844 sRGB 3채널 PNG로 축소했다.
+
+| 장면 | 원화 크기 | 원화 SHA-256 | 결과 SHA-256 |
+|---|---|---|---|
+| [specialJackpotHome](specialJackpotHome.png) | 853×1844 | `0cc452225f07742945dc038bd03b1889a9f7d4b288944e48e450dc927d0eeac5` | `b7f0d0de3b2e997c3f2667bf45ed610e40e8083b4eec0bafb97ba03eced0664e` |
+| [specialJackpotWinterHome](specialJackpotWinterHome.png) | 852×1846 | `efd08349ec0ffd000114e45b777e23bce06992fc942bc8c3c2b8203da01d0b0f` | `5f033d071858f8bcd42967cc435b66d5728a8686e9696d1ee8406a91d2398dc7` |
+| [specialBigLossHome](specialBigLossHome.png) | 853×1844 | `07effd07575a7edeba7fe2bfb7d45f5da22507c429db799c69a3e52d8773509e` | `ac797afac5f260d70b495adf4a064cdc1f6e620c09b5cc1c01dff25efcb3d0b1` |
+
+세 장과 비교 그림을 직접 열었다. 인물·손·글자·가족 소품과 비·눈 입자는 보이지 않았다. 세 파일의 크기와 RGB 디코딩을 확인했다. `TMPDIR="$PWD/out/tmp" npm run test:assets` 12건 통과. 문서 폴더의 새 그림은 제품 검사 범위 밖이다.

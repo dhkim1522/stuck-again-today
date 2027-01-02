@@ -2,9 +2,9 @@
 
 ## 목표와 범위
 
-이슈 [#355](https://github.com/dhkim1522/stuck-again-today/issues/355)의 첫 단계다. 29세 판에서 처음 판 종목을 동기가 사서, 점심에 그 이유를 묻고 장 마감 뒤 성적을 알려 준다. 문구와 규칙은 [기획서](../../docs/game-2.0/sold-stock-story.md)를 따른다. 기획서는 아직 사용자 검토 전이다.
+이슈 [#355](https://github.com/dhkim1522/stuck-again-today/issues/355)의 첫 단계다. 29세 판에서 처음 판 종목을 동기가 사서, 점심에 그 이유를 묻고 장 마감 뒤 성적을 알려 준다. 문구와 규칙은 [기획서](../../docs/game-2.0/sold-stock-story.md)를 따른다. 이야기와 그림은 사용자가 실제 화면을 보고 승인했다(2027-01-03).
 
-이번 범위는 첫 매도 한 번과 전용 그림 네 장이다. 「그 뒤의 매도」는 다음 단계에서 한다.
+이번 범위는 첫 매도 한 번과 전용 그림 네 장이다. 「그 뒤의 매도」는 만들지 않고 [#372](https://github.com/dhkim1522/stuck-again-today/issues/372)의 알림이 대신한다(사용자 결정, 2027-01-03).
 
 ## 플레이 흐름
 
@@ -74,5 +74,5 @@
 
 ## 다음에 할 일
 
-1. 초안 PR [#370](https://github.com/dhkim1522/stuck-again-today/pull/370)이 열려 있다. 사용자가 이야기와 그림을 최종 확인하면 병합·배포한다.
-2. 「그 뒤의 매도」: `SOLD_STOCK_MATE_RULES.ages`를 넓히고 `noteSoldStock`의 빈 목록 조건을 판마다 한 번으로 바꾼다. 기록 배열과 단계 함수는 그대로 쓸 수 있다.
+1. PR [#370](https://github.com/dhkim1522/stuck-again-today/pull/370)은 사용자 승인을 받았다(2027-01-03). 병합한 뒤 #371, #372와 함께 공개하고 공개판에서 첫 매도 이야기를 확인한다.
+2. 그 뒤의 매도는 [#372](https://github.com/dhkim1522/stuck-again-today/issues/372)에서 이어 간다.

@@ -172,7 +172,7 @@ export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }
   'junior-speech': { time: 'office', why: '회사에서 후배와 대화한다' },
   'old-suit': { time: 'shopHours', why: '양복점에서 수선을 맡긴다' },
   'chart-privacy': { time: 'shopHours', why: '휴대폰 가게에서 필름을 붙인다' },
-  'name-card': { time: 'meal', why: '식사 자리에서 친구와 명함을 교환한다' },
+  'name-card': { time: 'lunch', why: '점심 자리에서 친구와 명함을 교환한다. 퇴근길 배경과 겹치지 않는다' },
   'meeting-chart': { time: 'office', why: '회사에서 회의 자료를 만든다' },
   'futsal-age': { time: 'out', why: '동네 풋살장에서 경기를 앞두고 팀을 나눈다' },
   'photo-restoration': { time: 'shopHours', why: '사진관에서 필름 현상 결과를 확인한다' },

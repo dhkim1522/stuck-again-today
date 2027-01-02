@@ -2,6 +2,13 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2027-01-03 2.0 매도한 뒤의 이야기와 반응
+
+- [PR #370](https://github.com/dhkim1522/stuck-again-today/pull/370) 병합 `6d8be28`. 29세 새 판에서 처음으로 한 종목을 모두 매도하면 동기가 점심에 그 종목을 샀다고 말하고 15:40에 성적을 알려 준다. [기록](handoff/features/sold-stock-mate.md)
+- [PR #371](https://github.com/dhkim1522/stuck-again-today/pull/371) 병합 `8bd62fd`. 크게 벌거나 잃고 매도하면 완료 화면과 소리가 달라진다. 들고 있는 종목이 급등락하면 위쪽 알림이 뜬다. [기록](handoff/features/big-reactions.md)
+- [PR #374](https://github.com/dhkim1522/stuck-again-today/pull/374) 병합 `94dae66`. 매도한 종목이 매도한 가격보다 30% 이상 오르면 위쪽 알림 한 줄로 알려 준다. [기록](handoff/features/sold-stock-rise.md)
+- [공개 2.0](https://stuck-again-today.dhplay.workers.dev/) `4a31c1de-9f45-4737-a4e5-852431232935`. 되돌릴 버전은 `9478241a-bb30-4a8c-a758-990af66d3842`. 서버 변경은 없다.
+
 ## 2027-01-01 앱 아이콘의 주인공 맞추기
 
 - [PR #352](https://github.com/dhkim1522/stuck-again-today/pull/352) 병합 `8296cb8`. 앱·웹 아이콘을 로비 원화에서 그대로 자른 그림으로 바꿔 게임 로비, 스토어 대표 이미지와 주인공이 같다.

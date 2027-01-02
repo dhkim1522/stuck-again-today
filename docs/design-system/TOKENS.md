@@ -37,6 +37,8 @@
 | `--ui-radius` | `4px` | `:root` | [console-ui.css](../../src/ui/console-ui.css) |
 | `--ui-gutter` | `16px` | `:root` | [console-ui.css](../../src/ui/console-ui.css) |
 | `--ui-amount-text` | `1.3125rem` | `:root` | [console-ui.css](../../src/ui/console-ui.css) |
+| `--ui-prize-amount` | `2.625rem` | `:root` | [console-ui.css](../../src/ui/console-ui.css) |
+| `--ui-prize-amount-mid` | `1.875rem` | `:root` | [console-ui.css](../../src/ui/console-ui.css) |
 | `--ui-touch` | `max(44px, var(--touch-size, 44px))` | `:root, #stage` | [console-ui.css](../../src/ui/console-ui.css) |
 | `--ui-title-size` | `max(52px, var(--ui-touch))` | `:root, #stage` | [console-ui.css](../../src/ui/console-ui.css) |
 | `--ui-tab-size` | `max(48px, var(--ui-touch))` | `:root, #stage` | [console-ui.css](../../src/ui/console-ui.css) |

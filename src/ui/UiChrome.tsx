@@ -221,7 +221,7 @@ export function PanelHeader({ title, density, heading, icon, className, closeLab
   );
 }
 
-type StatusTone = 'rumor' | 'official' | 'life' | 'warning' | 'friend' | 'neutral';
+type StatusTone = 'rumor' | 'official' | 'life' | 'warning' | 'friend' | 'up' | 'down' | 'neutral';
 
 const statusTones: Partial<Record<string, StatusTone>> = {
   소문: 'rumor',

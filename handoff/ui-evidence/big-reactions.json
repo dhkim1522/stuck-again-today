@@ -1,7 +1,7 @@
 {
   "author": "dev-354",
   "changes": {
-    "src/ui/App.tsx": "5469983e046649973154cee4a9db750c7445b92f",
+    "src/ui/App.tsx": "a2b1636b206cac549b245854f1d5f99e83c14bb4",
     "src/ui/EventModal.tsx": "e8be927d8ae8745ae7e35a85a0643655e54724ed",
     "src/ui/Phone.tsx": "46dadc71fda7dda62574ba6e5837dc722fa2a53d",
     "src/ui/StockDetail.tsx": "2a8a323ab1ced4f5a928421aec497e71e50a4fc4",

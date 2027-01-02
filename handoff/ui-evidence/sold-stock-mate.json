@@ -1,9 +1,9 @@
 {
   "author": "dev-355",
   "changes": {
-    "src/ui/App.tsx": "f7f53cc1f0bc2c0b7ad9722904291b05133069b9",
+    "src/ui/App.tsx": "a2b1636b206cac549b245854f1d5f99e83c14bb4",
     "src/ui/BlindDateCard.tsx": "5172518e852c9f628eb9f72722202a21cb99afa6",
-    "src/ui/chapterPlay.ts": "fd437958f4a9cc8eff9534944a26a355b3ceb9a8",
+    "src/ui/chapterPlay.ts": "a895beb1d7964960e2699253a1dd5d27951c4200",
     "src/ui/gameCommands.ts": "76c0d1640883c69d49ce57ee80abcc2403d6ab86"
   },
   "actions": [

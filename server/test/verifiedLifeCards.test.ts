@@ -78,7 +78,11 @@ describe('새 판 생활 카드 서버 재생', () => {
         a.watch = [...before.watch];
         a.forks = before.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: a.startDay }));
         carryLifeCardLog(before, a, world.calendar, datingNow(facts));
-      } else a.firstDayDinner = a.firstWeekStories = true;
+      } else {
+        // 화면의 새 판(chapterPlay.ts firstChapter)과 서버의 새 판(freshLife)이 두는 표식을 그대로 둔다
+        a.firstDayDinner = a.firstWeekStories = a.lifeCards35 = true;
+        a.soldStockMates = [];
+      }
       expect(run.account.lifeCardLog).toEqual(a.lifeCardLog);
       if (before) expect(a.lifeCardLog!.partner).toBe(true);
 

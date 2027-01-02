@@ -32,11 +32,11 @@
         }
       ],
       "review": {
-        "reviewer": "",
-        "result": "",
+        "reviewer": "tester-372",
+        "result": "pass",
         "record": "handoff/features/sold-stock-rise.md#독립-검수",
-        "steps": "",
-        "observed": ""
+        "steps": "out/chapters 빌드를 390x844·320x568에서 CDP로 열어 고정 저장으로 이어하기, 알림 확인, 알림 누르기, 새로고침, 알림 중 메뉴 열기, 24초 대기, 급등락·동기 이야기 회귀 재생",
+        "observed": "알림 한 줄이 두 폭 모두 넘침 없이 두 줄로 줄바꿈되고, 56% 손계산 일치, 누르면 종목 화면, 새로고침·대기 뒤 재노출 없음, 콘솔 오류 없음. 주문창·지켜보기·급등락 겹침 등은 미검증으로 기록"
       }
     }
   ]
